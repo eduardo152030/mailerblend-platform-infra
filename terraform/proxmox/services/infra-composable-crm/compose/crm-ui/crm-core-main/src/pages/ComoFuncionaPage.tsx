@@ -32,17 +32,47 @@ const guides = [
   },
 ];
 
+const scoring = [
+  ["Consentimiento", "+5"],
+  ["Empresa declarada", "+5"],
+  ["Cargo decisor", "+15"],
+  ["Cloud, DevOps u observabilidad", "+20"],
+  ["Infraestructura, automatización u outsourcing", "+15"],
+  ["Desarrollo", "+10"],
+  ["Mensaje de 80 a 199 caracteres", "+10"],
+  ["Mensaje de 200 caracteres o más", "+20"],
+  ["Identificador de clic", "+10"],
+  ["Inicio inmediato / este mes / próximos 2–3 meses", "+20 / +15 / +5"],
+];
+
+const modules = [
+  ["Dashboard", "Reúne indicadores y accesos según los permisos."],
+  ["Contactos", "Localiza a una persona o empresa y consulta su actividad vinculada."],
+  ["Oportunidades", "Organiza el seguimiento comercial y la próxima acción."],
+  ["Pendientes", "Registra tareas y revisa cuáles siguen abiertas."],
+  ["Presupuestos", "Consulta las propuestas y su estado."],
+  ["UTM", "Consulta la atribución de campaña cuando está disponible."],
+  ["Formularios web", "Revisa las solicitudes y respuestas que llegaron desde la web."],
+  ["Facturas", "Consulta los registros de facturación disponibles en ese espacio."],
+  ["Historial", "Revisa la actividad registrada del contacto o de la oportunidad."],
+  ["Conversiones", "Consulta el seguimiento de conversiones según el acceso y la configuración."],
+  ["LinkedIn Sourcing", "Consulta la actividad de prospección en el espacio autorizado."],
+];
+
 export default function ComoFuncionaPage() {
   return (
-    <main className="space-y-6">
+    <section aria-labelledby="manual-title" className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">Cómo funciona</h1>
+        <h1 id="manual-title" className="text-2xl font-bold tracking-tight">Cómo funciona</h1>
         <p className="mt-1 text-sm text-muted-foreground">Sigue una solicitud desde el formulario hasta el CRM.</p>
       </header>
       <nav aria-label="Contenido del manual" className="flex flex-wrap gap-x-4 gap-y-2">
         {guides.map((guide) => (
           <a key={guide.id} className="text-sm text-primary hover:underline" href={"#" + guide.id}>{guide.module}</a>
         ))}
+        <a className="text-sm text-primary hover:underline" href="#scoring">Cualificación</a>
+        <a className="text-sm text-primary hover:underline" href="#modulos">Módulos</a>
+        <a className="text-sm text-primary hover:underline" href="#preguntas">Preguntas frecuentes</a>
       </nav>
       <figure className="max-w-xl rounded-lg border bg-background p-4">
         <img src={diagram} alt="La solicitud se guarda y vincula al contacto. Cuando genera una oportunidad, se revisa su próxima acción." />
@@ -58,6 +88,39 @@ export default function ComoFuncionaPage() {
           </CardContent>
         </Card>
       ))}
-    </main>
+      <Card id="scoring" className="scroll-mt-4">
+        <CardHeader><CardTitle>Cómo se cualifica una solicitud</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm">CRMAPI suma las señales al recibir el formulario y determina la prioridad y la próxima acción.</p>
+          <table className="w-full text-left text-sm">
+            <thead><tr className="border-b"><th scope="col" className="py-2">Señal</th><th scope="col">Puntos</th></tr></thead>
+            <tbody>{scoring.map(([label, points]) => (
+              <tr key={label} className="border-b"><th scope="row" className="py-2 pr-3 font-normal">{label}</th><td>{points}</td></tr>
+            ))}</tbody>
+          </table>
+          <p className="text-sm">Por debajo de 20, Unqualified y prioridad baja. Desde 20, Cold y prioridad media. Desde 35, Warm y prioridad media. Desde 55, Hot y prioridad alta.</p>
+          <p className="text-sm">Warm o Hot pasa a Qualified si hay un identificador de clic o el mensaje tiene al menos 250 caracteres. Qualified es prioridad alta.</p>
+          <p className="text-sm">Ejemplo. Consentimiento, empresa, Cloud y DevOps, inicio inmediato y un mensaje de 210 caracteres suman 70 puntos. El caso queda Hot y su próxima acción es concertar una reunión.</p>
+        </CardContent>
+      </Card>
+      <Card id="modulos" className="scroll-mt-4">
+        <CardHeader><CardTitle>Propósito de los módulos</CardTitle></CardHeader>
+        <CardContent>
+          <p className="mb-3 text-sm text-muted-foreground">La disponibilidad depende del espacio y de tus permisos. La auditoría de las operaciones de cada módulo sigue en curso.</p>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            {modules.map(([name, description]) => <div key={name}><dt className="font-medium">{name}</dt><dd>{description}</dd></div>)}
+          </dl>
+        </CardContent>
+      </Card>
+      <Card id="preguntas" className="scroll-mt-4">
+        <CardHeader><CardTitle>Preguntas frecuentes</CardTitle></CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          <div><h3 className="font-medium">¿Por qué la solicitud no tiene oportunidad?</h3><p>Una solicitud Unqualified queda vinculada al contacto. Puedes consultar el formulario aunque no se genere una oportunidad.</p></div>
+          <div><h3 className="font-medium">¿Por qué no veo la procedencia?</h3><p>La procedencia es opcional. Si el visitante no la indica, el registro queda sin valor.</p></div>
+          <div><h3 className="font-medium">¿Qué ocurre si falta atribución?</h3><p>UTM muestra la información de campaña disponible. Una solicitud puede guardarse sin parámetros de campaña.</p></div>
+          <div><h3 className="font-medium">¿Cuándo se envía un aviso?</h3><p>El aviso depende de la configuración. El mecanismo de aviso por formulario está pendiente de completar su validación de entrega.</p></div>
+        </CardContent>
+      </Card>
+    </section>
   );
 }
