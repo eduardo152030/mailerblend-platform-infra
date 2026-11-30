@@ -54,7 +54,7 @@ Resources:
           FromPort: 443
           ToPort: 443
           CidrIp: 0.0.0.0/0
-  Relay:
+  RelayBootstrapped:
     Type: AWS::EC2::Instance
     Properties:
       ImageId: !Ref UbuntuArm64
@@ -99,8 +99,9 @@ Resources:
             ForceCommand /bin/false
           Match all
           SSHD
+          install -d -m 0755 /run/sshd
           sshd -t
-          systemctl reload ssh
+          systemctl restart ssh.service
           printf 'SISTENOVO_QA_HOSTKEY %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" >/dev/console
           apt-get update -qq
           apt-get install -y -qq caddy
@@ -149,7 +150,7 @@ Resources:
     Type: AWS::EC2::EIPAssociation
     Properties:
       AllocationId: !GetAtt Address.AllocationId
-      InstanceId: !Ref Relay
+      InstanceId: !Ref RelayBootstrapped
   CrmDns:
     Type: AWS::Route53::RecordSet
     Properties:
@@ -170,4 +171,4 @@ Outputs:
   RelayAddress:
     Value: !Ref Address
   RelayInstanceId:
-    Value: !Ref Relay
+    Value: !Ref RelayBootstrapped
