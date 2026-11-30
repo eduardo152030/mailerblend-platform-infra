@@ -1,4 +1,8 @@
 services:
+  postgres:
+    volumes:
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/15_webform_intake_receipts.sql:/docker-entrypoint-initdb.d/15-webform-receipts.sql:ro
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/20-qa-receipt-grants.sql:/docker-entrypoint-initdb.d/20-qa-receipt-grants.sql:ro
   lead-gateway:
     image: node:20-alpine
     command: ["node", "/app/gateway.mjs"]

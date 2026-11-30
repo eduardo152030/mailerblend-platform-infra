@@ -19,3 +19,13 @@ El runtime adapta HTTP a eventos REST API Gateway v1, conserva headers y
 query, limita peticiones a 5/s con ráfaga de 10 y emite logs sin payload.
 El plazo del handler y los retries los define el backend. El origen,
 las rutas y el acceso deben verificarse junto con el preview.
+
+En CT637, preparar `/opt/sistenovo-qa` con los árboles versionados del
+Compose de CRM, sus dependencias y `scripts/sistenovo-qa.py`. Copiar la
+migración `15_webform_intake_receipts.sql` de CRMAPI #129 a `runtime/`.
+En volúmenes recién creados se ejecuta tras el esquema base, seguida de
+los grants de QA. En volúmenes ya inicializados aplicar ambos archivos
+de forma dirigida y comprobar los permisos antes de usar idempotencia.
+Usar `bash runtime/lifecycle.sh up` para crear el estado privado y
+arrancar el servicio, y `status`, `check`, `users` y `stop` para
+las operaciones de rutina.
