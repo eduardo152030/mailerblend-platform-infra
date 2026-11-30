@@ -145,8 +145,9 @@ e5873a619ba22b68d592c8abfa1d068c0954e0c4 respectivamente.
 #118 actualizada desde main; crm-security pasó. Chromium con GoTrue y
 PostgreSQL sintéticos en Compose real acreditó login de operador y admin,
 consulta dashboard/Contactos HTTP 200, acceso administrativo diferenciado,
-cambio a Gestión inteligente como admin y logout. Queda pendiente la prueba
-de recuperación y recarga de sesión en navegador con el origen TLS final.
+cambio a Gestión inteligente como admin y logout. La recarga vuelve al login con persistSession:false. GoTrue aceptó la
+solicitud de recuperación iniciada en navegador y Mailpit recibió el correo.
+Queda pendiente seguir el enlace con el origen TLS final.
 
 CT103 medido: 3 CPU, 4276 MiB de RAM disponible, 21 GiB libres. El smoke
 del Compose R2-B creó PostgreSQL vacío y verificó readiness CRMAPI y
@@ -169,3 +170,5 @@ de Home con el fallback. No se cambiaron rewrites de producción.
 R1 y R2 continúan abiertas. Falta publicar la ruta HTTPS exclusiva de QA
 y conectar Gateway y Lambda a CRMAPI QA, con secreto y preview propios.
 Después ejecutar la matriz real y registrar SQL, CRM autenticado y Mailpit.
+
+R5: [fixtures #125](https://github.com/eduardo152030/mailerblend-platform-infra/pull/125) de las reglas vigentes, cuatro grupos PASS en Python 3.12 sin red. Sin cambios de scoring.
