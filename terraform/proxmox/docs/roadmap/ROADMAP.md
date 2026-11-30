@@ -1496,7 +1496,6 @@ su destino tras la prueba del webhook.
 
 ## Sistenovo · Remediación de captación y CRM — IN PROGRESS
 
-30/11/2026 Europe/Madrid, Fase 7. Plan maestro y conciliación inicial de Lambda
-en curso. E2E con persistencia y auditoría autenticada requieren entorno y
-roles de QA. Siguiente paso: fijar el contrato del paquete Lambda activo.
+30/11/2026 Europe/Madrid, Fase 7. Plan maestro y conciliación de Lambda publicados para revisión. E2E con persistencia y auditoría autenticada requieren entorno y
+roles de QA. Siguiente paso: preparar QA aislado y verificar atribución y CDK diff.
 [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).

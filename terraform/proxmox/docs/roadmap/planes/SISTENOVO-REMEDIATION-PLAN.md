@@ -2,6 +2,8 @@
 
 30/11/2026, Europe/Madrid. Fase 7, IaC Reliability, Security & Disaster Recovery. Estado IN PROGRESS. Rama docs/sistenovo-remediation, worktree /tmp/sistenovo-remediation, ronda implementation, base c02626b4b564b83c8f7eaccd78b1e260b3fd59ba.
 
+[PR del plan maestro](https://github.com/eduardo152030/mailerblend-platform-infra/pull/117).
+
 ## Alcance y fuentes
 
 Conservar el flujo existente sitio → API Gateway → Lambda → CRMAPI → PostgreSQL → CRM. El repositorio [mailerblend-platform-infra](https://github.com/eduardo152030/mailerblend-platform-infra) gestiona CT 618, CRMAPI, UI CRM, GoTrue, PostgreSQL y worker SMTP. El repositorio [nucleotecnologico-leads-backend](https://github.com/eduardo152030/nucleotecnologico-leads-backend) gestiona API Gateway/Lambda por CDK. La procedencia Git exacta del frontend público sigue pendiente de asociar a su despliegue. El repositorio separado crm-core requiere confirmar su papel antes de editarlo. La referencia de UI del plan es services/infra-composable-crm/compose/crm-ui/crm-core-main.
@@ -21,6 +23,16 @@ Abrir un issue por entrega y una PR por cambio verificable. Cada PR enlaza el is
 - **Dependencias.** Acceso al Git remoto y artefacto activo. Independiente de credenciales CRM.
 - **Aceptación y pruebas.** Matriz de diferencias con destino de cada una, fixtures comparados contra handler activo y candidato, build limpio y diff CDK antes de tramitar despliegue. Revisar mapa de servicio, precedencias UTM, configuración, errores y correo además de urgencia.
 - **Rollback.** Conservar artefacto, configuración y versión anteriores. La PR inicial de conciliación se valida localmente.
+
+**Resultado R1.** [PR de conciliación](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/2)
+publicada para revisión. Build TypeScript, Jest, nueve pruebas de contrato y
+comparación exacta del handler en 76 solicitudes de navegador y 17 casos
+adicionales. La plataforma inferida puede llegar en minúsculas y el esquema
+versionado restringe el catálogo a mayúsculas. Aceptación de release pendiente de
+verificación real de CHECK, atribución, configuración y CDK diff. El acceso
+SSH estricto a aws-workshop no dispone de una clave de host registrada en
+known_hosts, por lo que no se renovó la captura via SSH. Se usó el paquete
+con hash de la auditoría. Sin despliegue.
 
 ### R2 · Entorno E2E y evidencia de persistencia
 
