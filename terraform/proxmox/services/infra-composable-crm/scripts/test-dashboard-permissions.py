@@ -18,6 +18,8 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     page = browser.new_page()
     seen = []
+    requested = []
+    page.on("request", lambda request: requested.append(endpoint(request.url)))
     page.on("response", lambda response: seen.append((endpoint(response.url), response.status)))
 
     for role in ("ADMIN", "OPERATOR"):
@@ -25,8 +27,11 @@ with sync_playwright() as playwright:
         page.locator("#email").fill(os.environ[f"SISTENOVO_QA_{role}_EMAIL"])
         page.locator("#password").fill(os.environ[f"SISTENOVO_QA_{role}_PASSWORD"])
         seen.clear()
-        with page.expect_response(lambda response: endpoint(response.url) == "contactos"):
+        requested.clear()
+        with page.expect_response(lambda response: "/auth/v1/token?" in response.url) as signed_in, \
+                page.expect_response(lambda response: endpoint(response.url) == "contacts"):
             page.get_by_role("button", name="Continuar").click()
+        assert signed_in.value.status == 200
         expect(page.get_by_role("heading", name="Dashboard")).to_be_visible()
 
         if role == "ADMIN":
@@ -40,7 +45,15 @@ with sync_playwright() as playwright:
         else:
             expect(page.get_by_text("Gastos", exact=True)).to_have_count(0)
             expect(page.get_by_text("LinkedIn Sourcing", exact=True)).to_have_count(0)
-            assert all(path not in RESTRICTED and status != 403 for path, status in seen if path), seen
+            assert not (set(requested) & RESTRICTED), requested
+            assert all(status != 403 for path, status in seen if path), seen
+            token = signed_in.value.json()["access_token"]
+            for path in RESTRICTED:
+                response = page.request.get(
+                    os.environ["SISTENOVO_QA_CRM_URL"].rstrip("/") + SETTING + path,
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                assert response.status == 403, (path, response.status)
 
         page.get_by_role("button", name="Cerrar sesión").click()
         expect(page.locator("#email")).to_be_visible()
