@@ -1593,3 +1593,8 @@ La corrección de checkout #120 y el diseño R2 #121 están en revisión.
 30/11/2026, R2 implementado en cuatro PR separadas para revisión. Compose de QA
 probado aislado en CT103, CI de #118 recuperado. Pendiente ruta TLS QA y
 ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+30/11/2026, Sistenovo R2. QA HTTPS desplegado en CT103 con relay y Gateway
+exclusivos. Aceptación de 3 probes más 76 casos reales y 5 negativos.
+R2 #109 y #126 en revisión. #118 abierta por consultas de dashboard fuera
+del permiso del operador. [Plan](planes/SISTENOVO-REMEDIATION-PLAN.md).

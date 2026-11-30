@@ -54,3 +54,19 @@ Guardar secretos, clave de túnel y contraseñas en el estado privado de QA.
 El proceso de túnel y el artefacto web dependientes de CT103 deben estar
 activos antes de la aceptación. El coste del relay continúa mientras exista
 la pila, incluso si el proyecto Compose se detiene.
+
+Aceptación E2E. Tres probes (Unqualified 10, Hot urgente 70 y Qualified
+con click ID 50) y 76 casos matriciales pasaron, mitad escritorio y
+mitad móvil. Los 79 UUID tienen Gateway, Lambda, SQL, CRM y Mailpit.
+Cinco negativos se bloquearon antes de Gateway y dejaron cero contactos.
+Se comprobaron cuatro plataformas y 12 casos UTM sin click. Siguieron
+sin cambios los pesos y la política de sesión. Durante la matriz se
+conservó el 502 inicial y se corrigieron caché y orden de verificación
+del outbox en el runner, sin volver a enviar UUID ya persistidos.
+
+La UI de marca sigue en #118. Recuperación, contraseña nueva, recarga
+y logout pasaron en HTTPS QA. El dashboard de operador consulta bloques
+fuera de su permiso y recibe 403, observación de R7 #114. La base vacía
+también omitía las tablas para la consulta de estado de LinkedIn. La
+migración 16 instala solo las dependencias de lectura en QA. La migración
+histórica 10 falló en PostgreSQL 16 al crear un índice con DATE(timestamptz).
