@@ -104,6 +104,11 @@ con hash de la auditoría. Sin despliegue.
 - **Aceptación y pruebas.** Pantallas de acceso y CRM muestran Sistenovo CRM, ambos roles navegan tras recarga, los otros espacios conservan sus etiquetas y títulos, permisos e integraciones se mantienen.
 - **Rollback.** Volver al artefacto CRM UI previo.
 
+**Resultado R8.** [PR de marca](https://github.com/eduardo152030/mailerblend-platform-infra/pull/118).
+Vitest, build y Chromium local en ambos perfiles verifican login, metadata,
+selector activo, recarga y los otros espacios. La prueba se ejecutó en el
+preview sin GoTrue. UAT con roles autorizados y release pendientes.
+
 ### R9 · Manual «Cómo funciona»
 
 [Issue R9](https://github.com/eduardo152030/mailerblend-platform-infra/issues/116).

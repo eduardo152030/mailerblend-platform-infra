@@ -1582,5 +1582,6 @@ interviene el vhost JWT de producción.
 ## Sistenovo · Remediación de captación y CRM — IN PROGRESS
 
 30/11/2026 Europe/Madrid, Fase 7. Plan maestro y conciliación de Lambda publicados para revisión. E2E con persistencia y auditoría autenticada requieren entorno y
-roles de QA. Siguiente paso: preparar QA aislado y verificar atribución y CDK diff.
+roles de QA. El cambio de marca pasó smoke local y está en revisión.
+Siguiente paso: preparar QA aislado y verificar atribución y CDK diff.
 [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
