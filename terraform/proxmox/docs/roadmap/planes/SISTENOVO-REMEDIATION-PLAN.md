@@ -6,7 +6,9 @@
 
 ## Alcance y fuentes
 
-Conservar el flujo existente sitio → API Gateway → Lambda → CRMAPI → PostgreSQL → CRM. El repositorio [mailerblend-platform-infra](https://github.com/eduardo152030/mailerblend-platform-infra) gestiona CT 618, CRMAPI, UI CRM, GoTrue, PostgreSQL y worker SMTP. El repositorio [nucleotecnologico-leads-backend](https://github.com/eduardo152030/nucleotecnologico-leads-backend) gestiona API Gateway/Lambda por CDK. La procedencia Git exacta del frontend público sigue pendiente de asociar a su despliegue. El repositorio separado crm-core requiere confirmar su papel antes de editarlo. La referencia de UI del plan es services/infra-composable-crm/compose/crm-ui/crm-core-main.
+Conservar el flujo existente sitio → API Gateway → Lambda → CRMAPI → PostgreSQL → CRM. El repositorio [mailerblend-platform-infra](https://github.com/eduardo152030/mailerblend-platform-infra) gestiona CT 618, CRMAPI, UI CRM, GoTrue, PostgreSQL y worker SMTP. El repositorio [nucleotecnologico-leads-backend](https://github.com/eduardo152030/nucleotecnologico-leads-backend) gestiona API Gateway/Lambda por CDK. El frontend público sale de [p-ginas-encantadoras-276855f0](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0), main, edba19055122770ee78273ee29695764d1a0ce53. Amplify eu-west-1 app d1uix0v45g82sm, job 81, build y despliegue automáticos. El ZIP de build tiene SHA-256 fc07d05bebf0c50907bc599d18ee924fc7105035db03d480d56c731a37b231e9. `amplify.yml` publica `dist/` de Vite y prerender. El HTML raíz y el JS servido coinciden byte a byte con el ZIP. En /contacto se sirve index.html por la regla Amplify 200, aunque el ZIP contiene contacto.html. La discrepancia del HTML inicial debe reproducirse en R4 para aislar WEB-01.
+
+La fuente de UI desplegada es services/infra-composable-crm/compose/crm-ui/crm-core-main, importada en [PR #19](https://github.com/eduardo152030/mailerblend-platform-infra/pull/19) y gestionada desde infraestructura. CT 618 ejecuta la imagen crm-ui:e7193974 basada en e71939744d2350cb915f317a2b541e92989df2d8, ID sha256:2c62aab8965861e54f451d3cc205a43601e4d34094e2c8044cb6bc5c07e7ee9b. El repositorio [crm-core](https://github.com/eduardo152030/crm-core) en 507f8b078bedc36369ffe4db1b53931242358f34 corresponde al proyecto Lovable de origen y no es el repositorio del release activo. Mantenerlo separado.
 
 Evidencia local en terraform/sistenovo-auditoria del checkout original. El ZIP contiene 25 artefactos y su SHA-256 es 7bc27ab1d7a15efe07e5af21b1a0244c87c61f2ee5cb32dbac19677f32ea149e. Informe, matriz de 86 ejecuciones (76 casos y 10 repeticiones), 76 replays, navegador, capturas, diagrama y comprobaciones activas de CT 618. Las pruebas de la auditoría aislaron las escrituras. El E2E real y la auditoría autenticada quedan pendientes.
 
@@ -24,19 +26,19 @@ Abrir un issue por entrega y una PR por cambio verificable. Cada PR enlaza el is
 - **Aceptación y pruebas.** Matriz de diferencias con destino de cada una, fixtures comparados contra handler activo y candidato, build limpio y diff CDK antes de tramitar despliegue. Revisar mapa de servicio, precedencias UTM, configuración, errores y correo además de urgencia.
 - **Rollback.** Conservar artefacto, configuración y versión anteriores. La PR inicial de conciliación se valida localmente.
 
-**Resultado R1.** [PR de conciliación](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/2)
-publicada para revisión. Build TypeScript, Jest, nueve pruebas de contrato y
-comparación exacta del handler en 76 solicitudes de navegador y 17 casos
-adicionales. La plataforma inferida puede llegar en minúsculas y el esquema
-versionado restringe el catálogo a mayúsculas. Aceptación de release pendiente de
-verificación real de CHECK, atribución, configuración y CDK diff. El acceso
-SSH estricto a aws-workshop no dispone de una clave de host registrada en
-known_hosts, por lo que no se renovó la captura via SSH. Se usó el paquete
-con hash de la auditoría. Sin despliegue.
+**Resultado R1.** [PR #2](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/2).
+SSH estricto verificado con la clave pública del CT 103 obtenida por Proxmox.
+El hash activo coincide con la auditoría y la configuración de Lambda con la
+plantilla CloudFormation. Catálogo PostgreSQL de CT 618 en solo lectura confirma
+mayúsculas para plataforma y procedencia nula permitida. Nueve fixtures en
+PostgreSQL 16 aislado, diez tests de contrato y 76 replays del navegador.
+CDK diff estricto sin change set muestra cambio de asset y descripciones,
+sin altas, bajas ni stage nuevo. [Avisos npm #3](https://github.com/eduardo152030/nucleotecnologico-leads-backend/issues/3).
+R1 continúa abierta hasta la ejecución con CRMAPI real en QA. Sin deploy.
 
 ### R2 · Entorno E2E y evidencia de persistencia
 
-[Issue R2](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109).
+[Issue R2](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109) · [Diseño QA PR #121](https://github.com/eduardo152030/mailerblend-platform-infra/pull/121).
 
 - **Problema y evidencia.** Las respuestas HTTP simuladas ocultan el resultado de la ingesta. Ambos canales de avisos están activos.
 - **Componentes y solución.** Frontend de preview con los mismos artefactos, stage API Gateway, Lambda, CRMAPI, PostgreSQL y CRM autenticado de QA. Infraestructura declarativa, BD aislada y datos sintéticos. Correo capturado en buzón de QA y salidas a redes de ads denegadas. Aislar también eventos públicos de analítica. Variables y secretos para QA por configuración de release.
@@ -111,7 +113,7 @@ preview sin GoTrue. UAT con roles autorizados y release pendientes.
 El check crm-security de GitHub falló durante el checkout por un gitlink
 heredado sin entrada en .gitmodules. Gitleaks con el binario y checksum
 del workflow y la comprobación de rutas same-origin pasaron localmente.
-La PR sigue pendiente de un check de GitHub válido.
+La [corrección independiente #120](https://github.com/eduardo152030/mailerblend-platform-infra/pull/120) retira solo la entrada accidental. La PR de marca sigue pendiente de integrar la corrección y obtener un check remoto válido.
 
 ### R9 · Manual «Cómo funciona»
 
