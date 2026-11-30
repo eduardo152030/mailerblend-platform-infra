@@ -35,6 +35,13 @@ def main():
         for name, changed, value, feedback in checks:
             trace = str(uuid4())
             page = browser.new_page(http_credentials={"username": "qa", "password": password, "origin": args.origin})
+            def keep_writes_private(route):
+                request = route.request
+                if request.method == "POST" and request.url != endpoint:
+                    route.abort()
+                else:
+                    route.continue_()
+            page.route("**/*", keep_writes_private)
             seen = []
             page.on("request", lambda request: seen.append(request.method) if request.url == endpoint else None)
             page.goto(args.origin + "/contacto")
