@@ -135,3 +135,34 @@ La [corrección independiente #120](https://github.com/eduardo152030/mailerblend
 ## Condiciones de cierre
 
 Evidencia reproducible por fase y estado de checks, revisión del propietario, riesgo y rollback documentados. Los despliegues requieren autorización vigente para el destino y el workflow IaC correspondiente. No se fusionan PR con criterios sin acreditar. El plan de trabajo y el orden de las PR no constituyen aceptación de cambios comerciales.
+
+## Ronda de implementación R2 · 30/11/2026
+
+#117, #120 y #121 integradas con los SHA autorizados. Commits de squash
+69878e4daab3f32d1c7a2c826f36e0d68c7b2824,
+68fa017d15f850c359b7f92a962fb97f4ada1f55 y
+e5873a619ba22b68d592c8abfa1d068c0954e0c4 respectivamente.
+#118 actualizada desde main; crm-security pasó. Aceptación de marca pendiente
+hasta verificar todos los escenarios con GoTrue y los roles.
+
+CT103 medido: 3 CPU, 4276 MiB de RAM disponible, 21 GiB libres. El smoke
+del Compose R2-B creó PostgreSQL vacío y verificó readiness CRMAPI y
+GoTrue. PostgreSQL y Mailpit no tienen puertos publicados.
+
+- R2-A · [AWS QA #4](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/4),
+  pila separada, CORS de origen único, logs propios y referencia a secreto dedicado.
+- R2-B · [CRM QA #122](https://github.com/eduardo152030/mailerblend-platform-infra/pull/122),
+  Compose privado, proxy loopback y migraciones del repositorio.
+- R2-C · [Preview #1](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/pull/1),
+  build protegido, sin GTM y validación de URL de Gateway QA.
+- R2-D · [Ciclo de vida #123](https://github.com/eduardo152030/mailerblend-platform-infra/pull/123),
+  operaciones de proyecto, dos cuentas, evidencia de salud y reset protegido.
+
+R4: Chromium reprodujo #418/#423 con index.html en acceso directo y recarga.
+Servir contacto.html con el mismo JS eliminó ambos errores. En navegación
+interna ambos funcionaron; el title, canonical y H1 del HTML inicial eran
+de Home con el fallback. No se cambiaron rewrites de producción.
+
+R1 y R2 continúan abiertas. Falta publicar la ruta HTTPS exclusiva de QA
+y conectar Gateway y Lambda a CRMAPI QA, con secreto y preview propios.
+Después ejecutar la matriz real y registrar SQL, CRM autenticado y Mailpit.
