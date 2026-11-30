@@ -1,0 +1,23 @@
+{
+  "Comment": "Sistenovo QA via private CT109 edge-router on the Mailerblend LAN",
+  "Changes": [
+    {
+      "Action": "CREATE",
+      "ResourceRecordSet": {
+        "Name": "qa-crm.mailerblend.com.",
+        "Type": "A",
+        "TTL": 300,
+        "ResourceRecords": [{"Value": "192.168.1.71"}]
+      }
+    },
+    {
+      "Action": "CREATE",
+      "ResourceRecordSet": {
+        "Name": "qa-web.mailerblend.com.",
+        "Type": "A",
+        "TTL": 300,
+        "ResourceRecords": [{"Value": "192.168.1.71"}]
+      }
+    }
+  ]
+}
