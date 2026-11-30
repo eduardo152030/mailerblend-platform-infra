@@ -47,3 +47,29 @@ privada. La prueba E2E usa solo esos dos hosts y credenciales sintéticas.
 La migración 25 es exclusiva de QA y mantiene la etiqueta Cloud acreditada
 en la ronda 4. La migración productiva de cualquier drift requiere una
 revisión independiente.
+
+## Reconstrucción controlada
+
+Identificar las cinco revisiones de `versions.txt` y obtener sus fuentes en directorios separados.
+Construir el handler desde la raíz de la Lambda con esbuild, desde el lockfile de ese repositorio:
+
+```sh
+npm ci
+./node_modules/.bin/esbuild index.ts --bundle --platform=node --target=node20 --format=esm \
+  --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' \
+  --outfile=/tmp/lead-handler.mjs
+```
+
+En la revisión de preview, usar `npm ci` y `VITE_LEADS_API_URL=/api/leads/submit npm run build:qa`.
+Preparar el archivo con `bash runtime/package.sh <crmapi> <crm-ui> <lambda> <preview> /tmp/lead-handler.mjs <salida.tar.gz>`.
+El paquete registra los SHA y huellas de los artefactos. Incluye solo los SQL de arranque y
+carece de credenciales, estado de Terraform y volúmenes. Custodiar `qa.env`, la clave TLS privada
+y el acceso Basic Auth fuera del paquete. En una reconstrucción se pueden emitir nuevos secretos
+QA. Conservar el certificado público que CT109 verifica o actualizarlo durante una rotación autorizada.
+
+Validar primero una copia desechable y ejecutar la matriz histórica antes de sustituir un entorno.
+Para operación rutinaria usar el ciclo de vida en el CT ya aprovisionado. Para reconstruir solo
+servicios se conserva el volumen existente. Una base desde cero requiere un volumen nuevo y
+usuarios sintéticos creados con `lifecycle.sh users`. Para revertir el DNS, aplicar un cambio
+`DELETE` con los mismos nombres, valores y TTL del lote versionado. Los diseños históricos de
+API Gateway y relay AWS permanecen como evidencias y no forman parte del aprovisionamiento activo.
