@@ -142,8 +142,11 @@ Evidencia reproducible por fase y estado de checks, revisión del propietario, r
 69878e4daab3f32d1c7a2c826f36e0d68c7b2824,
 68fa017d15f850c359b7f92a962fb97f4ada1f55 y
 e5873a619ba22b68d592c8abfa1d068c0954e0c4 respectivamente.
-#118 actualizada desde main; crm-security pasó. Aceptación de marca pendiente
-hasta verificar todos los escenarios con GoTrue y los roles.
+#118 actualizada desde main; crm-security pasó. Chromium con GoTrue y
+PostgreSQL sintéticos en Compose real acreditó login de operador y admin,
+consulta dashboard/Contactos HTTP 200, acceso administrativo diferenciado,
+cambio a Gestión inteligente como admin y logout. Queda pendiente la prueba
+de recuperación y recarga de sesión en navegador con el origen TLS final.
 
 CT103 medido: 3 CPU, 4276 MiB de RAM disponible, 21 GiB libres. El smoke
 del Compose R2-B creó PostgreSQL vacío y verificó readiness CRMAPI y
