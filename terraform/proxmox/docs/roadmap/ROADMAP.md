@@ -1503,3 +1503,7 @@ roles de QA. Siguiente paso: preparar QA aislado y verificar atribución y CDK d
 30/11/2026, ronda de seguimiento Sistenovo. Se verificó la fuente pública
 Amplify, el catálogo PostgreSQL y el diff de Lambda. R1 requiere QA real.
 La corrección de checkout #120 y el diseño R2 #121 están en revisión.
+
+30/11/2026, R2 implementado en cuatro PR separadas para revisión. Compose de QA
+probado aislado en CT103, CI de #118 recuperado. Pendiente ruta TLS QA y
+ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
