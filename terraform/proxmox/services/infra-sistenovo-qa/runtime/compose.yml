@@ -1,0 +1,18 @@
+services:
+  lead-gateway:
+    image: node:20-alpine
+    command: ["node", "/app/gateway.mjs"]
+    user: node
+    read_only: true
+    mem_limit: 192m
+    depends_on: [api]
+    volumes:
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}:/app:ro
+    environment:
+      API_ENV: qa
+      CRM_API_BASE: http://api:8080
+      CRM_INGEST_SECRET: ${QA_INGEST_SECRET:?Set the dedicated QA ingest secret}
+      CRM_TIMEOUT_MS: "5000"
+      CRM_RETRIES: "1"
+      EMAIL_NOTIFICATIONS_ENABLED: "false"
+      SISTENOVO_QA_WEB_ORIGIN: ${QA_WEB_ORIGIN:?Set the private HTTPS QA origin}
