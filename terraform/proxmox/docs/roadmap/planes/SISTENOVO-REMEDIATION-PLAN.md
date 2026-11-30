@@ -115,6 +115,13 @@ preview sin GoTrue. UAT con roles autorizados y release pendientes.
 
 - **Problema y evidencia.** La lógica quedó dispersa entre código, auditoría y procedimientos.
 - **Componentes y solución.** CRMPrivateLayout, espacio form_entries, /como-funciona y CircleHelp al final del sidebar. Componentes existentes, índice, acordeones, diagramas, tablas y enlaces. Cubrir arquitectura, ciclo, formulario, scoring, módulos, tareas, presupuestos, facturas, atribución, conversiones, avisos, ejemplos, FAQ y limitaciones. Etiquetar automatismos, sugerencias y pasos comerciales manuales.
+- **Diagramas.** Usar [CT 634 / Draw.io](../../../inventory/services/infra-diagrams.yml)
+  para editar flujos comerciales y [CT 635 / PlantUML](../../../inventory/services/infra-modeling.yml)
+  para renderizar secuencias de ingesta, cualificación y notificaciones. Versionar
+  fuentes editables y exportaciones revisadas junto al manual. Servir las
+  exportaciones desde la propia UI, con texto alternativo y prueba móvil. Los
+  lectores del CRM pueden consultar las figuras sin acceso de red a los CT.
+  Usar datos sintéticos en las fuentes y cotejar cada flujo con R2 y R5–R7.
 - **Dependencias.** Cerrar evidencia R2 y R5–R7. Coordinar R8.
 - **Aceptación y pruebas.** Página autenticada, móvil/escritorio, acceso directo y permisos, enlaces vivos, ejemplos reproducibles y contenidos cotejados con el sistema verificado.
 - **Rollback.** Revertir el release UI de manual sin migración de datos.
