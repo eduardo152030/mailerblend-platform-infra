@@ -1,5 +1,6 @@
 """Authenticated browser regression for a private synthetic Sistenovo QA deployment."""
 import os
+from ipaddress import IPv4Address
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -15,7 +16,10 @@ def endpoint(url):
 
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch()
+    ip = os.environ.get("SISTENOVO_QA_RESOLVE_IP")
+    host = urlparse(os.environ["SISTENOVO_QA_CRM_URL"]).hostname
+    assert host and (host.startswith("qa-") or host == "127.0.0.1")
+    browser = playwright.chromium.launch(args=[f"--host-resolver-rules=MAP {host} {IPv4Address(ip)}"] if ip else [])
     page = browser.new_page()
     seen = []
     requested = []
