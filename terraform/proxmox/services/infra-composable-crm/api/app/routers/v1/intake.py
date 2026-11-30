@@ -299,11 +299,16 @@ async def intake_webform(
     # ✅ Validación defensiva de urgencia (antes de compute_triage + DB)
     req.form.urgencia = validate_urgencia_value(req.form.urgencia)
 
+    req.email = req.email.strip().lower()
+    if idempotency_key is not None:
+        req.form.mensaje = req.form.mensaje.strip()
+        if len(req.form.mensaje) < 20:
+            raise HTTPException(status_code=422, detail="Message must contain at least 20 characters")
     triage = compute_triage(req)
 
     async with conn.transaction():
         if idempotency_key is not None:
-            canonical = json.dumps(req.model_dump(mode="json", exclude_unset=True), sort_keys=True)
+            canonical = json.dumps(req.model_dump(mode="json", exclude_unset=True, exclude={"form": {"ip_address", "user_agent"}}), sort_keys=True)
             fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
             await conn.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended('crm:webform:submission:' || $1::text, 0))",
@@ -316,7 +321,7 @@ async def intake_webform(
             if previous:
                 if not secrets.compare_digest(previous["fingerprint"], fingerprint):
                     raise HTTPException(status_code=409, detail="Idempotency key already used")
-                return json.loads(previous["response"])
+                return {**json.loads(previous["response"]), "replayed": True}
         # Serialize intake writers for this email, including when no row exists yet.
         await conn.execute(
             "SELECT pg_advisory_xact_lock(hashtextextended('crm:webform:' || $1::text, 0))",
@@ -324,7 +329,7 @@ async def intake_webform(
         )
         # 1) contacto
         existing_contact = await conn.fetchrow(
-            "SELECT id FROM contactos WHERE email = $1",
+            "SELECT id FROM contactos WHERE lower(btrim(email)) = $1 ORDER BY (email = $1) DESC, id LIMIT 1",
             req.email,
         )
 
