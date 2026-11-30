@@ -8,6 +8,10 @@ export default function CRMPrivateLayout() {
   const [signedIn, setSignedIn] = useState(!crmSession);
   const location = useLocation();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [dashboardAccess, setDashboardAccess] = useState({
+    expenses: !crmSession,
+    linkedin: !crmSession,
+  });
   const [ready, setReady] = useState(!crmSession);
   const queryClient = useQueryClient();
 
@@ -15,7 +19,17 @@ export default function CRMPrivateLayout() {
     const listener = crmSession?.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") queryClient.clear();
       setSignedIn(Boolean(session));
-      setIsAdmin(session?.user.app_metadata.crm_role === "admin");
+      const metadata = session?.user.app_metadata;
+      const admin = metadata?.crm_role === "admin";
+      const linkedinRole = metadata?.project_roles?.linkedin_sourcing;
+      setIsAdmin(admin);
+      setDashboardAccess({
+        expenses: admin || (Array.isArray(metadata?.expense_roles) && metadata.expense_roles.some(
+          (role: unknown) => typeof role === "string" &&
+            /^(viewer|editor):(SHARED|Nucleo_tecnologico|Mailerblend)$/.test(role),
+        )),
+        linkedin: admin || linkedinRole === "viewer" || linkedinRole === "editor",
+      });
       setReady(true);
     });
     return () => listener?.data.subscription.unsubscribe();
@@ -26,7 +40,7 @@ export default function CRMPrivateLayout() {
   return (
     <CRMLayout showNotificationSettings={isAdmin}>
       {crmSession && <button type="button" onClick={() => void crmSession.auth.signOut()}>Cerrar sesión</button>}
-      <Outlet />
+      <Outlet context={dashboardAccess} />
     </CRMLayout>
   );
 }

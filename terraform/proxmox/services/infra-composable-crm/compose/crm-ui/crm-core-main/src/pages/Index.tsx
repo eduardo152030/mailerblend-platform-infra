@@ -3,7 +3,7 @@ import { useContacts, useOportunidades, usePendientes, usePresupuestos, useGasto
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Users, Target, CheckSquare, FileText, Receipt, Loader2, TrendingUp, TrendingDown, ArrowRight, Calendar, Linkedin, CalendarCheck, Zap, MessageSquare } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line, PieChart, Pie, Cell } from "recharts";
 import { format, subDays, subMonths, startOfDay, startOfWeek, startOfMonth, startOfYear, endOfDay } from "date-fns";
@@ -152,6 +152,7 @@ function LinkedInSourcingCard() {
 }
 
 export default function DashboardPage() {
+  const { expenses, linkedin } = useOutletContext<{ expenses: boolean; linkedin: boolean }>();
   const [range, setRange] = useState<TimeRange>("month");
   const { from, to, prevFrom, prevTo } = useMemo(() => getDateRange(range), [range]);
   const fromStr = fmt(from);
@@ -164,7 +165,7 @@ export default function DashboardPage() {
   const oportunidades = useOportunidades({ limit: 1 });
   const pendientes = usePendientes({ limit: 1 });
   const presupuestos = usePresupuestos({ limit: 1 });
-  const gastos = useGastos({ limit: 1 });
+  const gastos = useGastos({ limit: 1 }, expenses);
 
   // Filtered counts for comparison (using created dates where possible)
   const pendientesActivas = usePendientes({ limit: 1, status: "TODO" });
@@ -174,7 +175,7 @@ export default function DashboardPage() {
   const opAll = useOportunidades({ limit: 200 });
 
   // Gastos timeseries for line chart
-  const gastosTs = useGastosTimeseries({ bucket: "month", from: fmt(startOfYear(new Date())), to: toStr });
+  const gastosTs = useGastosTimeseries({ bucket: "month", from: fmt(startOfYear(new Date())), to: toStr }, expenses);
 
   // Oportunidades distribution
   const estadoDist = useMemo(() => {
@@ -284,14 +285,14 @@ export default function DashboardPage() {
           loading={presupuestos.isLoading}
           accent="bg-primary"
         />
-        <StatCard
+        {expenses && <StatCard
           title="Gastos"
           value={gastos.data?.total ?? 0}
           icon={Receipt}
           href="/gastos"
           loading={gastos.isLoading}
           accent="bg-destructive"
-        />
+        />}
       </div>
 
       {/* Highlight cards */}
@@ -320,13 +321,13 @@ export default function DashboardPage() {
             <p className="text-xs text-muted-foreground mt-1">Requieren acción</p>
           </CardContent>
         </Card>
-        <LinkedInSourcingCard />
+        {linkedin && <LinkedInSourcingCard />}
       </div>
 
       {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Gastos evolution - Line chart */}
-        <Card className="lg:col-span-2">
+        {expenses && <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Evolución de Gastos ({new Date().getFullYear()})</CardTitle>
           </CardHeader>
@@ -349,11 +350,13 @@ export default function DashboardPage() {
               </ChartContainer>
             ) : (
               <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm">
-                <Loader2 className="h-5 w-5 animate-spin mr-2" /> Cargando datos…
+                {gastosTs.isLoading ? (
+                  <><Loader2 className="h-5 w-5 animate-spin mr-2" /> Cargando datos…</>
+                ) : gastosTs.isError ? "No se pudieron cargar los gastos." : "Sin gastos en este período."}
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Oportunidades donut */}
         <Card>
