@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from asyncpg import Connection
 
 from app.db import get_db
+from app.db.contact_identity import lock_contact_email, normalize_contact_email
 from app.notifications.outbox import enqueue_contact
 
 router = APIRouter(prefix="/v1/intake", tags=["intake"])
@@ -299,7 +300,7 @@ async def intake_webform(
     # ✅ Validación defensiva de urgencia (antes de compute_triage + DB)
     req.form.urgencia = validate_urgencia_value(req.form.urgencia)
 
-    req.email = req.email.strip().lower()
+    req.email = normalize_contact_email(req.email)
     if idempotency_key is not None:
         req.form.mensaje = req.form.mensaje.strip()
         if len(req.form.mensaje) < 20:
@@ -322,16 +323,7 @@ async def intake_webform(
                 if not secrets.compare_digest(previous["fingerprint"], fingerprint):
                     raise HTTPException(status_code=409, detail="Idempotency key already used")
                 return {**json.loads(previous["response"]), "replayed": True}
-        # Serialize intake writers for this email, including when no row exists yet.
-        await conn.execute(
-            "SELECT pg_advisory_xact_lock(hashtextextended('crm:webform:' || $1::text, 0))",
-            req.email,
-        )
-        # 1) contacto
-        existing_contact = await conn.fetchrow(
-            "SELECT id FROM contactos WHERE lower(btrim(email)) = $1 ORDER BY (email = $1) DESC, id LIMIT 1",
-            req.email,
-        )
+        existing_contact = await lock_contact_email(conn, req.email)
 
         if existing_contact:
             # UPDATE contacto existente
