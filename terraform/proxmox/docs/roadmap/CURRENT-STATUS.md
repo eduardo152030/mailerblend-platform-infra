@@ -1578,3 +1578,10 @@ sintéticos: candidato inválido rechazado, vhost previo recuperado, Budibase
 200 y CRMAPI 401/200 según autenticación. La repetición no recarga Nginx.
 El rollback real del corte quedó registrado en #52. El ensayo actual no
 interviene el vhost JWT de producción.
+
+## Sistenovo · Remediación de captación y CRM — IN PROGRESS
+
+30/11/2026 Europe/Madrid, Fase 7. Plan maestro y conciliación inicial de Lambda
+en curso. E2E con persistencia y auditoría autenticada requieren entorno y
+roles de QA. Siguiente paso: fijar el contrato del paquete Lambda activo.
+[Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).

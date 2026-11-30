@@ -1,0 +1,107 @@
+# Sistenovo · Plan maestro de remediación
+
+30/11/2026, Europe/Madrid. Fase 7, IaC Reliability, Security & Disaster Recovery. Estado IN PROGRESS. Rama docs/sistenovo-remediation, worktree /tmp/sistenovo-remediation, ronda implementation, base c02626b4b564b83c8f7eaccd78b1e260b3fd59ba.
+
+## Alcance y fuentes
+
+Conservar el flujo existente sitio → API Gateway → Lambda → CRMAPI → PostgreSQL → CRM. El repositorio [mailerblend-platform-infra](https://github.com/eduardo152030/mailerblend-platform-infra) gestiona CT 618, CRMAPI, UI CRM, GoTrue, PostgreSQL y worker SMTP. El repositorio [nucleotecnologico-leads-backend](https://github.com/eduardo152030/nucleotecnologico-leads-backend) gestiona API Gateway/Lambda por CDK. La procedencia Git exacta del frontend público sigue pendiente de asociar a su despliegue. El repositorio separado crm-core requiere confirmar su papel antes de editarlo. La referencia de UI del plan es services/infra-composable-crm/compose/crm-ui/crm-core-main.
+
+Evidencia local en terraform/sistenovo-auditoria del checkout original. El ZIP contiene 25 artefactos y su SHA-256 es 7bc27ab1d7a15efe07e5af21b1a0244c87c61f2ee5cb32dbac19677f32ea149e. Informe, matriz de 86 ejecuciones (76 casos y 10 repeticiones), 76 replays, navegador, capturas, diagrama y comprobaciones activas de CT 618. Las pruebas de la auditoría aislaron las escrituras. El E2E real y la auditoría autenticada quedan pendientes.
+
+## Fases e independientes de revisión
+
+Abrir un issue por entrega y una PR por cambio verificable. Cada PR enlaza el issue, conserva su propio worktree y evidencia, y parte de la rama de integración actualizada. Un cambio que cruza repositorios se divide en PR coordinadas con compatibilidad durante el despliegue. El propietario revisa e integra.
+
+### R1 · Conciliar Lambda y fijar contrato de referencia
+
+[Issue R1](https://github.com/eduardo152030/nucleotecnologico-leads-backend/issues/1).
+
+- **Problema y evidencia.** Git remoto 39f6634 concatena urgencia al mensaje y Lambda activa la envía en form.urgencia. El árbol de trabajo de aws-workshop tiene ediciones previas, entre ellas el adaptador y sus tipos.
+- **Componentes y solución.** Backend y CDK. Inventariar paquete y configuración desplegada mediante hashes y valores permitidos. Comparar Git, árbol de trabajo y bundle. Recuperar solo comportamiento acreditado, con pruebas de las seis ramas y caso sin servicio, urgencia, empleados, procedencia, consentimiento, UTM/click ID, alias y errores. Mantener cambios del propietario en el servidor.
+- **Dependencias.** Acceso al Git remoto y artefacto activo. Independiente de credenciales CRM.
+- **Aceptación y pruebas.** Matriz de diferencias con destino de cada una, fixtures comparados contra handler activo y candidato, build limpio y diff CDK antes de tramitar despliegue. Revisar mapa de servicio, precedencias UTM, configuración, errores y correo además de urgencia.
+- **Rollback.** Conservar artefacto, configuración y versión anteriores. La PR inicial de conciliación se valida localmente.
+
+### R2 · Entorno E2E y evidencia de persistencia
+
+[Issue R2](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109).
+
+- **Problema y evidencia.** Las respuestas HTTP simuladas ocultan el resultado de la ingesta. Ambos canales de avisos están activos.
+- **Componentes y solución.** Frontend de preview con los mismos artefactos, stage API Gateway, Lambda, CRMAPI, PostgreSQL y CRM autenticado de QA. Infraestructura declarativa, BD aislada y datos sintéticos. Correo capturado en buzón de QA y salidas a redes de ads denegadas. Aislar también eventos públicos de analítica. Variables y secretos para QA por configuración de release.
+- **Dependencias.** R1 para reproducir con confianza, repositorio frontend identificado, destino y roles QA autorizados. Puede prepararse el runner y el contrato de evidencia en paralelo.
+- **Aceptación y pruebas.** UUID de ejecución y caso, navegador escritorio/móvil, seis ramas más caso base, todas las opciones de rama, tamaños, fechas, fuentes y casos UTM. Cotejar POST y correlación con contacto, servicio/detalle, tamaño, fecha, fuente, consentimiento, UTMs, score/breakdown, clasificación, prioridad, oportunidad o ausencia esperada, historial, próxima acción y avisos del buzón. Adjuntar captura autenticada redactada y consulta de DB limitada a UUID. Mantener registro de casos negativos, tiempos y fallos.
+- **Rollback.** Retirar stack de QA mediante IaC bajo su propio inventario y política de retención. Conservar evidencia sintética y las bases de producción.
+
+### R3 · Integridad, idempotencia y contrato de errores
+
+[Issue R3](https://github.com/eduardo152030/mailerblend-platform-infra/issues/110).
+
+- **Problema y evidencia.** Intake con SELECT seguido de INSERT, escritura de nulos y sin clave única de envío. Tiempo Lambda de referencia menor que la suma potencial de intentos.
+- **Componentes y solución.** CRMAPI, migración PostgreSQL, Lambda/CDK y cliente. Reservar en la transacción una clave generada una vez por envío, diferenciada del identificador de traza. Guardar huella canónica y IDs resultantes. Replay concurrente devuelve el mismo resultado, reutilización con datos distintos devuelve conflicto. Un nuevo envío legítimo del mismo contacto lleva otra clave. Usar unicidad y actualización atómica de contactos. Los nulos omitidos preservan datos y los cambios de consentimiento tienen semántica explícita. Concordar validación y errores por campo. Propagar IDs sin datos de contacto en logs. Ajustar deadline de retries, abortar antes del timeout total y preservar claves al reintentar.
+- **Dependencias.** R1 y PostgreSQL de QA. Orden aditivo BD/API → Lambda → cliente, con compatibilidad probada por versión.
+- **Aceptación y pruebas.** Dos envíos simultáneos con la misma clave, replay tras commit sin respuesta, conflicto, fallo parcial con rollback, dos claves legítimas para el mismo correo, ausencia/null y consentimiento. Comprobar las cantidades y los IDs de todos los efectos, incluida outbox. Probar presupuesto de tiempo y API legacy.
+- **Rollback.** Volver a las versiones anteriores de forma coordinada. Mantener columnas, índices y registros aditivos para proteger reintentos durante la reversión.
+
+### R4 · Formulario público, navegador y privacidad
+
+[Issue R4](https://github.com/eduardo152030/mailerblend-platform-infra/issues/111).
+
+- **Problema y evidencia.** WEB-01 hidratación, WEB-02 procedencia sin asterisco, WEB-03 pérdida de detalle y borrador. Referencias en Informe y capturas.
+- **Componentes y solución.** Fuente del frontend. Estabilizar HTML inicial y primer render de suma y cookies. Verificar dependencias de procedencia y preferir admitir vacío si backend, persistencia y reporting lo soportan. Conservar valores por rama. Evaluar borrador efímero en sesión, con caducidad y borrado al enviar, y excluir contacto, consentimiento y texto libre de persistencia sin justificación. Revisar email, teléfono, texto, toast, selectores y preferencias.
+- **Dependencias.** Identificar fuente y canal de despliegue. R1/R3 para cambios de contrato y R2 para aceptación integrada.
+- **Aceptación y pruebas.** Tres incidencias reproducibles pasan en ambos perfiles, consola sin hidratación, cookie aceptar/rechazar persistente, regreso desde historial, foco y feedback móvil visibles, selectores legibles y datos de ramas correctos. Conservar diseño.
+- **Rollback.** Artefacto web previo, compatibilidad con contrato anterior y borradores ignorables al revertir.
+
+### R5 · Evidencia de scoring y autoridad del dato
+
+[Issue R5](https://github.com/eduardo152030/mailerblend-platform-infra/issues/112).
+
+- **Problema y evidencia.** Score del intake en historial no coincide por diseño con contactos.lead_score. Evento de calificación para Unqualified y breakdown sin JSON interoperable.
+- **Componentes y solución.** CRMAPI y PostgreSQL. Fijar fixtures de las cinco etiquetas, 19/20, 34/35, 54/55, longitudes 79/80, 199/200 y 249/250, click ID y prioridad/urgencia. Propuesta de autoridad: snapshot inmutable por envío con versión y breakdown estructurado. Diferenciar campo de contacto, definir su semántica con negocio y preservar consumidores históricos. Emitir evento que describa el triage realizado, con lectura compatible de eventos previos.
+- **Dependencias.** R3 para transacción y correlación. Las pruebas unitarias de reglas se pueden preparar antes. Los pesos y las probabilidades actuales se conservan.
+- **Aceptación y pruebas.** Paridad con reglas activas, persistencia JSON, comparación con fixtures y compatibilidad histórica. Documentar aparte cargo, tamaño, intención, presupuesto, urgencia y publicidad como decisiones comerciales.
+- **Rollback.** Volver a escritores compatibles, conservar snapshots y lectura de eventos existentes.
+
+### R6 · Avisos y conversiones offline
+
+[Issue R6](https://github.com/eduardo152030/mailerblend-platform-infra/issues/113).
+
+- **Problema y evidencia.** Lambda SMTP y outbox CRM activos. Las transiciones de oportunidad producen conversiones pendientes con click ID; la cualificación inicial sigue otro flujo. Se observó una omisión histórica y cero conversiones.
+- **Componentes y solución.** Lambda, worker, CRMAPI, base y exportador por localizar. Definir aviso de alta y aviso de cada formulario con sus propietarios y clave de dedupe. Contrastar transición a Qualified/Ganado, Qualified de intake, plataforma y click IDs, valoración, dedupe, registro de fallos y entrega. Proponer outbox como responsable de envío, conservando la intención de negocio de cada aviso. Someter la activación de nuevos disparadores a decisión comercial.
+- **Dependencias.** R2 y R3, y R5 para el significado del evento.
+- **Aceptación y pruebas.** Buzón de QA acredita un correo lógico por evento y semántica acordada. Outbox y exportación a destino de QA acreditan efectos sin campañas reales. Auditar estados pendientes, enviados y fallidos, fallback y observabilidad.
+- **Rollback.** Configuraciones independientes por productor, reactivar transporte anterior cuando corresponda, conservar cola y dedupe.
+
+### R7 · Auditoría autenticada de los once módulos
+
+[Issue R7](https://github.com/eduardo152030/mailerblend-platform-infra/issues/114).
+
+- **Problema y evidencia.** La auditoría anterior combinó código, rutas y agregados; la vista autenticada quedó pendiente.
+- **Componentes y solución.** CRM UI, GoTrue y API. Comparar capacidades visibles y endpoints, navegación, rol y casos vacíos. Revisar edición de presupuestos, productores de facturas, detalle de formulación, oportunidades y pendientes, conversión y métricas con más de 200 registros.
+- **Dependencias.** Sesiones QA autorizadas y datos sintéticos en R2 para mutaciones. Puede empezar en lectura con una sesión autorizada.
+- **Aceptación y pruebas.** Matriz por módulo, rol, operación y fuente, evidencias sin PII y hallazgos ordenados. Verificar regresión de otros espacios.
+- **Rollback.** Cerrar sesión, retirar fixtures según política QA. Los cambios de módulos se tramitan en PR propias.
+
+### R8 · Marca visible de Sistenovo CRM
+
+[Issue R8](https://github.com/eduardo152030/mailerblend-platform-infra/issues/115).
+
+- **Problema y evidencia.** Nombre antiguo en login y layout, título y metadata NovaTech.
+- **Componentes y solución.** Login, sidebar, selector activo, título y metadata según espacio. Mantener form_entries, rutas, roles, tablas y contratos. Conservar identidad de los otros espacios. Evaluar marca en correo en PR separada del backend.
+- **Dependencias.** R7 para verificar UI y regresiones por rol. Implementación local independiente en PR propia.
+- **Aceptación y pruebas.** Pantallas de acceso y CRM muestran Sistenovo CRM, ambos roles navegan tras recarga, los otros espacios conservan sus etiquetas y títulos, permisos e integraciones se mantienen.
+- **Rollback.** Volver al artefacto CRM UI previo.
+
+### R9 · Manual «Cómo funciona»
+
+[Issue R9](https://github.com/eduardo152030/mailerblend-platform-infra/issues/116).
+
+- **Problema y evidencia.** La lógica quedó dispersa entre código, auditoría y procedimientos.
+- **Componentes y solución.** CRMPrivateLayout, espacio form_entries, /como-funciona y CircleHelp al final del sidebar. Componentes existentes, índice, acordeones, diagramas, tablas y enlaces. Cubrir arquitectura, ciclo, formulario, scoring, módulos, tareas, presupuestos, facturas, atribución, conversiones, avisos, ejemplos, FAQ y limitaciones. Etiquetar automatismos, sugerencias y pasos comerciales manuales.
+- **Dependencias.** Cerrar evidencia R2 y R5–R7. Coordinar R8.
+- **Aceptación y pruebas.** Página autenticada, móvil/escritorio, acceso directo y permisos, enlaces vivos, ejemplos reproducibles y contenidos cotejados con el sistema verificado.
+- **Rollback.** Revertir el release UI de manual sin migración de datos.
+
+## Condiciones de cierre
+
+Evidencia reproducible por fase y estado de checks, revisión del propietario, riesgo y rollback documentados. Los despliegues requieren autorización vigente para el destino y el workflow IaC correspondiente. No se fusionan PR con criterios sin acreditar. El plan de trabajo y el orden de las PR no constituyen aceptación de cambios comerciales.
