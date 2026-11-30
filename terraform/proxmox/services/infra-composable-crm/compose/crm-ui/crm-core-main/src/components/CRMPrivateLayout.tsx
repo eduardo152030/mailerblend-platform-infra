@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import CRMLayout from "@/components/CRMLayout";
@@ -14,14 +14,23 @@ export default function CRMPrivateLayout() {
   });
   const [ready, setReady] = useState(!crmSession);
   const queryClient = useQueryClient();
+  const previousIdentity = useRef<string>();
+  const [identity, setIdentity] = useState("");
 
   useEffect(() => {
-    const listener = crmSession?.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") queryClient.clear();
+    const listener = crmSession?.auth.onAuthStateChange((_event, session) => {
       setSignedIn(Boolean(session));
       const metadata = session?.user.app_metadata;
       const admin = metadata?.crm_role === "admin";
       const linkedinRole = metadata?.project_roles?.linkedin_sourcing;
+      const nextIdentity = JSON.stringify([
+        session?.user.id, metadata?.crm_role, metadata?.project_roles, metadata?.expense_roles,
+      ]);
+      if (previousIdentity.current !== nextIdentity) {
+        queryClient.clear();
+        previousIdentity.current = nextIdentity;
+        setIdentity(nextIdentity);
+      }
       setIsAdmin(admin);
       setDashboardAccess({
         expenses: admin || (Array.isArray(metadata?.expense_roles) && metadata.expense_roles.some(
@@ -40,7 +49,7 @@ export default function CRMPrivateLayout() {
   return (
     <CRMLayout showNotificationSettings={isAdmin}>
       {crmSession && <button type="button" onClick={() => void crmSession.auth.signOut()}>Cerrar sesión</button>}
-      <Outlet context={dashboardAccess} />
+      <Outlet key={identity} context={dashboardAccess} />
     </CRMLayout>
   );
 }

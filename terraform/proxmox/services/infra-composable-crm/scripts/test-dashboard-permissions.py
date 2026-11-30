@@ -1,0 +1,49 @@
+"""Authenticated browser regression for a private synthetic Sistenovo QA deployment."""
+import os
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+
+SETTING = "/_svc/v1/"
+RESTRICTED = {"gastos", "gastos/stats-timeseries", "linkedin-sourcing/dashboard"}
+
+
+def endpoint(url):
+    path = urlparse(url).path
+    return path.removeprefix(SETTING) if path.startswith(SETTING) else ""
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch()
+    page = browser.new_page()
+    seen = []
+    page.on("response", lambda response: seen.append((endpoint(response.url), response.status)))
+
+    for role in ("ADMIN", "OPERATOR"):
+        page.goto(os.environ["SISTENOVO_QA_CRM_URL"])
+        page.locator("#email").fill(os.environ[f"SISTENOVO_QA_{role}_EMAIL"])
+        page.locator("#password").fill(os.environ[f"SISTENOVO_QA_{role}_PASSWORD"])
+        seen.clear()
+        with page.expect_response(lambda response: endpoint(response.url) == "contactos"):
+            page.get_by_role("button", name="Continuar").click()
+        expect(page.get_by_role("heading", name="Dashboard")).to_be_visible()
+
+        if role == "ADMIN":
+            expect(page.get_by_text("Gastos", exact=True)).to_be_visible()
+            expect(page.get_by_text("LinkedIn Sourcing", exact=True)).to_be_visible()
+            for path in RESTRICTED:
+                if (path, 200) not in seen:
+                    page.wait_for_event("response", predicate=lambda response: (
+                        endpoint(response.url) == path and response.status == 200
+                    ))
+        else:
+            expect(page.get_by_text("Gastos", exact=True)).to_have_count(0)
+            expect(page.get_by_text("LinkedIn Sourcing", exact=True)).to_have_count(0)
+            assert all(path not in RESTRICTED and status != 403 for path, status in seen if path), seen
+
+        page.get_by_role("button", name="Cerrar sesión").click()
+        expect(page.locator("#email")).to_be_visible()
+
+    browser.close()
+    print("PASS: admin and operator dashboard permissions after session change")
