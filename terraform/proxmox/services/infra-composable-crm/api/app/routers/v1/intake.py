@@ -303,8 +303,8 @@ async def intake_webform(
     req.email = normalize_contact_email(req.email)
     if idempotency_key is not None:
         req.form.mensaje = req.form.mensaje.strip()
-        if len(req.form.mensaje) < 20:
-            raise HTTPException(status_code=422, detail="Message must contain at least 20 characters")
+        if not 20 <= len(req.form.mensaje) <= 4000:
+            raise HTTPException(status_code=422, detail={"field": "mensaje", "code": "MESSAGE_LENGTH"})
     triage = compute_triage(req)
 
     async with conn.transaction():
