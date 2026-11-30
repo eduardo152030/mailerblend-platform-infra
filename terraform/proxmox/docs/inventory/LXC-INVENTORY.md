@@ -33,6 +33,7 @@ No se atribuye un dominio por su nombre. Recursos distintos no se reconcilian aq
 | 634 | infra-diagrams | Editor privado de diagramas para Outline | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [634-LXC-INVENTORY.md](../../docs/inventory/634-LXC-INVENTORY.md) |
 | 635 | infra-modeling | Render privado de diagramas PlantUML | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [635-LXC-INVENTORY.md](../../docs/inventory/635-LXC-INVENTORY.md) |
 | 636 | infra-eva-ui | UI web de EVA con API y datos en CT622 | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [636-LXC-INVENTORY.md](../../docs/inventory/636-LXC-INVENTORY.md) |
+| 637 | infra-sistenovo-qa | Entorno de pruebas de Sistenovo con datos sintéticos | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [637-LXC-INVENTORY.md](../../docs/inventory/637-LXC-INVENTORY.md) |
 | 61211 | svc01 | Plataforma NocoDB con PostgreSQL | 192.168.1.112 | Not verified | infra-svc01-nocodb, infra-svc01-nocodb-db | Parcial: observación verificada; funcionalidad pendiente | [CT61211-D037-EXECUTION.md](../../docs/roadmap/CT61211-D037-EXECUTION.md) |
 
 ## CT 610 — infra-prom
@@ -490,6 +491,10 @@ exporters y conservar CT/volúmenes/datos para diagnóstico; no destroy automát
 Restauración/RPO/RTO/retención: PENDING VERIFICATION; no se afirma backup realizado.
 Limitaciones: ejecución real, permisos/namespaces, origen de métricas y cadena de
 alertas requieren primer ensayo autorizado y evidencia fechada.
+
+## CT 637 · Sistenovo QA
+
+Ficha: [637-LXC-INVENTORY.md](../../docs/inventory/637-LXC-INVENTORY.md).
 
 ## CT 61211 — svc01
 

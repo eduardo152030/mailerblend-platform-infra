@@ -41,10 +41,13 @@ R1 continúa abierta hasta la ejecución con CRMAPI real en QA. Sin deploy.
 [Issue R2](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109) · [Diseño QA PR #121](https://github.com/eduardo152030/mailerblend-platform-infra/pull/121).
 
 - **Problema y evidencia.** Las respuestas HTTP simuladas ocultan el resultado de la ingesta. Ambos canales de avisos están activos.
-- **Componentes y solución.** Frontend de preview con los mismos artefactos, stage API Gateway, Lambda, CRMAPI, PostgreSQL y CRM autenticado de QA. Infraestructura declarativa, BD aislada y datos sintéticos. Correo capturado en buzón de QA y salidas a redes de ads denegadas. Aislar también eventos públicos de analítica. Variables y secretos para QA por configuración de release.
-- **Dependencias.** R1 para reproducir con confianza, repositorio frontend identificado, destino y roles QA autorizados. Puede prepararse el runner y el contrato de evidencia en paralelo.
-- **Aceptación y pruebas.** UUID de ejecución y caso, navegador escritorio/móvil, seis ramas más caso base, todas las opciones de rama, tamaños, fechas, fuentes y casos UTM. Cotejar POST y correlación con contacto, servicio/detalle, tamaño, fecha, fuente, consentimiento, UTMs, score/breakdown, clasificación, prioridad, oportunidad o ausencia esperada, historial, próxima acción y avisos del buzón. Adjuntar captura autenticada redactada y consulta de DB limitada a UUID. Mantener registro de casos negativos, tiempos y fallos.
-- **Rollback.** Retirar stack de QA mediante IaC bajo su propio inventario y política de retención. Conservar evidencia sintética y las bases de producción.
+- **Estrategia aprobada el 30/11/2026.** Sistenovo QA íntegramente en Proxmox. La ronda 4 queda como referencia histórica con 79 envíos reales, 76 oportunidades, 79 avisos del CRM y cinco casos negativos sin persistencia.
+- **Infraestructura.** CT dedicado `infra-sistenovo-qa` mediante Terraform, inventario y Docker Compose. El inventario vivo del 30/11 deja al 637 como candidato. Revalidar VMID, red y capacidad al aplicar. Dimensionamiento inicial de 3 vCPU, 3 GiB de RAM, 1 GiB de swap y 15 GiB en `local-lvm`. Reusar migraciones, fixtures, usuarios sintéticos, Mailpit y Playwright de CT103. Aprovisionar una base vacía y preservar CT618, CT9618 y otros servicios de CT103.
+- **Runtime y acceso.** Ejecutar el handler real del backend en Node con un adaptador HTTP a eventos REST API Gateway v1. Mantener CORS, autenticación QA y red privada, 5 solicitudes/s con ráfaga de 10, plazo de 15 s, política de reintentos, códigos y correlación. Servir el build prerenderizado del sitio con Nginx, CSP hacia QA, noindex/nofollow, analítica aislada e integraciones comerciales desactivadas. Resolver DNS y TLS privados con los servicios existentes. Configurar secretos fuera de Git y aprovechar Prometheus/Grafana y el destino central de logs si está disponible.
+- **Aceptación.** Repetir en navegador real los tres casos iniciales, la matriz de 76 y los cinco negativos con UUID nuevos. Comparar clasificación, puntuación, preguntas dinámicas, UTM, historial, consentimiento y próximas acciones. Confirmar registros y avisos en PostgreSQL, CRM y Mailpit. Documentar diferencias con AWS y conservar las pruebas específicas de IAM, API Gateway, CloudFormation y runtime AWS en el ciclo de release productivo.
+- **Cierre funcional.** CT637 operativo y aislado. La matriz real reprodujo 79 envíos, 76 oportunidades y 79 avisos. Cinco negativos quedaron sin persistencia y la procedencia ausente persistió como NULL. El entorno temporal anterior fue retirado con su volumen conservado.
+- **Reconstrucción.** La receta de #130 separa el aprovisionamiento Terraform, el paquete por revisiones, los secretos y el ciclo de vida Compose. El ensayo desde un volumen vacío arrancó los diez servicios y comprobó salud, prerender y permisos del recibo. La excepción AppArmor se limita al CT637 autorizado y conserva un respaldo para reversión.
+- **Entrega.** Preparar la integración de #130. Mantener el relay y API Gateway AWS de QA solo en las evidencias históricas. La monitorización detallada en Grafana queda como mejora independiente del cierre funcional.
 
 ### R3 · Integridad, idempotencia y contrato de errores
 
@@ -135,3 +138,40 @@ La [corrección independiente #120](https://github.com/eduardo152030/mailerblend
 ## Condiciones de cierre
 
 Evidencia reproducible por fase y estado de checks, revisión del propietario, riesgo y rollback documentados. Los despliegues requieren autorización vigente para el destino y el workflow IaC correspondiente. No se fusionan PR con criterios sin acreditar. El plan de trabajo y el orden de las PR no constituyen aceptación de cambios comerciales.
+
+## Ronda de implementación R2 · 30/11/2026
+
+#117, #120 y #121 integradas con los SHA autorizados. Commits de squash
+69878e4daab3f32d1c7a2c826f36e0d68c7b2824,
+68fa017d15f850c359b7f92a962fb97f4ada1f55 y
+e5873a619ba22b68d592c8abfa1d068c0954e0c4 respectivamente.
+#118 actualizada desde main; crm-security pasó. Chromium con GoTrue y
+PostgreSQL sintéticos en Compose real acreditó login de operador y admin,
+consulta dashboard/Contactos HTTP 200, acceso administrativo diferenciado,
+cambio a Gestión inteligente como admin y logout. La recarga vuelve al login con persistSession:false. GoTrue aceptó la
+solicitud de recuperación iniciada en navegador y Mailpit recibió el correo.
+Queda pendiente seguir el enlace con el origen TLS final.
+
+CT103 medido: 3 CPU, 4276 MiB de RAM disponible, 21 GiB libres. El smoke
+del Compose R2-B creó PostgreSQL vacío y verificó readiness CRMAPI y
+GoTrue. PostgreSQL y Mailpit no tienen puertos publicados.
+
+- R2-A · [AWS QA #4](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/4),
+  pila separada, CORS de origen único, logs propios y referencia a secreto dedicado.
+- R2-B · [CRM QA #122](https://github.com/eduardo152030/mailerblend-platform-infra/pull/122),
+  Compose privado, proxy loopback y migraciones del repositorio.
+- R2-C · [Preview #1](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/pull/1),
+  build protegido, sin GTM y validación de URL de Gateway QA.
+- R2-D · [Ciclo de vida #123](https://github.com/eduardo152030/mailerblend-platform-infra/pull/123),
+  operaciones de proyecto, dos cuentas, evidencia de salud y reset protegido.
+
+R4: Chromium reprodujo #418/#423 con index.html en acceso directo y recarga.
+Servir contacto.html con el mismo JS eliminó ambos errores. En navegación
+interna ambos funcionaron; el title, canonical y H1 del HTML inicial eran
+de Home con el fallback. No se cambiaron rewrites de producción.
+
+R1 y R2 continúan abiertas. Falta publicar la ruta HTTPS exclusiva de QA
+y conectar Gateway y Lambda a CRMAPI QA, con secreto y preview propios.
+Después ejecutar la matriz real y registrar SQL, CRM autenticado y Mailpit.
+
+R5: [fixtures #125](https://github.com/eduardo152030/mailerblend-platform-infra/pull/125) de las reglas vigentes, cuatro grupos PASS en Python 3.12 sin red. Sin cambios de scoring.
