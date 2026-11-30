@@ -13,6 +13,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from asyncpg import Connection
 
+from app.core.lead_identity import normalize_professional_email, normalize_spanish_phone
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
 from app.notifications.outbox import enqueue_contact, enqueue_form
@@ -302,6 +303,15 @@ async def intake_webform(
 
     req.email = normalize_contact_email(req.email)
     if idempotency_key is not None:
+        email = normalize_professional_email(req.email)
+        if email is None:
+            raise HTTPException(status_code=422, detail={"field": "email", "code": "PROFESSIONAL_EMAIL_REQUIRED"})
+        req.email = email
+        if req.telefono is not None:
+            phone = normalize_spanish_phone(req.telefono)
+            if phone is None:
+                raise HTTPException(status_code=422, detail={"field": "telefono", "code": "SPANISH_PHONE_REQUIRED"})
+            req.telefono = phone
         req.form.mensaje = req.form.mensaje.strip()
         if not 20 <= len(req.form.mensaje) <= 4000:
             raise HTTPException(status_code=422, detail={"field": "mensaje", "code": "MESSAGE_LENGTH"})
