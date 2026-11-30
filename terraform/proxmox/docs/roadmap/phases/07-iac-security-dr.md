@@ -1372,3 +1372,9 @@ Continúan auditoría de API y controles del repositorio.
 20/11/2026. FormEntries #28 desplegado y verificado. Reencolado diferido en #62. Siguiente #29.
 
 20/11/2026. #28–#30 desplegados y verificados. [Inventario de salida #31](../planes/CRM-LEGACY-EXIT.md).
+
+## Sistenovo · Remediación de captación y CRM
+
+30/11/2026 Europe/Madrid. Plan maestro IN PROGRESS. La conciliación local del adaptador activo pasó las pruebas de contrato.
+Pendientes: validación en QA y CDK diff.
+[Plan maestro](../planes/SISTENOVO-REMEDIATION-PLAN.md).

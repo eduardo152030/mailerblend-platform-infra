@@ -1493,3 +1493,13 @@ respaldo, restauración aislada y observación posterior de 24 horas.
 ejecuta el cambio de canal de los avisos nativos de Proxmox mediante
 `scripts/pve-notifications-telegram.pl`. Se conserva el matcher y se sustituye
 su destino tras la prueba del webhook.
+
+## Sistenovo · Remediación de captación y CRM — IN PROGRESS
+
+30/11/2026 Europe/Madrid, Fase 7. Plan maestro y conciliación de Lambda publicados para revisión. E2E con persistencia y auditoría autenticada requieren entorno y
+roles de QA. Siguiente paso: preparar QA aislado y verificar atribución y CDK diff.
+[Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+30/11/2026, ronda de seguimiento Sistenovo. Se verificó la fuente pública
+Amplify, el catálogo PostgreSQL y el diff de Lambda. R1 requiere QA real.
+La corrección de checkout #120 y el diseño R2 #121 están en revisión.
