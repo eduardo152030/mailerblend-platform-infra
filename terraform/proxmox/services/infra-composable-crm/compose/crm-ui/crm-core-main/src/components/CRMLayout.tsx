@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Users, Target, CheckSquare, FileText, Receipt, Truck,
-  LayoutDashboard, Menu, ChevronRight, Link2, RefreshCw,
+  LayoutDashboard, BookOpen, Menu, ChevronRight, Link2, RefreshCw,
   X, Moon, Sun, ChevronDown, Linkedin, Kanban, Settings,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import {
 
 const crmNavItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { to: "/como-funciona", icon: BookOpen, label: "Cómo funciona" },
   { to: "/contactos", icon: Users, label: "Contactos" },
   { to: "/oportunidades", icon: Target, label: "Oportunidades" },
   { to: "/pendientes", icon: CheckSquare, label: "Pendientes" },
