@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import secrets
 from typing import Any, Dict, Optional
@@ -7,6 +9,7 @@ from uuid import UUID
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from asyncpg import Connection
 
@@ -282,6 +285,7 @@ async def intake_webform(
     req: LeadIntakeRequest,
     _: bool = Depends(get_ingest_secret),  # ✅ auth gate (secret)
     conn: Connection = Depends(get_db),
+    idempotency_key: UUID | None = Header(default=None),
 ) -> Dict[str, Any]:
     """
     Inserta/Upsert:
@@ -298,7 +302,27 @@ async def intake_webform(
     triage = compute_triage(req)
 
     async with conn.transaction():
-        # 1) contacto (upsert MANUAL por email - sin ON CONFLICT)
+        if idempotency_key is not None:
+            canonical = json.dumps(req.model_dump(mode="json", exclude_unset=True), sort_keys=True)
+            fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended('crm:webform:submission:' || $1::text, 0))",
+                str(idempotency_key),
+            )
+            previous = await conn.fetchrow(
+                "SELECT fingerprint, response::text AS response FROM webform_intake_receipts WHERE submission_id = $1",
+                idempotency_key,
+            )
+            if previous:
+                if not secrets.compare_digest(previous["fingerprint"], fingerprint):
+                    raise HTTPException(status_code=409, detail="Idempotency key already used")
+                return json.loads(previous["response"])
+        # Serialize intake writers for this email, including when no row exists yet.
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended('crm:webform:' || $1::text, 0))",
+            req.email,
+        )
+        # 1) contacto
         existing_contact = await conn.fetchrow(
             "SELECT id FROM contactos WHERE email = $1",
             req.email,
@@ -309,20 +333,20 @@ async def intake_webform(
             contact = await conn.fetchrow(
                 """
                 UPDATE contactos SET
-                  nombre = $2,
-                  telefono = $3,
-                  company_name = $4,
-                  company_size = $5, 
-                  cargo = $6,
-                  ciudad = $7,
-                  pais = $8,
-                  tipo_empresa = $9,
-                  gdpr_consent = $10,
+                  nombre = COALESCE($2, nombre),
+                  telefono = COALESCE($3, telefono),
+                  company_name = COALESCE($4, company_name),
+                  company_size = COALESCE($5, company_size),
+                  cargo = COALESCE($6, cargo),
+                  ciudad = COALESCE($7, ciudad),
+                  pais = COALESCE($8, pais),
+                  tipo_empresa = COALESCE($9, tipo_empresa),
+                  gdpr_consent = COALESCE($10, gdpr_consent),
                   gdpr_consent_date = CASE
                     WHEN $10 AND gdpr_consent_date IS NULL THEN now()
                     ELSE gdpr_consent_date
                   END,
-                  marketing_consent = $11,
+                  marketing_consent = COALESCE($11, marketing_consent),
                   updated_at = now(),
                   created_by = COALESCE(created_by, $12)
                 WHERE id = $1
@@ -337,8 +361,8 @@ async def intake_webform(
                 req.ciudad,
                 req.pais,
                 req.tipo_empresa,
-                req.gdpr_consent,
-                req.marketing_consent,
+                req.gdpr_consent if "gdpr_consent" in req.model_fields_set else None,
+                req.marketing_consent if "marketing_consent" in req.model_fields_set else None,
                 req.source,
             )
         else:
@@ -647,10 +671,18 @@ async def intake_webform(
             req.source,
         )
 
-    return {
-        "contact_id": str(contacto_id),
-        "formulario_id": str(formulario_id) if formulario_id else None,
-        "utm_id": utm_id,
-        "oportunidad_id": str(oportunidad_id) if oportunidad_id else None,
-        "triage": triage,
-    }
+        response = {
+            "contact_id": str(contacto_id),
+            "formulario_id": str(formulario_id) if formulario_id else None,
+            "utm_id": utm_id,
+            "oportunidad_id": str(oportunidad_id) if oportunidad_id else None,
+            "triage": triage,
+        }
+        if idempotency_key is not None:
+            await conn.execute(
+                "INSERT INTO webform_intake_receipts (submission_id, fingerprint, response) VALUES ($1, $2, $3::text::jsonb)",
+                idempotency_key,
+                fingerprint,
+                json.dumps(jsonable_encoder(response)),
+            )
+    return response
