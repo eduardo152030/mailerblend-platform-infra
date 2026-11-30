@@ -202,3 +202,47 @@ física. Para garantizar ese último tramo se requiere un proveedor que
 deduplique de forma durable por clave o una conciliación explícita de
 entregas ambiguas. Mantener el aviso directo actual hasta aprobar el
 corte coordinado.
+
+## Avisos de formulario con outbox transaccional
+
+La migración 17 añade `crm_notifications.form_delivery`. La clave
+`(formulario_id, event_type, recipient)` separa los avisos comerciales
+por formulario de los avisos de alta de contacto. CRMAPI inserta el evento
+dentro de la transacción que guarda formulario, historial y recibo. El
+recibo conserva la confirmación de encolado. Un replay no vuelve a encolar.
+
+El worker existente reclama eventos con `SKIP LOCKED`, conserva hasta seis
+intentos y recupera un trabajo abandonado tras dos minutos. Los estados
+son `pending`, `processing`, `sent` y `failed`. El número de intento
+impide que una finalización antigua sobrescriba el estado de un nuevo
+reclamo. Los errores se registran por clase, sin volcar datos del lead.
+Para observar la cola, agrupar por estado y consultar la edad del más
+antiguo pendiente o reclamado. Cada mensaje tiene un Message-ID estable.
+SMTP puede aceptar un correo sin que el worker reciba la confirmación.
+En ese caso, un reintento conserva el Message-ID y puede generar otra
+entrega física. La unicidad lógica del evento no garantiza entrega
+exactamente una vez en SMTP.
+
+### Transición coordinada
+
+1. Aplicar 17 con el propietario de DDL. Dar a CRMAPI SELECT e INSERT
+   sobre la nueva tabla y al worker SELECT y UPDATE. Revisar los grants
+   efectivos si ambos procesos usan el mismo rol. Mantener el acceso a
+   formularios y contactos requerido para componer el correo.
+2. Desplegar CRMAPI y Lambda compatibles con la confirmación
+   `form_notification_queued`, con los flags desactivados. Verificar que
+   el SMTP directo sigue operando para solicitudes nuevas sin confirmación.
+3. Activar primero `CRM_FORM_NOTIFICATIONS_WORKER_ENABLED=1` en el worker.
+   Habilitar `CRM_FORM_NOTIFICATIONS_ENABLED=1` en CRMAPI solo después de
+   confirmar que Lambda omite su SMTP para el envío ya encolado. Verificar
+   que las preferencias tienen los destinatarios comerciales correctos.
+4. Si hay rollback, desactivar primero el encolado en CRMAPI y mantener
+   el worker activo hasta vaciar trabajos pendientes. Conservar recibos y
+   filas de outbox. Mantener el código Lambda compatible mientras se
+   recuperan los recibos que ya confirmaron cola.
+
+Sin destinatarios elegibles, CRMAPI devuelve confirmación falsa y el
+envío nuevo conserva el camino SMTP directo. Para que el outbox sea la
+fuente de entrega durante el corte, verificar los destinatarios y que las
+preferencias permanecen habilitadas. El aviso por alta de contacto puede
+seguir existiendo como aviso separado, según la configuración del CRM.

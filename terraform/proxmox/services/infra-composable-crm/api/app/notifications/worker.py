@@ -10,6 +10,8 @@ import ssl
 
 import asyncpg
 
+from app.notifications.form_worker import deliver_form
+
 SELECT = """
 SELECT d.contact_id, d.recipient, d.attempts, c.nombre, c.email, c.telefono, c.company_name
 FROM crm_notifications.contact_delivery d
@@ -59,14 +61,20 @@ def send(config: MailConfig, row) -> None:
     message = EmailMessage()
     message["From"] = config.sender
     message["To"] = row["recipient"]
-    message["Subject"] = "Nuevo contacto en CRM"
-    identity = sha256(f"{row['contact_id']}:{row['recipient']}".encode()).hexdigest()
-    message["Message-ID"] = f"<crm-contact-{identity}@{config.sender.rsplit('@', 1)[-1]}>"
-    message.set_content(
+    form_id = row.get("formulario_id")
+    kind = row["event_type"] if form_id else "contact"
+    message["Subject"] = "Nueva solicitud web en CRM" if form_id else "Nuevo contacto en CRM"
+    identity = sha256(f"{form_id or row['contact_id']}:{row['recipient']}".encode()).hexdigest()
+    message_id_kind = "form" if kind == "form.submitted" else "contact"
+    message["Message-ID"] = f"<crm-{message_id_kind}-{identity}@{config.sender.rsplit('@', 1)[-1]}>"
+    content = (
         f"Nombre: {row['nombre']}\nCorreo: {row['email']}\n"
         f"Teléfono: {row['telefono'] or '—'}\nEmpresa: {row['company_name'] or '—'}\n\n"
         f"{config.crm_url}/contactos?contacto={row['contact_id']}\n"
     )
+    if form_id:
+        content += f"\nServicio: {row['servicio_relacionado']}\n\n{row['mensaje']}\n"
+    message.set_content(content)
     context = ssl.create_default_context()
     mail = (smtplib.SMTP_SSL(config.host, config.port, timeout=10, context=context)
             if config.tls == "implicit" else smtplib.SMTP(config.host, config.port, timeout=10))
@@ -102,10 +110,13 @@ async def deliver_one(pool, config: MailConfig) -> bool:
 
 async def run():
     config = MailConfig.load()
+    logging.basicConfig(level=logging.INFO)
+    form_notifications = os.environ.get("CRM_FORM_NOTIFICATIONS_WORKER_ENABLED") == "1"
     async with asyncpg.create_pool(os.environ["CRM_DB_DSN"], min_size=1, max_size=2) as pool:
         while True:
             try:
-                if await deliver_one(pool, config):
+                delivered_form = form_notifications and await deliver_form(pool, config, send)
+                if await deliver_one(pool, config) or delivered_form:
                     continue
             except (OSError, asyncpg.PostgresError) as error:
                 logging.warning("CRM notification worker: %s", type(error).__name__)
