@@ -66,6 +66,17 @@ def main():
         crm.get_by_role("button", name="Continuar").click()
         expect(crm).to_have_url(CRM + "/dashboard")
         for case, service, length, urgency, detail, campaign, tag, points, profile, size, source in cases:
+            where = args.evidence / f"{case}.json"
+            if args.continue_matrix and where.is_file():
+                evidence = json.loads(where.read_text())
+                assert evidence["http"] == 200 and evidence["body"]["ok"], evidence
+                assert evidence["body"]["triage"]["lead_tag"] == tag and evidence["body"]["triage"]["score"] == points
+                if (args.evidence / f"{case}-crm.png").is_file() and (args.evidence / f"{case}-contact.png").is_file():
+                    verify_persistence(evidence, evidence["persistence"])
+                    print(case, evidence["uuid"], "persisted and verified previously", flush=True)
+                else:
+                    finish_case(args, crm, secrets, evidence, where)
+                continue
             trace = str(uuid4())
             domain = "qa-" + trace + "@example.com"
             page = browser.new_page(
@@ -116,34 +127,41 @@ def main():
                         "urgency": urgency or None, "message": message, "profile": profile, "size": size, "source": source, "utm": query, "http": http.status,
                         "gateway_request_id": http.headers.get("x-amzn-requestid"), "body": result,
                         "outbound_hosts": sorted(outbound)}
-            where = args.evidence / f"{case}.json"
             where.write_text(json.dumps(evidence, ensure_ascii=False, indent=2))
             page.screenshot(path=str(args.evidence / f"{case}-web.png"), full_page=True)
             assert http.status == 200 and result["ok"], evidence
             assert result["triage"]["lead_tag"] == tag and result["triage"]["score"] == points, evidence
             assert outbound <= {urlsplit(WEB).netloc, url.netloc}, outbound
-            local = database_and_mail(args.ssh_known, trace)
-            verify_persistence(evidence, local)
-            evidence["persistence"] = local
-            where.write_text(json.dumps(evidence, ensure_ascii=False, indent=2))
-            crm.goto(CRM + "/formulario_web")
-            # The UI stores session in memory. Re-authenticate after full navigation.
-            crm.locator("#email").fill("operator-qa@example.com")
-            crm.locator("#password").fill(secrets["QA_OPERATOR_PASSWORD"])
-            crm.get_by_role("button", name="Continuar").click()
-            crm.get_by_role("link", name="Formularios web").click()
-            expect(crm.get_by_text(message, exact=False).first).to_be_visible()
-            crm.screenshot(path=str(args.evidence / f"{case}-crm.png"), full_page=True)
-            crm.get_by_role("link", name="Contactos", exact=True).click()
-            crm.get_by_placeholder("Buscar por nombre, email, empresa...").fill(trace)
-            expect(crm.get_by_text("QA-" + trace, exact=True).first).to_be_visible()
-            crm.screenshot(path=str(args.evidence / f"{case}-contact.png"), full_page=True)
-            print(case, trace, http.status, tag, points, flush=True)
+            finish_case(args, crm, secrets, evidence, where)
             page.close()
             if case == "C":
                 verify_lambda_probes(args.ssh_known, args.evidence, ("A", "B", "C"))
         if args.matrix:
             verify_lambda_probes(args.ssh_known, args.evidence, (case[0] for case in matrix))
+
+
+def finish_case(args, crm, secrets, evidence, path):
+    case = evidence["case"]
+    trace = evidence["uuid"]
+    message = evidence["message"]
+    local = database_and_mail(args.ssh_known, trace)
+    verify_persistence(evidence, local)
+    evidence["persistence"] = local
+    path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2))
+    # A full navigation avoids reusing the form list, cached for 30 seconds.
+    crm.goto(CRM + "/formulario_web")
+    crm.locator("#email").fill("operator-qa@example.com")
+    crm.locator("#password").fill(secrets["QA_OPERATOR_PASSWORD"])
+    crm.get_by_role("button", name="Continuar").click()
+    crm.get_by_role("link", name="Formularios web").click()
+    expect(crm.get_by_text(message, exact=False).first).to_be_visible()
+    crm.screenshot(path=str(args.evidence / f"{case}-crm.png"), full_page=True)
+    crm.get_by_role("link", name="Contactos", exact=True).click()
+    crm.get_by_placeholder("Buscar por nombre, email, empresa...").fill(trace)
+    expect(crm.get_by_text("QA-" + trace, exact=True).first).to_be_visible()
+    crm.screenshot(path=str(args.evidence / f"{case}-contact.png"), full_page=True)
+    triage = evidence["body"]["triage"]
+    print(case, trace, evidence["http"], triage["lead_tag"], triage["score"], flush=True)
 
 
 def qa_ssh(known, command):
@@ -159,7 +177,7 @@ def database_and_mail(known, trace):
         lines = qa_ssh(known, f"/var/lib/sistenovo-r2-qa/scripts/sistenovo-qa-evidence.sh {trace}").splitlines()
         if len(lines) >= 2:
             db, mail = map(json.loads, lines[-2:])
-            if mail["mailpit"]:
+            if mail["mailpit"] and db["mail_deliveries"] == [{"sent": True}]:
                 return {**db, **mail}
         time.sleep(2)
     raise AssertionError(f"{trace}: no matching PostgreSQL and Mailpit evidence")
@@ -167,9 +185,12 @@ def database_and_mail(known, trace):
 
 def verify_persistence(e, data):
     assert data["contact"]["id"] == e["body"]["contact_id"], data
-    assert data["contact"]["email"] == e["email"], data
-    assert data["contact"]["company_size"] == e["size"], data
-    assert data["contact"]["gdpr_consent"] is True, data
+    contact = data["contact"]
+    assert contact["email"] == e["email"], data
+    assert contact["nombre"] == contact["company_name"] == "QA-" + e["uuid"], data
+    assert contact["telefono"] == "+34612345678" and contact["company_size"] == e["size"], data
+    assert contact["gdpr_consent"] is True and contact["marketing_consent"] is False, data
+    assert contact["lead_score"] is None, data
     assert len(data["forms"]) == 1, data
     form = data["forms"][0]
     assert form["servicio_relacionado"] == e["service"], data
@@ -183,7 +204,7 @@ def verify_persistence(e, data):
     if data["opportunities"]:
         op = data["opportunities"][0]
         assert op["lead_tag"] == triage["lead_tag"] and op["prioridad"] == triage["prioridad"], data
-        assert op["next_action"] == triage["next_action"], data
+        assert op["next_action"] == triage["next_action"] and op["probabilidad"] == triage["probabilidad"], data
     scoring = [h for h in data["history"] if h["subject"] == "EVENT::LEAD_QUALIFIED"]
     assert len(scoring) == 1 and f'"score":{triage["score"]},' in scoring[0]["notes"], data
     assert any(h["subject"] == "EVENT::LEAD_CREATED" for h in data["history"]), data
