@@ -13,6 +13,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from asyncpg import Connection
 
+from app.core.lead_catalog import invalid_catalog_field
 from app.core.lead_identity import normalize_professional_email, normalize_spanish_phone
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
@@ -299,10 +300,14 @@ async def intake_webform(
     """
 
     # ✅ Validación defensiva de urgencia (antes de compute_triage + DB)
-    req.form.urgencia = validate_urgencia_value(req.form.urgencia)
+    if idempotency_key is None:
+        req.form.urgencia = validate_urgencia_value(req.form.urgencia)
 
     req.email = normalize_contact_email(req.email)
     if idempotency_key is not None:
+        invalid_field = invalid_catalog_field(req)
+        if invalid_field:
+            raise HTTPException(status_code=422, detail={"field": invalid_field, "code": "INVALID_CATALOG_VALUE"})
         email = normalize_professional_email(req.email)
         if email is None:
             raise HTTPException(status_code=422, detail={"field": "email", "code": "PROFESSIONAL_EMAIL_REQUIRED"})

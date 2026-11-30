@@ -1,0 +1,95 @@
+{
+  "sizes": [
+    "1",
+    "2-5",
+    "6-10",
+    "11-25",
+    "26-50",
+    "51-100",
+    "101+"
+  ],
+  "sources": [
+    "Google / Buscador",
+    "Recomendación",
+    "Redes sociales",
+    "LinkedIn",
+    "Evento / Conferencia",
+    "Prensa / Blog",
+    "Cliente existente",
+    "Otro"
+  ],
+  "urgency": [
+    "Lo antes posible",
+    "Durante este mes",
+    "En los próximos 2-3 meses",
+    "Aún no lo sé"
+  ],
+  "platforms": [
+    "GOOGLE",
+    "BING",
+    "LINKEDIN",
+    "FACEBOOK",
+    "OTRO"
+  ],
+  "details": {
+    "Desarrollo web y software a medida": {
+      "field": "tipo_solucion",
+      "options": [
+        "Web profesional / landing",
+        "CRM o sistema interno",
+        "App móvil o PWA",
+        "E-commerce / tienda online",
+        "MVP para validar idea",
+        "Otro"
+      ]
+    },
+    "Cloud y DevOps": {
+      "field": "situacion_infraestructura",
+      "options": [
+        "Servidor tradicional (sin cloud)",
+        "AWS",
+        "Azure",
+        "Google Cloud",
+        "Varios proveedores mezclados",
+        "No lo sé / lo gestiona otro"
+      ]
+    },
+    "SRE / Observabilidad": {
+      "field": "problema_fiabilidad",
+      "options": [
+        "Caídas frecuentes sin saber por qué",
+        "No tenemos alertas o llegan tarde",
+        "Rendimiento lento sin diagnóstico",
+        "No sabemos qué pasa en producción",
+        "Queremos definir SLOs/SLAs",
+        "Otro"
+      ]
+    },
+    "Infraestructura gestionada": {
+      "field": "parte_infraestructura",
+      "options": [
+        "Hosting / servidores",
+        "Dominios y DNS",
+        "Certificados SSL",
+        "Backups y recuperación",
+        "Todo lo anterior",
+        "Otro"
+      ]
+    },
+    "Integraciones / Automatización": {
+      "field": "herramientas_conectar",
+      "options": null
+    },
+    "Outsourcing IT / CAU": {
+      "field": "tipo_soporte",
+      "options": [
+        "Soporte a usuarios (incidencias)",
+        "Mantenimiento de equipos/sistemas",
+        "Cobertura fuera de horario",
+        "Refuerzo temporal del equipo IT",
+        "Externalización completa IT",
+        "Otro"
+      ]
+    }
+  }
+}
