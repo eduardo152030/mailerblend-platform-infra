@@ -683,6 +683,18 @@ async def intake_webform(
             req.source,
         )
 
+        if formulario_id:
+            await conn.execute(
+                """
+                INSERT INTO webform_qualification (
+                    formulario_id, policy_version, score, lead_tag, prioridad,
+                    next_action, probabilidad, breakdown
+                ) VALUES ($1, 'commercial-v1', $2, $3, $4, $5, $6, $7::text::jsonb)
+                """,
+                formulario_id, triage["score"], triage["lead_tag"], triage["prioridad"],
+                triage["next_action"], triage["probabilidad"], json.dumps(triage["breakdown"]),
+            )
+
         form_notification_queued = False
         if formulario_id and os.environ.get("CRM_FORM_NOTIFICATIONS_ENABLED") == "1":
             form_notification_queued = await enqueue_form(conn, formulario_id)

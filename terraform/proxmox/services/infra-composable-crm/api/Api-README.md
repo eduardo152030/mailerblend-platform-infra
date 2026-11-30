@@ -246,3 +246,17 @@ envío nuevo conserva el camino SMTP directo. Para que el outbox sea la
 fuente de entrega durante el corte, verificar los destinatarios y que las
 preferencias permanecen habilitadas. El aviso por alta de contacto puede
 seguir existiendo como aviso separado, según la configuración del CRM.
+
+## Autoridad de la cualificación
+
+La migración 18 conserva la cualificación calculada por CRMAPI en una fila
+por formulario. Los pesos y umbrales de `commercial-v1` permanecen en
+`compute_triage`. El recibo y la fila se escriben en la misma transacción.
+Un replay devuelve la cualificación original y conserva su fecha.
+
+La vista `latest_contact_qualification` expone el último cálculo guardado
+para el contacto, por fecha y, en caso de empate, por id de formulario.
+No sobrescribe `contactos.lead_score` ni los datos históricos. La
+presentación en el CRM deberá leer la vista y distinguir contactos que
+aún no tienen una cualificación estructurada. No reconstruir puntuaciones
+históricas a partir de datos incompletos.
