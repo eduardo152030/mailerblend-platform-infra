@@ -1,0 +1,94 @@
+name: sistenovo-crm-qa
+services:
+  postgres:
+    image: postgres:16-alpine
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: sistenovo_qa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${QA_DB_PASSWORD:?Set a synthetic database password}
+      QA_AUTH_DB_PASSWORD: ${QA_AUTH_DB_PASSWORD:?Set a synthetic GoTrue database password}
+      QA_APP_DB_PASSWORD: ${QA_APP_DB_PASSWORD:?Set a synthetic CRM database password}
+    volumes:
+      - qa_postgres:/var/lib/postgresql/data
+      - ./initialize.sh:/docker-entrypoint-initdb.d/10-sistenovo.sh:ro
+      - ../../database-schemas:/schema:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "sistenovo_qa"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.26.0
+    mem_limit: 96m
+  auth:
+    image: supabase/gotrue:v2.197.0
+    mem_limit: 192m
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      API_EXTERNAL_URL: ${QA_CRM_ORIGIN:?Set the dedicated HTTPS QA origin}
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://crm_auth:${QA_AUTH_DB_PASSWORD}@postgres:5432/sistenovo_qa?sslmode=disable&search_path=auth
+      GOTRUE_DB_DB_NAMESPACE: auth
+      GOTRUE_SITE_URL: ${QA_CRM_ORIGIN}
+      GOTRUE_JWT_SECRET: ${QA_JWT_SECRET:?Set a synthetic JWT key}
+      GOTRUE_JWT_ISSUER: ${QA_CRM_ORIGIN}/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_SMTP_HOST: mailpit
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: auth@example.com
+      GOTRUE_SMTP_SENDER_NAME: Sistenovo QA
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_URI_ALLOW_LIST: ${QA_CRM_ORIGIN}/restablecer
+  api:
+    build: ../../api
+    mem_limit: 384m
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      CRM_DB_DSN: postgres://crm_qa:${QA_APP_DB_PASSWORD}@postgres:5432/sistenovo_qa
+      CRM_INGEST_SECRET: ${QA_INGEST_SECRET:?Set the dedicated QA ingest secret}
+      CRM_AUTH_ENABLED: "1"
+      CRM_AUTH_JWT_SECRET: ${QA_JWT_SECRET}
+      CRM_AUTH_ISSUER: ${QA_CRM_ORIGIN}/auth/v1
+  worker:
+    build: ../../api
+    mem_limit: 192m
+    depends_on:
+      postgres: { condition: service_healthy }
+    command: ["python", "-m", "app.notifications.worker"]
+    environment:
+      CRM_DB_DSN: postgres://crm_qa:${QA_APP_DB_PASSWORD}@postgres:5432/sistenovo_qa
+      CRM_SMTP_HOST: mailpit
+      CRM_SMTP_PORT: "1025"
+      CRM_SMTP_TLS: none
+      CRM_SMTP_FROM: crm@example.com
+      CRM_PUBLIC_URL: ${QA_CRM_ORIGIN}
+  ui:
+    build:
+      context: ../crm-ui
+      args:
+        VITE_CRM_AUTH_ANON_KEY: ${QA_AUTH_ANON_KEY:?Set the synthetic GoTrue anon JWT}
+    mem_limit: 128m
+  proxy:
+    image: nginx:1.28.0-alpine
+    mem_limit: 64m
+    depends_on: [api, auth, ui]
+    volumes:
+      - ./proxy.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:${QA_LOOPBACK_PORT:-18095}:8080"
+    networks: [default, ingress]
+networks:
+  default:
+    internal: true
+  ingress: {}
+volumes:
+  qa_postgres: {}
