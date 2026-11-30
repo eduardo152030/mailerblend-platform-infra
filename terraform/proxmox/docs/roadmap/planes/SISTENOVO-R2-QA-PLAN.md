@@ -98,3 +98,13 @@ Esta ronda acredita el diseño y las dependencias. La compatibilidad R1
 se verifica primero con catálogo real y fixtures sintéticos. El E2E queda
 pendiente de la pila CDK QA, migración inicial del Compose y ruta TLS
 dedicada. Ningún replay simulado cuenta como aceptación.
+
+## Ensayo de componentes · 30/11/2026
+
+Se ejecutó el Compose versionado de CRM Auth en un proyecto temporal de
+CT 103. PostgreSQL, GoTrue y Mailpit usaron secretos sintéticos, red interna
+y cero puertos publicados. El cliente de prueba se ejecutó en esta red.
+Pasaron alta sintética, login, TTL, refresh, logout, rechazo del refresh
+revocado, recepción en Mailpit, enlace de verificación y cambio de
+contraseña. El proyecto y sus volúmenes temporales se retiraron al salir.
+Este ensayo no verifica la UI, el CRMAPI, API Gateway ni el circuito R2.
