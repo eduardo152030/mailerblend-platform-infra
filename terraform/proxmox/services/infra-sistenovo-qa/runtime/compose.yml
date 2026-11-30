@@ -3,6 +3,7 @@ services:
     volumes:
       - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/15_webform_intake_receipts.sql:/docker-entrypoint-initdb.d/15-webform-receipts.sql:ro
       - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/20-qa-receipt-grants.sql:/docker-entrypoint-initdb.d/20-qa-receipt-grants.sql:ro
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/25-qa-webform-cloud-label.sql:/docker-entrypoint-initdb.d/25-qa-webform-cloud-label.sql:ro
   lead-gateway:
     image: node:20-alpine
     command: ["node", "/app/gateway.mjs"]
@@ -20,3 +21,23 @@ services:
       CRM_RETRIES: "1"
       EMAIL_NOTIFICATIONS_ENABLED: "false"
       SISTENOVO_QA_WEB_ORIGIN: ${QA_WEB_ORIGIN:?Set the private HTTPS QA origin}
+  preview:
+    image: nginx:1.28.0-alpine
+    mem_limit: 64m
+    depends_on: [lead-gateway]
+    volumes:
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/preview.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/preview:/usr/share/nginx/html:ro
+    ports:
+      - "127.0.0.1:18096:8080"
+    networks: [default, ingress]
+  tls-upstream:
+    image: nginx:1.28.0-alpine
+    mem_limit: 64m
+    depends_on: [preview, proxy]
+    volumes:
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/upstream.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/tls:/etc/nginx/qa-tls:ro
+    ports:
+      - "18443:8443"
+    networks: [default, ingress]

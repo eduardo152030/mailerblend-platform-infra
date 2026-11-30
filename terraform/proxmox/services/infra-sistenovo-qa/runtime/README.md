@@ -29,3 +29,21 @@ de forma dirigida y comprobar los permisos antes de usar idempotencia.
 Usar `bash runtime/lifecycle.sh up` para crear el estado privado y
 arrancar el servicio, y `status`, `check`, `users` y `stop` para
 las operaciones de rutina.
+
+`preview.conf` sirve el build prerenderizado QA de la web. El artefacto
+requiere `VITE_LEADS_API_URL=/api/leads/submit` y modo Vite `qa`.
+`upstream.conf` permite solo CT109 en el puerto TLS interno. Preparar el
+certificado y clave de CT637 en `runtime/tls` con SAN
+`sistenovo-qa.internal`. Copiar solo el certificado de confianza a CT109.
+
+CT109 usa `private-edge.conf` y `private-edge-upstream.conf` con su
+wildcard existente, ACL LAN y Basic Auth para la preview. Instalar la
+configuración como vhost nuevo, validar `nginx -t` y recargar. Retirar
+exclusivamente ese vhost y su directorio para revertir. Los registros A
+en `route53-private-qa.json` apuntan a la IP privada de CT109 dentro de la
+zona existente de mailerblend.com. El servicio se consume desde la red
+privada. La prueba E2E usa solo esos dos hosts y credenciales sintéticas.
+
+La migración 25 es exclusiva de QA y mantiene la etiqueta Cloud acreditada
+en la ronda 4. La migración productiva de cualquier drift requiere una
+revisión independiente.

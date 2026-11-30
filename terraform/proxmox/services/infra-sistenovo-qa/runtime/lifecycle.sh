@@ -19,6 +19,11 @@ case "${1:-}" in
     fi
     "${compose[@]}" config --quiet
     "${compose[@]}" up -d --build --wait
+    for attempt in {1..20}; do
+      if python3 "$lifecycle" check --state "$state" 2>/dev/null; then exit 0; fi
+      sleep 2
+    done
+    python3 "$lifecycle" check --state "$state"
     ;;
   stop) "${compose[@]}" stop ;;
   status) "${compose[@]}" ps ;;

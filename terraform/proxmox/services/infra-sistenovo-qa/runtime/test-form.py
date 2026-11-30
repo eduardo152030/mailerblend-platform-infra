@@ -2,6 +2,7 @@
 """Check browser-side rejections and the deliberate optional-source acceptance."""
 import argparse
 import json
+from ipaddress import IPv4Address
 from pathlib import Path
 import re
 from uuid import uuid4
@@ -15,6 +16,7 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--origin", required=True)
+    parser.add_argument("--resolve-ip", type=IPv4Address)
     args = parser.parse_args()
     origin = urlsplit(args.origin)
     if origin.scheme != "https" or not (origin.hostname or "").startswith("qa-") or origin.path or origin.query or origin.fragment:
@@ -31,7 +33,8 @@ def main():
     ]
     records = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        args_chromium = [f"--host-resolver-rules=MAP {origin.hostname} {args.resolve_ip}"] if args.resolve_ip else []
+        browser = pw.chromium.launch(args=args_chromium)
         for name, changed, value, feedback in checks:
             trace = str(uuid4())
             page = browser.new_page(http_credentials={"username": "qa", "password": password, "origin": args.origin})
