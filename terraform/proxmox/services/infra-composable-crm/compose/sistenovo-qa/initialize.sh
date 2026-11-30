@@ -11,7 +11,7 @@ SQL
 for migration in 00_crm_schema_v2_robusto.sql 01_patch_contacto_nombre_denorm.sql \
   04_add_updated_at_pendientes.sql 05_add_updated_at_presupuestos.sql 05_add_urgencia.sql \
   06_add_proveedores.sql 07_add_gastos_basico_es.sql 08_add_gastos_triggers.sql \
-  09_add_gastos_project_key.sql 14_contact_notifications.sql; do
+  09_add_gastos_project_key.sql 14_contact_notifications.sql 15_qa_webform_cloud_label.sql; do
     psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "/schema/$migration"
 done
 psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<'SQL'

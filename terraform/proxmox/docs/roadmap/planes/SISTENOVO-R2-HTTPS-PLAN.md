@@ -26,3 +26,31 @@ Add. Los dos únicos registros en Route 53 son qa-crm y qa-web.
 Conservar el change set y el digest de plantilla. Verificar TLS, rechazo
 sin autenticación y respuesta de CRMAPI antes de publicar la preview.
 Para reversión, detener el túnel y eliminar solo SistenovoQaHttps.
+
+## Despliegue y verificación
+
+- Gateway, Lambda y logs QA proceden de #4 sobre #2. Se ejecutó únicamente
+  el change set revisado para SistenovoLeadsQaStack con 17 altas. El
+  Gateway rechaza HTTP 401 sin token y HTTP 403 para un origen ajeno.
+- Se aplicaron siete altas de SistenovoQaHttps. El primer relay falló
+  durante cloud-init por la ausencia de /run/sshd. El cambio revisado
+  sustituyó solo la instancia QA y su asociación EIP, conservando los
+  registros DNS y el secreto. TLS verificado sin ignorar certificados.
+- Se publicó la preview en qa-web.mailerblend.com con el build spec QA
+  y rewrite al archivo .html. La preview exige autenticación y /32.
+  El navegador puede conectarse solo al sitio y al Gateway QA, sin Cal.com
+  ni GTM. CRM QA usa /32 para operadores y el secreto de ingesta para Lambda.
+- El Compose de CT103 aplica sus migraciones sobre un volumen propio, sin
+  puertos públicos de PostgreSQL ni Mailpit. El worker entrega a Mailpit.
+  #118 se probó contra ese mismo Compose con usuarios sintéticos.
+- El caso A creó un formulario, un contacto y un correo, sin oportunidad.
+  El caso B inicial devolvió 502 por el CHECK versionado de servicio que
+  aún decía Cloud & DevOps. La transacción revirtió el alta. La migración
+  15 se limita a sistenovo_qa y alinea ese valor al catálogo activo.
+- Comparación antes y después de la plantilla, CodeSha256 de Lambda y
+  deployment stage prod: huellas idénticas. No se empleó terraform apply.
+
+Guardar secretos, clave de túnel y contraseñas en el estado privado de QA.
+El proceso de túnel y el artefacto web dependientes de CT103 deben estar
+activos antes de la aceptación. El coste del relay continúa mientras exista
+la pila, incluso si el proyecto Compose se detiene.
