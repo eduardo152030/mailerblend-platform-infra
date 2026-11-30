@@ -45,7 +45,10 @@ export default function CRMPrivateLayout() {
   }, [queryClient]);
 
   if (!ready) return null;
-  if (!signedIn) return <Navigate to="/" replace state={{ contact: location.pathname === "/contactos" ? location.search : null }} />;
+  if (!signedIn) return <Navigate to="/" replace state={{
+    contact: location.pathname === "/contactos" ? location.search : null,
+    manual: location.pathname === "/como-funciona",
+  }} />;
   return (
     <CRMLayout showNotificationSettings={isAdmin}>
       {crmSession && <button type="button" onClick={() => void crmSession.auth.signOut()}>Cerrar sesión</button>}

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import diagram from "@/assets/manual/flujo-formulario.svg";
+import architecture from "@/assets/manual/arquitectura.svg";
 
 const guides = [
   {
@@ -74,6 +75,10 @@ export default function ComoFuncionaPage() {
         <a className="text-sm text-primary hover:underline" href="#modulos">Módulos</a>
         <a className="text-sm text-primary hover:underline" href="#preguntas">Preguntas frecuentes</a>
       </nav>
+      <figure className="max-w-3xl rounded-lg border bg-background p-4">
+        <figcaption className="mb-3 text-sm font-medium">Arquitectura de captación</figcaption>
+        <img src={architecture} alt="La web entrega el formulario al gateway y a Lambda. CRMAPI guarda la solicitud en PostgreSQL. El CRM y el worker de avisos utilizan los registros guardados." />
+      </figure>
       <figure className="max-w-xl rounded-lg border bg-background p-4">
         <img src={diagram} alt="La solicitud se guarda y vincula al contacto. Cuando genera una oportunidad, se revisa su próxima acción." />
       </figure>
