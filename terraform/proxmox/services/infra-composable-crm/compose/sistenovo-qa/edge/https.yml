@@ -1,0 +1,173 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Dedicated Sistenovo QA HTTPS relay and two QA-only DNS records
+Parameters:
+  QaZone:
+    Type: AWS::Route53::HostedZone::Id
+  QaVpc:
+    Type: AWS::EC2::VPC::Id
+  QaSubnet:
+    Type: AWS::EC2::Subnet::Id
+  UbuntuArm64:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+  QaAccess:
+    Type: String
+    AllowedPattern: '[0-9]{1,3}(\.[0-9]{1,3}){3}/32'
+  TunnelPublicKey:
+    Type: String
+    AllowedPattern: 'ssh-ed25519 [A-Za-z0-9+/=]+'
+  PreviewPasswordHash:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '\$2[aby]\$[A-Za-z0-9./$]+'
+  QaIngest:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '[a-f0-9]{64}'
+  QaSubmit:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '[a-f0-9]{64}'
+Resources:
+  QaCredentials:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: sistenovo/qa/ingest
+      Description: Dedicated R2 intake and operator submit credentials
+      SecretString: !Sub '{"ingest":"${QaIngest}","submit":"${QaSubmit}"}'
+      Tags: [{Key: Environment, Value: qa}]
+  RelayFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Sistenovo QA relay only
+      VpcId: !Ref QaVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref QaAccess
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  Relay:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref UbuntuArm64
+      InstanceType: t4g.nano
+      CreditSpecification:
+        CPUCredits: standard
+      SubnetId: !Ref QaSubnet
+      SecurityGroupIds: [!GetAtt RelayFirewall.GroupId]
+      MetadataOptions:
+        HttpTokens: required
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: sistenovo-qa-relay
+        - Key: Environment
+          Value: qa
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          useradd -m -s /usr/sbin/nologin qa-tunnel
+          install -d -m 700 -o qa-tunnel -g qa-tunnel /home/qa-tunnel/.ssh
+          printf '%s\n' 'restrict,port-forwarding,permitlisten="127.0.0.1:18095",permitlisten="127.0.0.1:18096" ${TunnelPublicKey}' > /home/qa-tunnel/.ssh/authorized_keys
+          chmod 600 /home/qa-tunnel/.ssh/authorized_keys
+          chown qa-tunnel:qa-tunnel /home/qa-tunnel/.ssh/authorized_keys
+          cat >/etc/ssh/sshd_config.d/80-qa-tunnel.conf <<'SSHD'
+          AllowUsers qa-tunnel
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          Match User qa-tunnel
+            AllowTcpForwarding remote
+            GatewayPorts no
+            PermitTTY no
+            X11Forwarding no
+            ForceCommand /bin/false
+          Match all
+          SSHD
+          sshd -t
+          systemctl reload ssh
+          printf 'SISTENOVO_QA_HOSTKEY %s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" >/dev/console
+          apt-get update -qq
+          apt-get install -y -qq caddy
+          cat >/etc/caddy/Caddyfile <<'CADDY'
+          qa-crm.mailerblend.com {
+            header X-Robots-Tag "noindex, nofollow"
+            @operator remote_ip ${QaAccess}
+            @intake {
+              method POST
+              path /_svc/v1/intake/webform
+              header X-Ingest-Secret *
+            }
+            handle @operator {
+              reverse_proxy 127.0.0.1:18095
+            }
+            handle @intake {
+              reverse_proxy 127.0.0.1:18095
+            }
+            handle {
+              respond 403
+            }
+          }
+          qa-web.mailerblend.com {
+            header X-Robots-Tag "noindex, nofollow"
+            @operator remote_ip ${QaAccess}
+            handle @operator {
+              basicauth {
+                qa ${PreviewPasswordHash}
+              }
+              reverse_proxy 127.0.0.1:18096
+            }
+            handle {
+              respond 403
+            }
+          }
+          CADDY
+          caddy validate --config /etc/caddy/Caddyfile
+          systemctl enable --now caddy
+          systemctl reload caddy
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags: [{Key: Environment, Value: qa}]
+  AddressAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      InstanceId: !Ref Relay
+  CrmDns:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref QaZone
+      Name: qa-crm.mailerblend.com.
+      Type: A
+      TTL: "60"
+      ResourceRecords: [!Ref Address]
+  WebDns:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref QaZone
+      Name: qa-web.mailerblend.com.
+      Type: A
+      TTL: "60"
+      ResourceRecords: [!Ref Address]
+Outputs:
+  RelayAddress:
+    Value: !Ref Address
+  RelayInstanceId:
+    Value: !Ref Relay
