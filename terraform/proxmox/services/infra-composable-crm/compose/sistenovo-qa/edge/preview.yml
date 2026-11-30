@@ -1,0 +1,9 @@
+name: sistenovo-web-qa
+services:
+  preview:
+    image: nginx:1.28.0-alpine
+    mem_limit: 64m
+    ports: ["127.0.0.1:18096:8080"]
+    volumes:
+      - ${QA_WEB_DIST:?Set the QA build output}:/usr/share/nginx/html:ro
+      - ./preview.conf:/etc/nginx/conf.d/default.conf:ro
