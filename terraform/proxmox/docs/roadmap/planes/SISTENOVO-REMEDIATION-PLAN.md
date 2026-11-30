@@ -108,6 +108,10 @@ con hash de la auditoría. Sin despliegue.
 Vitest, build y Chromium local en ambos perfiles verifican login, metadata,
 selector activo, recarga y los otros espacios. La prueba se ejecutó en el
 preview sin GoTrue. UAT con roles autorizados y release pendientes.
+El check crm-security de GitHub falló durante el checkout por un gitlink
+heredado sin entrada en .gitmodules. Gitleaks con el binario y checksum
+del workflow y la comprobación de rutas same-origin pasaron localmente.
+La PR sigue pendiente de un check de GitHub válido.
 
 ### R9 · Manual «Cómo funciona»
 
