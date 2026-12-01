@@ -8,6 +8,10 @@ los tres eventos del formulario mediante un POST interceptado. La prueba
 no observó peticiones a sGTM; transporte y recepción GA4 siguen pendientes.
 [Plan y PR IaC](SISTENOVO-SGTM-DEPLOY.md).
 
+Logging sGTM v2 IN PROGRESS. Formato y anonimización validados con Nginx
+aislado y copia de CT109; rotación diaria/14 copias confirmada. Siguiente:
+OK de recarga y prueba pública G-TEST. [Evidencia](SISTENOVO-SGTM-DEPLOY.md).
+
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 
 26/11/2026 (Europe/Madrid). UI desplegada detrás de CT109 con TLS válido.

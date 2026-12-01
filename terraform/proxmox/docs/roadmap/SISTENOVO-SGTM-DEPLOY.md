@@ -251,3 +251,35 @@ y una vez en noscript. Chromium cargó el GTM nuevo y confirmó form_submit,
 generate_lead y conversion tras una respuesta 200 simulada. Se interceptó
 el POST y se bloqueó el envío de analítica. En esa prueba no se observó un
 intento hacia data.sistenovo.es; queda pendiente la medición hasta GA4.
+
+## Logging sGTM v2 · IN PROGRESS
+
+01/12/2026. Seguimiento del [diagnóstico de logs](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149#issuecomment-7314266841).
+Ronda de logging en `ops/sistenovo-sgtm`, base `6273b98a`. Alcance limitado a
+los dos vhosts Sistenovo. Preparar formato y mapas, validar con datos
+sintéticos y ejecutar `nginx -t` sobre copia de CT109. La recarga y la sonda
+pública quedan sujetas al OK del propietario.
+
+`sgtm_v2` añade ISO 8601, método, ruta sin query, estados y tiempos. Extrae
+solo `en`, `tid`, `ep.form_id` y `ep.conversion_type` con valores acotados.
+No lee los parámetros del cuerpo POST. IPv4 termina en 0. IPv6 queda en /48.
+Los archivos conservan sus rutas, cubiertas por el patrón
+`/var/log/nginx/*.log` con `daily`, `rotate 14` y `logrotate.timer` activo.
+
+`nginx -t` pasó en CT109 sobre una copia de su árbol de configuración con
+los dos vhosts propuestos. Los archivos activos y sus workers siguen con
+la configuración anterior. La prueba aislada con Nginx 1.18 validó nueve
+direcciones sintéticas, los cuatro parámetros permitidos y la exclusión de
+query completa, cid, sid, cookies y User-Agent.
+
+Ejemplo del entorno aislado con upstream de prueba:
+
+```text
+2026-12-01T15:31:02+01:00 data.sistenovo.es "GET /g/collect" 200 upstream=127.0.0.1:19091 upstream_status=200 rt=0.000 urt=0.000 en="log_test" tid="G-TEST" ep_form_id="contact_form" ep_conversion_type="contact_form_submission" ip=198.51.100.0
+```
+
+Tras aprobación, ejecutar `run.sh edge --approved-reload`. El despliegue
+respalda los dos vhosts y el fragmento nuevo, revalida la sintaxis antes de
+recargar y mantiene el formato de Mailerblend. Confirmar con el GET
+`/g/collect?v=2&tid=G-TEST&en=log_test` y mostrar solo su nueva línea
+anonimizada. Conservar el respaldo que imprima el despliegue para rollback.

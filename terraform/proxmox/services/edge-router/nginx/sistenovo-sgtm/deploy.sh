@@ -10,6 +10,7 @@ bundle=$(cd -- "$(dirname -- "$0")" && pwd)
 sites=/etc/nginx/sites-available
 enabled=/etc/nginx/sites-enabled
 log_file=/etc/nginx/conf.d/sistenovo-sgtm-log-format.conf
+v2_log_file=/etc/nginx/conf.d/sistenovo-sgtm-v2.conf
 hosts=(data.sistenovo.es data-preview.sistenovo.es)
 for host in "${hosts[@]}"; do
   [[ ! -L "$sites/$host.conf" ]]
@@ -17,11 +18,11 @@ for host in "${hosts[@]}"; do
     [[ "$(readlink "$enabled/$host.conf")" == "$sites/$host.conf" ]]
   fi
 done
-[[ ! -L "$log_file" ]]
+[[ ! -L "$log_file" && ! -L "$v2_log_file" ]]
 nginx -t
 mailerblend_checksum=$(sha256sum "$sites/edge.mailerblend.com.conf")
 backup=$(mktemp -d /root/sistenovo-sgtm-nginx.XXXXXX)
-paths=("$log_file")
+paths=("$log_file" "$v2_log_file")
 for host in "${hosts[@]}"; do
   paths+=("$sites/$host.conf" "$enabled/$host.conf")
 done
@@ -52,6 +53,7 @@ install_if_changed() {
 }
 changed=false
 install_if_changed "$bundle/sgtm-log-format.conf" "$log_file"
+install_if_changed "$bundle/sgtm-v2.conf" "$v2_log_file"
 for host in "${hosts[@]}"; do
   if [[ -s "/etc/letsencrypt/live/$host/fullchain.pem" && -s "/etc/letsencrypt/live/$host/privkey.pem" && -s "/etc/letsencrypt/renewal/$host.conf" ]]; then
     grep -qx 'authenticator = nginx' "/etc/letsencrypt/renewal/$host.conf"
