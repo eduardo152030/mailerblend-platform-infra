@@ -13,6 +13,7 @@ El remedio queda preautorizado para primeros arranques Docker ya aprobados
 y requiere la evidencia exacta del fallo. CT109 publicado con TLS, 301, GET 200
 e IP original verificados. Queda el release web de Amplify y la medición E2E.
 Formato de logs v2 activo en CT109. Backup, nginx -t, reload, salud y sonda pública verificados.
+Node, cAdvisor y las dos sondas Blackbox UP; datasource Grafana verificado.
 [Plan de despliegue](../SISTENOVO-SGTM-DEPLOY.md).
 
 

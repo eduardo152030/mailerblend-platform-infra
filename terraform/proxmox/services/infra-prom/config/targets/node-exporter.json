@@ -286,5 +286,17 @@
       "source": "inventory",
       "cpu_contract": "lxc_cgroup_v1"
     }
+  },
+  {
+    "targets": [
+      "192.168.1.138:9100"
+    ],
+    "labels": {
+      "job": "node_exporter",
+      "service": "infra-sistenovo-edge",
+      "vmid": "638",
+      "source": "inventory",
+      "cpu_contract": "lxc_cgroup_v1"
+    }
   }
 ]

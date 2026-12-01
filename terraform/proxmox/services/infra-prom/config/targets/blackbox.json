@@ -223,5 +223,39 @@
       "vmid": "618",
       "alert_target": "http://192.168.1.118:18090/health"
     }
+  },
+  {
+    "targets": [
+      "https://data.sistenovo.es/healthz"
+    ],
+    "labels": {
+      "job": "blackbox",
+      "service": "infra-sistenovo-edge",
+      "vmid": "638",
+      "module": "http_2xx_strict",
+      "probe_id": "sistenovo-sgtm-serving",
+      "probe_type": "application",
+      "scope": "external",
+      "source": "inventory",
+      "alert_target": "https://data.sistenovo.es/healthz",
+      "tls_target": "https://data.sistenovo.es"
+    }
+  },
+  {
+    "targets": [
+      "https://data-preview.sistenovo.es/healthz"
+    ],
+    "labels": {
+      "job": "blackbox",
+      "service": "infra-sistenovo-edge",
+      "vmid": "638",
+      "module": "http_2xx_strict",
+      "probe_id": "sistenovo-sgtm-preview",
+      "probe_type": "application",
+      "scope": "external",
+      "source": "inventory",
+      "alert_target": "https://data-preview.sistenovo.es/healthz",
+      "tls_target": "https://data-preview.sistenovo.es"
+    }
   }
 ]
