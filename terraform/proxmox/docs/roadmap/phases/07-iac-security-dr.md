@@ -1,5 +1,10 @@
 ## CLINE-GIT — trazabilidad por tarea IN PROGRESS
 
+## Sonda de carga GTM de CT638
+
+HTTP 200 estricto en el loader de Sistenovo y cinco targets UP.
+[Plan y evidencia](../planes/CT638-MONITORING-PLAN.md).
+
 ## CT637 — Monitorización Sistenovo QA DONE
 
 01/12/2026 (Europe/Madrid). Node y cAdvisor UP en Prometheus. Fleet y Details

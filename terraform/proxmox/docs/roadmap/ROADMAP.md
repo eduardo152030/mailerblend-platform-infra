@@ -1,3 +1,10 @@
+## sGTM Sistenovo — loader propio y sonda DONE
+
+01/12/2026. El PR web #6 se publicó mediante Amplify #85. Blackbox exige
+HTTP 200 en la ruta exacta del loader. CT638 tiene cinco targets UP,
+tres sondas y datasource Grafana verificado.
+[Plan](planes/CT638-MONITORING-PLAN.md).
+
 ## CT637 — Monitorización Sistenovo QA DONE
 
 01/12/2026 (Europe/Madrid). Node y cAdvisor UP en Prometheus. Fleet y Details

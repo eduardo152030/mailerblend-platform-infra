@@ -32,6 +32,9 @@ monitoring:
     - url: https://data-preview.sistenovo.es/healthz
       module: http_2xx_strict
       contract: GET HTTPS de salud de Preview
+    - url: https://data.sistenovo.es/6r6A/?id=GTM-PCTN89RW
+      module: http_200_strict
+      contract: GET HTTPS del loader GTM con HTTP 200
 
 tags:
   - sistenovo
