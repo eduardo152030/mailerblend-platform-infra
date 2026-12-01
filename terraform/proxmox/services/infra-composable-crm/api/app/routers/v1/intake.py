@@ -613,14 +613,14 @@ async def intake_webform(
                 field = fields.get(platform)
                 click_id = (getattr(req.utm, field) or "").strip() if field else ""
                 if 0 < len(click_id) <= 255:
-                    attribution = json.dumps({
+                    attribution = {
                         "utm_id": utm_id,
                         "platform": platform,
                         "click_id": click_id,
                         "utm_campaign": req.utm.utm_campaign,
                         "utm_source": req.utm.utm_source,
                         "utm_medium": req.utm.utm_medium,
-                    })
+                    }
             oportunidad = await conn.fetchrow(
                 """
                 INSERT INTO oportunidades (

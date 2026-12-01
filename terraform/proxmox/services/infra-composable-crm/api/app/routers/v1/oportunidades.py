@@ -110,14 +110,13 @@ async def _insert_historial_note(
 async def _create_offline_conversion_if_possible(
     conn: Connection,
     *,
-    attribution_json: str | None,
+    attribution: dict | None,
     oportunidad_id: UUID,
     event_name: str,
     conversion_value: float,
 ) -> Tuple[bool, str]:
-    if not attribution_json:
+    if not attribution:
         return False, "NO_ORIGIN_ATTRIBUTION"
-    attribution = json.loads(attribution_json)
     exists = await conn.fetchval(
         """SELECT EXISTS (
             SELECT 1 FROM conversiones_offline
@@ -400,7 +399,7 @@ async def patch_locked_opportunity(conn: Connection, oportunidad_id: UUID, data:
     if contacto_id and before_lead_tag != after_lead_tag and after_lead_tag == "Qualified":
         created, reason = await _create_offline_conversion_if_possible(
             conn,
-            attribution_json=before["conversion_attribution"],
+            attribution=before["conversion_attribution"],
             oportunidad_id=oportunidad_id,
             event_name="Lead_Qualified",
             conversion_value=300.0,
@@ -422,7 +421,7 @@ async def patch_locked_opportunity(conn: Connection, oportunidad_id: UUID, data:
     if contacto_id and before_estado != after_estado and after_estado == "Ganado":
         created, reason = await _create_offline_conversion_if_possible(
             conn,
-            attribution_json=before["conversion_attribution"],
+            attribution=before["conversion_attribution"],
             oportunidad_id=oportunidad_id,
             event_name="Lead_Won",
             conversion_value=900.0,
