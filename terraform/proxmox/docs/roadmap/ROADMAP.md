@@ -1,13 +1,11 @@
 ## Sistenovo · Atribución y conversiones offline V1
 
-01/12/2026 (Europe/Madrid). Fase 0 documental IN PROGRESS en Fase 7 de
-infraestructura. Contrato, auditoría de código y pruebas de contrato locales.
-Cotejo efectivo de releases, PostgreSQL y decisiones operativas pendientes.
-ADR-01–15 aprobados. Contrato V1 de tres toques, bloqueo de ambigüedad,
-retención desde captura y valoración Qualified sin importe. CT637 es QA
-oficial y L3 permanece pendiente. Fases 1–4 TODO y sujetas a autorización.
-Siguiente paso: revisión independiente y aceptación documental del HEAD.
-[Plan](planes/SISTENOVO-ATTRIBUTION-PLAN.md).
+02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
+borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
+aislada para revisión independiente. El lint global conserva fallos base.
+Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
+Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
+[Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md).
 
 ## CT637 — Monitorización Sistenovo QA DONE
 

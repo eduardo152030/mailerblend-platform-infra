@@ -1,25 +1,42 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import secrets
 from typing import Any, Dict, Optional
 from uuid import UUID
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Header
 from fastapi.encoders import jsonable_encoder
-from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, Field, model_validator
 from asyncpg import Connection
 
+from app.attribution import authority
+from app.attribution.validation import sanitize, scoreable_click
 from app.core.lead_catalog import invalid_catalog_field
 from app.core.lead_identity import normalize_professional_email, normalize_spanish_phone
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
 from app.notifications.outbox import enqueue_contact, enqueue_form
 
-router = APIRouter(prefix="/v1/intake", tags=["intake"])
+class SafeIntakeRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def route(request):
+            try:
+                return await handler(request)
+            except RequestValidationError:
+                return JSONResponse(status_code=422, content={"detail": {"code": "INVALID_INTAKE_PAYLOAD"}})
+
+        return route
+
+
+router = APIRouter(prefix="/v1/intake", tags=["intake"], route_class=SafeIntakeRoute)
 
 
 # ----------------------------
@@ -157,6 +174,14 @@ class LeadIntakeRequest(BaseModel):
 
     # Tracking + Form
     utm: Optional[UTM] = None
+    attribution: Any = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def no_legacy_fallback(cls, data):
+        if isinstance(data, dict) and "attribution" in data:
+            return {**data, "utm": None}
+        return data
     form: WebForm
 
     # para auditoría
@@ -166,7 +191,7 @@ class LeadIntakeRequest(BaseModel):
 # ----------------------------
 # Triage (MVP, portable)
 # ----------------------------
-def compute_triage(payload: LeadIntakeRequest) -> Dict[str, Any]:
+def compute_triage(payload: LeadIntakeRequest, *, verified_click: bool = False) -> Dict[str, Any]:
     """
     Devuelve:
       lead_tag: Cold/Warm/Hot/Qualified/Unqualified
@@ -222,7 +247,7 @@ def compute_triage(payload: LeadIntakeRequest) -> Dict[str, Any]:
     # Tracking fuerte (click id)
     utm = payload.utm
     has_click_id = False
-    if utm and (utm.gclid or utm.msclkid or utm.li_fat_id or utm.fbclid):
+    if verified_click or (utm and (utm.gclid or utm.msclkid or utm.li_fat_id or utm.fbclid)):
         score += 10
         breakdown["click_id_present"] = 10
         has_click_id = True
@@ -280,25 +305,7 @@ def compute_triage(payload: LeadIntakeRequest) -> Dict[str, Any]:
     }
 
 
-# ----------------------------
-# Endpoint
-# ----------------------------
-@router.post("/webform")
-async def intake_webform(
-    req: LeadIntakeRequest,
-    _: bool = Depends(get_ingest_secret),  # ✅ auth gate (secret)
-    conn: Connection = Depends(get_db),
-    idempotency_key: UUID | None = Header(default=None),
-) -> Dict[str, Any]:
-    """
-    Inserta/Upsert:
-      - contactos (dedupe email) - SIN ON CONFLICT
-      - parametros_utm (si viene)
-      - formulario_web
-      - oportunidades (si lead_tag in Cold/Warm/Hot/Qualified)
-      - historial (EVENT::LEAD_CREATED + EVENT::LEAD_QUALIFIED)
-    """
-
+def normalize_request(req: LeadIntakeRequest, idempotency_key: UUID | None):
     # ✅ Validación defensiva de urgencia (antes de compute_triage + DB)
     if idempotency_key is None:
         req.form.urgencia = validate_urgencia_value(req.form.urgencia)
@@ -320,16 +327,105 @@ async def intake_webform(
         req.form.mensaje = req.form.mensaje.strip()
         if not 20 <= len(req.form.mensaje) <= 4000:
             raise HTTPException(status_code=422, detail={"field": "mensaje", "code": "MESSAGE_LENGTH"})
-    triage = compute_triage(req)
+
+
+class AttemptRequest(BaseModel):
+    submission_id: UUID
+    capability: str = Field(max_length=128)
+
+
+class ClaimRequest(AttemptRequest):
+    input_digest: str = Field(max_length=64)
+    commercial_digest: str = Field(max_length=64)
+    commercial_payload_digest: str = Field(max_length=64)
+    attributed_payload_digest: str | None = Field(default=None, max_length=64)
+    commercial: LeadIntakeRequest
+    attributed: LeadIntakeRequest | None = None
+
+
+def require_attribution_authority(
+    supplied: str | None = Header(default=None, alias="X-Attribution-Authority-Secret"),
+):
+    expected = os.getenv("CRM_ATTRIBUTION_AUTHORITY_SECRET")
+    if not authority.enabled() or not authority.scope() or not expected or not supplied or not secrets.compare_digest(
+        expected.encode(), supplied.encode()
+    ):
+        raise HTTPException(404, "Not found")
+
+
+@router.post("/internal/attribution/receipt")
+async def attribution_receipt(req: AttemptRequest, _: None = Depends(require_attribution_authority),
+                              conn: Connection = Depends(get_db)):
+    return {"kind": await authority.receipt_status(
+        conn, req.submission_id, authority.scope(), req.capability, datetime.now(timezone.utc)
+    )}
+
+
+@router.post("/internal/attribution/claim")
+async def attribution_claim(req: ClaimRequest, _: None = Depends(require_attribution_authority),
+                            conn: Connection = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    commercial = req.commercial
+    commercial.utm = commercial.attribution = None
+    normalize_request(commercial, req.submission_id)
+    attributed = req.attributed
+    if attributed:
+        attributed.utm = None
+        attributed.attribution = sanitize(attributed.attribution, now, provider_days=authority.retention_limits())
+        normalize_request(attributed, req.submission_id)
+        projection = attributed.model_copy(update={"attribution": None})
+        if authority.fingerprint(projection) != authority.fingerprint(commercial):
+            return {"kind": "CONFLICT"}
+    return await authority.reserve(conn, req.submission_id, authority.scope(), req.capability, {
+        "input": req.input_digest, "commercial": req.commercial_digest,
+        "base": req.commercial_payload_digest, "attributed": req.attributed_payload_digest,
+    }, commercial, attributed, now)
+
+
+# ----------------------------
+# Endpoint
+# ----------------------------
+@router.post("/webform")
+async def intake_webform(
+    req: LeadIntakeRequest,
+    _: bool = Depends(get_ingest_secret),  # ✅ auth gate (secret)
+    conn: Connection = Depends(get_db),
+    idempotency_key: UUID | None = Header(default=None),
+    attribution_claim: str | None = Header(default=None, alias="X-Attribution-Claim"),
+) -> Dict[str, Any]:
+    """
+    Inserta/Upsert:
+      - contactos (dedupe email) - SIN ON CONFLICT
+      - parametros_utm (si viene)
+      - formulario_web
+      - oportunidades (si lead_tag in Cold/Warm/Hot/Qualified)
+      - historial (EVENT::LEAD_CREATED + EVENT::LEAD_QUALIFIED)
+    """
+
+    normalize_request(req, idempotency_key)
+    now = datetime.now(timezone.utc)
+    if "attribution" in req.model_fields_set and not attribution_claim:
+        req.attribution = None
+    if attribution_claim:
+        req.utm = None
+        if "attribution" not in req.model_fields_set:
+            req.attribution = None
+    if attribution_claim and (not authority.enabled() or idempotency_key is None):
+        raise HTTPException(409, "Reconciliation required")
 
     async with conn.transaction():
+        claimed_ads = False
         if idempotency_key is not None:
-            canonical = json.dumps(req.model_dump(mode="json", exclude_unset=True, exclude={"form": {"ip_address", "user_agent"}}), sort_keys=True)
-            fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
-            await conn.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended('crm:webform:submission:' || $1::text, 0))",
-                str(idempotency_key),
-            )
+            await authority.lock(conn, idempotency_key)
+            now = datetime.now(timezone.utc)
+            if attribution_claim:
+                req.attribution = sanitize(req.attribution, now, provider_days=authority.retention_limits())
+            if authority.enabled():
+                claimed_ads = await authority.accept_claim(conn, idempotency_key, attribution_claim, req, now)
+            if "attribution" in req.model_fields_set and not claimed_ads and not attribution_claim:
+                # Match the historical fingerprint for equivalent commercial payloads.
+                req.model_fields_set.discard("attribution")
+            fingerprint = authority.fingerprint(req)
             previous = await conn.fetchrow(
                 "SELECT fingerprint, response::text AS response FROM webform_intake_receipts WHERE submission_id = $1",
                 idempotency_key,
@@ -338,6 +434,7 @@ async def intake_webform(
                 if not secrets.compare_digest(previous["fingerprint"], fingerprint):
                     raise HTTPException(status_code=409, detail="Idempotency key already used")
                 return {**json.loads(previous["response"]), "replayed": True}
+        triage = compute_triage(req, verified_click=claimed_ads and scoreable_click(req.attribution))
         existing_contact = await lock_contact_email(conn, req.email)
 
         if existing_contact:
@@ -700,6 +797,9 @@ async def intake_webform(
             ),
             req.source,
         )
+
+        if claimed_ads:
+            await authority.save_snapshot(conn, formulario_id, idempotency_key, req.attribution, req.email, now)
 
         if formulario_id:
             await conn.execute(

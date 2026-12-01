@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from asyncpg import Connection, UniqueViolationError
 from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator
 
+from app.attribution.presentation import for_forms
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
 from app.notifications.outbox import enqueue_contact
@@ -382,11 +383,13 @@ async def contact_snapshot(
         contact_id,
     )
 
+    attribution = await for_forms(conn, [row["id"] for row in submissions])
     return {
         "contact": dict(contact),
         "related": {
             "parametros_utm": [dict(r) for r in utm],
-            "formulario_web": [dict(r) for r in submissions],
+            "formulario_web": [{**dict(r), "attribution_v1": attribution[r["id"]]}
+                               if r["id"] in attribution else dict(r) for r in submissions],
             "oportunidades": [dict(r) for r in oportunidades],
             "historial": [dict(r) for r in historial],
             "pendientes": [dict(r) for r in pendientes],
