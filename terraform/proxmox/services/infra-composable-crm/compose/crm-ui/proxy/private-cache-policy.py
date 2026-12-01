@@ -1,5 +1,9 @@
 """Render a targeted cache-policy fragment for the CRM vhost on CT109."""
+from pathlib import Path
 import re
+import socket
+import subprocess
+import time
 import sys
 
 
@@ -33,10 +37,40 @@ def render(config):
     return config.replace(VHOST, VHOST + HEADER, 1)
 
 
+def install():
+    if socket.gethostname() != "edge-router":
+        raise RuntimeError("Unexpected deployment host")
+    vhost = Path("/etc/nginx/sites-available/infra-svc01.mailerblend.com.conf")
+    mapping = Path("/etc/nginx/conf.d/sistenovo-private-cache.conf")
+    original = vhost.read_text()
+    candidate = render(original)
+    if candidate == original and mapping.read_text() == MAP:
+        return
+    if mapping.exists():
+        raise RuntimeError("Unexpected existing private-cache map")
+    backup = vhost.with_name(vhost.name + time.strftime(".before-cache-%Y%m%dT%H%M%SZ", time.gmtime()))
+    with backup.open("x") as handle:
+        handle.write(original)
+    try:
+        mapping.write_text(MAP)
+        vhost.write_text(candidate)
+        subprocess.run(["nginx", "-t"], check=True)
+        subprocess.run(["nginx", "-s", "reload"], check=True)
+    except BaseException:
+        vhost.write_text(original)
+        mapping.unlink(missing_ok=True)
+        subprocess.run(["nginx", "-t"], check=True)
+        subprocess.run(["nginx", "-s", "reload"], check=True)
+        raise
+    print(f"CRM private cache protection active; rollback file {backup}")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["map"]:
         sys.stdout.write(MAP)
     elif sys.argv[1:] == ["vhost"]:
         sys.stdout.write(render(sys.stdin.read()))
+    elif sys.argv[1:] == ["apply"]:
+        install()
     else:
-        raise SystemExit("usage: private-cache-policy.py map|vhost")
+        raise SystemExit("usage: private-cache-policy.py map|vhost|apply")
