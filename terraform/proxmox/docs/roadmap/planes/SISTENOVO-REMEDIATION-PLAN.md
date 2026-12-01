@@ -175,3 +175,29 @@ y conectar Gateway y Lambda a CRMAPI QA, con secreto y preview propios.
 Después ejecutar la matriz real y registrar SQL, CRM autenticado y Mailpit.
 
 R5: [fixtures #125](https://github.com/eduardo152030/mailerblend-platform-infra/pull/125) de las reglas vigentes, cuatro grupos PASS en Python 3.12 sin red. Sin cambios de scoring.
+
+## Release productivo del CRM · 01/12/2026
+
+Las seis PR del candidato de CT637 se integraron mediante squash en el
+orden #133, #134, #135, #136, #137 y #131. El árbol resultante de
+`c51598d62eb5b73bc0986e53d68dd995b2bff06a` coincide con el árbol
+`4fb02e1aa3541041e86eea5b44a28f8c5e30382e` probado en QA.
+
+CT618 pasó preflight, backup lógico verificable y corte aditivo. Migración
+18 aplicada con SELECT e INSERT del rol de ejecución. CRMAPI y CRM UI
+promovidas y verificadas por HTTP. Se preservaron los recibos y los
+servicios de captación. El registro sintético de la ronda 11 conserva
+contacto, formulario, oportunidad, historial y recibo. Tratándose de un
+formulario anterior a la migración, carece de evaluación estructurada.
+El propietario confirmó la comprobación de visibilidad solicitada.
+La revisión de permisos por ambos roles en producción se registra aparte.
+
+R1, R2, R3, R4 y R8 constan cerradas. R5 y R9 están desplegadas, con
+evidencia de ambos roles en CT637. R6 continúa abierta. Las conversiones
+se guardan en la cola y la atribución puede seleccionar una campaña
+posterior del mismo contacto. Ocho transiciones concurrentes dieron una
+fila en el caso probado. Se conserva pendiente la garantía transaccional
+y la verificación de exportación, consentimiento y reintentos.
+R7 tiene auditoría funcional de los once módulos. Presupuestos y
+persistencia de perfiles se trataron en PR separadas del release.
+Recordatorios y procedencia de Facturas tienen seguimiento independiente.
