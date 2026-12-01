@@ -15,7 +15,6 @@ import {
 
 const crmNavItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-  { to: "/como-funciona", icon: BookOpen, label: "Cómo funciona" },
   { to: "/contactos", icon: Users, label: "Contactos" },
   { to: "/oportunidades", icon: Target, label: "Oportunidades" },
   { to: "/pendientes", icon: CheckSquare, label: "Pendientes" },
@@ -26,6 +25,8 @@ const crmNavItems = [
   { to: "/historial", icon: LayoutDashboard, label: "Historial" },
   { to: "/conversiones", icon: RefreshCw, label: "Conversiones" },
 ];
+
+const manualNavItem = { to: "/como-funciona", icon: BookOpen, label: "Cómo funciona" };
 
 const gestionNavItems = [
   { to: "/gastos", icon: Receipt, label: "Gastos" },
@@ -72,9 +73,11 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
   const { dark, toggle: toggleTheme } = useTheme();
 
   const activeCrm = detectActiveCrm(location.pathname);
-  const navItems = showNotificationSettings
-    ? [...activeCrm.navItems, { to: "/configuracion/notificaciones", icon: Settings, label: "Configuración · Notificaciones" }]
-    : activeCrm.navItems;
+  const navItems = [
+    ...activeCrm.navItems,
+    ...(showNotificationSettings ? [{ to: "/configuracion/notificaciones", icon: Settings, label: "Configuración · Notificaciones" }] : []),
+    ...(activeCrm.id === "form_entries" ? [manualNavItem] : []),
+  ];
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -167,7 +170,10 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
               <Link
                 key={item.to}
                 to={item.to}
+                aria-label={collapsed ? item.label : undefined}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors
+                  ${item === manualNavItem ? "relative !mt-3 before:absolute before:-top-1.5 before:inset-x-2 before:border-t before:border-sidebar-border" : ""}
                   ${active
                     ? "bg-sidebar-accent text-sidebar-primary font-medium"
                     : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"

@@ -1,37 +1,52 @@
+import { useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import diagram from "@/assets/manual/flujo-formulario.svg";
 import architecture from "@/assets/manual/arquitectura.svg";
 
-const guides = [
-  {
-    id: "formularios",
-    title: "Consultar una solicitud",
-    route: "/formulario_web",
-    module: "Formularios web",
-    steps: [
-      "Abre Formularios web y localiza la solicitud por su contenido o por el contacto.",
-      "Revisa el mensaje, las respuestas sobre el servicio y la procedencia cuando esté disponible.",
-    ],
-  },
-  {
-    id: "contactos",
-    title: "Localizar al contacto",
-    route: "/contactos",
-    module: "Contactos",
-    steps: ["Busca por nombre, email o empresa.", "Abre el contacto para consultar su información y registros vinculados."],
-  },
-  {
-    id: "oportunidades",
-    title: "Dar seguimiento a una oportunidad",
-    route: "/oportunidades",
-    module: "Oportunidades",
-    steps: [
-      "Busca la oportunidad del contacto y revisa su estado y prioridad.",
-      "Consulta la próxima acción antes de contactar con el cliente.",
-    ],
-  },
+const sections = [
+  ["introduccion", "Introducción"],
+  ["arquitectura", "Arquitectura de captación"],
+  ["formulario", "Formulario web"],
+  ["scoring", "Lead Scoring"],
+  ["funnel", "Funnel comercial"],
+  ["modulos", "Guía de los once módulos"],
+  ["automatizaciones", "Automatizaciones y notificaciones"],
+  ["ejemplos", "Ejemplos comerciales"],
+  ["preguntas", "Preguntas frecuentes"],
 ];
+
+function ManualDiagram({ src, title, alt, adaptDark = false }: {
+  src: string; title: string; alt: string; adaptDark?: boolean;
+}) {
+  const [zoom, setZoom] = useState(false);
+  const theme = adaptDark ? "dark:invert dark:hue-rotate-180" : "";
+  return (
+    <figure className="min-w-0 w-full rounded-lg border bg-background p-3 sm:p-4">
+      <img src={src} alt={alt} className={`mx-auto block h-auto max-h-80 w-auto max-w-full object-contain ${theme}`} />
+      <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+        <span>{title}</span>
+        <Dialog onOpenChange={open => { if (!open) setZoom(false); }}>
+          <DialogTrigger asChild><Button variant="outline" size="sm" aria-label={`Ampliar ${title}`}>Ampliar</Button></DialogTrigger>
+          <DialogContent className="w-[calc(100%-1rem)] max-w-5xl min-w-0">
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogDescription>Usa el zoom para leer el detalle del diagrama.</DialogDescription>
+            </DialogHeader>
+            <Button className="w-fit" variant="outline" size="sm" aria-pressed={zoom} onClick={() => setZoom(value => !value)}>
+              {zoom ? "Ajustar al ancho" : "Zoom al 200 %"}
+            </Button>
+            <div className="min-w-0 max-h-[60dvh] overflow-auto rounded-md border p-2" tabIndex={0} aria-label="Vista del diagrama">
+              <img src={src} alt={alt} className={`block h-auto ${zoom ? "w-[200%] max-w-none" : "mx-auto w-full max-w-[52rem]"} ${theme}`} />
+            </div>
+          </DialogContent>
+        </Dialog>
+      </figcaption>
+    </figure>
+  );
+}
 
 const scoring = [
   ["Consentimiento", "+5"],
@@ -62,40 +77,32 @@ const modules = [
 
 export default function ComoFuncionaPage() {
   return (
-    <section aria-labelledby="manual-title" className="space-y-6">
-      <header>
+    <article aria-labelledby="manual-title" className="mx-auto w-full min-w-0 max-w-5xl space-y-6 break-words">
+      <header id="introduccion" className="scroll-mt-4">
         <h1 id="manual-title" className="text-2xl font-bold tracking-tight">Cómo funciona</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sigue una solicitud desde el formulario hasta el CRM.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Introducción al recorrido de una solicitud, desde la web hasta el seguimiento comercial.</p>
       </header>
-      <nav aria-label="Contenido del manual" className="flex flex-wrap gap-x-4 gap-y-2">
-        {guides.map((guide) => (
-          <a key={guide.id} className="text-sm text-primary hover:underline" href={"#" + guide.id}>{guide.module}</a>
+      <nav aria-label="Contenido del manual" className="grid min-w-0 grid-cols-1 gap-1 rounded-lg border bg-card p-2 sm:grid-cols-2 lg:grid-cols-3">
+        {sections.map(([id, title]) => (
+          <a key={id} href={`#${id}`} className="min-w-0 rounded px-2 py-1.5 text-sm text-primary hover:bg-muted focus-visible:outline focus-visible:outline-2">{title}</a>
         ))}
-        <a className="text-sm text-primary hover:underline" href="#scoring">Cualificación</a>
-        <a className="text-sm text-primary hover:underline" href="#modulos">Módulos</a>
-        <a className="text-sm text-primary hover:underline" href="#funnel">Funnel y seguimiento</a>
-        <a className="text-sm text-primary hover:underline" href="#preguntas">Preguntas frecuentes</a>
       </nav>
-      <figure className="max-w-3xl rounded-lg border bg-background p-4">
-        <figcaption className="mb-3 text-sm font-medium">Arquitectura de captación</figcaption>
-        <img src={architecture} alt="La web entrega el formulario al gateway y a Lambda. CRMAPI guarda la solicitud en PostgreSQL. El CRM y el worker de avisos utilizan los registros guardados." />
-      </figure>
-      <figure className="max-w-xl rounded-lg border bg-background p-4">
-        <img src={diagram} alt="La solicitud se guarda y vincula al contacto. Cuando genera una oportunidad, se revisa su próxima acción." />
-      </figure>
-      {guides.map((guide) => (
-        <Card key={guide.id} id={guide.id} className="scroll-mt-4">
-          <CardHeader><CardTitle>{guide.title}</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <ol className="list-decimal space-y-2 pl-5 text-sm">
-              {guide.steps.map((step) => <li key={step}>{step}</li>)}
-            </ol>
-            <Link to={guide.route} className="text-sm font-medium text-primary hover:underline">Abrir {guide.module}</Link>
-          </CardContent>
-        </Card>
-      ))}
+      <Card id="arquitectura" className="scroll-mt-4">
+        <CardHeader><CardTitle>Arquitectura de captación</CardTitle></CardHeader>
+        <CardContent className="min-w-0">
+          <ManualDiagram src={architecture} title="Arquitectura de captación" alt="La web entrega el formulario al gateway y a Lambda. CRMAPI guarda la solicitud en PostgreSQL. El CRM y el worker de avisos utilizan los registros guardados." />
+        </CardContent>
+      </Card>
+      <Card id="formulario" className="scroll-mt-4">
+        <CardHeader><CardTitle>Formulario web</CardTitle></CardHeader>
+        <CardContent className="min-w-0 space-y-3 text-sm">
+          <p>La web pregunta por el tipo de solución en Desarrollo, la situación de infraestructura en Cloud, el problema de fiabilidad en SRE, la parte que necesita gestionar en Infraestructura, las herramientas en Automatización o el tipo de soporte en Soporte. CRMAPI guarda las respuestas, vincula el contacto, calcula la cualificación y registra los eventos.</p>
+          <ManualDiagram src={diagram} title="Flujo del formulario" alt="La solicitud queda vinculada al contacto. Si genera una oportunidad, se revisa su próxima acción." adaptDark />
+          <Link to="/formulario_web" className="font-medium text-primary hover:underline">Abrir Formularios web</Link>
+        </CardContent>
+      </Card>
       <Card id="scoring" className="scroll-mt-4">
-        <CardHeader><CardTitle>Cómo se cualifica una solicitud</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Lead Scoring</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm">CRMAPI suma las señales al recibir el formulario y determina la prioridad y la próxima acción.</p>
           <table className="w-full text-left text-sm">
@@ -109,8 +116,15 @@ export default function ComoFuncionaPage() {
           <p className="text-sm">Ejemplo. Consentimiento, empresa, Cloud y DevOps, inicio inmediato y un mensaje de 210 caracteres suman 70 puntos. El caso queda Hot y su próxima acción es concertar una reunión.</p>
         </CardContent>
       </Card>
+      <Card id="funnel" className="scroll-mt-4">
+        <CardHeader><CardTitle>Funnel comercial</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>Tras recibir un formulario, revisa el contacto y la oportunidad vinculados. Una solicitud Unqualified puede quedar sin oportunidad.</p>
+          <p>La próxima acción y la probabilidad estimada orientan el seguimiento. En Warm, Hot o Qualified, un inicio inmediato o durante este mes eleva la prioridad y recomienda proponer una reunión, con estimación del 75%.</p>
+        </CardContent>
+      </Card>
       <Card id="modulos" className="scroll-mt-4">
-        <CardHeader><CardTitle>Propósito de los módulos</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Guía de los once módulos</CardTitle></CardHeader>
         <CardContent>
           <p className="mb-3 text-sm text-muted-foreground">Las operaciones de escritura requieren permiso. Si la sección no aparece en el menú, consulta al administrador del CRM.</p>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -123,22 +137,22 @@ export default function ComoFuncionaPage() {
           </dl>
         </CardContent>
       </Card>
-      <Card id="funnel" className="scroll-mt-4">
-        <CardHeader><CardTitle>Del formulario al cierre comercial</CardTitle></CardHeader>
-        <CardContent className="space-y-4 text-sm">
-          <h3 className="font-medium">Acciones automáticas</h3>
-          <p>La web pregunta por el tipo de solución en Desarrollo, la situación de infraestructura en Cloud, el problema de fiabilidad en SRE, la parte que necesita gestionar en Infraestructura, las herramientas en Automatización o el tipo de soporte en Soporte. CRMAPI guarda las respuestas, vincula el contacto, calcula la cualificación y registra los eventos. Una solicitud Unqualified puede quedar sin oportunidad.</p>
-          <h3 className="font-medium">Recomendación del CRM</h3>
-          <p>La próxima acción y la probabilidad estimada orientan el seguimiento. En Warm, Hot o Qualified, un inicio inmediato o durante este mes eleva la prioridad y recomienda proponer una reunión, con estimación del 75%.</p>
-          <h3 className="font-medium">Trabajo del comercial · Ejemplo sintético</h3>
+      <Card id="automatizaciones" className="scroll-mt-4">
+        <CardHeader><CardTitle>Automatizaciones y notificaciones</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>El worker tramita los avisos del formulario. El aviso de alta de contacto tiene preferencias independientes. La tarea guarda su fecha programada de recordatorio; el transporte automático sigue pendiente.</p>
+          <p>Al cambiar una oportunidad a Qualified o Ganado, el CRM puede registrar una conversión pendiente. Consulta su detalle en Conversiones. El estado pendiente indica que está en cola.</p>
+        </CardContent>
+      </Card>
+      <Card id="ejemplos" className="scroll-mt-4">
+        <CardHeader><CardTitle>Ejemplos comerciales</CardTitle></CardHeader>
+        <CardContent className="text-sm">
           <ol className="list-decimal space-y-2 pl-5">
-            <li>Acme QA solicita Cloud y DevOps y explica su necesidad. Abre Formularios web y revisa sus respuestas y el plazo.</li>
+            <li>Acme QA solicita Cloud y DevOps. Abre Formularios web y revisa respuestas y plazo.</li>
             <li>Busca Acme QA en Contactos, abre la oportunidad vinculada y contrasta el estado con el Historial.</li>
-            <li>Si la recomendación es concertar una reunión, registra un pendiente de seguimiento. Tras la conversación, actualiza el estado de la oportunidad.</li>
-            <li>Cuando corresponda, crea un presupuesto para esa oportunidad y mantén su estado actualizado. Marca la oportunidad como Ganado cuando se confirme la venta y consulta Facturas cuando exista el registro correspondiente.</li>
+            <li>Si la recomendación es concertar una reunión, registra un pendiente. Tras la conversación, actualiza la oportunidad.</li>
+            <li>Cuando corresponda, crea un presupuesto para esa oportunidad y mantén su estado actualizado. Marca Ganado al confirmar la venta.</li>
           </ol>
-          <h3 className="font-medium">Atribución y conversiones</h3>
-          <p>Consulta UTM para identificar campaña, fuente y candidatura de atribución. Al cambiar una oportunidad a Qualified o Ganado, el CRM puede crear una conversión pendiente si tiene plataforma e identificador de clic. El panel de Conversiones permite consultar los registros y su estado. Pendiente indica que el registro está en cola. Comprueba el estado antes de dar por confirmada la entrega.</p>
         </CardContent>
       </Card>
       <Card id="preguntas" className="scroll-mt-4">
@@ -150,6 +164,6 @@ export default function ComoFuncionaPage() {
           <div><h3 className="font-medium">¿Cuándo se envía un aviso?</h3><p>Tras guardar un formulario, el worker envía un aviso por cada persona de la lista comercial. Si el mismo envío se reintenta, conserva las entregas originales. El aviso de alta de contacto usa preferencias independientes.</p></div>
         </CardContent>
       </Card>
-    </section>
+    </article>
   );
 }
