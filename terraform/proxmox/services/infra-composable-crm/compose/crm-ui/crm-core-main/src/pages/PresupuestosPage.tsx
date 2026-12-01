@@ -36,7 +36,7 @@ export default function PresupuestosPage() {
   const [offset, setOffset] = useState(0);
   const [status, setStatus] = useState("");
 
-  const { data, isLoading } = usePresupuestos({
+  const { data, isLoading, isError, isFetching, refetch } = usePresupuestos({
     q: search || undefined,
     status: status || undefined,
     offset,
@@ -60,15 +60,24 @@ export default function PresupuestosPage() {
           </div>
         }
       />
-      <DataTable
-        columns={columns}
-        data={data?.items ?? []}
-        total={data?.total}
-        limit={data?.limit ?? 50}
-        offset={offset}
-        onPageChange={setOffset}
-        loading={isLoading}
-      />
+      {isError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive">
+          <p>No se pudo cargar el listado de presupuestos.</p>
+          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+            Reintentar
+          </Button>
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={data?.items ?? []}
+          total={data?.total}
+          limit={data?.limit ?? 50}
+          offset={offset}
+          onPageChange={setOffset}
+          loading={isLoading}
+        />
+      )}
     </>
   );
 }
