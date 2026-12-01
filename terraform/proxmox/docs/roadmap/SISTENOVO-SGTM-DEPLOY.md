@@ -1,6 +1,6 @@
 # sGTM de Sistenovo
 
-Fase A DONE y Fase B con infraestructura validada (01/12/2026, Europe/Madrid). Web pendiente de integrar y publicar.
+Fase A DONE y Fase B con infraestructura validada (01/12/2026, Europe/Madrid). Snippet web publicado y validado. Medición extremo a extremo pendiente.
 Rama `ops/sistenovo-sgtm`, worktree `/tmp/mailerblend-sistenovo-sgtm`, base y SHA de inicio
 `e486d321e6687f14836ba4a53fe3cf4186d5b574`. Referencia [D-048](CT615-SGTM-D048-RECOVERY.md).
 PR de revisión [#149](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149).
@@ -240,3 +240,14 @@ El propietario integra el PR web y Amplify publica main. Después verificar el
 HTML de producción y las peticiones del navegador a data.sistenovo.es. El JS
 público de GTM no mostró ese host como literal durante la revisión. El transporte
 de eventos y la recepción en GA4 siguen sin comprobar.
+
+
+### Release web
+
+01/12/2026. A petición del propietario se integró el PR web #5. Amplify main
+job 84 terminó SUCCEED para `1019d3f4895743f357791d06a8fc5bd543649bdf`.
+Portada y /contacto devolvieron 200 y solo GTM-PCTN89RW, una vez en el script
+y una vez en noscript. Chromium cargó el GTM nuevo y confirmó form_submit,
+generate_lead y conversion tras una respuesta 200 simulada. Se interceptó
+el POST y se bloqueó el envío de analítica. En esa prueba no se observó un
+intento hacia data.sistenovo.es; queda pendiente la medición hasta GA4.
