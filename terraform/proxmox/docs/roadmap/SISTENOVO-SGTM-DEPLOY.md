@@ -3,6 +3,7 @@
 Fase A IN PROGRESS desde 01/12/2026 (Europe/Madrid). Publicación y arranque pendientes.
 Rama `ops/sistenovo-sgtm`, worktree `/tmp/mailerblend-sistenovo-sgtm`, base y SHA de inicio
 `e486d321e6687f14836ba4a53fe3cf4186d5b574`. Referencia [D-048](CT615-SGTM-D048-RECOVERY.md).
+PR de revisión [#149](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149).
 La Fase 4 de cobertura mantiene su alcance cerrado. Este plan añade un servicio independiente.
 
 ## Arquitectura
