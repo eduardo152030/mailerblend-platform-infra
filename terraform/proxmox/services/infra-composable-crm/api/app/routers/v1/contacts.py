@@ -3,8 +3,8 @@ from uuid import UUID
 import json
 
 from fastapi import APIRouter, Depends, Query, HTTPException
-from asyncpg import Connection
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from asyncpg import Connection, UniqueViolationError
+from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator
 
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
@@ -80,6 +80,27 @@ class ContactCreate(BaseModel):
     def normalize_empty_company_type(cls, value):
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    company_size: str | None = Field(None, max_length=50)
+    industry: str | None = Field(None, max_length=100)
+    website: AnyHttpUrl | None = None
+    linkedin_url: AnyHttpUrl | None = None
+    direccion: str | None = None
+    notas: str | None = None
+
+    @field_validator("company_size", "industry", "website", "linkedin_url", "direccion", "notas", mode="before")
+    @classmethod
+    def normalize_empty_profile_value(cls, value):
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("website", "linkedin_url")
+    @classmethod
+    def check_profile_url_length(cls, value):
+        if value is not None and len(str(value)) > 500:
+            raise ValueError("URL must not exceed 500 characters")
         return value
 
     # opcionales "crm"
@@ -375,6 +396,24 @@ async def contact_snapshot(
     }
 
 
+async def save_profile_fields(conn: Connection, contact: Any, payload: ContactCreate) -> dict:
+    fields = {"company_size", "industry", "website", "linkedin_url", "direccion", "notas"}
+    updates = payload.model_dump(mode="json", include=fields, exclude_unset=True)
+    if not updates:
+        return dict(contact)
+    columns = ", ".join(f"{key} = ${index}" for index, key in enumerate(updates, 2))
+    try:
+        updated = await conn.fetchrow(
+            f"UPDATE contactos SET {columns} WHERE id = $1 RETURNING *",
+            contact["id"], *updates.values(),
+        )
+    except UniqueViolationError as exc:
+        if exc.constraint_name != "contactos_linkedin_url_key":
+            raise
+        raise HTTPException(409, "LinkedIn profile already belongs to another contact") from exc
+    return dict(updated)
+
+
 @router.post("")
 async def create_contact(
     payload: ContactCreate,
@@ -442,7 +481,7 @@ async def create_contact(
                 created_by="api",
             )
         
-            return dict(updated)
+            return await save_profile_fields(conn, updated, payload)
 
         # INSERT: nuevo contacto
         created = await conn.fetchrow(
@@ -489,4 +528,4 @@ async def create_contact(
             created_by="api",
         )
 
-    return dict(created)
+        return await save_profile_fields(conn, created, payload)
