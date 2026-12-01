@@ -30,7 +30,7 @@ function ManualDiagram({ src, title, alt, adaptDark = false }: {
         <span>{title}</span>
         <Dialog onOpenChange={open => { if (!open) setZoom(false); }}>
           <DialogTrigger asChild><Button variant="outline" size="sm" aria-label={`Ampliar ${title}`}>Ampliar</Button></DialogTrigger>
-          <DialogContent className="w-[calc(100%-1rem)] max-w-5xl min-w-0">
+          <DialogContent className="w-[calc(100%_-_1rem)] max-w-5xl min-w-0">
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>Usa el zoom para leer el detalle del diagrama.</DialogDescription>
