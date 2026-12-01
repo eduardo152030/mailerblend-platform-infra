@@ -234,5 +234,16 @@
       "vmid": "638",
       "source": "inventory"
     }
+  },
+  {
+    "targets": [
+      "192.168.1.74:8085"
+    ],
+    "labels": {
+      "job": "cadvisor",
+      "service": "infra-sistenovo-qa",
+      "vmid": "637",
+      "source": "inventory"
+    }
   }
 ]

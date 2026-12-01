@@ -107,7 +107,32 @@ WantedBy=multi-user.target
  # Expected inventory is a candidate until runtime receipt; never call a source verified merely from YAML.
  records={'groups':[{'name':'provisioned_'+str(ct),'rules':[{'record':'lxc:cpu_inventory:expected','expr':'vector(1)','labels':{'job':'node_exporter','instance':ip+':9100','service':name,'ct_id':str(ct)}},{'record':'lxc:cadvisor:required','expr':'vector('+str(int(m['docker']))+')','labels':{'service':name,'ct_id':str(ct)}}]}]}
  (out/'expected-inventory.yml').write_text(yaml.safe_dump(records,sort_keys=False))
- (out/'activation.json').write_text(json.dumps({'status':'PREPARED_NOT_DEPLOYED','node_cpu_contract_label':'BLOCKED until verify-new-lxc.py passes','cpu_rules':'existing lxc-cpu.yml, no physical fallback','cadvisor_required':m['docker'],'required_prerequisites':['fresh PVE identity/allocation/uptime','SSH known_hosts verified','LXCFS and cgroup metrics verified','Docker namespace/socket approval if required','valid functional probe modules','backup and rollback for monitoring transaction'],'publish':'merge additive targets into existing jobs and expected-inventory rule, then validated controlled reload; never replace all catalogs','blackbox_modules_required':sorted({p['module'] for p in m.get('blackbox',[])})},indent=2)+'\n')
+ verify_command = ['python3', 'scripts/verify-lxc-grafana.py', '--ct', str(ct),
+                   '--service', name, '--probes', str(len(m.get('blackbox', [])))]
+ if m['docker']:
+  verify_command.append('--docker')
+ activation = {
+  'status': 'PREPARED_NOT_DEPLOYED',
+  'node_cpu_contract_label': 'BLOCKED until verify-new-lxc.py passes',
+  'cpu_rules': 'existing lxc-cpu.yml, no physical fallback',
+  'cadvisor_required': m['docker'],
+  'required_prerequisites': [
+   'fresh PVE identity/allocation/uptime',
+   'SSH known_hosts verified',
+   'LXCFS and cgroup metrics verified',
+   'approval for Docker and containerd sockets and scraper access when required',
+   'valid functional probe modules',
+   'backup and rollback for monitoring transaction',
+  ],
+  'publish': 'use activate-lxc-monitoring.py with the verified receipt and additive catalogues',
+  'blackbox_modules_required': sorted({probe['module'] for probe in m.get('blackbox', [])}),
+  'completion_gate': {
+   'required': True,
+   'command': verify_command,
+   'success': 'PASS for Prometheus and the Grafana Fleet and Details datasource',
+  },
+ }
+ (out/'activation.json').write_text(json.dumps(activation, indent=2)+'\n')
  config={'ct_id':ct,'hostname':name,'ip':ip,'cpu':cores,'memory_mib':data['resources']['memory'],'docker':m['docker'],'node_archive':NODE_ARCHIVE,'node_sha256':NODE_SHA256}
  (out/'install-config.json').write_text(json.dumps(config,indent=2)+'\n')
  shutil.copy2(root/'templates/provisioning/install-monitoring.py',out/'install-monitoring.py')

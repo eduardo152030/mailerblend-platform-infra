@@ -1,0 +1,9 @@
+[Unit]
+Description=Restringir cAdvisor de CT637 al scraper Prometheus
+After=nftables.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/ct637-cadvisor.nft
+RemainAfterExit=yes

@@ -24,6 +24,7 @@ tags:
 monitoring:
   docker: true
   node_exporter: true
+  scrape_ip: 192.168.1.74/24
 provisioning:
   unprivileged: true
   environment: internal
