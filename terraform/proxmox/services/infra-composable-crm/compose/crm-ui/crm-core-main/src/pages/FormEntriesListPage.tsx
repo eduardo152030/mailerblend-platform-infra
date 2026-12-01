@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { DataTable, type Column } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
 import { formEntries } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { FormQualificationDialog } from "./FormQualificationDialog";
 
 const screens = {
   "formulario-web": { title: "Formularios web", columns: [
@@ -27,6 +29,7 @@ const screens = {
 
 export default function FormEntriesListPage({ screen }: { screen: keyof typeof screens }) {
   const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<string>();
   const limit = 50;
   const config = screens[screen];
   const query = useQuery({
@@ -34,16 +37,27 @@ export default function FormEntriesListPage({ screen }: { screen: keyof typeof s
     queryFn: () => formEntries.list(screen, { limit, offset }),
   });
 
+  const columns = screen === "formulario-web"
+    ? [...config.columns, {
+        key: "id",
+        label: "Detalle",
+        render: (id: unknown) => typeof id === "string" && (
+          <Button variant="outline" size="sm" onClick={() => setSelected(id)}>Ver cualificación</Button>
+        ),
+      }]
+    : config.columns;
+
   return (
     <>
       <PageHeader title={config.title} />
       {query.isError ? (
         <p role="alert" className="text-destructive">No se pudo cargar el listado.</p>
       ) : (
-        <DataTable columns={config.columns} data={query.data?.items ?? []}
+        <DataTable columns={columns} data={query.data?.items ?? []}
           total={query.data?.total} limit={limit} offset={offset}
           onPageChange={setOffset} loading={query.isPending} />
       )}
+      {selected && <FormQualificationDialog id={selected} onClose={() => setSelected(undefined)} />}
     </>
   );
 }

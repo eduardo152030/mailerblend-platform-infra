@@ -31,7 +31,27 @@ function qs(params: Record<string, unknown>): string {
   return str ? `?${str}` : "";
 }
 
+export interface FormQualification {
+  formulario_id: string;
+  policy_version: string;
+  score: number;
+  lead_tag: string;
+  prioridad: string;
+  probabilidad: number;
+  next_action: string;
+  breakdown: Record<string, number>;
+  calculated_at: string;
+}
+
+export interface FormSubmissionDetail {
+  submission: Record<string, string | null>;
+  qualification: FormQualification | null;
+  latest_contact_qualification: FormQualification | null;
+  evaluations: FormQualification[];
+}
+
 export const formEntries = {
+  detail: (id: string) => request<FormSubmissionDetail>(`/formulario-web/${encodeURIComponent(id)}`),
   list: (screen: "formulario-web" | "facturas" | "historial", options: { limit: number; offset: number }) =>
     request<PaginatedResponse>(`/${screen}${qs(options)}`),
 };

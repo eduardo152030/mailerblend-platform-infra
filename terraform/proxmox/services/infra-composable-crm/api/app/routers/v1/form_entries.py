@@ -1,8 +1,10 @@
 """Read-only FormEntries lists for web submissions, invoices and activity."""
+import json
 from typing import Annotated
+from uuid import UUID
 
 from asyncpg import Connection
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.db import get_db
@@ -28,6 +30,36 @@ async def list_submissions(page: Annotated[Page, Query()], conn: Connection = De
         page.limit, page.offset,
     )
     return page_result(rows, await conn.fetchval("SELECT count(*) FROM formulario_web"), page)
+
+
+@router.get("/v1/formulario-web/{submission_id}")
+async def submission_detail(submission_id: UUID, conn: Connection = Depends(get_db)):
+    submission = await conn.fetchrow(
+        """SELECT id, contacto_id, contacto_nombre, servicio_relacionado, como_nos_conociste,
+                  tipo_solucion, situacion_infraestructura, problema_fiabilidad,
+                  parte_infraestructura, herramientas_conectar, tipo_soporte,
+                  mensaje, urgencia, submitted_at
+           FROM public.formulario_web WHERE id = $1""",
+        submission_id,
+    )
+    if submission is None:
+        raise HTTPException(404, "Form submission not found")
+    evaluations = await conn.fetch(
+        """SELECT q.formulario_id, q.policy_version, q.score, q.lead_tag, q.prioridad,
+                  q.probabilidad, q.next_action, q.breakdown::text AS breakdown, q.calculated_at
+           FROM public.webform_qualification q
+           JOIN public.formulario_web f ON f.id = q.formulario_id
+           WHERE f.id = $1 OR f.contacto_id = $2
+           ORDER BY q.calculated_at DESC, q.formulario_id DESC""",
+        submission_id, submission["contacto_id"],
+    )
+    history = [{**row, "breakdown": json.loads(row["breakdown"])} for row in evaluations]
+    return {
+        "submission": dict(submission),
+        "qualification": next((row for row in history if row["formulario_id"] == submission_id), None),
+        "latest_contact_qualification": next(iter(history), None) if submission["contacto_id"] else None,
+        "evaluations": history if submission["contacto_id"] else [],
+    }
 
 
 @router.get("/v1/facturas")
