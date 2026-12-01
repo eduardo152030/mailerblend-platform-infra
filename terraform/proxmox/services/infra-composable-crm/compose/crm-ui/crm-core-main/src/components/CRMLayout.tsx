@@ -197,7 +197,7 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Mobile header */}
         <div className="flex items-center gap-3 px-4 h-14 border-b lg:hidden shrink-0">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMobileOpen(true)}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Abrir navegación" onClick={() => setMobileOpen(true)}>
             <Menu size={20} />
           </Button>
           <CrmDropdown className="text-primary max-w-[200px]" />
