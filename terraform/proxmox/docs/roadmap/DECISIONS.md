@@ -60,6 +60,11 @@ recuperación aceptada ni declararlos resueltos.
 
 ## Propuestas / decisiones pendientes
 
+Review 02 de Sistenovo V1 deja pendientes `last_paid_touch`, la valoración
+de Qualified, la evidencia operativa de consentimiento, la identidad original
+y la política de correcciones y reaperturas.
+[Decisiones para revisión](planes/SISTENOVO-ATTRIBUTION-PLAN.md#decisiones-que-requieren-product-owner).
+
 | ID | Propuesta | Estado y puerta |
 |---|---|---|
 | P-001 | Piloto F4: Node Exporter leyendo /host/proc y /host/sys, con la imagen instalada por servicio | Tres Journal validados; CPU cgroup tras detectar tiempo físico procfs. Otros 14 pendientes |

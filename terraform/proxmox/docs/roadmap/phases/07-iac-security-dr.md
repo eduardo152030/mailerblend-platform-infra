@@ -5,8 +5,10 @@ infraestructura. Contrato, auditoría de código y pruebas de contrato locales.
 Cotejo efectivo de releases, PostgreSQL y decisiones operativas pendientes.
 ADR-08 a ADR-10 incorporan Enhanced Conversions for Leads, Data Manager
 y 4a manual antes del diseño 4b. Fases 1–4 TODO y sujetas a aprobación.
-Sin despliegues ni pruebas contra
-producción. Siguiente paso: revisión del plan y autorización de implementación.
+Review 02 documenta CT637 como QA oficial, aceptación L3 pendiente, y
+reconcilia el productor de conversiones con R6. Los resultados históricos
+de R2 se conservan como referencia. Sin despliegues ni pruebas en producción.
+Siguiente paso: revisión y autorización de implementación por el propietario.
 [Plan](../planes/SISTENOVO-ATTRIBUTION-PLAN.md).
 
 ## CLINE-GIT — trazabilidad por tarea IN PROGRESS

@@ -1,5 +1,10 @@
 # Sistenovo R2 · QA de captación a CRM
 
+La topología CT103/AWS QA descrita aquí es evidencia histórica de R2. Para
+Attribution V1, CT637 es el entorno integrado oficial según el
+[plan vigente](SISTENOVO-ATTRIBUTION-PLAN.md#qa-oficial-y-niveles-de-evidencia)
+y el [PR #130 integrado](https://github.com/eduardo152030/mailerblend-platform-infra/pull/130).
+
 30/11/2026 Europe/Madrid. Fase 7, IN PROGRESS. Rama test/sistenovo-r2-qa,
 worktree /tmp/sistenovo-r2-qa, base c02626b4b564b83c8f7eaccd78b1e260b3fd59ba.
 [Issue #109](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109).
