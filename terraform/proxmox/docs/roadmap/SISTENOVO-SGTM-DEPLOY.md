@@ -109,6 +109,25 @@ referer, user-agent ni query string.
 
 ## Fase B · Arranque y aceptación
 
+01/12/2026. El propietario autorizó sustituir el digest histórico antes del
+primer arranque. `docker pull gcr.io/cloud-tagging-10302018/gtm-cloud-image:stable`
+en CT638 resolvió `sha256:a3f1185e825179789c2142804d21ef08838ef5896c42fbbe6beca1db2db93f1d`.
+Compose fija ese digest para ambos roles. La consola GTM indica 4.7.0 según
+el propietario. La imagen no presenta etiqueta OCI de versión, por lo que la
+identidad comprobada en el registro es el digest. D-048 documenta probable
+caducidad del bootstrap de Mailerblend; el digest por sí solo no fija el
+bootstrap servido remotamente.
+
+Resultado del intento: archivo local restringido a 0600 y configuración
+instalada por stdin como root:root 0600. Preview quedó en estado Created.
+Docker/runc devolvió OCI runtime create failed con permission denied en
+net.ipv4.ip_unprivileged_port_start. Serving no se creó. La puerta de salud
+Preview impidió el avance. Se conserva el LXC sin privilegios y el perfil
+AppArmor existente. El [runbook de alta](../runbooks/NEW-LXC-PROVISIONING.md)
+exige autorización específica de CT638 para aplicar una excepción AppArmor.
+La validación local y pública por GET y el ensayo con DNAT real siguen pendientes.
+
+
 Entregar el secreto mediante un fichero privado con una única línea
 `CONTAINER_CONFIG=<valor>`. Ejecutar desde la raíz del módulo
 `bash services/infra-sistenovo-edge/provision/run.sh start < /ruta/privada/sgtm.env`.

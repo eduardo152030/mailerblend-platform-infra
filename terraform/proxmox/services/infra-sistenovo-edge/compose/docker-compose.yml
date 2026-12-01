@@ -1,7 +1,7 @@
 name: infra-sistenovo-edge
 
 x-sgtm: &sgtm
-  image: gcr.io/cloud-tagging-10302018/gtm-cloud-image@sha256:16c407168e2089ef6ed6a43253be1294a2bf693dbdef98e05283ef1299dff8ba
+  image: gcr.io/cloud-tagging-10302018/gtm-cloud-image@sha256:a3f1185e825179789c2142804d21ef08838ef5896c42fbbe6beca1db2db93f1d
   env_file: .env
   restart: unless-stopped
   logging:
