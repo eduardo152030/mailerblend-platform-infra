@@ -1,5 +1,15 @@
 ## CLINE-GIT — trazabilidad por tarea IN PROGRESS
 
+## CT637 — Monitorización Sistenovo QA DONE
+
+01/12/2026 (Europe/Madrid). Node y cAdvisor UP en Prometheus. Fleet y Details
+verificados desde el datasource Grafana, 3 cores, 3 GiB y 11 series de
+contenedor. Se recuperaron los diez contenedores QA tras un reinicio de
+Docker durante la instalación. Instalador corregido y repetición sin
+reinicios, HTTP QA 200. Plantilla de alta exige verificación Prometheus y
+Grafana. [Plan, evidencia y rollback](../planes/CT637-MONITORING-PLAN.md).
+
+
 ## Alta estándar de sGTM Sistenovo
 
 01/12/2026. Bundle oficial y SSH PASS. CT638 creado tras el 403 del token

@@ -298,5 +298,17 @@
       "source": "inventory",
       "cpu_contract": "lxc_cgroup_v1"
     }
+  },
+  {
+    "targets": [
+      "192.168.1.74:9100"
+    ],
+    "labels": {
+      "job": "node_exporter",
+      "service": "infra-sistenovo-qa",
+      "vmid": "637",
+      "source": "inventory",
+      "cpu_contract": "lxc_cgroup_v1"
+    }
   }
 ]

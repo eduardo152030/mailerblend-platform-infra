@@ -1,3 +1,12 @@
+## CT637 — Monitorización Sistenovo QA DONE
+
+01/12/2026 (Europe/Madrid). Node y cAdvisor UP en Prometheus. Fleet y Details
+verificados desde el datasource Grafana, 3 cores, 3 GiB y 11 series de
+contenedor. Se recuperaron los diez contenedores QA tras un reinicio de
+Docker durante la instalación. Instalador corregido y repetición sin
+reinicios, HTTP QA 200. Plantilla de alta exige verificación Prometheus y
+Grafana. [Plan, evidencia y rollback](planes/CT637-MONITORING-PLAN.md).
+
 ## sGTM Sistenovo — infraestructura validada, snippet web DONE
 
 01/12/2026 (Europe/Madrid). CT638 y CT109 verificados con GET 200, HTTP 301,

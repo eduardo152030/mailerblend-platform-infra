@@ -419,24 +419,41 @@ D063:16testsprovisioning/15inventarioPASS, segundaaplicación0/0/0, estabilidad6
 web/API/TTS/persistencia/restoreaislado yGrafanadinámicoPASS. Las autorizaciones de
 627 no seextienden aotrosCT, exposiciónWAN, pipeline ni fases7.2/7.3.
 
-## Último paso del alta · confirmar visibilidad operativa
+## Último paso del alta · Prometheus y Grafana
 
-Tras publicar los targets y completar las verificaciones anteriores, cerrar
-el alta con una comprobación en los sistemas reales. Registrar fecha, VMID,
-servicio y enlaces a la evidencia.
+Todo servicio nuevo permanece IN PROGRESS hasta completar este paso; un alta
+Terraform correcta por sí sola no acredita visibilidad. El inventario debe
+declarar Node Exporter, Docker cuando corresponda y sondas funcionales reales
+si existen. Para DHCP, registrar la dirección observada y comprobar que el
+scraper llega a esa IP. Confirmar ambos sockets exactos del bundle Docker antes
+de empezarlo y restringir TCP 8085 al scraper autorizado.
 
-1. En Prometheus, verificar un target Node Exporter `UP` con
-   `job=node_exporter` y el `vmid` correcto. Consultar las series del
-   contrato CPU cgroup y comprobar que son válidas y frescas.
-2. En CT con Docker, verificar un target cAdvisor `UP` y series por
-   contenedor. En un CT nativo, comprobar `lxc:cadvisor:required=0` y
-   registrar N/A.
-3. En Grafana, confirmar la fila del CT en Fleet Overview. Abrir su ficha
-   Details desde el enlace de esa fila y comprobar la identidad y el
-   estado de los exporters. Un panel cargado y un scrape UP acreditan
-   visibilidad. La salud de negocio sigue su propia prueba funcional.
-4. Registrar el resultado en el plan y en CURRENT-STATUS. Si falta
-   alguna vista, dejar observabilidad pendiente y corregir inventario,
-   target o etiquetas antes de cerrar.
+1. Instalar exporters con los permisos aprobados y ejecutar
+   `scripts/verify-new-lxc.py`. Usar `--cadvisor-via-prom` si 8085 está
+   restringido a CT610. Conservar su recibo PASS y los candidatos en activation/.
+2. Versionar filas en los catálogos existentes y `rules/ct<CTID>-inventory.yml`
+   a partir del candidato. Conservar un respaldo externo de los catálogos vivos.
+   Desde CT610, ejecutar el activador con los catálogos versionados y el recibo
+   validado. Incluir el helper `activate-monitoring-632-635.py` junto al script.
 
-Caso verificado: [CT632–635](../roadmap/planes/CT632-635-MONITORING-PLAN.md).
+   ```bash
+   python3 activate-lxc-monitoring.py /ruta/config /ruta/verification.json --ct "$CTID" --docker
+   ```
+
+   Omitir `--docker` para un CT nativo. Completar previamente cualquier módulo
+   Blackbox nuevo. El activador valida Prometheus, recarga si cambia el
+   catálogo, conserva sus targets anteriores y revierte si falla la aceptación.
+3. Ejecutar el cierre automático desde el módulo. `--probes` indica el número
+   de sondas publicadas para el servicio, y `--docker` corresponde al inventario.
+
+   ```bash
+   python3 scripts/verify-lxc-grafana.py --ct "$CTID" --service "$SERVICE" --docker --probes "$PROBES"
+   ```
+
+   Exige Fleet y Details provisionados en Grafana, una entrada de inventario,
+   todos los targets previstos UP, capacidad CPU, RAM, cAdvisor individual
+   cuando aplica y cada sonda UP a través del datasource real de Grafana.
+   Registrar el recibo con la fecha y el plan. Si falla, mantener el alta
+   IN PROGRESS y corregir el catálogo antes de declararla operativa.
+
+Caso verificado: [CT637](../roadmap/planes/CT637-MONITORING-PLAN.md).
