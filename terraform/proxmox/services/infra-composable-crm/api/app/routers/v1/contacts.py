@@ -7,6 +7,7 @@ from asyncpg import Connection
 from pydantic import BaseModel, EmailStr, Field
 
 from app.db import get_db
+from app.db.contact_identity import lock_contact_email, normalize_contact_email
 from app.notifications.outbox import enqueue_contact
 
 router = APIRouter(prefix="/v1/contacts", tags=["contacts"])
@@ -381,65 +382,61 @@ async def create_contact(
     
     IMPORTANTE: Para cumplir GDPR, gdpr_consent debe ser True.
     """
-    # Verificar si existe contacto con ese email
-    row = await conn.fetchrow(
-        "SELECT id FROM contactos WHERE email = $1",
-        str(payload.email),
-    )
-
-    if row:
-        # UPDATE: contacto existente
-        contacto_id = row["id"]
-        updated = await conn.fetchrow(
-            """
-            UPDATE contactos
-            SET
-              nombre = $2,
-              telefono = COALESCE($3, telefono),
-              company_name = COALESCE($4, company_name),
-              cargo = COALESCE($5, cargo),
-              ciudad = COALESCE($6, ciudad),
-              pais = COALESCE($7, pais),
-              tipo_empresa = COALESCE($8, tipo_empresa),
-              origen = $9,
-              estado = $10,
-              pack_asignado = $11,
-              gdpr_consent = $12,
-              marketing_consent = $13,
-              updated_at = NOW()
-            WHERE id = $1
-            RETURNING *
-            """,
-            contacto_id,
-            payload.nombre,
-            payload.telefono,
-            payload.company_name,
-            payload.cargo,
-            payload.ciudad,
-            payload.pais,
-            payload.tipo_empresa,
-            payload.origen,
-            payload.estado,
-            payload.pack_asignado,
-            payload.gdpr_consent,
-            payload.marketing_consent,
-        )
-        
-        # Log evento de actualización
-        await log_event(
-            conn,
-            contacto_id=contacto_id,
-            event_key="CONTACT_UPDATED",
-            payload={
-                "email": str(payload.email),
-                "source": "api",
-            },
-            created_by="api",
-        )
-        
-        return dict(updated)
-
+    email = normalize_contact_email(str(payload.email))
     async with conn.transaction():
+        row = await lock_contact_email(conn, email)
+        if row:
+            # UPDATE: contacto existente
+            contacto_id = row["id"]
+            updated = await conn.fetchrow(
+                """
+                UPDATE contactos
+                SET
+                  nombre = $2,
+                  telefono = COALESCE($3, telefono),
+                  company_name = COALESCE($4, company_name),
+                  cargo = COALESCE($5, cargo),
+                  ciudad = COALESCE($6, ciudad),
+                  pais = COALESCE($7, pais),
+                  tipo_empresa = COALESCE($8, tipo_empresa),
+                  origen = $9,
+                  estado = $10,
+                  pack_asignado = $11,
+                  gdpr_consent = $12,
+                  marketing_consent = $13,
+                  updated_at = NOW()
+                WHERE id = $1
+                RETURNING *
+                """,
+                contacto_id,
+                payload.nombre,
+                payload.telefono,
+                payload.company_name,
+                payload.cargo,
+                payload.ciudad,
+                payload.pais,
+                payload.tipo_empresa,
+                payload.origen,
+                payload.estado,
+                payload.pack_asignado,
+                payload.gdpr_consent,
+                payload.marketing_consent,
+            )
+        
+            # Log evento de actualización
+            await log_event(
+                conn,
+                contacto_id=contacto_id,
+                event_key="CONTACT_UPDATED",
+                payload={
+                    "email": email,
+                    "source": "api",
+                },
+                created_by="api",
+            )
+        
+            return dict(updated)
+
         # INSERT: nuevo contacto
         created = await conn.fetchrow(
             """
@@ -457,7 +454,7 @@ async def create_contact(
             RETURNING *
             """,
             payload.nombre,
-            str(payload.email),
+            email,
             payload.telefono,
             payload.company_name,
             payload.cargo,
@@ -479,7 +476,7 @@ async def create_contact(
             contacto_id=created["id"],
             event_key="CONTACT_CREATED",
             payload={
-                "email": str(payload.email),
+                "email": email,
                 "source": "api",
             },
             created_by="api",

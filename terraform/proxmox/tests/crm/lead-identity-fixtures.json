@@ -1,0 +1,14 @@
+{
+  "email": [
+    ["  Sales@Example.COM  ", "sales@example.com"],
+    ["lead+crm@business.example", "lead+crm@business.example"],
+    ["a@b", null], ["a b@example.com", null], ["a@@example.com", null],
+    [" user@GMAIL.com ", null], ["user@proton.me", null], ["", null], [null, null], [123, null]
+  ],
+  "phone": [
+    ["612345678", "+34612345678"], ["+34 612 345 678", "+34612345678"],
+    ["0034 (912) 345-678", "+34912345678"], ["+34 712-345-678", "+34712345678"],
+    ["61234567", null], ["+44 612345678", null], ["512345678", null],
+    ["６１２３４５６７８", null], ["", null], [null, null], [123, null]
+  ]
+}

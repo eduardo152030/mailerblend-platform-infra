@@ -131,4 +131,74 @@ server: nginx/1.18.0 (Ubuntu)
 date: Sun, 08 Feb 2026 20:20:23 GMT
 content-type: text/html; charset=utf-8
 content-length: 950
-jainer@Jainer:~/work/mailerblend-platform-infra/terraform/proxmox$ 
+jainer@Jainer:~/work/mailerblend-platform-infra/terraform/proxmox$
+## Migraciones de idempotencia y contactos
+
+1. Ejecutar `database-schemas/audit_contactos_email.sql` con acceso de solo
+   lectura. El resultado contiene agregados. Si hay duplicados, dejar la
+   migración 16 pendiente de revisión humana. No fusionar ni borrar contactos
+   automáticamente.
+2. Aplicar `15_webform_intake_receipts.sql`. Dar al rol efectivo de CRMAPI
+   únicamente SELECT e INSERT sobre los recibos. Mantener el propietario de
+   DDL y el futuro rol de purga separados. Validar los grants efectivos antes
+   de desplegar CRMAPI.
+3. Aplicar `16_contactos_email_canonico.sql` cuando el catálogo esté limpio,
+   en una ventana compatible con el bloqueo de creación del índice. El
+   índice protege también a los clientes SQL, importadores y versiones
+   anteriores. Revisar los importadores antes de reactivarlos ante SQLSTATE
+   23505. Se conservan las filas sin email y los valores históricos válidos.
+4. Desplegar CRMAPI antes de Lambda y habilitar el formulario con clave
+   solo después de comprobar el contrato y CORS. Revertir primero el
+   formulario y Lambda. Conservar recibos y migraciones aditivas durante el
+   rollback. Si el índice causa incompatibilidad, revisar la reversión del
+   índice por separado y preservar los contactos.
+
+Retención inicial aprobada de 30 días desde `created_at`. Cubre reintentos
+inmediatos, incidentes operativos y reenvíos tardíos tras una interrupción.
+Los recibos contienen huella y resultado con identificadores de CRM, sin
+guardar el formulario original. Tras 30 días, una clave ya purgada podría
+registrar otro envío, por lo que un cliente no debe reintentar fuera del
+plazo. La purga aún no está habilitada. Programarla en lotes acotados solo con
+la política aprobada y con un rol separado, sin DELETE para CRMAPI.
+
+Los avisos comerciales deben salir de una outbox transaccional. Lambda omite
+el SMTP directo en replays. Un fallo entre el commit y el envío directo todavía
+puede perder ese correo. Resolver con R6 antes de considerar ese canal fiable.
+
+### Auditoría del catálogo activo
+
+La revisión de solo lectura del 01/12/2026 encontró 23 contactos, cero
+duplicados canónicos, cero afectados y cero emails no canónicos. Existe
+unicidad sobre el email literal. La migración 16 añade la garantía
+canónica sin retirar el índice previo. Ejecutar nuevamente el preflight
+de solo lectura al preparar la ventana, porque los contactos pueden
+cambiar. La base admite emails ausentes, que quedan fuera del índice
+canónico. La auditoría no requiere reconciliar contactos.
+
+El catálogo activo acepta «Cloud y DevOps», plataformas GOOGLE, BING,
+LINKEDIN, FACEBOOK y OTRO, y procedencia NULL. El SQL histórico base
+tiene nomenclatura anterior. La corrección de etiquetas exclusiva de QA
+no debe ejecutarse en producción. La tabla de recibos aún no existe y los
+grants para CRMAPI dependen de aplicar la migración 15. El rol efectivo
+ya puede seleccionar e insertar entregas del outbox de contactos.
+
+### Corte de avisos con R6
+
+La clave actual de entrega es contacto y destinatario. Al crear un
+contacto, CRMAPI registra la entrega antes del commit aunque la respuesta
+no llegue a Lambda. Una solicitud posterior de ese mismo contacto no
+genera otra entrega. El correo comercial por formulario requiere una
+entrega identificada por formulario y destinatario, creada en la misma
+transacción que el recibo. Debe conservar el mensaje que requiere ventas
+y mantener compatibilidad con los avisos independientes de alta manual.
+
+La prueba de respuesta perdida confirma el recibo y la entrega del primer
+contacto. No acredita un aviso comercial recuperable por cada solicitud.
+El corte de SMTP directo debe seguir a una aceptación de R6 con primer
+envío, segundo formulario legítimo, replay y fallo tras el commit. El
+outbox garantiza un evento lógico por clave. Un fallo ambiguo después de
+aceptar SMTP y antes de marcar enviado todavía puede duplicar la entrega
+física. Para garantizar ese último tramo se requiere un proveedor que
+deduplique de forma durable por clave o una conciliación explícita de
+entregas ambiguas. Mantener el aviso directo actual hasta aprobar el
+corte coordinado.
