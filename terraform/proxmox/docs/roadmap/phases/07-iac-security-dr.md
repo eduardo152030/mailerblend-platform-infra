@@ -3,7 +3,9 @@
 01/12/2026 (Europe/Madrid). Fase 0 documental IN PROGRESS en Fase 7 de
 infraestructura. Contrato, auditoría de código y pruebas de contrato locales.
 Cotejo efectivo de releases, PostgreSQL y decisiones operativas pendientes.
-Fases 1–4 TODO y sujetas a aprobación. Sin despliegues ni pruebas contra
+ADR-08 a ADR-10 incorporan Enhanced Conversions for Leads, Data Manager
+y 4a manual antes del diseño 4b. Fases 1–4 TODO y sujetas a aprobación.
+Sin despliegues ni pruebas contra
 producción. Siguiente paso: revisión del plan y autorización de implementación.
 [Plan](../planes/SISTENOVO-ATTRIBUTION-PLAN.md).
 

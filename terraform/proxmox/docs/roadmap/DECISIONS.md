@@ -6,7 +6,7 @@ anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
 
-El 01/12/2026 el propietario aprobó ADR-01 a ADR-07 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
+El 01/12/2026 el propietario aprobó ADR-01 a ADR-10 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
 
 | ID | Decisión | Evidencia / límites |
 |---|---|---|

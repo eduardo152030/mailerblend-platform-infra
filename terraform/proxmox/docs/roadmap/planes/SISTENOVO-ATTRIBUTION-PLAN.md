@@ -21,6 +21,9 @@ Plan relacionado: [remediación Sistenovo](SISTENOVO-REMEDIATION-PLAN.md).
 | ADR-05 | Valor de venta neto de IVA, con precisión monetaria exacta. |
 | ADR-06 | Una plataforma ganadora por conversión según último toque elegible. Primer toque disponible para reporting. |
 | ADR-07 | Optimizar primero por lead cualificado. Evolucionar a ventas ganadas cuando el propietario confirme volumen y calidad suficientes. |
+| ADR-08 | Google usa Enhanced Conversions for Leads como vía principal. gclid, gbraid y wbraid complementan el matching según el canal. El CRM deriva por envío email normalizado y SHA-256; teléfono E.164 hasheado opcional. Exigir `consent.ad_user_data=granted` en el snapshot y permiso vigente. |
+| ADR-09 | Diseñar para Google Ads Data Manager y Data Manager API. Desde el 15/06/2026, las nuevas integraciones de conversiones offline usan Data Manager API; Sistenovo queda fuera del camino `UploadClickConversions` (`CUSTOMER_NOT_ALLOWLISTED_FOR_THIS_FEATURE`). |
+| ADR-10 | Fase 4a primero: vista SQL y CSV de carga manual Google/Microsoft, estados pending/exported/excluded, motivo e idempotencia por oportunidad y acción. Fase 4b futura sin fecha: lotes, confirmed/rejected y APIs, únicamente en el plan. |
 
 ## Auditoría de código
 
@@ -65,8 +68,23 @@ Validar fechas con offset, evitar reloj futuro fuera de tolerancia por acordar.
 `captured_at` expresa llegada observada y no acredita tiempo de clic.
 `first_visit_at` se limita al ciclo consentido observado, o queda nulo.
 
-La fuente de permiso es el banner y su estado por finalidad, con política y
-fecha observadas. GDPR comercial, Google Consent Mode v2, UET y Clarity
+La fuente de verdad es el flujo del banner de PR #7. El motor lee
+`localStorage["sistenovo_consent"]` mediante el lector existente y se suscribe
+al evento `dataLayer` `consent_update` para releerlo. No crear un almacén
+paralelo de consentimiento. El evento carece de payload de permisos. El
+registro contiene `version`, `value` y `savedAt`. El lector descarta
+versiones inválidas, fechas futuras y estados vencidos tras seis meses
+calendario. Revalidar también antes del submit y ante el evento de storage
+en otra pestaña. Usar `savedAt` como fecha observada y mapear la versión
+existente a una revisión de política documentada. Los campos se asignan
+según el mapeo explícito de PR #7, que emite el valor del banner a
+`ad_user_data` por separado de `ad_storage`. Solo una lectura válida y ese
+mapeo permiten obtener `ad_user_data=granted`. Si el almacenamiento falla
+durante la retirada, invalidar en memoria y cerrar la captura hasta
+confirmar el estado, incluso si queda un valor antiguo legible.
+[Web index.html:17–52](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/index.html#L17-L52),
+[index.html:76–95](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/index.html#L76-L95).
+GDPR comercial, Google Consent Mode v2, UET y Clarity
 conservan su semántica. Propuesta conservadora pendiente: capturar datos de
 Google con `ad_storage=granted`, de Microsoft con
 `microsoft_ad_storage=granted`, y exigir permiso explícito aplicable a cada
@@ -159,28 +177,60 @@ ronda se limita a docs y queda fuera de ese filtro.
 | 0 | Infra `docs/roadmap/planes/SISTENOVO-ATTRIBUTION-*`, estado y decisiones del roadmap | ADR, contrato, fixtures y auditoría con SHA, matriz y rollback revisados. Resolver explícitamente los gaps antes de los pasos dependientes. |
 | [1 Web #154](https://github.com/eduardo152030/mailerblend-platform-infra/issues/154) | `src/pages/Contacto.tsx` cambia a snapshot y conserva eventos; `src/App.tsx` alberga captura global; módulo nuevo `src/lib/attribution.ts` y puente a `src/components/shared/CookieBanner.tsx`; `tests/attribution.spec.ts` sintético. | Siete IDs, seis UTMs, decisión por permiso, navegación, TTL, revocación y retry demostrados en Chromium. Mantener GTM, sGTM, GA4, UET y Clarity y sus señales vigentes. |
 | [2 Lambda #156](https://github.com/eduardo152030/mailerblend-platform-infra/issues/156) | En `leads-backend-Form/`: `lambda/handler/index.ts` valida sin romper el lead y conserva errores, `types.ts` tipa v1, `adapters/crm.adapter.ts` proyecta contrato, módulo validador nuevo. Revisar `lib/leads-backend-form-stack.ts` y ampliar `lambda/handler/test/crm-adapter.test.mjs` con tests aislados de handler y adaptador. | Paridad de fixtures, precedencia, abstención con negativa explícita, OPTIONS y POST, errores/retry y logs redacted. Acreditar configuraciones de stage y orígenes permitidos. |
-| [3 CRM #157](https://github.com/eduardo152030/mailerblend-platform-infra/issues/157) | En `services/infra-composable-crm/`: migración versionada up/down en `database-schemas/`; `api/app/routers/v1/intake.py` y modelo aplicable persisten snapshot por `formulario_id` en la misma transacción; `ContactosPage.tsx` y `OportunidadesPage.tsx` enseñan atribución por envío con permisos; tests API y restauración. | Preservar scoring, históricos, receipts, FK y rollback; concurrencia crea una fila por envío, versiones anteriores siguen leyendo. Sin click ID el lead y su oportunidad siguen disponibles. |
-| [4 Offline #155](https://github.com/eduardo152030/mailerblend-platform-infra/issues/155) | Reusar `api/app/routers/v1/oportunidades.py`, `conversiones_offline.py`, `ConversionesOfflinePage.tsx` y tabla actual. Añadir migración y servicio de elegibilidad/lotes, adaptadores de formato Google/Microsoft sin llamadas externas, tests de transición y export. | Una plataforma e identidad por evento, snapshot verificable, consentimiento y ventana revalidados, decimal exacto, lotes deduplicados y dry-run auditable. |
+| [3 CRM #157](https://github.com/eduardo152030/mailerblend-platform-infra/issues/157) | En `services/infra-composable-crm/`: migración versionada up/down en `database-schemas/`; `api/app/routers/v1/intake.py` y modelo aplicable persisten snapshot por `formulario_id` en la misma transacción; `ContactosPage.tsx` y `OportunidadesPage.tsx` enseñan atribución por envío con permisos; tests API y restauración. | Preservar scoring, históricos, receipts, FK y rollback; concurrencia crea una fila por envío, versiones anteriores siguen leyendo. Sin click ID el lead y su oportunidad siguen disponibles. Vincular el dato comercial del envío original para derivación CRM de SHA-256 solo con permiso. |
+| [4a Offline #155](https://github.com/eduardo152030/mailerblend-platform-infra/issues/155) | Reusar `api/app/routers/v1/oportunidades.py`, `conversiones_offline.py`, `ConversionesOfflinePage.tsx` y tabla actual. Añadir migración reversible con vista SQL y unicidad, derivación de hash en CRM y un export CSV por destino con vista previa y motivo de exclusión. | Importe neto exacto, proveedor único, permiso y ventana revalidados, CSV probados con datos sintéticos, estados pending/exported/excluded y generación idempotente por oportunidad y acción. |
+| 4b · futura | Diseñar evolución del registro y adaptadores de 4a hacia lotes, `confirmed`/`rejected`, reconciliación y llamadas a Data Manager API y Microsoft Advertising. | Solo diseño sin fecha. Cualquier implementación y llamada a Ads requiere autorización posterior. |
 
-En Fase 4 inventariar todas las rutas que asignan Qualified, incluida
-cualificación inicial y transiciones, y reconciliar contratos confirmados con
-una oportunidad ganada. Propuesta de clave única por tenant, oportunidad y
-tipo de conversión; resolver reapertura y correcciones sin reexportar una
-identidad nueva. Usar NUMERIC/Decimal, moneda ISO y fecha del evento
-comercial. Importe neto de origen autorizado, sin inferir IVA fijo ni
-inventar un valor de cualificación. Configurar ventanas por destino y
-registrar motivo de inelegibilidad, manteniendo compra y cualificación como
-eventos diferenciados. Diseñar batch idempotente con unicidad SQL y
-transacción, roles de previsualización y descarga, auditoría sin valores
-identificables y distinción entre preparado, descargado e importación
-confirmada externamente. No añadir clientes Ads.
+### Fase 4a · vista SQL y CSV para carga manual
 
-Revalidar canal admitido, mapeo, identificadores, ventana y deduplicación
-contra documentación oficial en Fase 4. La documentación de Google dirige
-nuevas integraciones a Data Manager y distingue formatos según canal.
-[Google Ads](https://developers.google.com/google-ads/api/docs/conversions/upload-offline).
-Microsoft: verificar plantilla y elegibilidad de MSCLKID contra el canal elegido
-antes de fijar formato. [Microsoft Advertising](https://learn.microsoft.com/en-us/advertising/campaign-management-service/offlineconversion?view=bingads-13).
+Inventariar todas las rutas que asignan Qualified, incluida cualificación
+inicial, y reconciliar contratos confirmados con la oportunidad ganada.
+Usar `NUMERIC`/Decimal, moneda ISO y fecha del evento comercial. El neto
+procede de una fuente autorizada. Mantener diferenciadas la cualificación
+y la venta, y aprobar el tratamiento del valor de cualificación.
+
+La vista SQL restringida expone la decisión operativa, con referencia al
+envío y rol de exportación separado. Un registro persistente con restricción
+única por tenant, oportunidad y acción mantiene proveedor ganador,
+`pending`, `exported` o `excluded`, motivo y referencia opaca a evidencia.
+Previsualizar no consume la identidad. Revalidar permiso, ventana y versión
+de mapeo antes de emitir. Transacción y claim por identidad evitan emisiones
+concurrentes. `exported` significa que el archivo quedó emitido, con
+checksum y operador, sin resultado del proveedor. Una descarga fallida se
+reconcilia con el mismo artefacto si el permiso sigue vigente. La retirada
+bloquea nuevas descargas y exige reconciliar copias ya entregadas. Definir
+política de reapertura y correcciones sin generar una identidad nueva.
+
+**Derivación Google en CRM.** Justo al preparar las filas elegibles, consultar
+el email del envío consentido original, evitando sustituirlo por el email
+actual del contacto. Verificar dónde se conserva hoy esa identidad y su
+retención antes de diseñar el DDL. Solo si el snapshot contiene
+`ad_user_data=granted` y el permiso sigue vigente, validar y normalizar el
+email, derivar SHA-256 sobre UTF-8 y serializar en hexadecimal de 64
+caracteres. Recortar espacios y pasar a minúsculas. Conforme a Data Manager
+API, eliminar espacios residuales y, para gmail.com/googlemail.com, quitar
+los puntos y el sufijo que comienza con `+` del local-part. En otros
+dominios conservar puntos y sufijo. Opcionalmente normalizar el teléfono a
+E.164 con país verificable y hashearlo con SHA-256. No inferir el permiso de
+GDPR ni de `ad_storage`. No incluir email, teléfono ni hashes en el contrato
+Web/Lambda, UI, logs o telemetría de diagnóstico. Derivar en memoria, sin
+columna de hashes persistente; el archivo autorizado se protege como dato
+personal y caduca. No generar ni almacenar hashes sin el permiso explícito.
+[Normalización Data Manager API](https://developers.google.com/data-manager/api/devguides/concepts/formatting).
+
+| Destino | Mapeo 4a y validación previa a activar |
+|---|---|
+| Google Ads Data Manager | Fuente local CSV con cabecera y mapeo en la interfaz para Enhanced Conversions for Leads. Validar hora del evento con zona, acción/destino, origen web, importe y moneda donde apliquen, email SHA-256 y teléfono opcional, e ID estable si el canal lo admite. Preservar gclid/gbraid/wbraid como complementos del modelo; mapear solo los que la conexión admita. Data Manager documenta GCLID opcional cuando el tag está configurado para User-Provided Data. Verificar esa configuración, términos y mapeo de hashes sin contaminación de tracking. Si exige GCLID y el envío carece de él, excluir el caso hasta resolver el requisito del canal. No activar ni cambiar el tag desde Fase 0. [Carga local](https://support.google.com/google-ads-data-manager/answer/18830071) · [Esquema de importación](https://support.google.com/google-ads-data-manager/answer/14184381?hl=en) |
+| Microsoft Advertising | Descargar la plantilla vigente y comprobar `Microsoft Click ID`, `Conversion Name`, `Conversion Time`, `Conversion Value` y `Conversion Currency`; validar zona, nombre exacto de objetivo y ventana. Mantener MSCLKID exacto y no incluir hashes Google. [Importación offline Microsoft](https://help.ads.microsoft.com/apex/index/3/en-ca/56710) |
+
+Verificar las plantillas y conexiones de destino antes de congelar
+cabeceras con fixtures CSV. La identidad interna es estable incluso si el
+proveedor carece de columna para ella. Ninguna prueba carga conversiones
+reales ni ejecuta llamadas Ads. Para la vía 4b diseñar los mapeos a evento,
+destino, identidad, consentimiento y diagnóstico de Data Manager API,
+revalidando requisitos de identificadores por ruta y cuenta antes de
+implementar. [Eventos offline Data Manager API](https://developers.google.com/data-manager/api/devguides/events/google-ads/offline/send-events)
+· [Retirada de UploadClickConversions para nuevos integradores](https://developers.google.com/google-ads/api/docs/conversions/upload-offline).
 
 ## Matriz de pruebas
 
@@ -201,7 +251,8 @@ entorno aislado, PostgreSQL local y proveedores simulados, sin correo real.
 | Mismo contacto con dos envíos, oportunidades distintas y sin formulario | Snapshots independientes y oportunidades enlazadas; lectura legacy intacta. |
 | Qualified inicial y por transición, Won y contrato confirmado | Un evento lógico por oportunidad y tipo; valor neto exacto, divisa y tiempos verificables. |
 | Último orgánico, plataforma no soportada, conflicto, ventana y revocación | Solo un proveedor elegible. Verificar motivo de exclusión y revalidación en entrega. |
-| Vista previa, descargas concurrentes, reintento y conciliación | Sin duplicados ni cambio de identidad; destinos simulados y sin envío Ads. |
+| Hash Google por envío y mapeo CSV | Vectores sintéticos de Gmail/Googlemail con puntos y alias, dominio no Gmail, espacios, E.164 válido/inválido y hex SHA-256. Con denied/unknown y con revocación no se deriva hash. Probar email editado después del envío, CSV sin PII en claro y ruta sin GCLID solo cuando el mapeo la admite. |
+| Vista previa, descarga concurrente, reintento y reconciliación | pending/exported/excluded y motivo verificables; una emisión por oportunidad y acción, ambos CSV contrastados con plantillas, sin envío Ads. |
 | Migración up/down y restore aislado | Conteos agregados, FK, esquema y flujos comerciales preservados; reaplicar con datos pre-v1. |
 
 ## Despliegue y rollback propuestos
@@ -215,7 +266,7 @@ entorno aislado, PostgreSQL local y proveedores simulados, sin correo real.
 3. Smoke aislado aprobado, fixtures, trazas saneadas y métricas de intake,
    4xx/5xx, regeneración de payload, atribución omitida, colas y duplicados.
    Activar v1 por sitio cuando los tres componentes acrediten compatibilidad.
-   Activación export es independiente y exige pruebas y autorización.
+   La activación de export 4a es independiente y exige pruebas y autorización.
 4. Si hay altas duplicadas, pérdida comercial, filtraciones o regresión,
    apagar export y captura, revertir Web, Lambda y CRM en ese orden según
    compatibilidad y preservar snapshots, recibos y lotes. Ensayar down en
@@ -228,7 +279,8 @@ entorno aislado, PostgreSQL local y proveedores simulados, sin correo real.
 - Revisión de configuración real, CORS y logs, inventario de migraciones e
   índices, y reproducción agregada del dato histórico 0/2.
 - Aprobación de granularidad de permisos y retirada correlacionada, retención
-  de servidor y ficheros, desempate y semántica de último toque elegible.
+  de servidor y ficheros, desempate y semántica de último toque elegible. El
+  hash Google no constituye por sí solo evidencia de adquisición Google.
 - Fuente autorizada de neto/moneda y contrato confirmado, transición de
   Qualified, reaperturas, reintento con revocación e idempotencia histórica.
 - Compatibilidad con otros clientes y límites 1024/128/512/2048/32 KiB.
