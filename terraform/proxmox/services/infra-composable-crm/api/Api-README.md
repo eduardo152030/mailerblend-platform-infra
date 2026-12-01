@@ -269,3 +269,18 @@ historial del contacto. La última evaluación usa el mismo orden por fecha e
 ID que la vista. Los formularios previos a la migración se muestran sin
 evaluación registrada. Un formulario nuevo no cambia la puntuación histórica
 de otro formulario ni sobrescribe `contactos.lead_score`.
+
+## Recordatorios de tareas
+
+La migración 20 agrega el registro de entregas. El worker permanece inactivo
+para recordatorios mientras `CRM_TASK_REMINDER_RECIPIENT` esté vacío. Define
+un único buzón compartido del equipo para habilitarlos. El campo «Asignado a»
+sigue siendo una referencia operativa. El rol del worker requiere SELECT de
+Pendientes y SELECT, INSERT y UPDATE de task_reminder_delivery. Revisar
+las tareas vencidas antes de activar el buzón.
+
+Cada tarea activa y vencimiento tiene un registro de entrega. Una tarea
+completada, cancelada o reprogramada sale del conjunto elegible. El worker
+registra hasta seis intentos con espera creciente. El identificador de mensaje
+es estable por tarea y vencimiento. Si SMTP aceptó el mensaje y se pierde la
+confirmación local, una repetición de correo sigue siendo posible.
