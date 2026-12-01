@@ -25,6 +25,13 @@ storage:
 monitoring:
   docker: true
   node_exporter: true
+  blackbox:
+    - url: https://data.sistenovo.es/healthz
+      module: http_2xx_strict
+      contract: GET HTTPS de salud de Serving
+    - url: https://data-preview.sistenovo.es/healthz
+      module: http_2xx_strict
+      contract: GET HTTPS de salud de Preview
 
 tags:
   - sistenovo

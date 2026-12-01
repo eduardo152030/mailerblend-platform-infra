@@ -223,5 +223,16 @@
       "vmid": "635",
       "source": "inventory"
     }
+  },
+  {
+    "targets": [
+      "192.168.1.138:8085"
+    ],
+    "labels": {
+      "job": "cadvisor",
+      "service": "infra-sistenovo-edge",
+      "vmid": "638",
+      "source": "inventory"
+    }
   }
 ]

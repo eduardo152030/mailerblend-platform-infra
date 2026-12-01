@@ -13,6 +13,11 @@ reload. Los tres healthchecks devolvieron 200; la sonda pública G-TEST quedó
 registrada en formato anonimizado. Rotación diaria, 14 copias.
 Siguiente: observar tráfico de medición real. [Evidencia](SISTENOVO-SGTM-DEPLOY.md).
 
+Monitorización CT638: dos sondas Blackbox UP (HTTP 200), Node y cAdvisor UP.
+Inventario y datasource verificados desde Grafana. Prometheus conservó sus
+targets previos y la segunda aplicación no recargó.
+[Plan y rollback](planes/CT638-MONITORING-PLAN.md).
+
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 
 26/11/2026 (Europe/Madrid). UI desplegada detrás de CT109 con TLS válido.

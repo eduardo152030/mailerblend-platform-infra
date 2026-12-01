@@ -6,7 +6,7 @@ import argparse,datetime,hashlib,json,re,shlex,subprocess,time,urllib.request
 from pathlib import Path
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--bundle',type=Path,required=True);p.add_argument('--node',required=True);p.add_argument('--pve-host',default='pve');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--bundle',type=Path,required=True);p.add_argument('--node',required=True);p.add_argument('--pve-host',default='pve');p.add_argument('--cadvisor-via-prom',action='store_true');a=p.parse_args()
  root=a.bundle.resolve();manifest=json.loads((root/'manifest.json').read_text());d=manifest['declared'];s=d['service'];ct=s['vmid'];ip=s['ip'].split('/')[0]
  assert not manifest['fixture'],'TEST-NET fixtures cannot be verified or activated against production'
  assert re.fullmatch(r'[a-zA-Z0-9_.-]+',a.node) and re.fullmatch(r'[a-zA-Z0-9_.@-]+',a.pve_host)
@@ -34,7 +34,13 @@ print(json.dumps(out))'''.replace('NODE',repr(a.node)).replace('CT',str(ct))
  memory,_=metric('node_memory_MemTotal_bytes');assert memory==actual['memory']*1024*1024
  assert not re.search(r'^node_cpu_seconds_total',body,re.M),'Physical CPU fallback detected'
  if d['monitoring']['docker']:
-  with urllib.request.urlopen('http://'+ip+':8085/metrics',timeout=10) as response:cadvisor=response.read().decode()
+  url='http://'+ip+':8085/metrics'
+  if a.cadvisor_via_prom:
+   remote=shlex.join(['pct','exec','610','--','curl','-fsS','--max-time','10',url])
+   result=subprocess.run(['ssh','-o','UserKnownHostsFile='+str(Path.home()/'.ssh/known_hosts'),'-o','StrictHostKeyChecking=yes','-o','BatchMode=yes',a.pve_host,remote],capture_output=True,timeout=30,check=True)
+   cadvisor=result.stdout.decode()
+  else:
+   with urllib.request.urlopen(url,timeout=10) as response:cadvisor=response.read().decode()
   assert 'container_last_seen{' in cadvisor and 'container_cpu_usage_seconds_total{' in cadvisor and 'container_memory_usage_bytes{' in cadvisor
   # Read namespace identities inside this LXC; do not inspect unrelated CTs.
   ns_code="import subprocess,json,pathlib;c=json.loads(subprocess.check_output(['docker','inspect','cadvisor']))[0];dockerd=subprocess.check_output(['pgrep','-xo','dockerd'],text=True).strip();paths=['/proc/1/ns/cgroup','/proc/'+dockerd+'/ns/cgroup','/proc/'+str(c['State']['Pid'])+'/ns/cgroup'];print(json.dumps([str(pathlib.Path(p).readlink()) for p in paths]))"

@@ -308,3 +308,8 @@ new-path.txt. Ejecutar `nginx -t` antes de recargar. Durante la activación,
 el procedimiento restauraba esos tres paths automáticamente si fallaba
 una comprobación. Logrotate reconoció ambos archivos con rotación diaria
 y 14 copias en modo de prueba.
+
+
+## Monitorización
+
+[CT638 en Prometheus, Blackbox y Grafana](planes/CT638-MONITORING-PLAN.md).
