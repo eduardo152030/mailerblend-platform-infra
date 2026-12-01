@@ -126,7 +126,7 @@ export default function ContactosPage() {
   };
   const sr = scoreRanges[filterScoreRange] ?? {};
 
-  const { data, isLoading } = useContacts({
+  const { data, isLoading, isError } = useContacts({
     q: debouncedQ || undefined,
     offset,
     limit: 50,
@@ -235,6 +235,7 @@ export default function ContactosPage() {
         onPageChange={setOffset}
         onRowClick={(row) => setSnapshotId(row.id as string)}
         loading={isLoading}
+        loadError={isError ? "No se pudo cargar los contactos." : undefined}
       />
 
       {/* Snapshot drawer */}

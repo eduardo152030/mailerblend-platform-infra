@@ -20,7 +20,7 @@ export default function ConversionesHistorial() {
   const [eventFilter, setEventFilter] = useState("__all__");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data, isLoading } = useConversionesOffline({
+  const { data, isLoading, isError } = useConversionesOffline({
     sync_status: statusFilter === "__all__" ? undefined : statusFilter,
     platform: platformFilter === "__all__" ? undefined : platformFilter,
     event_name: eventFilter === "__all__" ? undefined : eventFilter,
@@ -77,7 +77,9 @@ export default function ConversionesHistorial() {
       </div>
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? (
+        <p role="alert" className="text-destructive">No se pudo cargar el historial de conversiones.</p>
+      ) : isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-12">Sin conversiones para los filtros seleccionados</p>

@@ -18,12 +18,15 @@ interface Props<T = Record<string, unknown>> {
   onPageChange?: (offset: number) => void;
   onRowClick?: (row: T) => void;
   loading?: boolean;
+  loadError?: string;
 }
 
 export function DataTable<T extends Record<string, unknown>>({
   columns, data, total = 0, limit = 50, offset = 0,
-  onPageChange, onRowClick, loading,
+  onPageChange, onRowClick, loading, loadError,
 }: Props<T>) {
+  if (loadError) return <p role="alert" className="text-destructive">{loadError}</p>;
+
   const page = Math.floor(offset / limit) + 1;
   const totalPages = Math.ceil(total / limit) || 1;
 

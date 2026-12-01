@@ -79,7 +79,7 @@ export default function OportunidadesPage() {
   const [showEdit, setShowEdit] = useState(false);
   const [editData, setEditData] = useState<Record<string, unknown>>({});
 
-  const { data, isLoading } = useOportunidades({
+  const { data, isLoading, isError } = useOportunidades({
     q: search || undefined,
     estado: estado || undefined,
     lead_tag: leadTag || undefined,
@@ -408,6 +408,7 @@ export default function OportunidadesPage() {
         onPageChange={setOffset}
         onRowClick={(row) => { setSelectedId(row.id as string); setShowEdit(false); }}
         loading={isLoading}
+        loadError={isError ? "No se pudo cargar las oportunidades." : undefined}
       />
 
       {/* ─── DETAIL DIALOG ─────────────────────────────────── */}
