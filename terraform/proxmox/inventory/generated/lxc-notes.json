@@ -221,6 +221,12 @@
       "**Known Issues**\nPendientes validación de nodo y recursos, DHCP y contratos de autenticación y correo.\nBackup/recovery: PENDING VERIFICATION: política PVE y restauración aislada"
     ]
   },
+  "infra-sistenovo-qa": {
+    "title": "CT 637 · Sistenovo QA",
+    "sections": [
+      "Contenedor Debian sin privilegios para Docker Compose. Alojará el build de\npreview, el handler de leads, CRMAPI, PostgreSQL, GoTrue, CRM UI, worker y\nMailpit. El inventario vivo del 30/11/2026 mostró el VMID 637 libre y espacio\nsuficiente en local-lvm. Revalidar al aplicar. El acceso HTTPS será privado\ny la base se reconstruirá con migraciones y fixtures sintéticos."
+    ]
+  },
   "infra-svc01": {
     "title": "CT 61211 — svc01",
     "sections": [

@@ -234,29 +234,38 @@ exactamente una vez en SMTP.
    el SMTP directo sigue operando para solicitudes nuevas sin confirmación.
 3. Activar primero `CRM_FORM_NOTIFICATIONS_WORKER_ENABLED=1` en el worker.
    Habilitar `CRM_FORM_NOTIFICATIONS_ENABLED=1` en CRMAPI solo después de
-   confirmar que Lambda omite su SMTP para el envío ya encolado. Verificar
-   que las preferencias tienen los destinatarios comerciales correctos.
+   confirmar que Lambda omite su SMTP para el envío ya encolado. Conservar
+   los destinatarios SMTP comerciales previos en la variable privada
+   `CRM_FORM_NOTIFICATION_RECIPIENTS`, sin editar las preferencias del CRM.
 4. Si hay rollback, desactivar primero el encolado en CRMAPI y mantener
    el worker activo hasta vaciar trabajos pendientes. Conservar recibos y
    filas de outbox. Mantener el código Lambda compatible mientras se
    recuperan los recibos que ya confirmaron cola.
 
-Sin destinatarios elegibles, CRMAPI devuelve confirmación falsa y el
-envío nuevo conserva el camino SMTP directo. Para que el outbox sea la
-fuente de entrega durante el corte, verificar los destinatarios y que las
-preferencias permanecen habilitadas. El aviso por alta de contacto puede
-seguir existiendo como aviso separado, según la configuración del CRM.
+La lista comercial se indica en `CRM_FORM_NOTIFICATION_RECIPIENTS` como
+direcciones separadas por comas. Las preferencias de Configuración de
+notificaciones siguen gobernando únicamente el aviso de alta de contacto.
+Una lista comercial vacía o inválida deja la confirmación en falso para
+conservar el SMTP directo. Antes del corte, cotejar la lista comercial
+privada con `ALERT_TO` de Lambda. Los destinatarios no se escriben en Git
+ni en los logs.
 
 ## Autoridad de la cualificación
 
-La migración 18 conserva la cualificación calculada por CRMAPI en una fila
-por formulario. Los pesos y umbrales de `commercial-v1` permanecen en
-`compute_triage`. El recibo y la fila se escriben en la misma transacción.
-Un replay devuelve la cualificación original y conserva su fecha.
+La migración 18 guarda una evaluación por formulario en la misma transacción
+que el resto del intake. El recibo conserva la respuesta original al repetir
+un envío. Los pesos y umbrales de `commercial-v1` permanecen en
+`compute_triage`.
 
-La vista `latest_contact_qualification` expone el último cálculo guardado
-para el contacto, por fecha y, en caso de empate, por id de formulario.
-No sobrescribe `contactos.lead_score` ni los datos históricos. La
-presentación en el CRM deberá leer la vista y distinguir contactos que
-aún no tienen una cualificación estructurada. No reconstruir puntuaciones
-históricas a partir de datos incompletos.
+Aplicar la migración antes de promover CRMAPI. El rol de CRMAPI requiere
+SELECT e INSERT en `public.webform_qualification`. La vista
+`public.latest_contact_qualification` requiere SELECT solo para consumidores
+autorizados que la consulten. Revisar ACL heredadas y evitar UPDATE o DELETE
+en el rol de ejecución.
+
+El detalle `GET /v1/formulario-web/{id}` está sujeto al permiso de Formularios.
+Devuelve las respuestas conservadas de esa solicitud, su evaluación y el
+historial del contacto. La última evaluación usa el mismo orden por fecha e
+ID que la vista. Los formularios previos a la migración se muestran sin
+evaluación registrada. Un formulario nuevo no cambia la puntuación histórica
+de otro formulario ni sobrescribe `contactos.lead_score`.

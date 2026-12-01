@@ -5,7 +5,7 @@ import fcntl
 from pathlib import Path
 import subprocess
 
-TARGETS = {633: "infra-knowledge", 634: "infra-diagrams", 635: "infra-modeling"}
+TARGETS = {633: "infra-knowledge", 634: "infra-diagrams", 635: "infra-modeling", 637: "infra-sistenovo-qa"}
 PROFILE = "lxc.apparmor.profile: unconfined"
 
 
