@@ -1,3 +1,4 @@
+import UiUpdateNotice from "@/components/UiUpdateNotice";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -38,6 +39,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <UiUpdateNotice />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LoginPage />} />
