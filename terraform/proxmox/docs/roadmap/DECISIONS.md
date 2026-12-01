@@ -6,6 +6,8 @@ anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
 
+El 01/12/2026 el propietario aprobó ADR-01 a ADR-07 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
+
 | ID | Decisión | Evidencia / límites |
 |---|---|---|
 | CLINE-GIT | Vincular cada tarea con plan o issue, worktree y rama dedicados y su PR verificado y el diff diferencial de cada ronda. Codex y Cline siguen las reglas compartidas y entregan el enlace. El propietario aprueba e integra | Aprobado por el propietario el 19/11/2026. [Plan de la tarea](planes/CLINE-TRAZABILIDAD-GIT-PLAN.md). |

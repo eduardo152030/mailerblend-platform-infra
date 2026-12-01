@@ -1,0 +1,224 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/eduardo152030/mailerblend-platform-infra/schemas/lead-attribution/v1",
+  "title": "Atribución de lead v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "first_touch": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/touch"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "last_touch": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/touch"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "first_visit_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "consent": {
+      "$ref": "#/definitions/consent"
+    }
+  },
+  "required": [
+    "schema_version",
+    "first_touch",
+    "last_touch",
+    "first_visit_at",
+    "consent"
+  ],
+  "definitions": {
+    "touch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gclid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "gbraid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "wbraid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "msclkid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "fbclid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "li_fat_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "ttclid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "utm_source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "utm_medium": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "utm_campaign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "utm_term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "utm_content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "utm_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "landing_url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https?://[^/?#@\\s]+(?:/[^?#\\s]*)?$"
+        },
+        "referrer_url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https?://[^/?#@\\s]+$"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        }
+      },
+      "required": [
+        "captured_at"
+      ]
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ad_storage": {
+          "enum": [
+            "granted",
+            "denied",
+            "unknown"
+          ]
+        },
+        "analytics_storage": {
+          "enum": [
+            "granted",
+            "denied",
+            "unknown"
+          ]
+        },
+        "ad_user_data": {
+          "enum": [
+            "granted",
+            "denied",
+            "unknown"
+          ]
+        },
+        "ad_personalization": {
+          "enum": [
+            "granted",
+            "denied",
+            "unknown"
+          ]
+        },
+        "microsoft_ad_storage": {
+          "enum": [
+            "granted",
+            "denied",
+            "unknown"
+          ]
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ad_storage",
+        "analytics_storage",
+        "ad_user_data",
+        "ad_personalization",
+        "microsoft_ad_storage",
+        "updated_at",
+        "policy_version"
+      ]
+    }
+  }
+}

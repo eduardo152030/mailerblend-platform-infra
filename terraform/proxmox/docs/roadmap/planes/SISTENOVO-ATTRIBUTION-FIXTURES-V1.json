@@ -1,0 +1,423 @@
+[
+  {
+    "name": "denied-commercial-only",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": null,
+      "first_visit_at": null,
+      "consent": {
+        "ad_storage": "denied",
+        "analytics_storage": "denied",
+        "ad_user_data": "denied",
+        "ad_personalization": "denied",
+        "microsoft_ad_storage": "denied",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-gclid",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "gclid": "TEST_GCLID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "gclid": "TEST_GCLID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-gbraid",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "gbraid": "TEST_GBRAID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "gbraid": "TEST_GBRAID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-wbraid",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "wbraid": "TEST_WBRAID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "wbraid": "TEST_WBRAID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-msclkid",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "msclkid": "TEST_MSCLKID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "msclkid": "TEST_MSCLKID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-fbclid",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "fbclid": "TEST_FBCLID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "fbclid": "TEST_FBCLID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-li_fat_id",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "li_fat_id": "TEST_LI_FAT_ID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "li_fat_id": "TEST_LI_FAT_ID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "valid-ttclid",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "ttclid": "TEST_TTCLID_001"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "ttclid": "TEST_TTCLID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "different-first-last-and-six-utms",
+    "schema_valid": true,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "utm_source": "TEST_UTM_SOURCE",
+        "utm_medium": "TEST_UTM_MEDIUM",
+        "utm_campaign": "TEST_UTM_CAMPAIGN",
+        "utm_term": "TEST_UTM_TERM",
+        "utm_content": "TEST_UTM_CONTENT",
+        "utm_id": "TEST_UTM_ID"
+      },
+      "last_touch": {
+        "captured_at": "2026-12-01T12:00:00Z",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "msclkid": "TEST_MSCLKID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "deny-with-id-schema-only",
+    "schema_valid": true,
+    "expected_runtime": "remove advertising touch fields",
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "gclid": "TEST_GCLID_001"
+      },
+      "first_visit_at": null,
+      "consent": {
+        "ad_storage": "denied",
+        "analytics_storage": "denied",
+        "ad_user_data": "denied",
+        "ad_personalization": "denied",
+        "microsoft_ad_storage": "denied",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "unknown-key",
+    "schema_valid": false,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "query_string_raw": "gclid=TEST_GCLID_001"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "url-query",
+    "schema_valid": false,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/?x=1",
+        "referrer_url": "https://ads.example.test"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "url-fragment",
+    "schema_valid": false,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/#a",
+        "referrer_url": "https://ads.example.test"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "referrer-path",
+    "schema_valid": false,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test/path"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "missing-offset",
+    "schema_valid": false,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  },
+  {
+    "name": "overlong-id",
+    "schema_valid": false,
+    "attribution": {
+      "schema_version": 1,
+      "first_touch": null,
+      "last_touch": {
+        "captured_at": "2026-12-01T10:00:00+01:00",
+        "landing_url": "https://example.test/servicios",
+        "referrer_url": "https://ads.example.test",
+        "gclid": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+      },
+      "first_visit_at": "2026-12-01T10:00:00+01:00",
+      "consent": {
+        "ad_storage": "granted",
+        "analytics_storage": "granted",
+        "ad_user_data": "granted",
+        "ad_personalization": "granted",
+        "microsoft_ad_storage": "granted",
+        "updated_at": "2026-12-01T10:00:00+01:00",
+        "policy_version": "TEST-v1"
+      }
+    }
+  }
+]
