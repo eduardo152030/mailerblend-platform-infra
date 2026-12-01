@@ -86,7 +86,6 @@ async def _insert_historial_note(
     subject: str,
     notes_obj: Dict[str, Any],
 ) -> None:
-    import json
     await conn.execute(
         """
         INSERT INTO historial (
