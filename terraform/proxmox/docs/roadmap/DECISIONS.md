@@ -6,6 +6,8 @@ anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
 
+El 01/12/2026 el propietario aprobó ADR-01 a ADR-15 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
+
 | ID | Decisión | Evidencia / límites |
 |---|---|---|
 | CLINE-GIT | Vincular cada tarea con plan o issue, worktree y rama dedicados y su PR verificado y el diff diferencial de cada ronda. Codex y Cline siguen las reglas compartidas y entregan el enlace. El propietario aprueba e integra | Aprobado por el propietario el 19/11/2026. [Plan de la tarea](planes/CLINE-TRAZABILIDAD-GIT-PLAN.md). |
@@ -57,6 +59,12 @@ a la aceptación de F4. Los pendientes heredados permanecen abiertos, sin reabri
 recuperación aceptada ni declararlos resueltos.
 
 ## Propuestas / decisiones pendientes
+
+ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
+sin importe y compromisos recurrentes. Quedan como puertas de ejecución
+la prueba operativa de consentimiento, identidad original y reconciliación
+de cancelaciones y artefactos.
+[Registro de gates](planes/SISTENOVO-ATTRIBUTION-PLAN.md#registro-de-riesgos-y-gates).
 
 | ID | Propuesta | Estado y puerta |
 |---|---|---|
