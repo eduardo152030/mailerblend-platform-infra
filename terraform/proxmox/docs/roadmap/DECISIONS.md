@@ -2942,3 +2942,14 @@ cinco componentes activos. Las señales diferencian HTTP, healthcheck
 Docker y presencia de contenedor. El worker carece de prueba de entrega.
 Queda preservado el contenedor Budibase detenido.
 [Plan](planes/CT618-CRM-MONITORING-PLAN.md).
+
+
+## Sesión efímera root@pam para altas Docker aprobadas
+
+01/12/2026 (Europe/Madrid). El propietario autoriza de forma permanente el
+mecanismo de sesión temporal root@pam frente a la guarda keyctl de Proxmox,
+para altas Docker previamente aprobadas. Se conserva la aprobación del
+recurso, el plan dirigido y la verificación TLS y SSH. El permiso no cubre
+otros cambios de producción. Primer uso de este wrapper: CT638.
+[Procedimiento](../runbooks/NEW-LXC-PROVISIONING.md) ·
+[Evidencia resumida](SISTENOVO-SGTM-DEPLOY.md).

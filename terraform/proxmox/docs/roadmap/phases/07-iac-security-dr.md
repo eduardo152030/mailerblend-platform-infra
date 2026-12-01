@@ -2,10 +2,11 @@
 
 ## Alta estándar de sGTM Sistenovo
 
-01/12/2026. CT638 BLOCKED antes de creación por guarda PVE de keyctl.
-Bundle oficial de alta y bootstrap SSH preparados y validados. El token API
-recibió 403 y la ausencia del CT y del recurso en estado quedó verificada.
-Siguiente paso sujeto a aprobación específica de sesión efímera root@pam.
+01/12/2026. Bundle oficial y SSH PASS. CT638 creado tras el 403 del token
+mediante sesión efímera root@pam aprobada. El wrapper valida un único create
+y TLS/SSH estrictos. El mecanismo queda preautorizado para altas Docker ya
+aprobadas. Docker y nftables preparados; prueba de acceso desde CT109 y
+rechazo desde PVE PASS. Publicación de CT109 pendiente de segundo OK.
 [Plan de despliegue](../SISTENOVO-SGTM-DEPLOY.md).
 
 

@@ -1,6 +1,6 @@
 # sGTM de Sistenovo
 
-Fase A BLOCKED en el alta (01/12/2026, Europe/Madrid). Publicación y arranque pendientes.
+Fase A IN PROGRESS (01/12/2026, Europe/Madrid). CT638 preparado; publicación pendiente de OK.
 Rama `ops/sistenovo-sgtm`, worktree `/tmp/mailerblend-sistenovo-sgtm`, base y SHA de inicio
 `e486d321e6687f14836ba4a53fe3cf4186d5b574`. Referencia [D-048](CT615-SGTM-D048-RECOVERY.md).
 PR de revisión [#149](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149).
@@ -33,6 +33,26 @@ Terraform. No se preparó Docker, no se cargó nftables en el CT y CT109 sigue
 intacto. Recuperación propuesta según el runbook: autorización explícita para
 sesión efímera root@pam por SSH estricto, nuevo plan dirigido con TLS verificado,
 y apply exclusivo de CT638 conservando nesting/keyctl.
+
+### Reanudación con sesión efímera
+
+El propietario autorizó root@pam por SSH estricto para este alta y, como
+mecanismo estándar, para los futuros CT Docker con alta ya aprobada.
+El [wrapper versionado](../../scripts/new-lxc-root-session.sh) produjo el plan
+TLS estricto y aplicó solo CT638. SSH recibió PASS con la clave del propietario.
+La lectura PVE confirmó RUNNING, 2 cores, 2048 MiB RAM, 512 MiB swap,
+16 GiB en local-lvm y 16 GiB visibles en el filesystem, IP 192.168.1.138/24,
+vmbr0 con firewall de interfaz, nesting, keyctl y LXC no privilegiado.
+Un plan dirigido posterior devolvió 0 altas, 0 cambios y 0 destrucciones.
+
+Docker 29.9.3 y Compose 5.7.1 instalados mediante IaC. Política nftables activa
+antes de Docker. Con listeners temporales, CT109 pudo abrir 18091 y 18092;
+PVE agotó el timeout en ambos y el contador DROP subió de 0 a 4 paquetes.
+Los listeners terminaron. El proyecto no tiene .env ni contenedores.
+Una segunda preparación conservó PID y activación de Docker y del filtro.
+La prueba con DNAT real se repite en B. No se instalaron exporters ni se
+activó discovery. Siguiente paso: revisión y segundo OK para Certbot/reload
+de CT109. No se tocó la publicación de Mailerblend.
 
 ## Arquitectura
 

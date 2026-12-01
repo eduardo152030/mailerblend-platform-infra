@@ -115,9 +115,23 @@ El CT106 legado ya incluye ambas opciones, pero es una plantilla Ubuntu
 privilegiada de 50 GiB. Para un alta Debian sin privilegios, mantener las
 opciones y recursos declarados del CT candidato.
 
-Con autorización explícita, el acceso root existente por SSH estricto puede
-emitir una sesión corta mediante `PVE::AccessControl` en el nodo, siguiendo
-el [mecanismo del proveedor](https://github.com/bpg/terraform-provider-proxmox/blob/main/proxmox/api/root_ticket_auth.go).
+El propietario autoriza de forma permanente la sesión efímera `root@pam`
+para salvar esta guarda en altas Docker previamente aprobadas. La autorización
+del mecanismo se acredita aquí. Cada alta conserva su aprobación de CT, IP,
+recursos y plan dirigido. No se extiende a CT existentes, sockets, discovery
+ni recargas de servicios compartidos.
+
+Reutilizar [new-lxc-root-session.sh](../../scripts/new-lxc-root-session.sh):
+
+```bash
+bash scripts/new-lxc-root-session.sh --approved-create \
+  "$SERVICE" /ruta/terraform.tfstate /ruta/terraform.tfvars "$PLAN_DIR"
+```
+
+El wrapper exige el bundle validado, comprueba el CTID libre, crea la sesión
+mediante `PVE::AccessControl` por SSH estricto y valida el plan binario con
+TLS verificado. Solo aplica si encuentra un único `create` del CT autorizado
+y el recurso conserva `nesting`, `keyctl` y modo sin privilegios.
 En bpg/proxmox 0.94.0 se entrega esa sesión por
 `PROXMOX_VE_AUTH_TICKET` y `PROXMOX_VE_CSRF_PREVENTION_TOKEN`, según
 [la documentación de la versión fijada](https://registry.terraform.io/providers/bpg/proxmox/0.94.0/docs/index).
