@@ -13,9 +13,9 @@ function formatDate(v: unknown) {
   catch { return "—"; }
 }
 
-function formatCurrency(v: unknown) {
+function formatCurrency(v: unknown, currency: unknown) {
   if (v == null) return "—";
-  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(Number(v));
+  return new Intl.NumberFormat("es-ES", { style: "currency", currency: currency === "USD" ? "USD" : "EUR" }).format(Number(v));
 }
 
 const statusOptions = ["", "Draft", "Sent", "Accepted", "Rejected", "Expired"];
@@ -26,7 +26,7 @@ const columns: Column[] = [
   { key: "contacto_nombre", label: "Contacto" },
   { key: "status", label: "Estado", render: (v) => <StatusBadge value={v as string} /> },
   { key: "version", label: "V.", render: (v) => v != null ? `v${v}` : "—" },
-  { key: "quote_value", label: "Valor", render: formatCurrency, className: "text-right" },
+  { key: "quote_value", label: "Valor", render: (value, row) => formatCurrency(value, row.currency), className: "text-right" },
   { key: "sent_at", label: "Enviado", render: formatDate },
   { key: "valid_until", label: "Válido hasta", render: formatDate },
   { key: "accepted_at", label: "Aceptado", render: formatDate },
