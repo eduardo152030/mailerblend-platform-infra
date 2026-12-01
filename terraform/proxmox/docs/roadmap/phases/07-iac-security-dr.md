@@ -1,5 +1,14 @@
 ## CLINE-GIT — trazabilidad por tarea IN PROGRESS
 
+## Alta estándar de sGTM Sistenovo
+
+01/12/2026. CT638 BLOCKED antes de creación por guarda PVE de keyctl.
+Bundle oficial de alta y bootstrap SSH preparados y validados. El token API
+recibió 403 y la ausencia del CT y del recurso en estado quedó verificada.
+Siguiente paso sujeto a aprobación específica de sesión efímera root@pam.
+[Plan de despliegue](../SISTENOVO-SGTM-DEPLOY.md).
+
+
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 
 26/11/2026 (Europe/Madrid). UI desplegada detrás de CT109 con TLS válido.

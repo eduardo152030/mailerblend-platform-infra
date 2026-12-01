@@ -33,6 +33,10 @@ tags:
 
 provisioning:
   unprivileged: true
+  ssh:
+    enabled: true
+    method: pct-merge
+    state: PENDING VERIFICATION
   environment: production
   purpose: Serving y Preview de Google Tag Manager Server-Side de Sistenovo
   owner: eduardo152030

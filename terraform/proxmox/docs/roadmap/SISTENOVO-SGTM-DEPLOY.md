@@ -1,10 +1,38 @@
 # sGTM de Sistenovo
 
-Fase A IN PROGRESS desde 01/12/2026 (Europe/Madrid). Publicación y arranque pendientes.
+Fase A BLOCKED en el alta (01/12/2026, Europe/Madrid). Publicación y arranque pendientes.
 Rama `ops/sistenovo-sgtm`, worktree `/tmp/mailerblend-sistenovo-sgtm`, base y SHA de inicio
 `e486d321e6687f14836ba4a53fe3cf4186d5b574`. Referencia [D-048](CT615-SGTM-D048-RECOVERY.md).
 PR de revisión [#149](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149).
 La Fase 4 de cobertura mantiene su alcance cerrado. Este plan añade un servicio independiente.
+
+## Alta con plantilla oficial
+
+El propietario autorizó el alta de CT638 y pidió seguir el flujo estándar. Véase
+[Alta de un LXC mediante IaC](../runbooks/NEW-LXC-PROVISIONING.md) y el
+[ejemplo Docker](../../examples/new-lxc/docker-service.yml).
+El bundle privado generado por `scripts/new-lxc.py prepare` pasó `validate`
+con un plan mock de 1 alta, 0 cambios y 0 destrucciones. Se añade al plan real
+su `ssh-bootstrap.auto.tfvars.json`, exclusivamente para CT638. El recurso
+existente ejecuta el bootstrap por `pct-merge` en la creación. Firma y verifica
+SSH sin copiar la clave privada. El bundle de monitorización queda preparado.
+Instalar cAdvisor, montar sockets y activar discovery requiere el alcance
+específico del runbook.
+
+### Resultado del intento autorizado
+
+Capacidad PVE revisada antes del apply: MemAvailable 22,1 GiB, swap libre 9,0 GiB y
+local-lvm con margen. CTID 638 libre y sin ocupación observada de 192.168.1.138
+en Proxmox o ARP; el rango DHCP del router queda sin acceso para verificar.
+El plan real por TLS estricto incluyó el bootstrap oficial de CT638 y volvió a
+mostrar 1 alta, 0 cambios y 0 destrucciones. Los 20 tests de provisioning pasaron.
+
+El token existente recibió HTTP 403 al crear el LXC con el feature keyctl.
+PVE confirmó que el CTID seguía libre y el recurso no aparece en el estado
+Terraform. No se preparó Docker, no se cargó nftables en el CT y CT109 sigue
+intacto. Recuperación propuesta según el runbook: autorización explícita para
+sesión efímera root@pam por SSH estricto, nuevo plan dirigido con TLS verificado,
+y apply exclusivo de CT638 conservando nesting/keyctl.
 
 ## Arquitectura
 

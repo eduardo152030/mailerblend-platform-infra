@@ -1,10 +1,11 @@
-## sGTM Sistenovo — Fase A IN PROGRESS
+## sGTM Sistenovo — Fase A BLOCKED
 
-01/12/2026 (Europe/Madrid). CT638 e IP 192.168.1.138 propuestos, A públicos
-verificados y plan dirigido de 1 alta sin cambios ni destrucciones. Compose y
-publicación reproducibles preparados. Pendientes OK independientes de Terraform
-y recarga CT109, y secreto para arrancar Preview y Serving.
-[Plan](SISTENOVO-SGTM-DEPLOY.md).
+01/12/2026 (Europe/Madrid). Alta CT638 aprobada. Bundle estándar y mock PASS;
+plan real con SSH pct-merge 1 alta, 0 cambios, 0 destrucciones. PVE rechazó
+keyctl al token API (403). CT638 sigue libre y ausente del estado Terraform.
+Siguiente: OK explícito para sesión efímera root@pam según el runbook.
+Docker, prueba de firewall y OK separado de CT109 pendientes.
+[Plan y PR](SISTENOVO-SGTM-DEPLOY.md).
 
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 
