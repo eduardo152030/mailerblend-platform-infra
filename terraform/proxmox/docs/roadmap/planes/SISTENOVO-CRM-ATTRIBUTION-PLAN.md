@@ -3,6 +3,7 @@
 02/12/2026, Europe/Madrid. [Issue #157](https://github.com/eduardo152030/mailerblend-platform-infra/issues/157).
 Rama `feature/sistenovo-crm-attribution-v1`, worktree `/tmp/sistenovo-crm-phase3`,
 ronda implementation, base `6e2a57d650937cba9919144bb0f86fbb27de53be`.
+[PR borrador #159](https://github.com/eduardo152030/mailerblend-platform-infra/pull/159).
 Alcance autorizado: CRM, migraciones versionadas, L1/L2 aislado y Draft PR.
 Sin merge, despliegue, Fase 4 ni cambios Web/Lambda.
 [Plan canónico de Fase 0](SISTENOVO-ATTRIBUTION-PLAN.md).
@@ -137,7 +138,8 @@ Down es destructivo y se reserva al ensayo o recuperación autorizada.
 [Procedimiento de recuperación](../../../services/infra-composable-crm/recovery/RECOVERY.md).
 
 En CT637 usar la receta [runtime QA](../../../services/infra-sistenovo-qa/runtime/README.md)
-y generar artefactos fijados por SHA/digest desde los cuatro repos.
+y generar artefactos fijados por SHA/digest de runtime, CRMAPI, CRM UI,
+Web y Lambda.
 Incluir 21 y grants mínimos para el rol CRM en un ensayo autorizado;
 verificar DNS/TLS, egress, Mailpit y autoridad QA real. El packaging
 actual debe incluir 21 en la coordinación autorizada. Mantener CT618,
