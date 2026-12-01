@@ -234,15 +234,18 @@ exactamente una vez en SMTP.
    el SMTP directo sigue operando para solicitudes nuevas sin confirmación.
 3. Activar primero `CRM_FORM_NOTIFICATIONS_WORKER_ENABLED=1` en el worker.
    Habilitar `CRM_FORM_NOTIFICATIONS_ENABLED=1` en CRMAPI solo después de
-   confirmar que Lambda omite su SMTP para el envío ya encolado. Verificar
-   que las preferencias tienen los destinatarios comerciales correctos.
+   confirmar que Lambda omite su SMTP para el envío ya encolado. Conservar
+   los destinatarios SMTP comerciales previos en la variable privada
+   `CRM_FORM_NOTIFICATION_RECIPIENTS`, sin editar las preferencias del CRM.
 4. Si hay rollback, desactivar primero el encolado en CRMAPI y mantener
    el worker activo hasta vaciar trabajos pendientes. Conservar recibos y
    filas de outbox. Mantener el código Lambda compatible mientras se
    recuperan los recibos que ya confirmaron cola.
 
-Sin destinatarios elegibles, CRMAPI devuelve confirmación falsa y el
-envío nuevo conserva el camino SMTP directo. Para que el outbox sea la
-fuente de entrega durante el corte, verificar los destinatarios y que las
-preferencias permanecen habilitadas. El aviso por alta de contacto puede
-seguir existiendo como aviso separado, según la configuración del CRM.
+La lista comercial se indica en `CRM_FORM_NOTIFICATION_RECIPIENTS` como
+direcciones separadas por comas. Las preferencias de Configuración de
+notificaciones siguen gobernando únicamente el aviso de alta de contacto.
+Una lista comercial vacía o inválida deja la confirmación en falso para
+conservar el SMTP directo. Antes del corte, cotejar la lista comercial
+privada con `ALERT_TO` de Lambda. Los destinatarios no se escriben en Git
+ni en los logs.
