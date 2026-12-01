@@ -11,6 +11,7 @@ import ssl
 import asyncpg
 
 from app.notifications.form_worker import deliver_form
+from app.notifications.task_worker import deliver_task, reminder_recipient
 
 SELECT = """
 SELECT d.contact_id, d.recipient, d.attempts, c.nombre, c.email, c.telefono, c.company_name
@@ -75,6 +76,10 @@ def send(config: MailConfig, row) -> None:
     if form_id:
         content += f"\nServicio: {row['servicio_relacionado']}\n\n{row['mensaje']}\n"
     message.set_content(content)
+    send_message(config, message)
+
+
+def send_message(config: MailConfig, message: EmailMessage) -> None:
     context = ssl.create_default_context()
     mail = (smtplib.SMTP_SSL(config.host, config.port, timeout=10, context=context)
             if config.tls == "implicit" else smtplib.SMTP(config.host, config.port, timeout=10))
@@ -112,11 +117,14 @@ async def run():
     config = MailConfig.load()
     logging.basicConfig(level=logging.INFO)
     form_notifications = os.environ.get("CRM_FORM_NOTIFICATIONS_WORKER_ENABLED") == "1"
+    recipient = reminder_recipient(os.environ)
     async with asyncpg.create_pool(os.environ["CRM_DB_DSN"], min_size=1, max_size=2) as pool:
         while True:
             try:
                 delivered_form = form_notifications and await deliver_form(pool, config, send)
-                if await deliver_one(pool, config) or delivered_form:
+                delivered_contact = await deliver_one(pool, config)
+                delivered_task = recipient and await deliver_task(pool, config, recipient, send_message)
+                if delivered_contact or delivered_form or delivered_task:
                     continue
             except (OSError, asyncpg.PostgresError) as error:
                 logging.warning("CRM notification worker: %s", type(error).__name__)
