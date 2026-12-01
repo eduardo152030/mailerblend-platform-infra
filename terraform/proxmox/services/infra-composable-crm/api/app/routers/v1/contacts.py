@@ -1,10 +1,10 @@
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Literal
 from uuid import UUID
 import json
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from asyncpg import Connection
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
@@ -73,7 +73,14 @@ class ContactCreate(BaseModel):
     cargo: Optional[str] = Field(None, max_length=100)
     ciudad: Optional[str] = Field(None, max_length=100)
     pais: Optional[str] = Field("ES", max_length=2)
-    tipo_empresa: Optional[str] = Field(None, max_length=50)
+    tipo_empresa: Literal["Pyme", "Agencia", "Emprendedor", "Startup"] | None = None
+
+    @field_validator("tipo_empresa", mode="before")
+    @classmethod
+    def normalize_empty_company_type(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     # opcionales "crm"
     origen: str = Field("MANUAL", max_length=50)  # debe cumplir contactos_origen_check
