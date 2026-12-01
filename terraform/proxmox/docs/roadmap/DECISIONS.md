@@ -2942,3 +2942,34 @@ cinco componentes activos. Las señales diferencian HTTP, healthcheck
 Docker y presencia de contenedor. El worker carece de prueba de entrega.
 Queda preservado el contenedor Budibase detenido.
 [Plan](planes/CT618-CRM-MONITORING-PLAN.md).
+
+
+## Sesión efímera root@pam para altas Docker aprobadas
+
+01/12/2026 (Europe/Madrid). El propietario autoriza de forma permanente el
+mecanismo de sesión temporal root@pam frente a la guarda keyctl de Proxmox,
+para altas Docker previamente aprobadas. Se conserva la aprobación del
+recurso, el plan dirigido y la verificación TLS y SSH. El permiso no cubre
+otros cambios de producción. Primer uso de este wrapper: CT638.
+[Procedimiento](../runbooks/NEW-LXC-PROVISIONING.md) ·
+[Evidencia resumida](SISTENOVO-SGTM-DEPLOY.md).
+
+
+## Recuperación AppArmor automática al primer arranque Docker
+
+01/12/2026 (Europe/Madrid). El propietario autoriza de forma permanente el
+remedio gestionado AppArmor para el primer arranque de LXC Docker ya
+aprobados, ante la denegación exacta de runc en ip_unprivileged_port_start.
+El script comprueba identidad y ausencia de cargas Docker, guarda el
+original, reinicia únicamente el CT y permite un reintento de la aplicación.
+Se conserva el modo LXC sin privilegios. Primer caso: CT638.
+[Procedimiento](../runbooks/NEW-LXC-PROVISIONING.md) ·
+[Evidencia resumida](SISTENOVO-SGTM-DEPLOY.md).
+
+
+## Publicación y snippet GTM Sistenovo
+
+01/12/2026 (Europe/Madrid). El propietario autorizó los dos vhosts y sus
+certificados en CT109 y aprobó sustituir el contenedor web GTM-M4BZG4JN
+por GTM-PCTN89RW. La publicación y pruebas de infraestructura constan en
+[el plan](SISTENOVO-SGTM-DEPLOY.md). La web se integra por su PR y Amplify.

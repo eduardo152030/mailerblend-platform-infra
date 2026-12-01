@@ -1,3 +1,18 @@
+## sGTM Sistenovo — infraestructura validada, snippet web DONE
+
+01/12/2026 (Europe/Madrid). CT638 y CT109 verificados con GET 200, HTTP 301,
+TLS e IP original. El [PR web #5](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/pull/5)
+se integró por autorización del propietario y Amplify #84 publicó el commit
+1019d3f4. Producción sirve GTM-PCTN89RW en portada y contacto. Chromium confirmó
+los tres eventos del formulario mediante un POST interceptado. La prueba
+no observó peticiones a sGTM; transporte y recepción GA4 siguen pendientes.
+[Plan y PR IaC](SISTENOVO-SGTM-DEPLOY.md).
+
+Logging sGTM v2 DONE. Instalado en CT109 tras OK, con backup, nginx -t y
+reload. Los tres healthchecks devolvieron 200; la sonda pública G-TEST quedó
+registrada en formato anonimizado. Rotación diaria, 14 copias.
+Siguiente: observar tráfico de medición real. [Evidencia](SISTENOVO-SGTM-DEPLOY.md).
+
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 
 26/11/2026 (Europe/Madrid). UI desplegada detrás de CT109 con TLS válido.

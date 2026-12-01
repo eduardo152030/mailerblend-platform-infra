@@ -115,9 +115,23 @@ El CT106 legado ya incluye ambas opciones, pero es una plantilla Ubuntu
 privilegiada de 50 GiB. Para un alta Debian sin privilegios, mantener las
 opciones y recursos declarados del CT candidato.
 
-Con autorización explícita, el acceso root existente por SSH estricto puede
-emitir una sesión corta mediante `PVE::AccessControl` en el nodo, siguiendo
-el [mecanismo del proveedor](https://github.com/bpg/terraform-provider-proxmox/blob/main/proxmox/api/root_ticket_auth.go).
+El propietario autoriza de forma permanente la sesión efímera `root@pam`
+para salvar esta guarda en altas Docker previamente aprobadas. La autorización
+del mecanismo se acredita aquí. Cada alta conserva su aprobación de CT, IP,
+recursos y plan dirigido. No se extiende a CT existentes, sockets, discovery
+ni recargas de servicios compartidos.
+
+Reutilizar [new-lxc-root-session.sh](../../scripts/new-lxc-root-session.sh):
+
+```bash
+bash scripts/new-lxc-root-session.sh --approved-create \
+  "$SERVICE" /ruta/terraform.tfstate /ruta/terraform.tfvars "$PLAN_DIR"
+```
+
+El wrapper exige el bundle validado, comprueba el CTID libre, crea la sesión
+mediante `PVE::AccessControl` por SSH estricto y valida el plan binario con
+TLS verificado. Solo aplica si encuentra un único `create` del CT autorizado
+y el recurso conserva `nesting`, `keyctl` y modo sin privilegios.
 En bpg/proxmox 0.94.0 se entrega esa sesión por
 `PROXMOX_VE_AUTH_TICKET` y `PROXMOX_VE_CSRF_PREVENTION_TOKEN`, según
 [la documentación de la versión fijada](https://registry.terraform.io/providers/bpg/proxmox/0.94.0/docs/index).
@@ -134,35 +148,38 @@ posterior y el bootstrap. Cerrar el proceso que contiene la sesión al terminar.
 Si falla el bootstrap después de crear el CT, inspeccionar primero PVE y el
 estado Terraform. Conservar el CT y sus discos antes de decidir cómo continuar.
 
-### Excepción AppArmor aprobada para CT633–635
+### Recuperación AppArmor en el primer arranque Docker
 
-En PVE 8.3 con `lxc-pve 6.0.0-1`, Docker puede iniciar el daemon y
-fallar al crear contenedores en `runc` con
-`open sysctl net.ipv4.ip_unprivileged_port_start ... permission denied`.
-En CT635 la excepción `lxc.apparmor.profile: unconfined` permitió arrancar
-PlantUML y renderizar SVG y PNG. Desactiva el confinamiento AppArmor exterior
-en esos CT y conserva el modo LXC sin privilegios. Su autorización alcanza
-CT633–635 por su aprobación original, y CT637 por autorización específica
-del 30/11/2026. El perfil global del nodo queda fuera.
+El propietario autoriza de forma permanente la excepción gestionada para el
+primer arranque de un LXC Docker cuyo alta y arranque ya estén aprobados.
+El flujo la aplica automáticamente ante el fallo confirmado de runc
+`OCI runtime create failed` y `permission denied` en
+`net.ipv4.ip_unprivileged_port_start`. Los CT633–635 y CT637 conservan
+sus autorizaciones históricas. CT638 es el primer caso del flujo automático.
 
 El [script versionado](../../scripts/knowledge-platform/apparmor-exception.py)
-comprueba VMID, hostname, `unprivileged`, `nesting` y `keyctl`. Conserva
-la configuración original en `/var/lib/knowledge-platform-apparmor/<VMID>.before.conf`
-dentro del nodo PVE, reinicia solo el CT seleccionado y verifica el resultado.
-La segunda aplicación devuelve `no changes` sin reiniciar. Para aplicar en
-un CT autorizado, desde el módulo y con su VMID explícito:
+comprueba VMID, hostname, modo sin privilegios, nesting y keyctl. Para el
+remedio automático exige que el contenedor fallido esté en estado Created
+con el error exacto y que el CT no tenga cargas Docker en ejecución.
+Conserva el original en `/var/lib/knowledge-platform-apparmor/<VMID>.before.conf`,
+pone `lxc.apparmor.profile: unconfined` solo en ese CT y lo reinicia. El modo
+LXC sin privilegios se conserva. El perfil global de PVE y otros CT quedan
+fuera de la autorización. Ante otro fallo de Docker, no se modifica AppArmor.
 
-```sh
-ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-  -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-  'umask 077; python3 - apply 635' \
+El script de arranque del servicio debe llamar al remedio una sola vez tras
+un fallo y repetir el arranque solo si el remedio termina correctamente:
+
+```bash
+ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+  "umask 077; python3 - recover-docker $CTID --hostname $SERVICE --container $FAILED_CONTAINER" \
   < scripts/knowledge-platform/apparmor-exception.py
 ```
 
-Para revertir la excepción administrada, usar `rollback` en lugar de
-`apply` con el mismo VMID. Esto elimina la directiva y reinicia el CT,
-preservando otras ediciones de configuración. Confirmar el servicio en
-loopback y su prueba funcional antes de habilitar acceso de red.
+CT638 integra este paso en `services/infra-sistenovo-edge/provision/run.sh`.
+Una aplicación repetida con respaldo devuelve `no changes` sin reiniciar.
+El modo `rollback` elimina la directiva gestionada y reinicia el CT conservando
+las demás ediciones. Para un CT sin entrada histórica, pasar también
+`--hostname`. Verificar salud por loopback y la prueba funcional del servicio.
 
 ## 4. Creación y exporters: autorización necesaria
 

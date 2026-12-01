@@ -55,12 +55,12 @@ resource "proxmox_virtual_environment_container" "svc" {
   }
 
   dynamic "network_interface" {
-    for_each = try(local.services_raw[each.key].network.dhcp, false) ? [1] : []
+    for_each = try(local.services_raw[each.key].network.dhcp, false) || try(local.services_raw[each.key].network.managed_interface, false) ? [1] : []
     content {
       name        = "eth0"
       bridge      = each.value.bridge
       firewall    = true
-      mac_address = local.services_raw[each.key].network.mac_address
+      mac_address = try(local.services_raw[each.key].network.mac_address, null)
     }
   }
 

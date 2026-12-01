@@ -1,0 +1,41 @@
+name: infra-sistenovo-edge
+
+x-sgtm: &sgtm
+  image: gcr.io/cloud-tagging-10302018/gtm-cloud-image@sha256:a3f1185e825179789c2142804d21ef08838ef5896c42fbbe6beca1db2db93f1d
+  env_file: .env
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  healthcheck:
+    test: ["CMD", "/nodejs/bin/node", "/app/health_checker_bin.js"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 30s
+
+services:
+  sgtm_preview:
+    <<: *sgtm
+    container_name: sistenovo-sgtm-preview
+    ports:
+      - "127.0.0.1:18092:8080"
+      - "192.168.1.138:18092:8080"
+    environment:
+      PORT: "8080"
+      RUN_AS_PREVIEW_SERVER: "true"
+
+  sgtm:
+    <<: *sgtm
+    container_name: sistenovo-sgtm-serving
+    depends_on:
+      sgtm_preview:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18091:8080"
+      - "192.168.1.138:18091:8080"
+    environment:
+      PORT: "8080"
+      PREVIEW_SERVER_URL: https://data-preview.sistenovo.es
