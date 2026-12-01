@@ -210,7 +210,7 @@ export default function UTMLista() {
 
   const hasFilters = !!(campaign || source || medium || platform || device || from || to);
 
-  const { data, isLoading } = useUtm({
+  const { data, isLoading, isError } = useUtm({
     q: search || undefined,
     offset,
     limit: 50,
@@ -301,6 +301,7 @@ export default function UTMLista() {
         onPageChange={setOffset}
         onRowClick={(row) => setViewingId(String(row.id))}
         loading={isLoading}
+        loadError={isError ? "No se pudo cargar los registros UTM." : undefined}
       />
 
       {viewingId && <UTMDetail utmId={viewingId} onClose={() => setViewingId(null)} />}
