@@ -1,0 +1,13 @@
+add table inet sistenovo_sgtm
+delete table inet sistenovo_sgtm
+table inet sistenovo_sgtm {
+    chain ingress {
+        type filter hook prerouting priority -150; policy accept;
+        iifname != "lo" ip daddr 192.168.1.138 tcp dport { 18091, 18092 } ip saddr != 192.168.1.71 counter drop
+    }
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        iifname "eth0" oifname "br-*" tcp dport 8080 ct status dnat ip saddr 192.168.1.71 accept
+        iifname "eth0" oifname "br-*" tcp dport 8080 counter drop
+    }
+}

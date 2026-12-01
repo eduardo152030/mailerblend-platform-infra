@@ -1,0 +1,51 @@
+service:
+  name: infra-sistenovo-edge
+  vmid: 638
+  ip: 192.168.1.138/24
+
+resources:
+  cpu: 2
+  memory: 2048
+  swap: 512
+  disk_gb: 16
+
+os:
+  template_file_id: local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst
+  name: Debian 12
+
+network:
+  bridge: vmbr0
+  managed_interface: true
+  gateway: 192.168.1.254
+  dns: [192.168.1.254]
+
+storage:
+  name: local-lvm
+
+monitoring:
+  docker: true
+  node_exporter: true
+
+tags:
+  - sistenovo
+  - sgtm
+  - prod
+
+provisioning:
+  unprivileged: true
+  environment: production
+  purpose: Serving y Preview de Google Tag Manager Server-Side de Sistenovo
+  owner: eduardo152030
+  applications:
+    - name: sGTM Serving y Preview
+      runtime: docker
+      ports: [18091/tcp, 18092/tcp]
+  dependencies: [CT109, DNS público, Let's Encrypt, Google Tag Manager]
+  domains: [data.sistenovo.es, data-preview.sistenovo.es]
+  backup: Reprovisión desde IaC y almacén privado de secretos
+  known_issues:
+    - Pendiente de aplicar y validar en producción
+
+documentation:
+  notes_file: services/infra-sistenovo-edge/NOTES.md
+  inventory_file: docs/roadmap/SISTENOVO-SGTM-DEPLOY.md

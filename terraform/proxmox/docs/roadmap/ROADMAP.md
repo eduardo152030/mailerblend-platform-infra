@@ -1,3 +1,11 @@
+## sGTM Sistenovo — Fase A IN PROGRESS
+
+01/12/2026 (Europe/Madrid). CT638 e IP 192.168.1.138 propuestos, A públicos
+verificados y plan dirigido de 1 alta sin cambios ni destrucciones. Compose y
+publicación reproducibles preparados. Pendientes OK independientes de Terraform
+y recarga CT109, y secreto para arrancar Preview y Serving.
+[Plan](SISTENOVO-SGTM-DEPLOY.md).
+
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 
 26/11/2026 (Europe/Madrid). UI desplegada detrás de CT109 con TLS válido.

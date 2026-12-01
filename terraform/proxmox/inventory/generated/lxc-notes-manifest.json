@@ -28,6 +28,7 @@
   "inventory/services/infra-project-gestion.yml": "bdae814428fbcc15f0f6ea26a4b8724d2c4328fa946d1bf0bd4cca018bc655fd",
   "inventory/services/infra-prom.yml": "dc2684a2a6202dac66237fd9e66916532c524828be3007f83d3e77abcccfedba",
   "inventory/services/infra-pulpo.yml": "8b5458acdbc2f45b2c4e07e28e43b15fede205cf3e7890590f07bb9a4c684d5b",
+  "inventory/services/infra-sistenovo-edge.yml": "2ea9bfdedf76d6dab13f27ee5756c3a8ce049fa74031da929969f2a856abdd17",
   "inventory/services/infra-sistenovo-qa.yml": "e43d30d24fc00cbe44f23313667c9161e3e33d8fcad7e3c99a1e67e2f887e6da",
   "inventory/services/infra-svc01.yml": "31e321cf08d55b26b1ee6cc9ea4431651aeee62aac2810331af962fba1df82af",
   "inventory/services/infra-voicebox.yml": "4d331e7a6e5142f6fe60fd19687e7e1afffb759118aa5945ed68e9ecbee476a6",
@@ -43,6 +44,7 @@
   "services/infra-nucleoedge/NOTES.md": "f8ed390d1e4cf9e19f6589664482eaca7e59cd82860a2908f748b02eddac162a",
   "services/infra-prom/NOTES.md": "295b31e460b7ca3eb3fef619e1c370499ad1dadfe1311e62d0a79a3c7e29defa",
   "services/infra-pulpo/NOTES.md": "affabe51a0f39725f7784d9149bed262b1b83e13b919064a8e05a502dccb6b94",
+  "services/infra-sistenovo-edge/NOTES.md": "018e9a9bccf1a5fe9fca3ec0a41b75e2ee4af11a27ecdacc686da15ff46c9e3e",
   "services/infra-sistenovo-qa/NOTES.md": "a67b2801b5dc8d3cb7e60056bbff33d1e225a9be599a67a780ee015f7bc1d7a2",
   "services/infra-voicebox/NOTES.md": "5530c31a51d4c16ff622938bb975c3905be7d5bf684d0f9fa45e310d135cdbd4",
   "services/infra-webui/NOTES.md": "d0540efebf93eae74cfd2452f0f7bb69ad9343603fa92a22216087d5dcc88218",
@@ -58,6 +60,7 @@
   "docs/inventory/614-LXC-INVENTORY.md": "79915acd3807d6a33a9e8f7a1ef1ee728de3133186e74f11baf02321634423b3",
   "docs/inventory/610-LXC-INVENTORY.md": "641e80fd94cb41da128cfb95d9144d9eb584439386c8f8adaa4f66da28ef5bc6",
   "docs/inventory/619-LXC-INVENTORY.md": "95ce7f466cc50ad660c930eb0813a75fd75df0056804592ccac67b0306101a06",
+  "docs/roadmap/SISTENOVO-SGTM-DEPLOY.md": "9030541c7598693204c508aa0b570e47ba634f6a49fc1057ccc54420a97c0b75",
   "docs/inventory/627-LXC-INVENTORY.md": "097191a1d00c798b32d4e25f0800bedeb2912586fa182932177db945abefb585",
   "docs/inventory/631-LXC-INVENTORY.md": "10277d99368b1ecec592b91fcef6b55a420e7f6778f39e78f407451e53e21a0a"
 }
