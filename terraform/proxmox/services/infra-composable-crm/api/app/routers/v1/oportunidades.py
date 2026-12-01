@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Optional, Dict, Any, List, Tuple
 from uuid import UUID
 from datetime import date, datetime  # 📅 Para convertir strings a fechas
@@ -77,67 +78,6 @@ def _parse_date_field(value: Any) -> Optional[date]:
 # -------------------------
 # Offline Conversions helpers
 # -------------------------
-async def _pick_best_parametros_utm_row(conn: Connection, contacto_id: UUID) -> Optional[Dict[str, Any]]:
-    """
-    Elige el UTM más reciente para el contacto, priorizando que tenga algún click id.
-    """
-    row = await conn.fetchrow(
-        """
-        SELECT
-          id,
-          ads_platform,
-          gclid,
-          msclkid,
-          li_fat_id,
-          fbclid,
-          utm_campaign,
-          utm_source,
-          utm_medium,
-          device,
-          created_at
-        FROM parametros_utm
-        WHERE contacto_id = $1
-        ORDER BY
-          (CASE
-             WHEN COALESCE(gclid,'')<>'' OR COALESCE(msclkid,'')<>'' OR COALESCE(li_fat_id,'')<>'' OR COALESCE(fbclid,'')<>''
-             THEN 0 ELSE 1
-           END),
-          created_at DESC
-        LIMIT 1
-        """,
-        contacto_id,
-    )
-    return dict(row) if row else None
-
-
-def _pick_click_id(utm: Dict[str, Any]) -> Optional[str]:
-    """
-    Prioridad de click_id por plataforma:
-    - GOOGLE: gclid
-    - BING: msclkid
-    - LINKEDIN: li_fat_id
-    - FACEBOOK: fbclid
-    Fallback: el primero no vacío.
-    """
-    gclid = (utm.get("gclid") or "").strip()
-    msclkid = (utm.get("msclkid") or "").strip()
-    li_fat_id = (utm.get("li_fat_id") or "").strip()
-    fbclid = (utm.get("fbclid") or "").strip()
-
-    platform = (utm.get("ads_platform") or "").strip().upper()
-
-    if platform == "GOOGLE" and gclid:
-        return gclid
-    if platform == "BING" and msclkid:
-        return msclkid
-    if platform == "LINKEDIN" and li_fat_id:
-        return li_fat_id
-    if platform == "FACEBOOK" and fbclid:
-        return fbclid
-
-    return gclid or msclkid or li_fat_id or fbclid or None
-
-
 async def _insert_historial_note(
     conn: Connection,
     *,
@@ -171,40 +111,23 @@ async def _insert_historial_note(
 async def _create_offline_conversion_if_possible(
     conn: Connection,
     *,
-    contacto_id: UUID,
+    attribution_json: str | None,
     oportunidad_id: UUID,
-    event_name: str,                 # CHECK: Lead_Submitted|Lead_Qualified|Lead_Won|Purchase|Custom
-    conversion_value: Optional[float] = None,
+    event_name: str,
+    conversion_value: float,
 ) -> Tuple[bool, str]:
-    """
-    Inserta en conversiones_offline si hay UTM + click_id + platform válido.
-    Requisitos NOT NULL en tabla:
-      platform, event_name, click_id, conversion_time
-    """
-    utm = await _pick_best_parametros_utm_row(conn, contacto_id)
-    if not utm:
-        return False, "NO_UTM"
-
-    platform = (utm.get("ads_platform") or "").strip().upper()
-    if platform not in ("GOOGLE", "BING", "LINKEDIN", "FACEBOOK"):
-        return False, f"INVALID_PLATFORM:{platform or '(null)'}"
-
-    click_id = _pick_click_id(utm)
-    if not click_id:
-        return False, "NO_CLICK_ID"
-
-    # Idempotencia best-effort: evita duplicados por oportunidad+event+click_id
+    if not attribution_json:
+        return False, "NO_ORIGIN_ATTRIBUTION"
+    attribution = json.loads(attribution_json)
     exists = await conn.fetchval(
-        """
-        SELECT COUNT(*)::int
-        FROM conversiones_offline
-        WHERE oportunidad_id = $1 AND event_name = $2 AND click_id = $3
-        """,
+        """SELECT EXISTS (
+            SELECT 1 FROM conversiones_offline
+            WHERE oportunidad_id = $1 AND event_name = $2
+        )""",
         oportunidad_id,
         event_name,
-        click_id,
     )
-    if exists and int(exists) > 0:
+    if exists:
         return False, "ALREADY_EXISTS"
 
     await conn.execute(
@@ -222,15 +145,15 @@ async def _create_offline_conversion_if_possible(
             retry_count,
             created_at
         ) VALUES (
-            $1, $2, $3, $4, $5, 'EUR', $6, NOW(), 'PENDING', 0, NOW()
+            $1, (SELECT id FROM parametros_utm WHERE id = $2), $3, $4, $5, 'EUR', $6, NOW(), 'PENDING', 0, NOW()
         )
         """,
         oportunidad_id,
-        utm["id"],
-        platform,
+        UUID(attribution["utm_id"]),
+        attribution["platform"],
         event_name,
         conversion_value,
-        click_id,
+        attribution["click_id"],
     )
 
     return True, "CREATED"
@@ -378,8 +301,13 @@ async def patch_oportunidad(
     data: OpportunityPatch,
     conn: Connection = Depends(get_db),
 ) -> Dict[str, Any]:
+    async with conn.transaction():
+        return await patch_locked_opportunity(conn, oportunidad_id, data)
+
+
+async def patch_locked_opportunity(conn: Connection, oportunidad_id: UUID, data: OpportunityPatch) -> Dict[str, Any]:
     payload = data.model_dump(exclude_unset=True)
-    before = await conn.fetchrow("SELECT * FROM oportunidades WHERE id = $1", oportunidad_id)
+    before = await conn.fetchrow("SELECT * FROM oportunidades WHERE id = $1 FOR UPDATE", oportunidad_id)
     if not before:
         raise HTTPException(status_code=404, detail="Oportunidad not found")
 
@@ -466,55 +394,51 @@ async def patch_oportunidad(
         )
 
     # 2) Offline conversions hook
-    try:
-        after_estado = (after.get("estado") or "").strip()
-        after_lead_tag = (after.get("lead_tag") or "").strip()
+    after_estado = (after.get("estado") or "").strip()
+    after_lead_tag = (after.get("lead_tag") or "").strip()
 
-        # A) Lead qualified => se dispara por lead_tag = Qualified
-        if contacto_id and before_lead_tag != after_lead_tag and after_lead_tag == "Qualified":
-            created, reason = await _create_offline_conversion_if_possible(
-                conn,
-                contacto_id=contacto_id,
-                oportunidad_id=oportunidad_id,
-                event_name="Lead_Qualified",
-                conversion_value=300.0,
-            )
-            await _insert_historial_note(
-                conn,
-                contacto_id=contacto_id,
-                oportunidad_id=oportunidad_id,
-                subject="EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-                notes_obj={
-                    "event": "EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-                    "event_name": "Lead_Qualified",
-                    "reason": None if created else reason,
-                    "sync_status": "PENDING" if created else None,
-                },
-            )
+    # A) Lead qualified => se dispara por lead_tag = Qualified
+    if contacto_id and before_lead_tag != after_lead_tag and after_lead_tag == "Qualified":
+        created, reason = await _create_offline_conversion_if_possible(
+            conn,
+            attribution_json=before["conversion_attribution"],
+            oportunidad_id=oportunidad_id,
+            event_name="Lead_Qualified",
+            conversion_value=300.0,
+        )
+        await _insert_historial_note(
+            conn,
+            contacto_id=contacto_id,
+            oportunidad_id=oportunidad_id,
+            subject="EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
+            notes_obj={
+                "event": "EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
+                "event_name": "Lead_Qualified",
+                "reason": None if created else reason,
+                "sync_status": "PENDING" if created else None,
+            },
+        )
 
-        # B) Lead won => se dispara por estado = Ganado
-        if contacto_id and before_estado != after_estado and after_estado == "Ganado":
-            created, reason = await _create_offline_conversion_if_possible(
-                conn,
-                contacto_id=contacto_id,
-                oportunidad_id=oportunidad_id,
-                event_name="Lead_Won",
-                conversion_value=900.0,
-            )
-            await _insert_historial_note(
-                conn,
-                contacto_id=contacto_id,
-                oportunidad_id=oportunidad_id,
-                subject="EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-                notes_obj={
-                    "event": "EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-                    "event_name": "Lead_Won",
-                    "reason": None if created else reason,
-                    "sync_status": "PENDING" if created else None,
-                },
-            )
-    except Exception:
-        # no romper prod por analytics
-        pass
+    # B) Lead won => se dispara por estado = Ganado
+    if contacto_id and before_estado != after_estado and after_estado == "Ganado":
+        created, reason = await _create_offline_conversion_if_possible(
+            conn,
+            attribution_json=before["conversion_attribution"],
+            oportunidad_id=oportunidad_id,
+            event_name="Lead_Won",
+            conversion_value=900.0,
+        )
+        await _insert_historial_note(
+            conn,
+            contacto_id=contacto_id,
+            oportunidad_id=oportunidad_id,
+            subject="EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
+            notes_obj={
+                "event": "EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
+                "event_name": "Lead_Won",
+                "reason": None if created else reason,
+                "sync_status": "PENDING" if created else None,
+            },
+        )
 
     return dict(after)

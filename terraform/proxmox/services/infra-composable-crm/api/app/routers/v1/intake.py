@@ -606,6 +606,14 @@ async def intake_webform(
         oportunidad_id = None
         if triage["lead_tag"] in ("Cold", "Warm", "Hot", "Qualified"):
             deal_name = f"{form.servicio_relacionado} - {req.company_name or req.nombre}"
+            attribution = None
+            if req.utm and utm_id:
+                platform = (req.utm.ads_platform or "").strip().upper()
+                fields = {"GOOGLE": "gclid", "BING": "msclkid", "LINKEDIN": "li_fat_id", "FACEBOOK": "fbclid"}
+                field = fields.get(platform)
+                click_id = (getattr(req.utm, field) or "").strip() if field else ""
+                if 0 < len(click_id) <= 255:
+                    attribution = json.dumps({"utm_id": utm_id, "platform": platform, "click_id": click_id})
             oportunidad = await conn.fetchrow(
                 """
                 INSERT INTO oportunidades (
@@ -619,6 +627,7 @@ async def intake_webform(
                   next_action,
                   probabilidad,
                   pack,
+                  conversion_attribution,
                   created_at,
                   updated_at
                 )
@@ -627,6 +636,7 @@ async def intake_webform(
                   'Nuevo',
                   $4,$5,$6,$7,$8,
                   'NO_ASIGNADO',
+                  $9::jsonb,
                   now(), now()
                 )
                 RETURNING id
@@ -639,6 +649,7 @@ async def intake_webform(
                 form.urgencia,
                 triage["next_action"],
                 triage["probabilidad"],
+                attribution,
             )
             oportunidad_id = UUID(str(oportunidad["id"])) if oportunidad else None
 
