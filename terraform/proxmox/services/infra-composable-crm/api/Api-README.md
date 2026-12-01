@@ -249,3 +249,23 @@ Una lista comercial vacía o inválida deja la confirmación en falso para
 conservar el SMTP directo. Antes del corte, cotejar la lista comercial
 privada con `ALERT_TO` de Lambda. Los destinatarios no se escriben en Git
 ni en los logs.
+
+## Autoridad de la cualificación
+
+La migración 18 guarda una evaluación por formulario en la misma transacción
+que el resto del intake. El recibo conserva la respuesta original al repetir
+un envío. Los pesos y umbrales de `commercial-v1` permanecen en
+`compute_triage`.
+
+Aplicar la migración antes de promover CRMAPI. El rol de CRMAPI requiere
+SELECT e INSERT en `public.webform_qualification`. La vista
+`public.latest_contact_qualification` requiere SELECT solo para consumidores
+autorizados que la consulten. Revisar ACL heredadas y evitar UPDATE o DELETE
+en el rol de ejecución.
+
+El detalle `GET /v1/formulario-web/{id}` está sujeto al permiso de Formularios.
+Devuelve las respuestas conservadas de esa solicitud, su evaluación y el
+historial del contacto. La última evaluación usa el mismo orden por fecha e
+ID que la vista. Los formularios previos a la migración se muestran sin
+evaluación registrada. Un formulario nuevo no cambia la puntuación histórica
+de otro formulario ni sobrescribe `contactos.lead_score`.
