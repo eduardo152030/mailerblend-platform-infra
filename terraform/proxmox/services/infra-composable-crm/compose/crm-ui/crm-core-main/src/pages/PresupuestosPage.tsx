@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useOutletContext } from "react-router-dom";
+import { QuoteEditor } from "./QuoteEditor";
 import { usePresupuestos } from "@/hooks/use-api";
 import { DataTable, Column } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -32,6 +34,8 @@ const columns: Column[] = [
 ];
 
 export default function PresupuestosPage() {
+  const { formEntriesWrite } = useOutletContext<{ formEntriesWrite: boolean }>();
+  const [editor, setEditor] = useState<Record<string, unknown> | null>();
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const [status, setStatus] = useState("");
@@ -53,6 +57,7 @@ export default function PresupuestosPage() {
         searchPlaceholder="Buscar presupuestos..."
         actions={
           <div className="flex gap-1 flex-wrap">
+            {formEntriesWrite && <Button size="sm" onClick={() => setEditor(null)}>Nuevo presupuesto</Button>}
             {statusOptions.map((s) => (
               <Button key={s || "all"} variant={status === s ? "default" : "outline"} size="sm"
                 onClick={() => { setStatus(s); setOffset(0); }}>{s || "Todos"}</Button>
@@ -69,7 +74,11 @@ export default function PresupuestosPage() {
         </div>
       ) : (
         <DataTable
-          columns={columns}
+          columns={formEntriesWrite ? [...columns, {
+            key: "id", label: "Acciones", render: (_, row) => (
+              <Button size="sm" variant="outline" aria-label={`Editar ${String(row.title)}`} onClick={() => setEditor(row)}>Editar</Button>
+            ),
+          }] : columns}
           data={data?.items ?? []}
           total={data?.total}
           limit={data?.limit ?? 50}
@@ -78,6 +87,7 @@ export default function PresupuestosPage() {
           loading={isLoading}
         />
       )}
+      {formEntriesWrite && editor !== undefined && <QuoteEditor quote={editor} onClose={() => setEditor(undefined)} />}
     </>
   );
 }

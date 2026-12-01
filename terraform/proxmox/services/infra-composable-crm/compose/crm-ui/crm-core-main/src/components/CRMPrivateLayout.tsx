@@ -9,6 +9,7 @@ export default function CRMPrivateLayout() {
   const location = useLocation();
   const [isAdmin, setIsAdmin] = useState(false);
   const [dashboardAccess, setDashboardAccess] = useState({
+    formEntriesWrite: !crmSession,
     expenses: !crmSession,
     linkedin: !crmSession,
   });
@@ -33,6 +34,7 @@ export default function CRMPrivateLayout() {
       }
       setIsAdmin(admin);
       setDashboardAccess({
+        formEntriesWrite: admin || metadata?.project_roles?.form_entries === "editor",
         expenses: admin || (Array.isArray(metadata?.expense_roles) && metadata.expense_roles.some(
           (role: unknown) => typeof role === "string" &&
             /^(viewer|editor):(SHARED|Nucleo_tecnologico|Mailerblend)$/.test(role),
