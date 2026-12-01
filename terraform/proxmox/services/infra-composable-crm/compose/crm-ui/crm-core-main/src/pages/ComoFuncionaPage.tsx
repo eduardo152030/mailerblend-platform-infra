@@ -47,17 +47,17 @@ const scoring = [
 ];
 
 const modules = [
-  ["Dashboard", "Reúne indicadores y accesos según los permisos."],
-  ["Contactos", "Localiza a una persona o empresa y consulta su actividad vinculada."],
-  ["Oportunidades", "Organiza el seguimiento comercial y la próxima acción."],
-  ["Pendientes", "Registra tareas y revisa cuáles siguen abiertas."],
-  ["Presupuestos", "Consulta las propuestas y su estado."],
-  ["UTM", "Consulta la atribución de campaña cuando está disponible."],
-  ["Formularios web", "Revisa las solicitudes y respuestas que llegaron desde la web."],
-  ["Facturas", "Consulta los registros de facturación disponibles en ese espacio."],
-  ["Historial", "Revisa la actividad registrada del contacto o de la oportunidad."],
-  ["Conversiones", "Consulta el seguimiento de conversiones según el acceso y la configuración."],
-  ["Configuración de notificaciones", "Administra las preferencias de avisos de alta de contacto con el permiso correspondiente. La lista comercial del formulario se administra por separado."],
+  ["Dashboard", "/dashboard", "Revisa los indicadores y abre la lista correspondiente antes de actuar sobre un caso."],
+  ["Contactos", "/contactos", "Busca por nombre, correo o empresa. Abre el detalle y contrasta sus formularios, oportunidades e historial. Con permiso de escritura puedes crear un contacto o editar sus datos básicos."],
+  ["Oportunidades", "/oportunidades", "Filtra por estado, clasificación o prioridad. Abre un caso, revisa su próxima acción y actualiza la etapa al confirmar un avance."],
+  ["Pendientes", "/pendientes", "Crea una tarea con título, plazo y vínculo al contacto o a la oportunidad. Filtra por estado para ver qué queda por hacer. Marca la tarea como completada después de ejecutarla."],
+  ["Presupuestos", "/presupuestos", "Busca por título y filtra por estado. Comprueba importe y vigencia. El listado permite consultar los presupuestos. La API ofrece también creación y edición."],
+  ["UTM", "/utm", "Abre Registros UTM y consulta el detalle de una atribución. Busca la fuente, campaña y plataforma. Un formulario puede carecer de atribución."],
+  ["Formularios web", "/formulario_web", "Localiza el envío en el listado y abre Ver cualificación. Compara los puntos de ese formulario con la última evaluación del contacto. Un envío anterior a la captura de evaluaciones puede carecer de puntuación registrada."],
+  ["Facturas", "/facturas", "Consulta los registros disponibles con su número, importe, estado y vencimiento. Esta pantalla es de consulta."],
+  ["Historial", "/historial", "Revisa los eventos que quedan registrados al entrar una solicitud o cambiar una oportunidad. Para seguir un caso concreto, abre el historial vinculado desde el contacto."],
+  ["Conversiones", "/conversiones", "Abre Cola de Sincronización o Historial, filtra por plataforma y estado y consulta el detalle. Un registro PENDING acredita que está en cola. Solo una confirmación de entrega permite darlo por remitido."],
+  ["Configuración de notificaciones", "/configuracion/notificaciones", "Un administrador puede activar los avisos de alta de contacto y guardar un destinatario por línea. La lista comercial de formularios se administra por separado."],
 ];
 
 export default function ComoFuncionaPage() {
@@ -112,9 +112,14 @@ export default function ComoFuncionaPage() {
       <Card id="modulos" className="scroll-mt-4">
         <CardHeader><CardTitle>Propósito de los módulos</CardTitle></CardHeader>
         <CardContent>
-          <p className="mb-3 text-sm text-muted-foreground">La disponibilidad depende del espacio y de tus permisos. La auditoría de las operaciones de cada módulo sigue en curso.</p>
+          <p className="mb-3 text-sm text-muted-foreground">Las operaciones de escritura requieren permiso. Si la sección no aparece en el menú, consulta al administrador del CRM.</p>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            {modules.map(([name, description]) => <div key={name}><dt className="font-medium">{name}</dt><dd>{description}</dd></div>)}
+            {modules.map(([name, path, description]) => (
+              <div key={name}>
+                <dt className="font-medium"><Link to={path} className="text-primary hover:underline">{name}</Link></dt>
+                <dd>{description}</dd>
+              </div>
+            ))}
           </dl>
         </CardContent>
       </Card>
