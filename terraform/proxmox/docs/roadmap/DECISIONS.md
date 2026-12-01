@@ -6,7 +6,7 @@ anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
 
-El 01/12/2026 el propietario aprobó ADR-01 a ADR-10 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
+El 01/12/2026 el propietario aprobó ADR-01 a ADR-15 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
 
 | ID | Decisión | Evidencia / límites |
 |---|---|---|
@@ -60,10 +60,11 @@ recuperación aceptada ni declararlos resueltos.
 
 ## Propuestas / decisiones pendientes
 
-Review 02 de Sistenovo V1 deja pendientes `last_paid_touch`, la valoración
-de Qualified, la evidencia operativa de consentimiento, la identidad original
-y la política de correcciones y reaperturas.
-[Decisiones para revisión](planes/SISTENOVO-ATTRIBUTION-PLAN.md#decisiones-que-requieren-product-owner).
+ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
+sin importe y compromisos recurrentes. Quedan como puertas de ejecución
+la prueba operativa de consentimiento, identidad original y reconciliación
+de cancelaciones y artefactos.
+[Registro de gates](planes/SISTENOVO-ATTRIBUTION-PLAN.md#registro-de-riesgos-y-gates).
 
 | ID | Propuesta | Estado y puerta |
 |---|---|---|

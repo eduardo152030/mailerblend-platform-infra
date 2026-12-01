@@ -43,6 +43,28 @@
     },
     "consent": {
       "$ref": "#/definitions/consent"
+    },
+    "last_paid_touch": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/paid_touch"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "paid_ambiguity_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -50,7 +72,9 @@
     "first_touch",
     "last_touch",
     "first_visit_at",
-    "consent"
+    "consent",
+    "last_paid_touch",
+    "paid_ambiguity_at"
   ],
   "definitions": {
     "touch": {
@@ -140,10 +164,145 @@
           "type": "string",
           "format": "date-time",
           "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
+        "acquisition": {
+          "enum": [
+            "organic",
+            "referral",
+            "paid",
+            "ambiguous_paid"
+          ]
+        },
+        "provider": {
+          "enum": [
+            "google",
+            "microsoft",
+            "meta",
+            "linkedin",
+            "tiktok",
+            null
+          ]
         }
       },
       "required": [
-        "captured_at"
+        "captured_at",
+        "acquisition",
+        "provider"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "acquisition": {
+                "const": "paid"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "provider": {
+                "enum": [
+                  "google",
+                  "microsoft",
+                  "meta",
+                  "linkedin",
+                  "tiktok"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "provider": {
+                "type": "null"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "gclid"
+                  ]
+                },
+                {
+                  "required": [
+                    "gbraid"
+                  ]
+                },
+                {
+                  "required": [
+                    "wbraid"
+                  ]
+                },
+                {
+                  "required": [
+                    "msclkid"
+                  ]
+                },
+                {
+                  "required": [
+                    "fbclid"
+                  ]
+                },
+                {
+                  "required": [
+                    "li_fat_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "ttclid"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "acquisition": {
+                "const": "ambiguous_paid"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "utm_source"
+                  ]
+                },
+                {
+                  "required": [
+                    "utm_medium"
+                  ]
+                },
+                {
+                  "required": [
+                    "utm_campaign"
+                  ]
+                },
+                {
+                  "required": [
+                    "utm_term"
+                  ]
+                },
+                {
+                  "required": [
+                    "utm_content"
+                  ]
+                },
+                {
+                  "required": [
+                    "utm_id"
+                  ]
+                }
+              ]
+            }
+          }
+        }
       ]
     },
     "consent": {
@@ -208,6 +367,54 @@
               "type": "null"
             }
           ]
+        },
+        "provider_permissions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "google",
+            "microsoft",
+            "meta",
+            "linkedin",
+            "tiktok"
+          ],
+          "properties": {
+            "google": {
+              "enum": [
+                "granted",
+                "denied",
+                "unknown"
+              ]
+            },
+            "microsoft": {
+              "enum": [
+                "granted",
+                "denied",
+                "unknown"
+              ]
+            },
+            "meta": {
+              "enum": [
+                "granted",
+                "denied",
+                "unknown"
+              ]
+            },
+            "linkedin": {
+              "enum": [
+                "granted",
+                "denied",
+                "unknown"
+              ]
+            },
+            "tiktok": {
+              "enum": [
+                "granted",
+                "denied",
+                "unknown"
+              ]
+            }
+          }
         }
       },
       "required": [
@@ -217,7 +424,22 @@
         "ad_personalization",
         "microsoft_ad_storage",
         "updated_at",
-        "policy_version"
+        "policy_version",
+        "provider_permissions"
+      ]
+    },
+    "paid_touch": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/touch"
+        },
+        {
+          "properties": {
+            "acquisition": {
+              "const": "paid"
+            }
+          }
+        }
       ]
     }
   }

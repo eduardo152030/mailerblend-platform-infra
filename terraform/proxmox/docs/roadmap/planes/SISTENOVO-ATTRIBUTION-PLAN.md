@@ -14,20 +14,30 @@ Ronda `review-02`, base revisada `474e2b3d92c05bfb72d6a2dcf76b742a7c0187ea`.
 Alcance: reconciliar CT637, R6, producción de conversiones, revocación y gates.
 Validación de esta ronda: contrato estructural y enlaces en local. L3 y L4 pendientes.
 
+Cierre documental de Review 02, base efectiva
+`f680007838c3bb44bda7bbe1d54bd2a929778510`. El checkpoint revisado
+`474e2b3d92c05bfb72d6a2dcf76b742a7c0187ea` es su ancestro. Alcance:
+ADR-01–15, contrato no publicado, fixtures y puertas de aceptación.
+
 ## ADR · Aprobado por el propietario el 01/12/2026
 
 | ID | Decisión |
 |---|---|
-| ADR-01 | Registrar primer toque y último toque no directo. |
-| ADR-02 | `localStorage` first-party con caducidad máxima de 90 días por toque. Reload y navegación interna no renuevan el plazo. |
-| ADR-03 | Sin publicidad autorizada, omitir persistencia y envío al CRM de IDs publicitarios y UTMs publicitarias. Sin almacenamiento alternativo. Sigue disponible el formulario comercial con sus validaciones existentes. |
-| ADR-04 | Venta equivale a oportunidad ganada o contrato confirmado. |
-| ADR-05 | Valor de venta neto de IVA, con precisión monetaria exacta. |
-| ADR-06 | Una plataforma ganadora por conversión según último toque elegible. Primer toque disponible para reporting. |
-| ADR-07 | Optimizar primero por lead cualificado. Evolucionar a ventas ganadas cuando el propietario confirme volumen y calidad suficientes. |
-| ADR-08 | Google usa Enhanced Conversions for Leads como vía principal. gclid, gbraid y wbraid complementan el matching según el canal. El CRM deriva por envío email normalizado y SHA-256; teléfono E.164 hasheado opcional. Exigir `consent.ad_user_data=granted` en el snapshot y permiso vigente. |
-| ADR-09 | Diseñar para Google Ads Data Manager y Data Manager API. Desde el 15/06/2026, las nuevas integraciones de conversiones offline usan Data Manager API; Sistenovo queda fuera del camino `UploadClickConversions` (`CUSTOMER_NOT_ALLOWLISTED_FOR_THIS_FEATURE`). |
-| ADR-10 | Fase 4a primero: vista SQL y CSV de carga manual Google/Microsoft, estados pending/exported/excluded, motivo e idempotencia por oportunidad y acción. Fase 4b futura sin fecha: lotes, confirmed/rejected y APIs, únicamente en el plan. |
+| ADR-01 | Primer toque elegible en el ciclo consentido y último toque no directo. ADR-11 incorpora el último pagado. Directo, navegación interna y reload conservan toques válidos. |
+| ADR-02 | localStorage first-party y consentimiento existente. Máximo 90 días independientes desde captured_at. Sin renovación artificial ni almacenamiento alternativo. |
+| ADR-03 | Permiso denegado, desconocido o fuera de finalidad impide persistir y enviar Ads o derivar identificadores personales. El formulario comercial sigue disponible y su aceptación GDPR queda separada. |
+| ADR-04 | Venta es oportunidad ganada o contrato confirmado en el flujo comercial existente. |
+| ADR-05 | Valor neto real sin IVA con decimal exacto, sin aritmética de coma flotante. |
+| ADR-06 | Máximo una plataforma: último candidato pagado observado, sujeto a elegibilidad y bloqueo por ambigüedad. No duplicar ingresos. |
+| ADR-07 | Optimizar primero Qualified Lead. Closed Won requiere autorización del propietario basada en volumen, calidad y ventas. Formulario permanece como métrica secundaria. |
+| ADR-08 | Google prioriza Enhanced Conversions for Leads. Derivar SHA-256 solo en CRM desde identidad original, ad_user_data concedido en el envío, autorización vigente sin retirada ni supresión, evidencia de adquisición Google y canal compatible. Teléfono opcional con las mismas guardas. Identificadores Google complementarios según canal. |
+| ADR-09 | Diseñar para Google Ads Data Manager y Data Manager API. Desde 15/06/2026 las nuevas integraciones usan Data Manager API. Cualquier excepción legacy debe verificarse y autorizarse. Sin llamadas Ads en Fase 0. |
+| ADR-10 | 4a manual: vista restringida, elegibilidad, preview y CSV Google/Microsoft sobre registros y UI existentes, pending/exported/excluded, motivo, idempotencia y evidencia mínima. 4b es diseño futuro de APIs, confirmación, rechazo, reconciliación y ajustes. |
+| ADR-11 | first_touch, last_touch y last_paid_touch tienen funciones y vencimientos independientes. Orgánico conserva el último pagado. Un proveedor no soportado no transfiere atribución. No hay fallback histórico. Modelo acotado. |
+| ADR-12 | Retención CRM por toque: menor plazo aprobado entre 90 días desde captured_at, finalidad y ventana efectiva. Propagar a copias y restauración. Retención comercial separada. |
+| ADR-13 | Una adquisición contradictoria bloquea exportación automática hasta adquisición pagada legítima posterior o resolución expresamente aprobada. Conservar el pago previo sin reutilizarlo como fallback. |
+| ADR-14 | Qualified Lead inicia con valor sin asignar. NULL, cero real e ingreso confirmado tienen semánticas distintas. |
+| ADR-15 | Recurrente: importe neto comprometido y confirmado, con descuentos y ajustes contractuales. Si es indeterminable, requiere resolución. Excluir renovaciones, extensiones y ventas futuras no comprometidas. |
 
 ## Auditoría de código
 
@@ -53,6 +63,26 @@ declare cohorte, ventana, denominador y cobertura de campos, sin devolver
 identificadores ni datos comerciales. Revisar también constraints, índices,
 tipos monetarios y migraciones aplicadas reales antes de diseñar el DDL.
 
+### Evidencia operativa de solo lectura · 01/12/2026
+
+- `main` remoto: Web `c9cfca02f366025b3c509e2965e59165cff14f7b`,
+  Lambda `f42c1a999cc3d1e31ef701b6791d296931563a49`,
+  Infra `86b15e4b776ebc4a91e2e04357ac437fe391195b`.
+- Proxmox con SSH estricto: CT637 y CT618 running. CT637 reportó diez
+  servicios QA activos, PostgreSQL y Mailpit saludables. CT618 reportó
+  CRMAPI con etiqueta `22852020d950aae946f95ebf4059e8455429dfb5`
+  y CRM UI `e80a69bc0ff1654b87abef24f7a8f9a653e0ae66`.
+  La etiqueta no acredita digest ni catálogo. El código de la revisión
+  citada de CRMAPI conserva el INSERT sin email de formulario y 300/900.
+  [Intake:563](https://github.com/eduardo152030/mailerblend-platform-infra/blob/22852020d950aae946f95ebf4059e8455429dfb5/terraform/proxmox/services/infra-composable-crm/api/app/routers/v1/intake.py#L563-L583)
+  · [Productor:398](https://github.com/eduardo152030/mailerblend-platform-infra/blob/22852020d950aae946f95ebf4059e8455429dfb5/terraform/proxmox/services/infra-composable-crm/api/app/routers/v1/oportunidades.py#L398-L430).
+- OPTIONS sin datos desde el origen Web previsto devolvió HTTP 204,
+  origen comodín, POST/OPTIONS y cabeceras Content-Type, Authorization,
+  X-Request-Id e Idempotency-Key. No se envió POST. Quedan pendientes
+  revisiones efectivas Amplify/Lambda, logs efectivos, reglas de otros
+  orígenes, digest de imágenes y catálogo PostgreSQL. No se usaron
+  credenciales de DB ni se consultaron filas.
+
 ## Sistema de conversiones existente y frontera con R6
 
 Evidencia estática de Infra `86b15e4b776ebc4a91e2e04357ac437fe391195b`.
@@ -62,7 +92,7 @@ El catálogo y los registros efectivos requieren preflight de solo lectura.
 | Superficie | Hallazgo y cambio propuesto |
 |---|---|
 | `api/app/routers/v1/intake.py:260–263, 555–603, 607–660, 704–718` | Intake puede clasificar Qualified al crear la oportunidad y persiste triage y aviso; ese camino no pasa por el hook de transiciones. El INSERT de `formulario_web` guarda `contacto_id` y datos del formulario, sin email original. La huella idempotente no permite recuperarlo. |
-| `api/app/routers/v1/oportunidades.py:110–153, 394–442` | El productor visible inserta en `conversiones_offline` al cambiar etiqueta a Qualified o estado a Ganado; usa atribución previa, consulta antes de insertar, y valores 300/900. Entrar de nuevo en el estado puede volver a invocar el hook. No se halló retractación en ese hook. Confirmar otros escritores, triggers y workers efectivos. |
+| `api/app/routers/v1/oportunidades.py:110–153, 394–442` | El productor visible inserta en `conversiones_offline` al cambiar etiqueta a Qualified o estado a Ganado; usa atribución previa, consulta antes de insertar, y valores fijos 300/900. Entrar de nuevo en el estado puede volver a invocar el hook. No se halló retractación en ese hook. Confirmar otros escritores, triggers y workers efectivos. |
 | `api/app/routers/v1/conversiones_offline.py:15–80` y `compose/crm-ui/crm-core-main/src/pages/ConversionesOfflinePage.tsx:1–33` | API de lectura, filtros, agregados y detalle. La UI presenta dashboard, cola e historial. Extender estas superficies y preservar lecturas legacy. |
 | `database-schemas/19_opportunity_attribution.sql:3–10` y `00_crm_schema_v2_robusto.sql:709–757` | Atribución de oportunidad con cuatro plataformas y click ID de hasta 255; la tabla de conversiones exige click ID, tiene decimal y estados legacy, y los índices listados no imponen unicidad por oportunidad y acción. Verificar migraciones aplicadas, índices y filas históricas antes de elegir DDL aditivo para habilitar Google sin click ID. |
 
@@ -81,10 +111,9 @@ confirmado desde un productor común y transaccional sobre
 compatible con registros legacy y operación atómica por oportunidad y acción
 dentro del ámbito del tenant. Resolver duplicados históricos con conciliación
 previa, conservando valores, tiempos, estados y procedencia históricos.
-Excluir filas legacy del CSV v1 si falta evidencia de origen o permiso.
+Excluir filas legacy del CSV v1 si falta evidencia de origen o permiso. Mantener el contrato de lectura histórico, aun cuando la extensión aditiva permita click_id nulo para ECL; no escribir en el campo legacy de 255 caracteres IDs que excedan su límite.
 Closed Won toma el neto contractual sin IVA en decimal y moneda de origen;
-si falta un neto autorizado, excluir con motivo. Qualified requiere decisión
-explícita sobre valor nulo, valor del objetivo u otra política autorizada.
+si falta un neto autorizado, excluir con motivo. Qualified queda sin valor monetario asignado (NULL), según ADR-14.
 Para cancelación, pérdida o reapertura antes de exportar, propuesta de
 reevaluación y exclusión de candidatos inválidos. Si el CSV ya salió,
 registrar la incidencia y reconciliarla con el operador, manteniendo la
@@ -167,47 +196,58 @@ para matching de Google y Microsoft requiere revisión de política y
 configuración. Meta, LinkedIn y TikTok requieren autorización específica
 acreditada antes de persistir sus señales; el permiso Google no la concede.
 
-## Política de atribución propuesta
+## Política de atribución y ambigüedad
 
-| Caso | Resultado determinista o puerta de decisión |
+| Entrada | Actualización y resultado |
 |---|---|
-| Directa, reload, navegación interna | Mantener ambos toques vigentes. Sin adquisición nueva, no actualizar timestamps ni caducidad. Capturar al llegar desde fuente externa o campaña observada. |
-| Campaña no directa nueva | Primer toque vigente permanece. Último no directo pasa al nuevo toque. Capturar tarde solo si hay consentimiento y los datos siguen en la landing, usando la hora real observada en esa página, sin recuperar datos de páginas anteriores. |
-| Caducidad | Cada toque vence cuando `ahora >= captured_at + 90 días`. Eliminar al leer, antes de enviar y al actualizar. Primer toque vencido permanece nulo hasta observar una adquisición nueva. |
-| ID duplicado | Igual tipo y valor exactos para la misma campaña: no renovar. IDs distintos se preservan solo si están autorizados. Valores distintos y repetidos para la misma clave en URL: descartar la clave. |
-| IDs de plataformas distintas | Marcar toque ambiguo en evaluación, excluirlo de export hasta decisión del propietario. No desempatar por prioridad implícita de Lambda legacy. |
-| Último orgánico o plataforma no exportable tras pago | Propuesta conservadora: conservar el último toque no directo observado y usarlo como candidato de export. Si no es elegible, no exportar. ADR-06 deja por definir si corresponde rastrear un tercer toque pagado elegible o usar first touch como fallback. Requiere decisión antes de activar. |
-| Varios formularios u oportunidades | Idempotencia por intención de envío. Cada envío nuevo genera su snapshot y cada oportunidad se vincula al formulario que la originó. Una oportunidad creada sin formulario queda sin atribución hasta contar con una relación verificable aprobada. |
-| Retry y cambio de permiso | Con permiso equivalente, congelar bytes y clave por intento lógico. Antes del primer POST se puede regenerar el cuerpo sin ads. Si hubo un POST de resultado incierto, suspender reenvío del cuerpo anterior y resolver estado con un canal de reconciliación autorizado. Caso sin canal: informar y evitar alta duplicada con una clave nueva. Reconciliación compatible con huella existente es puerta de Fases 1–3. |
-| Revocación previa a export | Reevaluar al preparar y entregar el archivo. Excluir y anular filas pendientes, conservar solo datos mínimos operativos tras borrado autorizado. Un fichero entregado requiere reconciliación con su custodio. |
+| Directa, reload, navegación interna | No crear ni renovar toques. Limpiar los vencidos. |
+| Orgánica observada | Clasificar mediante referrer externo HTTP(S) de buscador reconocido, sin señal de campaña pagada contradictoria. Actualizar último no directo, conservando el último pagado y bloqueo previo. Referrer externo no acreditado como buscador se clasifica referral. Las visitas sin señal verificable no se clasifican como pagadas. |
+| Campaña pagada acreditada | Proveedor por ID opaco autorizado o por configuración de campaña pagada auditada, con correspondencia exacta y versionada de UTMs. UTMs aisladas y email no acreditan plataforma. Una nueva adquisición pagada autorizada y consistente actualiza last_paid_touch; puede reemplazar un candidato por un proveedor sin export soportado, que queda excluido. |
+| Repeticiones | Valores idénticos repetidos se colapsan sin alterar el ID. Reobservar el mismo clic no renueva timestamps. Distintos valores no vacíos del mismo parámetro de ID se descartan enteros y generan bloqueo. Una UTM repetida con valores discordantes se descarta; si de ella depende identificar el pago, aplicar bloqueo. |
+| IDs y UTMs contradictorios | IDs de proveedores distintos o contradicción con campaña configurada generan last_touch con `acquisition=ambiguous_paid`, proveedor null y sin IDs/UTMs publicitarios, y marcador `paid_ambiguity_at`. Registrar solo la señal mínima dentro de un ciclo con permiso aplicable; sin permiso omitir objetos publicitarios. No existe prioridad de proveedor. gclid/gbraid/wbraid del mismo proveedor son complementos compatibles a nivel de adquisición; el importador valida la combinación efectiva. |
+| Bloqueo | Preservar el anterior last_paid_touch. Si existe paid_ambiguity_at, excluir automáticamente como AMBIGUOUS_PLATFORM aunque cambie last_touch por orgánico. Solo una nueva adquisición pagada autorizada, inequívoca y estrictamente posterior, o una resolución autorizada y trazable, borra el bloqueo. En empate gana el bloqueo. Al vencer el marcador, el candidato previo ya ha vencido con el mismo límite máximo; eliminar ambos en una operación. |
+| Independencia | Cada toque vence cuando ahora ≥ captured_at + 90 días. Si first vence, permanece nulo hasta observar adquisición nueva elegible; una adquisición ambigua nunca inicializa first. Ejemplo Google día 1 → Microsoft día 5 → orgánico día 10: first Google, last orgánico, paid Microsoft. Conversión día 20 tiene como único candidato Microsoft. |
+| Sin candidato, vencido, no soportado o sin identificador | Resultado sin plataforma y motivo. No retroceder a first_touch ni a campañas anteriores. Modelo acotado, sin reconstrucción de clics ni historial completo de campañas. El hash Google solo es elegible con evidencia independiente de adquisición Google. |
+| Varios envíos y retries | Snapshot por formulario y oportunidad vinculada. Misma intención, clave y cuerpo congelado con permiso equivalente. Si el primer POST no ha salido, retirar Ads antes de enviar. Tras resultado incierto, suspender reenvío del cuerpo anterior y resolver con recibo autenticado/reconciliación autorizada. Sin canal, informar y no emitir nueva clave que duplique el lead. |
 
-El modelo de dos toques pierde una campaña pagada intermedia cuando ya no
-es first ni last. Propuesta a decidir: incorporar `last_paid_touch` como
-tercer campo en una evolución aprobada del contrato. El esquema v1 conserva
-solo los dos toques. Hasta resolverlo, un último toque orgánico o de pago no
-soportado, toque pagado expirado, IDs de plataformas en conflicto o falta de
-identificador compatible se excluyen con motivo. Para Google, el hash solo
-puede ser identificador elegible si hay evidencia independiente de adquisición
-Google en el toque aplicable, consentimiento y mapeo habilitado. Un email en
-un lead orgánico no acredita adquisición. No usar first touch como fallback,
-ni inventar toques ni marcas temporales históricas.
+**Contrato y runtime.** Los toques tienen `acquisition` y `provider` cerrados.
+`last_paid_touch` solo admite un toque paid o null. El marcador es un
+RFC 3339 con zona o null y no contiene IDs. `consent.provider_permissions`
+registra explícitamente google, microsoft, meta, linkedin y tiktok. Para Google
+y Microsoft se combina el permiso por finalidad aprobado con sus señales
+respectivas. Los otros proveedores quedan unknown hasta acreditación. No
+inferir permisos de una clasificación de campaña. Draft 7 valida tipos,
+allowlist, tamaño en caracteres, formatos y combinaciones estructurales.
+Runtime valida evidencia de clasificación, orden (first_visit ≤ first ≤ last
+cuando existan; paid ≤ last), duplicados, expiración, rutas públicas,
+tolerancia de reloj, 32 768 bytes UTF-8 y consentimiento. Timestamps
+posteriores fuera de tolerancia se omiten, sin inventar una fecha.
+La tolerancia debe coincidir entre consumidores y probarse antes de activar.
+Con opt-out retirar toques y marcador según alcance, sin habilitar un
+candidato anterior por efecto de purga.
 
 ## Retención y eliminación
 
 Navegador: 90 días máximo por toque y borrado inmediato al retirar permiso.
-Vencimiento lógico incluso si el sitio permanece cerrado, con eliminación
-física al siguiente acceso. Propuesta para CRM: limitar identificadores de
-marketing al mínimo entre la ventana aprobada de reporting/export y el
-límite operativo propuesto de 90 días desde llegada. Mantener el dato
-comercial con su política existente. Los importes, estado y métricas
-agregadas se conservan según finalidad comercial sin retener el ID de clic.
-Definir con privacidad y operaciones plazos de lotes, logs, backups,
-reclamaciones y prueba mínima de cumplimiento antes de almacenamiento real.
-Purga por job reproducible y trazable, incluyendo snapshots, derivados de
-export, vistas y cachés. Aplicar revocaciones y expurgos antes de reabrir
-servicio tras restaurar un backup. Restringir acceso a IDs y ficheros por
-rol, cifrado y expiración. Registrar solo códigos, contadores y correlación
-técnica sin payload, URL original, tokens ni PII.
+Eliminar físicamente al siguiente acceso si estaba cerrado. CRM: plazo
+independiente por toque = mínimo de 90 días desde captured_at, finalidad
+autorizada y ventana efectiva del proveedor. Envío, inserción, creación,
+cierre, CSV, retry y restauración nunca reinician el reloj. Aplicar
+vencimiento lógico antes de lectura publicitaria, generación y descarga.
+Inventario de borrado: snapshots, UTMs/IDs legacy, atribución de oportunidad,
+conversiones, identidades derivadas, staging, cachés y ficheros. Preservar
+datos comerciales conforme a su retención y agregados sin identificadores.
+Evidencia mínima: política, hora, motivo, resultado y conteos agregados.
+
+Diseño del job: rol segregado y horario autorizado, dry-run por tabla y
+motivo con conteos, expurgo transaccional por lotes idempotentes, y nueva
+validación de remanentes. Al fallar, bloquear export de afectados, alertar
+con códigos y reintentar sin exponer payload. Inventariar backups cifrados
+con acceso y expiración propios. Restaurar aislado, reconciliar escrituras,
+reaplicar retiradas, supresiones y expiraciones con lista restringida y probar
+recibos de idempotencia, avisos y conversiones antes de abrir tráfico.
+Revocación tras entrega de CSV exige invalidar la descarga y notificar al
+custodio autorizado para borrar copias no importadas o reconciliar el envío.
 
 ## Compatibilidad y dependencias
 
@@ -239,7 +279,7 @@ flowchart LR
 ## Fases y cambios por archivo
 
 Cada fase requiere aprobación y rama/PR borrador propios por repositorio.
-Las rutas nuevas y nombres de flags son propuestas. Web usa
+Las rutas nuevas y nombres de flags son propuestas. Conservar GTM-PCTN89RW, GTM-K6ZHRH5P, data.sistenovo.es, GA4 G-FKPFKERYV8, Clarity zmc4ruy37e y eventos existentes. Web usa
 `amplify.yml` para el build y `.github/workflows/indexnow.yml` para
 publicación de URLs al integrar. Lambda carece de workflows GitHub versionados
 en el SHA auditado, y documenta CDK y smoke scripts con destinos reales. Esos
@@ -262,10 +302,19 @@ Inventariar todas las rutas que asignan Qualified, incluida cualificación
 inicial, y reconciliar contratos confirmados con la oportunidad ganada.
 Usar `NUMERIC`/Decimal, moneda ISO y fecha del evento comercial. El neto
 procede de una fuente autorizada. Mantener diferenciadas la cualificación
-y la venta, y aprobar el tratamiento del valor de cualificación.
+y la venta: Qualified se guarda NULL, cero real conserva su significado y
+Won usa `NUMERIC`/Decimal. Fuente de autoridad: contrato confirmado o
+importe de oportunidad conciliado con ese contrato en flujo autorizado.
+Registrar referencia a revisión, moneda, plazo mínimo, descuentos,
+ajustes y fecha de confirmación. 500 EUR/mes por 12 meses garantizados
+son 6000 EUR netos antes de descuentos. Sin mínimo, incluir únicamente el
+importe exigible confirmado. Si no puede determinarse, excluir como
+MISSING_COMMITTED_NET_VALUE con resolución comercial. No reescribir los
+importes 300/900 históricos: identificarlos como legacy y excluir del
+export V1 cuando carezcan de fuente, permiso o identidad verificables.
 
 La vista SQL restringida expone la decisión operativa, con referencia al
-envío y rol de exportación separado. Un registro persistente con restricción
+envío y rol de exportación separado. La tabla existente, con extensión aditiva y restricción
 única por tenant, oportunidad y acción mantiene proveedor ganador,
 `pending`, `exported` o `excluded`, motivo y referencia opaca a evidencia.
 Previsualizar no consume la identidad. Revalidar permiso, ventana y versión
@@ -275,6 +324,46 @@ checksum y operador, sin resultado del proveedor. Una descarga fallida se
 reconcilia con el mismo artefacto si el permiso sigue vigente. La retirada
 bloquea nuevas descargas y exige reconciliar copias ya entregadas. Definir
 política de reapertura y correcciones sin generar una identidad nueva.
+
+### Evaluación ordenada y artefacto
+
+Primer fallo determina el motivo: comprobar oportunidad, formulario y
+snapshot. Con snapshot, comprobar retirada, supresión y permiso general
+si se conocen, luego bloqueo y candidato (AMBIGUOUS_PLATFORM o
+NO_PAID_TOUCH según corresponda),
+clasificación y destino (UNSUPPORTED_PLATFORM), permiso específico al
+envío (CONSENT_DENIED o CONSENT_UNKNOWN), revocación/supresión
+(CONSENT_REVOKED), vigencia o falta de prueba (CONSENT_EXPIRED o
+CONSENT_NOT_VERIFIABLE), caducidad del toque (EXPIRED_ATTRIBUTION), evento
+y fecha válidos (INVALID_COMMERCIAL_EVENT o INVALID_CONVERSION_TIMESTAMP),
+ventanas de evento y carga (OUTSIDE_CONVERSION_WINDOW u
+OUTSIDE_UPLOAD_WINDOW), identificador/matching requerido
+(MISSING_REQUIRED_IDENTIFIER), valor y moneda para venta
+(MISSING_COMMITTED_NET_VALUE), acción configurada (ACTION_NOT_CONFIGURED)
+y estado idempotente (ALREADY_EXPORTED). Evaluar el bloqueo antes de
+comprobar la ausencia de candidato. Las ventanas usan reglas del canal
+confirmado y captured_at es una llegada observada, no hora certificada de
+clic. No reutilizar un identificador anterior ni afectar la venta comercial.
+
+Previsualizar con rol restringido y motivos, sin PII ni claims. Revalidar al
+hacer claim, inmediatamente antes de generar y antes de entregar. Unicidad
+por tenant+oportunidad+acción, bloqueo de filas y estado persistido en la
+cola existente. Guardar CSV temporal cifrado, restringido y con caducidad
+y checksum. Registrar actor, fecha, referencia opaca, versión de mapeo,
+conteos y resultado. Expiración, retirada o pérdida de prueba invalidan
+la entrega. Excluded conserva motivo y discriminante reevaluable o
+definitivo; un gate transitorio satisfecho puede devolver la misma identidad
+a pending. Un retry del CSV emitido no crea otra identidad ni confirma
+aceptación. Cancelación tras exportación requiere gestión del operador;
+ajustes por API quedan en 4b.
+
+Para Qualified, mapear ausencia: Google omite valor si el mapeo lo admite.
+Microsoft solo omite valor y moneda si el valor por defecto del objetivo
+está explícitamente configurado y autorizado sin atribuir ingresos ficticios.
+Si el canal exige un número o aplica valor no aprobado, excluir con
+VALUE_MAPPING_UNSUPPORTED. Nunca introducir un cero en sustitución silenciosa.
+Usar un serializador CSV con campos tipados y rechazar fórmulas en texto
+libre. El escapado CSV por sí solo no neutraliza fórmulas.
 
 **Derivación Google en CRM.** Justo al preparar las filas elegibles, consultar
 el email del envío consentido original, evitando sustituirlo por el email
@@ -295,7 +384,7 @@ E.164 con país verificable y hashearlo con SHA-256. No inferir el permiso de
 GDPR ni de `ad_storage`. No incluir email, teléfono ni hashes en el contrato
 Web/Lambda, UI, logs o telemetría de diagnóstico. Derivar en memoria, sin
 columna de hashes persistente; el archivo autorizado se protege como dato
-personal y caduca. No generar ni almacenar hashes sin el permiso explícito.
+personal y caduca. No generar ni almacenar hashes sin el permiso explícito. Para matching ECL sin GCLID, Google requiere que el tag capture datos proporcionados por el usuario conforme a configuración y consentimiento. Verificar con operador de Ads y prueba autorizada que el identificador original normalizado corresponde a la señal de alta y que acción y conexión coinciden. Fase 0 no cambia etiquetas ni expone identificadores.
 [Normalización Data Manager API](https://developers.google.com/data-manager/api/devguides/concepts/formatting).
 
 | Destino | Mapeo 4a y validación previa a activar |
@@ -319,12 +408,12 @@ CT637 `infra-sistenovo-qa` es el entorno oficial integrado. El
 declara VMID 637, 3 vCPU, 3 GiB de RAM, 1 GiB de swap, 15 GiB y HTTPS por
 proxy privado. Sus notas pendientes no sustituyen la evidencia de cierre y
 reconstrucción del [PR #130 integrado](https://github.com/eduardo152030/mailerblend-platform-infra/pull/130).
-El [plan maestro](SISTENOVO-REMEDIATION-PLAN.md) acredita 79 envíos QA,
+Merge de #130: `2f8fc838723ad760b44f485d433a9961f6fd0259`. El [plan maestro](SISTENOVO-REMEDIATION-PLAN.md) acredita 79 envíos QA,
 76 oportunidades, 79 avisos y cinco negativos sin persistencia. Son
 resultados históricos de R2. Los planes [QA](SISTENOVO-R2-QA-PLAN.md) y
 [ciclo de vida](SISTENOVO-R2-LIFECYCLE-PLAN.md) documentan el ensayo previo
 con CT103/AWS QA. Para V1 rige el [runtime reproducible de CT637](../../../services/infra-sistenovo-qa/runtime/README.md)
-y el empaquetado por revisiones de #130. Preservar CT618, CT9618, CT103,
+y el empaquetado por revisiones de #130. La [evidencia operativa de monitorización](CT637-MONITORING-PLAN.md) acredita salud histórica de CT637 al 01/12/2026. Preservar CT618, CT9618, CT103,
 servicios, volúmenes y datos sintéticos existentes en CT637, GoTrue y
 Mailpit. No crear otro CT ni stack permanente.
 
@@ -338,7 +427,10 @@ Mailpit. No crear otro CT ni stack permanente.
 El adaptador HTTP QA construye eventos REST API Gateway v1, conserva headers
 y query y aplica su propio rate limit. El handler de negocio es el bundle
 real con secretos QA. Este camino no verifica IAM, CloudFormation, stages,
-CORS efectivo, cuotas, cold starts ni observabilidad de Lambda real. El
+CORS efectivo, cuotas, cold starts ni observabilidad de Lambda real. Antes de L3, demostrar aislamiento con allowlist de red y navegador, DNS y
+configuración de endpoints privados, base sintética, SMTP solo Mailpit y
+registros redacted de solicitudes bloqueadas a Ads y producción. No sustituir
+respuestas del handler en L3. El
 POST interceptado L2 debe bloquear
 `https://exnixipxv8.execute-api.eu-west-1.amazonaws.com/prod/api/leads/submit`.
 Ningún nivel ejecutado en esta ronda salió a producción.
@@ -347,7 +439,7 @@ Ningún nivel ejecutado en esta ronda salió a producción.
 
 Los fixtures JSON prueban la forma, formatos y límites por campo. Los
 controles de negocio, orden temporal, 32 KiB y permiso pertenecen a runtime
-y E2E. Validación de revisión 02: Draft 7 y 16 fixtures estructurales.
+y E2E. Validación de cierre: metaesquema Draft 7 y 35 fixtures estructurales (14 válidos, 21 inválidos), incluida comprobación explícita de fecha real con zona. Se especificaron 78 vectores semánticos; su ejecución queda pendiente.
 L1–L4 de la implementación permanecen pendientes.
 
 | Prueba | Oráculo |
@@ -372,6 +464,99 @@ L1–L4 de la implementación permanecen pendientes.
 | L2/L3 · CSV | Rechazar valores capaces de ejecutar fórmulas (`=`, `+`, `-`, `@`, tabuladores o saltos de línea en campos libres, incluso tras espacios) y verificar escaping de comillas, separadores y CR/LF. Tratar números y fechas como tipos y validar identificadores exactos. Probar compatibilidad de plantillas sin mutar IDs. |
 | L3 · Aceptación comercial | Casos separados de Qualified inicial, transición, Ganado, cancelación y reapertura. CRM UI y SQL reflejan exactamente una conversión por acción, neto y moneda exactos o motivo de exclusión. Probar click ID ausente, email original frente a contacto editado, revocación y bloqueo de descarga concurrente. |
 
+### Vectores semánticos sintéticos por ejecutar
+
+Cada fila define entrada y estado inicial (vacío si no se indica), permiso
+aplicable (concedido y verificable por finalidad si no se indica), reloj
+(2026-12-01T10:00:00Z fijo, salvo desplazamiento indicado), salida
+normalizada, decisión y motivo de elegibilidad. «Candidato» significa
+elegible por atribución con las demás puertas del caso satisfechas.
+«Sin export» indica inelegibilidad o ausencia de evento comercial.
+Usar IDs TEST del fixture, fechas derivadas del reloj fijo, dominio
+`example.test` para identidades ficticias, y protecciones de egress L2/L3.
+Estas especificaciones son oráculos de implementación y no resultados.
+
+| Caso | Entrada / estado | Salida, decisión y elegibilidad esperadas |
+|---|---|---|
+| A01 | Landing gclid | First, last, paid Google; candidato Google. |
+| A02 | Landing msclkid | First, last, paid Microsoft; candidato Microsoft. |
+| A03 | Cada ID por separado: gclid, gbraid, wbraid, msclkid, fbclid, li_fat_id, ttclid | Siete variantes: valor exacto, proveedor correcto. Google/Microsoft candidatos según canal; Meta/LinkedIn/TikTok excluidos UNSUPPORTED_PLATFORM. |
+| A04 | Seis UTMs permitidas en campaña autorizada | Seis campos, sin datos fuera de allowlist; candidato del mapeo auditado. |
+| A05 | Navegación interna con adquisición previa | Tiempos y candidato intactos. |
+| A06 | Reload con mismo ID | Identidad y caducidad intactas. |
+| A07 | Retorno directo | Conservar tres toques, mismo candidato. |
+| A08 | Adquisición no directa nueva | First válido permanece; last cambia; paid solo cambia si pagada inequívoca. |
+| A09 | Google → Microsoft → orgánico | First Google, last orgánico, paid Microsoft; solo Microsoft candidato. |
+| A10 | Pagado → orgánico → directo | Last orgánico, paid intacto; candidato anterior permanece vigente. |
+| A11 | first día 0, paid día 4, last día 9; reloj día 90, 94, 99 | Vencen respectivamente; tras día 94 EXPIRED_ATTRIBUTION si hay evidencia, en otro caso NO_PAID_TOUCH. |
+| A12 | Toque a 89 d exactos, 90 d −1 ms, 90 d exactos y +1 ms | Vigente en primeros dos; expirar los otros sin renovar. |
+| A13 | Storage inaccesible o JSON corrupto | Dos variantes: comercial válido, estado limpio y sin Ads; CONSENT_NOT_VERIFIABLE. |
+| B01 | Grant vigente | Señales y permisos explícitos; solo proveedor autorizado candidato. |
+| B02 | Denied | Sin IDs, UTMs Ads o hash; CONSENT_DENIED. |
+| B03 | Unknown | Mismo resultado comercial; CONSENT_UNKNOWN. |
+| B04 | Cierre de seis meses calendario de PR #7 | Registro vencido, CONSENT_EXPIRED cuando se conoce el vencimiento; sin Ads. |
+| B05 | Google concedido / Microsoft denegado | Landing Microsoft descartada; CONSENT_DENIED para Microsoft. |
+| B06 | Meta, LinkedIn o TikTok desconocido | Tres variantes, omitir ID respectivo, CONSENT_UNKNOWN. |
+| B07 | ad_storage granted, ad_user_data denied | Nunca derivar hash; ruta ECL inelegible por CONSENT_DENIED. |
+| B08 | Retirada antes de enviar | Limpiar local y enviar comercial sin Ads; CONSENT_REVOKED. |
+| B09 | Retirada correlacionada después de enviar | Suprimir snapshot publicitario y candidatos; CONSENT_REVOKED. |
+| B10 | Retirada antes de export | Bloquear claim y descarga; CONSENT_REVOKED. |
+| B11 | Retirada en otra pestaña | Invalidar caché y cuerpo pendiente; CONSENT_REVOKED. |
+| B12 | Falla persistir retirada | Cachear denegación operativa en memoria y cerrar captura; CONSENT_NOT_VERIFIABLE si el registro no se confirma. |
+| B13 | Snapshot antiguo sin prueba vigente o retirada anónima | Sin inferir identidad ni grant actual; CONSENT_NOT_VERIFIABLE. |
+| C01 | gclid y msclkid | Marcador con hora, last ambiguo sin IDs; AMBIGUOUS_PLATFORM. |
+| C02 | Google y LinkedIn, con permisos aplicables | Igual bloqueo; ninguna prioridad. |
+| C03 | Paid previo → ambiguo → orgánico → pagado posterior legítimo | Preservar paid anterior bloqueado tras orgánico; solo tras pago posterior limpiar el marcador y evaluar nuevo candidato. |
+| C04 | Dos valores distintos del mismo ID | Descartar clave, registrar marcador; AMBIGUOUS_PLATFORM. |
+| C05 | Mismo ID repetido en URL y luego en reload | Colapsar sin truncamiento ni renovación. |
+| C06 | Tres tipos de ID Google | Mismo proveedor, respetar restricciones del canal; MISSING_REQUIRED_IDENTIFIER si ninguna combinación admitida. |
+| C07 | UTM configurada contradice ID | Marcador, AMBIGUOUS_PLATFORM. |
+| C08 | Meta autorizado después de Google | Paid Meta reemplaza Google; UNSUPPORTED_PLATFORM. |
+| C09 | Vence el marcador posterior a pago anterior | Eliminar ambos sin fallback; EXPIRED_ATTRIBUTION si hay evidencia admisible. |
+| D01 | Campo desconocido | Proyección cerrada; campo omitido en runtime y rechaza el objeto crudo en schema. |
+| D02 | ID de 1024/1025 puntos de código | Límite exacto admitido según canal; exceso descarta ID completo. |
+| D03 | URL inválida o protocolo no HTTP(S) | Dos variantes; eliminar URL inválida, conservar comercial. |
+| D04 | URL con credenciales, query o fragmento | Rechazar credenciales; limpiar query/fragmento sin guardar raw. |
+| D05 | Ruta fuera de allowlist, referrer inválido | No transmitir URL privada; referrer válido únicamente origen. |
+| D06 | Fecha inválida o sin offset | Rechazar toque completo, sin fecha sintética. |
+| D07 | Fecha futura hasta tolerancia acordada y posteriormente | Dentro de tolerancia según gate; fuera descartar. |
+| D08 | first_visit > first o paid > last | Invalidar relación y su candidato, sin reordenar para inventar historia. |
+| D09 | Unicode astral, 32767/32768/32769 bytes serializados | Paridad JS/Python/DB, incluidos escapes y caracteres multibyte; último omite atribución. |
+| E01 | Mismo contacto y dos formularios | Dos snapshots independientes; cada oportunidad toma su formulario. |
+| E02 | Dos oportunidades vinculadas a envíos distintos | Identidades por oportunidad/acción y candidato propio. |
+| E03 | Replay simultáneo, mismo cuerpo y clave | Un recibo y una escritura; respuesta reproducible. |
+| E04 | Misma clave, payload diferente | 409 compatible, sin otra oportunidad. |
+| E05 | Respuesta perdida tras commit | Recuperar recibo con canal autorizado; sin duplicados. |
+| E06 | Retirada tras resultado incierto | Suspender replay publicitario, reconciliar sin nueva clave, CONSENT_REVOKED si correlacionada. |
+| E07 | Contacto editado después del envío | Usar la identidad original elegible; sin evidencia, MISSING_REQUIRED_IDENTIFIER. |
+| E08 | Fallo de escritura de snapshot/recibo | Rollback transaccional, ningún candidato parcial. |
+| E09 | Cliente y filas legacy | Campos y semántica legacy según matriz; excluir histórico del CSV V1 sin evidencia. |
+| F01 | Qualified desde intake | Un evento en registro compartido, valor nulo. |
+| F02 | Transición Qualified, incluida reentrada | Misma semántica y unicidad de acción, valor nulo. |
+| F03 | Qualified nulo frente a venta real cero | Dominios distintos; canal que exige número no autorizado excluye VALUE_MAPPING_UNSUPPORTED. |
+| F04 | Ganado con neto factual de 123.45 EUR | 123.45 decimal, moneda exacta; una plataforma. |
+| F05 | 500 EUR/mes por 12 meses garantizados | 6000 EUR netos antes de descuentos. |
+| F06 | 500 EUR/mes sin mínimo futuro | Solo importe exigible documentado; nunca extrapolar 12 meses. |
+| F07 | Compromiso 6000 menos descuento contractual 125.25 | 5874.75 EUR netos, sin IVA añadido. |
+| F08 | Compromiso neto indeterminable | MISSING_COMMITTED_NET_VALUE; venta comercial intacta. |
+| F09 | Reapertura y contrato cancelado, antes/después de export | Cuatro variantes: reevaluar misma identidad; excluir antes o reconciliar después, sin duplicados. |
+| F10 | Dos productores concurrentes y dos señales de plataforma | Una fila por acción; ganador único cuando inequívoco, AMBIGUOUS_PLATFORM si conflicto. |
+| F11 | Paid ineligible con first Google elegible antiguo | Excluir con motivo del paid actual, sin fallback. |
+| G01 | Google gclid, gbraid y wbraid por canal | Tres variantes, preservar ID exacto y confrontar plantilla; excluir si canal no admite matching. |
+| G02 | ECL original, teléfono opcional e identidad editada | Hash original normalizado por CRM, alias Gmail y dominio no Gmail; solo con permiso, evidencia y canal. |
+| G03 | MSCLKID válido y acción exacta | CSV Microsoft, fecha con zona, moneda e importe solo según mapeo aprobado. |
+| G04 | Plantilla Google sin GCLID, combinaciones y falta de autorización | Solo si tag User-Provided Data y mapeo de cuenta lo admiten; sin prueba, no exportar. |
+| G05 | Campos con fórmula, prefijo tras espacio, separador, comillas y CR/LF | Rechazar fórmula, serializar valores permitidos sin alterar IDs; motivo de exportación si campo requerido invalida fila. |
+| G06 | Claim concurrente y petición repetida | Solo un artefacto lógico; ALREADY_EXPORTED en nueva emisión; reconciliar misma referencia. |
+| G07 | Toque vencido, ventana de conversión o carga vencida | Tres variantes: EXPIRED_ATTRIBUTION, OUTSIDE_CONVERSION_WINDOW, OUTSIDE_UPLOAD_WINDOW. |
+| G08 | Retirada entre preview, generación y descarga | Bloquear entrega y retirar artefacto; CONSENT_REVOKED. |
+| G09 | Purga dry-run, fallo y reintento | Conteos sin IDs; bloquear afectados, expurgo idempotente. |
+| G10 | Restore con revocaciones/expiraciones posteriores | Reaplicar purgas y recibos, nunca resucitar datos; sin egress Ads. |
+| H01 | Formulario, form_submit, generate_lead y conversion | Conservados y sin tráfico externo en QA. |
+| H02 | Consent Mode v2, UET, Clarity consentv2 | Señales existentes y retirada conservadas. |
+| H03 | Scoring, lifecycle, SMTP/outbox | Pesos intactos, una notificación en Mailpit según R6 y ciclo comercial intacto. |
+| H04 | Roles CRM y procedimientos de recuperación | Acceso segregado, restauración aislada sin afectar CT618, CT9618 ni CT103. |
+
 ## Despliegue y rollback propuestos
 
 1. Solo tras aprobación. Identificar hashes efectivos Web/Lambda/CRM,
@@ -394,33 +579,35 @@ L1–L4 de la implementación permanecen pendientes.
    compatibilidad y preservar snapshots, recibos y lotes. Ensayar down en
    copia. En producción, evitar down destructivo con datos v1. Si se requiere
    restaurar, reconciliar escrituras posteriores y reaplicar purgas antes de
-   abrir tráfico. Revalidar eventos, consentimientos y estado comercial.
+   abrir tráfico. Revalidar purgas de publicidad, consentimientos, recibos idempotentes, avisos y conversiones.
 
-## Riesgos y puertas pendientes
+## Registro de riesgos y gates
 
-- Revisión de configuración real, CORS y logs, inventario de migraciones e
-  índices, y reproducción agregada del dato histórico 0/2.
-- Aprobación de granularidad de permisos y retirada correlacionada, retención
-  de servidor y ficheros, desempate y semántica de último toque elegible. El
-  hash Google no constituye por sí solo evidencia de adquisición Google.
-- Fuente autorizada de neto/moneda y contrato confirmado, transición de
-  Qualified, reaperturas, reintento con revocación e idempotencia histórica.
-- Compatibilidad con otros clientes y límites 1024/128/512/2048/32 KiB.
-  El campo histórico de 255 no admite el máximo propuesto.
-- Documentar CDK/preflight y configuraciones de build y ramas al inicio
-  de la fase correspondiente. No se verificaron configuraciones externas de
-  Amplify, Lambda, API Gateway ni de CT618 en esta ronda.
+| Fase | Responsable / severidad | Evidencia y efecto |
+|---|---|---|
+| 0 | Arquitectura y Product Owner / alta | Contrato y fixtures validados, revisión independiente y decisión sobre el HEAD final. Aceptación documental solamente. |
+| 1 | Web, privacidad / alta | L1/L2, política y rutas aprobadas, fallos de storage y sincronización entre pestañas; autorización Phase 1. Captura por proveedor bloqueada hasta verificar finalidad. |
+| 2 | Backend/DevSecOps / alta | Contrato por digest y pruebas de Unicode, CORS efectivo, versionado Lambda, IAM/CDK y logs saneados. Activación bloqueada con terceros legacy incompatibles. |
+| 3 | CRM/DBA y privacidad / alta | Catálogo real, migraciones, constraint legacy 255, referencia original protegida, evidencia operativa, supresión y purga reproducible. Retener v1 solo tras autorización y restore aislado. |
+| 4a | CRM comercial, Ads y QA / alta | Fuente contractual y revisión, reglas de cancelación/corrección, ventanas, acciones, mapeos de cuenta, prueba de matching, CSV sintético y L3 completo. Bloquear export real sin L4, controles de privacidad aceptados y autorización independiente. |
+| 4b | Producto y Ads / futura | APIs, ajustes, confirmación y reconciliación quedan en diseño. Requiere aprobación posterior. |
+| L4 | Operaciones/DBA / alta | Efectivos de Amplify/AWS/CT618, CORS, logs, catálogo, triggers, backup y restore, aislamiento tracking/correo L3. Acceso de lectura a estado de CT y OPTIONS verificado; catálogo y releases AWS pendientes. El histórico 0/2 continúa sin reproducción y no es evidencia V1. |
 
-## Decisiones que requieren Product Owner
+Para una lectura agregada 0/2 futura, fijar el identificador de cohorte
+operativa autorizado y ventana documentada, contar formularios de esa
+cohorte como denominador y cobertura por campo publicitario en snapshot,
+UTM y oportunidad, sin unir filas de otro envío como si fueran propias.
+Registrar fecha, permisos, SHA de procedimiento, definición y contadores,
+sin devolver PII ni click IDs. Si cohorte o ventana histórica no se pueden
+reconstruir, declarar el resultado no reproducible.
 
-- Autorizar o descartar `last_paid_touch`, resolver atribución en campañas
-  intermedias y confirmar política ante conflicto o falta de identificador.
-- Aprobar valor de Qualified Lead, fuente de neto contractual y moneda,
-  criterios de cancelación, reapertura y corrección de archivos emitidos.
-- Aprobar mecanismo de retirada y prueba de vigencia, tolerancia del reloj,
-  identidad original por envío, retención y purga de CSV y respaldos.
-- Confirmar alcance por proveedor y habilitación de Data Manager. Verificar
-  términos, configuración de tag y datos proporcionados por el usuario,
-  mapeo y aceptación de identificadores en la cuenta concreta. La referencia
-  oficial se cotejó el 01/12/2026; la cuenta queda pendiente de verificación.
-  [Guía de importación](https://support.google.com/google-ads-data-manager/answer/14184381?hl=en).
+### Matriz de responsabilidades
+
+| Referencia | Responsabilidad y dependencia |
+|---|---|
+| [#109](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109) | R2, QA reproducible CT637. |
+| [#112](https://github.com/eduardo152030/mailerblend-platform-infra/issues/112) | R5, scoring y cualificación existentes. |
+| [#113](https://github.com/eduardo152030/mailerblend-platform-infra/issues/113) | R6, avisos, SMTP, outbox, dedupe y reconciliación de notificaciones. Aceptación independiente. |
+| [#153](https://github.com/eduardo152030/mailerblend-platform-infra/issues/153) | Contrato y aceptación transversal de #154 Web, #156 Lambda, #157 snapshots/retención e identidad CRM, #155 productor/valoración/elegibilidad/CSV. |
+
+La aprobación de ADR-01–15 no autoriza ejecutar estas fases.

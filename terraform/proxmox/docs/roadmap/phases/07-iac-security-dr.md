@@ -3,12 +3,10 @@
 01/12/2026 (Europe/Madrid). Fase 0 documental IN PROGRESS en Fase 7 de
 infraestructura. Contrato, auditoría de código y pruebas de contrato locales.
 Cotejo efectivo de releases, PostgreSQL y decisiones operativas pendientes.
-ADR-08 a ADR-10 incorporan Enhanced Conversions for Leads, Data Manager
-y 4a manual antes del diseño 4b. Fases 1–4 TODO y sujetas a aprobación.
-Review 02 documenta CT637 como QA oficial, aceptación L3 pendiente, y
-reconcilia el productor de conversiones con R6. Los resultados históricos
-de R2 se conservan como referencia. Sin despliegues ni pruebas en producción.
-Siguiente paso: revisión y autorización de implementación por el propietario.
+ADR-01–15 aprobados. Contrato V1 de tres toques, bloqueo de ambigüedad,
+retención desde captura y valoración Qualified sin importe. CT637 es QA
+oficial y L3 permanece pendiente. Fases 1–4 TODO y sujetas a autorización.
+Siguiente paso: revisión independiente y aceptación documental del HEAD.
 [Plan](../planes/SISTENOVO-ATTRIBUTION-PLAN.md).
 
 ## CLINE-GIT — trazabilidad por tarea IN PROGRESS
