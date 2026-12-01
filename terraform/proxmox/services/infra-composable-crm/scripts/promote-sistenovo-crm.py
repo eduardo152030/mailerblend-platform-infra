@@ -90,7 +90,9 @@ def main():
     assert stage.parent == Path("/opt/sistenovo-crm-release")
     action, sha = sys.argv[1:]
     assert re.fullmatch(r"[a-f0-9]{40}", sha) and stage.name == sha
-    assert action in {"prepare", "promote"}
+    assert action in {"prepare", "promote", "prepare-commercial", "promote-commercial"}
+    commercial = action.endswith("-commercial")
+    action = action.removesuffix("-commercial")
     api_image = f"infra-composable-crm/crm-api:{sha}"
     ui_image = f"infra-composable-crm/crm-ui:{sha}"
     api = inspect(API)
@@ -112,6 +114,14 @@ def main():
 
     check(f"http://{BIND}:18088/ready", '"db":"ok"')
     check(f"http://{BIND}:18089/healthz")
+    if commercial:
+        assert sql(f"""SELECT to_regclass('public.webform_qualification') IS NOT NULL,
+            to_regclass('public.latest_contact_qualification') IS NOT NULL,
+            has_table_privilege('{role}', 'public.webform_qualification', 'SELECT'),
+            has_table_privilege('{role}', 'public.webform_qualification', 'INSERT'),
+            NOT has_table_privilege('{role}', 'public.webform_qualification', 'UPDATE'),
+            NOT has_table_privilege('{role}', 'public.webform_qualification', 'DELETE');""") == "t|t|t|t|t|t"
+        print("PASS: existing qualification schema and grants verified; no migration", flush=True)
     snapshot = stage / "before.json"
     if action == "prepare":
         assert not snapshot.exists()
@@ -125,13 +135,13 @@ def main():
         ROLLBACK;""")
         fields = report.split("|")
         assert fields[0] == "postgres" and fields[1].startswith("16")
-        assert fields[2:] == ["webform_intake_receipts", "crm_notifications.form_delivery", "t", "t"]
+        assert fields[2:] == ["webform_intake_receipts", "crm_notifications.form_delivery"] + (["f", "f"] if commercial else ["t", "t"])
         role_ok = sql(f"""SELECT NOT rolsuper,
             has_table_privilege(rolname,'public.formulario_web','SELECT'),
             has_table_privilege(rolname,'public.webform_intake_receipts','INSERT')
             FROM pg_roles WHERE rolname='{role}';""")
         assert role_ok == "t|t|t"
-        print("PASS: schema 15–17 present, migration 18 absent, runtime role verified", flush=True)
+        print("PASS: receipt, delivery and runtime role verified", flush=True)
         backup = stage / "postgres-before.dump"
         with backup.open("xb") as file:
             sp.run(pg_client + ["pg_dump", "--format=custom"] + pg_args, stdout=file, check=True)
@@ -166,23 +176,24 @@ def main():
     assert (stage / "ui-before.env").read_bytes() == (UI_ROOT / ".env").read_bytes()
     backup_hash = sha256(stage / "postgres-before.dump")
     assert backup_hash == (stage / "postgres-before.sha256").read_text()
-    migration = (source / "database-schemas/18_form_qualification.sql").read_text()
-    assert migration.rstrip().endswith("COMMIT;")
-    migration = migration.rstrip().removesuffix("COMMIT;") + f"""
-    REVOKE ALL ON public.webform_qualification, public.latest_contact_qualification FROM PUBLIC, "{role}";
-    GRANT SELECT, INSERT ON public.webform_qualification TO "{role}";
-    DO $$
-    BEGIN
-      IF NOT has_table_privilege('{role}', 'public.webform_qualification', 'SELECT')
-         OR NOT has_table_privilege('{role}', 'public.webform_qualification', 'INSERT')
-         OR has_table_privilege('{role}', 'public.webform_qualification', 'UPDATE')
-         OR has_table_privilege('{role}', 'public.webform_qualification', 'DELETE') THEN
-        RAISE EXCEPTION 'Unexpected qualification privileges';
-      END IF;
-    END $$;
-    COMMIT;"""
-    sql(migration)
-    print("PASS: migration 18 committed with SELECT and INSERT only", flush=True)
+    if not commercial:
+        migration = (source / "database-schemas/18_form_qualification.sql").read_text()
+        assert migration.rstrip().endswith("COMMIT;")
+        migration = migration.rstrip().removesuffix("COMMIT;") + f"""
+        REVOKE ALL ON public.webform_qualification, public.latest_contact_qualification FROM PUBLIC, "{role}";
+        GRANT SELECT, INSERT ON public.webform_qualification TO "{role}";
+        DO $$
+        BEGIN
+          IF NOT has_table_privilege('{role}', 'public.webform_qualification', 'SELECT')
+             OR NOT has_table_privilege('{role}', 'public.webform_qualification', 'INSERT')
+             OR has_table_privilege('{role}', 'public.webform_qualification', 'UPDATE')
+             OR has_table_privilege('{role}', 'public.webform_qualification', 'DELETE') THEN
+            RAISE EXCEPTION 'Unexpected qualification privileges';
+          END IF;
+        END $$;
+        COMMIT;"""
+        sql(migration)
+        print("PASS: migration 18 committed with SELECT and INSERT only", flush=True)
     config = json.loads((stage / "api-before.json").read_text())
     config["services"]["crm-api"]["image"] = api_image
     write_json(API_CONFIG, config)
