@@ -142,7 +142,8 @@ fallar al crear contenedores en `runc` con
 En CT635 la excepción `lxc.apparmor.profile: unconfined` permitió arrancar
 PlantUML y renderizar SVG y PNG. Desactiva el confinamiento AppArmor exterior
 en esos CT y conserva el modo LXC sin privilegios. Su autorización alcanza
-solo CT633–635 y sus reinicios. El perfil global del nodo queda fuera.
+CT633–635 por su aprobación original, y CT637 por autorización específica
+del 30/11/2026. El perfil global del nodo queda fuera.
 
 El [script versionado](../../scripts/knowledge-platform/apparmor-exception.py)
 comprueba VMID, hostname, `unprivileged`, `nesting` y `keyctl`. Conserva

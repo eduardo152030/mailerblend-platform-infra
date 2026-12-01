@@ -114,8 +114,9 @@ export function usePatchPresupuesto() {
   });
 }
 
-export function useGastos(params: Parameters<typeof api.gastos.list>[0] = {}) {
+export function useGastos(params: Parameters<typeof api.gastos.list>[0] = {}, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["gastos", params],
     queryFn: () => api.gastos.list(params),
   });
@@ -135,8 +136,9 @@ export function useGastosStats(params: Parameters<typeof api.gastos.stats>[0] = 
   });
 }
 
-export function useGastosTimeseries(params: Parameters<typeof api.gastos.statsTimeseries>[0] = {}) {
+export function useGastosTimeseries(params: Parameters<typeof api.gastos.statsTimeseries>[0] = {}, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["gastos-timeseries", params],
     queryFn: () => api.gastos.statsTimeseries(params),
   });

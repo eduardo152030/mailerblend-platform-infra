@@ -36,7 +36,7 @@ const linkedinNavItems = [
 ];
 
 const crmOptions = [
-  { id: "form_entries", label: "NT_Crm_FormEntries", defaultRoute: "/dashboard", navItems: crmNavItems },
+  { id: "form_entries", label: "Sistenovo CRM", defaultRoute: "/dashboard", navItems: crmNavItems },
   { id: "gestion_inteligente", label: "Gestión inteligente", defaultRoute: "/gastos", navItems: gestionNavItems },
   { id: "linkedin_stealth", label: "NT_LinkedIn Stealth Sourcing", defaultRoute: "/linkedin-sourcing", navItems: linkedinNavItems },
 ];
@@ -74,6 +74,14 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
   const navItems = showNotificationSettings
     ? [...activeCrm.navItems, { to: "/configuracion/notificaciones", icon: Settings, label: "Configuración · Notificaciones" }]
     : activeCrm.navItems;
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = activeCrm.id === "form_entries" ? activeCrm.label : "NovaTech CRM";
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [activeCrm]);
 
   // Close mobile nav on route change
   useEffect(() => {
