@@ -73,7 +73,10 @@ export default function LoginPage() {
             }
             const contact = location.state?.contact;
             const returnsToContact = typeof contact === "string" && /^\?contacto=[a-f0-9-]{36}$/i.test(contact);
-            navigate(returnsToContact ? "/contactos" + contact : target.route, { replace: true });
+            const returnRoute = location.state?.manual === true
+              ? "/como-funciona"
+              : returnsToContact ? "/contactos" + contact : target.route;
+            navigate(returnRoute, { replace: true });
           }}
           className="login-card rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8"
         >
