@@ -50,11 +50,11 @@ const modules = [
   ["Dashboard", "/dashboard", "Revisa los indicadores y abre la lista correspondiente antes de actuar sobre un caso."],
   ["Contactos", "/contactos", "Busca por nombre, correo o empresa. Abre el detalle y contrasta sus formularios, oportunidades e historial. Con permiso de escritura puedes crear un contacto o editar sus datos básicos."],
   ["Oportunidades", "/oportunidades", "Filtra por estado, clasificación o prioridad. Abre un caso, revisa su próxima acción y actualiza la etapa al confirmar un avance."],
-  ["Pendientes", "/pendientes", "Crea una tarea con título, plazo y vínculo al contacto o a la oportunidad. Filtra por estado para ver qué queda por hacer. Marca la tarea como completada después de ejecutarla."],
-  ["Presupuestos", "/presupuestos", "Busca por título y filtra por estado. Comprueba importe y vigencia. El listado permite consultar los presupuestos. La API ofrece también creación y edición."],
+  ["Pendientes", "/pendientes", "Crea una tarea con título, plazo y vínculo al contacto o a la oportunidad. Filtra por estado para ver qué queda por hacer. Marca la tarea como completada después de ejecutarla. El recordatorio guarda una fecha programada. Para el aviso al comercial, el transporte automático sigue pendiente."],
+  ["Presupuestos", "/presupuestos", "Busca por título y filtra por estado. Comprueba importe y vigencia. Con permiso de edición, abre Nuevo presupuesto, busca la oportunidad vinculada al contacto y guarda título, importe, moneda y estado. Usa Editar para actualizar un presupuesto existente."],
   ["UTM", "/utm", "Abre Registros UTM y consulta el detalle de una atribución. Busca la fuente, campaña y plataforma. Un formulario puede carecer de atribución."],
   ["Formularios web", "/formulario_web", "Localiza el envío en el listado y abre Ver cualificación. Compara los puntos de ese formulario con la última evaluación del contacto. Un envío anterior a la captura de evaluaciones puede carecer de puntuación registrada."],
-  ["Facturas", "/facturas", "Consulta los registros disponibles con su número, importe, estado y vencimiento. Esta pantalla es de consulta."],
+  ["Facturas", "/facturas", "Consulta los registros disponibles con su número, importe, estado y vencimiento. Esta pantalla es de consulta. Si falta una factura, comprueba el origen de emisión con el responsable de facturación."],
   ["Historial", "/historial", "Revisa los eventos que quedan registrados al entrar una solicitud o cambiar una oportunidad. Para seguir un caso concreto, abre el historial vinculado desde el contacto."],
   ["Conversiones", "/conversiones", "Abre Cola de Sincronización o Historial, filtra por plataforma y estado y consulta el detalle. Un registro PENDING acredita que está en cola. Solo una confirmación de entrega permite darlo por remitido."],
   ["Configuración de notificaciones", "/configuracion/notificaciones", "Un administrador puede activar los avisos de alta de contacto y guardar un destinatario por línea. La lista comercial de formularios se administra por separado."],
@@ -135,7 +135,7 @@ export default function ComoFuncionaPage() {
             <li>Acme QA solicita Cloud y DevOps y explica su necesidad. Abre Formularios web y revisa sus respuestas y el plazo.</li>
             <li>Busca Acme QA en Contactos, abre la oportunidad vinculada y contrasta el estado con el Historial.</li>
             <li>Si la recomendación es concertar una reunión, registra un pendiente de seguimiento. Tras la conversación, actualiza el estado de la oportunidad.</li>
-            <li>Consulta el presupuesto y su estado. Marca la oportunidad como Ganado cuando se confirme la venta y consulta Facturas cuando exista el registro correspondiente.</li>
+            <li>Cuando corresponda, crea un presupuesto para esa oportunidad y mantén su estado actualizado. Marca la oportunidad como Ganado cuando se confirme la venta y consulta Facturas cuando exista el registro correspondiente.</li>
           </ol>
           <h3 className="font-medium">Atribución y conversiones</h3>
           <p>Consulta UTM para identificar campaña, fuente y candidatura de atribución. Al cambiar una oportunidad a Qualified o Ganado, el CRM puede crear una conversión pendiente si tiene plataforma e identificador de clic. El panel de Conversiones permite consultar los registros y su estado. Pendiente indica que el registro está en cola. Comprueba el estado antes de dar por confirmada la entrega.</p>
