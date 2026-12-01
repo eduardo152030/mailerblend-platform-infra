@@ -252,7 +252,7 @@ generate_lead y conversion tras una respuesta 200 simulada. Se interceptó
 el POST y se bloqueó el envío de analítica. En esa prueba no se observó un
 intento hacia data.sistenovo.es; queda pendiente la medición hasta GA4.
 
-## Logging sGTM v2 · IN PROGRESS
+## Logging sGTM v2 · DONE
 
 01/12/2026. Seguimiento del [diagnóstico de logs](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149#issuecomment-7314266841).
 Ronda de logging en `ops/sistenovo-sgtm`, base `6273b98a`. Alcance limitado a
@@ -283,3 +283,28 @@ respalda los dos vhosts y el fragmento nuevo, revalida la sintaxis antes de
 recargar y mantiene el formato de Mailerblend. Confirmar con el GET
 `/g/collect?v=2&tid=G-TEST&en=log_test` y mostrar solo su nueva línea
 anonimizada. Conservar el respaldo que imprima el despliegue para rollback.
+
+
+### Activación en CT109
+
+01/12/2026, 15:35 CET. Con el OK del propietario, se instalaron únicamente
+`/etc/nginx/conf.d/sistenovo-sgtm-v2.conf` y los dos vhosts Sistenovo bajo
+`/etc/nginx/sites-available/`. Se conservaron los enlaces y los formatos
+previos. Backup de los dos originales y registro del fragmento nuevo:
+`/root/sistenovo-sgtm-nginx.20261201T153516.fbpQ52`.
+`nginx -t` de la configuración real pasó y se ejecutó reload. Los hashes de
+Mailerblend y de los formatos previos se mantuvieron. Los tres GET /healthz
+respondieron HTTP 200 con TLS verificado.
+
+Sonda pública `G-TEST`, HTTP 200. La marca del servidor está en UTC:
+
+```text
+2026-12-01T14:35:17+00:00 data.sistenovo.es "GET /g/collect" 200 upstream=192.168.1.138:18091 upstream_status=200 rt=0.250 urt=0.250 en="log_test" tid="G-TEST" ep_form_id="-" ep_conversion_type="-" ip=192.168.1.0
+```
+
+Para restaurar este respaldo concreto, copiar los dos archivos .conf del
+backup a sites-available y retirar el fragmento nuevo identificado en
+new-path.txt. Ejecutar `nginx -t` antes de recargar. Durante la activación,
+el procedimiento restauraba esos tres paths automáticamente si fallaba
+una comprobación. Logrotate reconoció ambos archivos con rotación diaria
+y 14 copias en modo de prueba.

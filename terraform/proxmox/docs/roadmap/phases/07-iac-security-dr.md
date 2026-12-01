@@ -12,7 +12,7 @@ servicios están healthy, con GET 200 local/CT109 e idempotencia confirmada.
 El remedio queda preautorizado para primeros arranques Docker ya aprobados
 y requiere la evidencia exacta del fallo. CT109 publicado con TLS, 301, GET 200
 e IP original verificados. Queda el release web de Amplify y la medición E2E.
-Formato de logs v2 validado en copia de CT109. Recarga pendiente de OK.
+Formato de logs v2 activo en CT109. Backup, nginx -t, reload, salud y sonda pública verificados.
 [Plan de despliegue](../SISTENOVO-SGTM-DEPLOY.md).
 
 
