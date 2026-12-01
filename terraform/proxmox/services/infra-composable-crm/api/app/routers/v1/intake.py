@@ -17,7 +17,7 @@ from app.core.lead_catalog import invalid_catalog_field
 from app.core.lead_identity import normalize_professional_email, normalize_spanish_phone
 from app.db import get_db
 from app.db.contact_identity import lock_contact_email, normalize_contact_email
-from app.notifications.outbox import enqueue_contact
+from app.notifications.outbox import enqueue_contact, enqueue_form
 
 router = APIRouter(prefix="/v1/intake", tags=["intake"])
 
@@ -683,12 +683,17 @@ async def intake_webform(
             req.source,
         )
 
+        form_notification_queued = False
+        if formulario_id and os.environ.get("CRM_FORM_NOTIFICATIONS_ENABLED") == "1":
+            form_notification_queued = await enqueue_form(conn, formulario_id)
+
         response = {
             "contact_id": str(contacto_id),
             "formulario_id": str(formulario_id) if formulario_id else None,
             "utm_id": utm_id,
             "oportunidad_id": str(oportunidad_id) if oportunidad_id else None,
             "triage": triage,
+            "form_notification_queued": form_notification_queued,
         }
         if idempotency_key is not None:
             await conn.execute(
