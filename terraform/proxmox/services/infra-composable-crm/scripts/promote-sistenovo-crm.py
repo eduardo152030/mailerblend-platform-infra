@@ -75,6 +75,14 @@ def validate_anon():
     return keys.pop()
 
 
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def main():
     os.umask(0o077)
     assert socket.gethostname() == "infra-composable-crm"
@@ -95,13 +103,12 @@ def main():
     db_name = dsn.path.strip("/")
     role = unquote(dsn.username)
     assert db_name == "postgres" and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", role)
-    pg_env = dict(os.environ, PGPASSWORD=environment(db)["POSTGRES_PASSWORD"])
-    pg_client = ["docker", "run", "--rm", "-i", "--network", "host", "-e", "PGPASSWORD", pg]
-    pg_args = ["-h", BIND, "-U", "postgres", "-d", db_name]
+    pg_client = ["docker", "run", "--rm", "-i", "--network", f"container:{DB}", pg]
+    pg_args = ["-w", "-h", "127.0.0.1", "-U", "postgres", "-d", db_name]
     psql = pg_client + ["psql", "-XqAt", "-v", "ON_ERROR_STOP=1"] + pg_args
 
     def sql(statement):
-        return sp.check_output(psql, input=statement, env=pg_env, text=True).strip()
+        return sp.check_output(psql, input=statement, text=True).strip()
 
     check(f"http://{BIND}:18088/ready", '"db":"ok"')
     check(f"http://{BIND}:18089/healthz")
@@ -127,12 +134,12 @@ def main():
         print("PASS: schema 15–17 present, migration 18 absent, runtime role verified", flush=True)
         backup = stage / "postgres-before.dump"
         with backup.open("xb") as file:
-            sp.run(pg_client + ["pg_dump", "--format=custom"] + pg_args, stdout=file, env=pg_env, check=True)
+            sp.run(pg_client + ["pg_dump", "--format=custom"] + pg_args, stdout=file, check=True)
         with backup.open("rb") as file:
-            toc = sp.check_output(pg_client + ["pg_restore", "--list"], stdin=file, text=True, env=pg_env)
+            toc = sp.check_output(pg_client + ["pg_restore", "--list"], stdin=file, text=True)
         for table in ("contactos", "formulario_web", "oportunidades", "webform_intake_receipts"):
             assert f"TABLE DATA public {table} " in toc
-        (stage / "postgres-before.sha256").write_text(hashlib.file_digest(backup.open("rb"), "sha256").hexdigest())
+        (stage / "postgres-before.sha256").write_text(sha256(backup))
         (stage / "api-before.json").write_bytes(API_CONFIG.read_bytes())
         assert UI_CONFIG.is_file() and (UI_ROOT / ".env").is_file()
         (stage / "ui-before.yml").write_bytes(UI_CONFIG.read_bytes())
@@ -157,7 +164,7 @@ def main():
     assert (stage / "api-before.json").read_bytes() == API_CONFIG.read_bytes()
     assert (stage / "ui-before.yml").read_bytes() == UI_CONFIG.read_bytes()
     assert (stage / "ui-before.env").read_bytes() == (UI_ROOT / ".env").read_bytes()
-    backup_hash = hashlib.file_digest((stage / "postgres-before.dump").open("rb"), "sha256").hexdigest()
+    backup_hash = sha256(stage / "postgres-before.dump")
     assert backup_hash == (stage / "postgres-before.sha256").read_text()
     migration = (source / "database-schemas/18_form_qualification.sql").read_text()
     assert migration.rstrip().endswith("COMMIT;")
