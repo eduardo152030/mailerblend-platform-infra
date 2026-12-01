@@ -1,11 +1,12 @@
-## sGTM Sistenovo — Fase A IN PROGRESS, Fase B BLOCKED
+## sGTM Sistenovo — Fases A y B IN PROGRESS
 
-01/12/2026 (Europe/Madrid). CT638 creado por Terraform, SSH estándar PASS y
-plan final 0/0/0. Docker/Compose y filtro verificados. Configuración de Sistenovo
-instalada en privado y digest estable actualizado en Compose.
-Preview quedó Created por fallo runc en ip_unprivileged_port_start. Serving
-sin crear. Siguiente: autorización de remedio AppArmor solo CT638 y OK separado
-para Certbot/reload en CT109. [Plan y PR](SISTENOVO-SGTM-DEPLOY.md).
+01/12/2026 (Europe/Madrid). CT638 listo; AppArmor gestionado y reinicio
+exclusivo autorizado. Preview antes de Serving, ambos healthy y GET 200
+local/CT109. Con Docker activo, PVE bloqueado y segunda ejecución idempotente.
+El remedio automático queda preautorizado para primeros arranques Docker
+ya aprobados ante el error exacto de runc. Siguiente: OK independiente de
+CT109 y validación pública TLS, redirección y cabeceras.
+[Plan y PR](SISTENOVO-SGTM-DEPLOY.md).
 
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 

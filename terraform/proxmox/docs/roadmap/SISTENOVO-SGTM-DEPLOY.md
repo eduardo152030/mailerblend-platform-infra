@@ -125,7 +125,26 @@ net.ipv4.ip_unprivileged_port_start. Serving no se creó. La puerta de salud
 Preview impidió el avance. Se conserva el LXC sin privilegios y el perfil
 AppArmor existente. El [runbook de alta](../runbooks/NEW-LXC-PROVISIONING.md)
 exige autorización específica de CT638 para aplicar una excepción AppArmor.
-La validación local y pública por GET y el ensayo con DNAT real siguen pendientes.
+La autorización se concedió posteriormente, como mecanismo permanente para
+primeros arranques Docker ya aprobados ante el fallo exacto.
+
+### Resultado tras la recuperación
+
+01/12/2026, 14:51 CET. El flujo `run.sh start-existing` confirmó el error,
+guardó la configuración original en
+`/var/lib/knowledge-platform-apparmor/638.before.conf` (0600), aplicó
+`lxc.apparmor.profile: unconfined` solo a CT638 y lo reinició una vez.
+PVE confirmó que conserva unprivileged=1, nesting=1 y keyctl=1.
+Preview arrancó a las 13:51:37 UTC, antes de Serving a las 13:51:43 UTC.
+Ambos quedaron healthy con el digest fijado, RestartCount 0 y GET /healthz
+200 por loopback y desde CT109. PVE quedó bloqueado en ambos puertos con
+Docker activo; el contador DROP subió de 0 a 4. La segunda ejecución de
+start-existing conservó IDs y StartedAt. CT109 sigue pendiente de autorización
+de publicación. TLS público y correlación de X-Real-IP siguen pendientes.
+
+Rollback del perfil: usar el `rollback 638` del script enlazado en el runbook.
+Retira la directiva gestionada y reinicia CT638. Conservar respaldo, .env e
+imagen. Puede volver el fallo de runc si se restaura el perfil anterior.
 
 
 Entregar el secreto mediante un fichero privado con una única línea

@@ -7,9 +7,10 @@ mediante sesión efímera root@pam aprobada. El wrapper valida un único create
 y TLS/SSH estrictos. El mecanismo queda preautorizado para altas Docker ya
 aprobadas. Docker y nftables preparados; prueba de acceso desde CT109 y
 rechazo desde PVE PASS. Publicación de CT109 pendiente de segundo OK.
-En B, el digest actualizado se publicó en Compose. Preview quedó Created por
-denegación runc en ip_unprivileged_port_start. La excepción AppArmor de CT638
-permanece pendiente de aprobación específica.
+En B, la excepción AppArmor aprobada recuperó CT638 del fallo runc. Ambos
+servicios están healthy, con GET 200 local/CT109 e idempotencia confirmada.
+El remedio queda preautorizado para primeros arranques Docker ya aprobados
+y requiere la evidencia exacta del fallo. Publicación de CT109 pendiente.
 [Plan de despliegue](../SISTENOVO-SGTM-DEPLOY.md).
 
 

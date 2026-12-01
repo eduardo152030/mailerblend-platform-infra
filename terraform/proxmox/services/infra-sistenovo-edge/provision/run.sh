@@ -21,10 +21,17 @@ case "${1:-}" in
     [[ "${2:-}" == before-start || "${2:-}" == running ]]
     "${ssh_pve[@]}" "bash -s -- $2" < "$payload/provision/verify-network.sh"
     ;;
-  start)
-    # La entrada estándar procede de un fichero privado con CONTAINER_CONFIG=....
-    "${ssh_pve[@]}" "pct exec 638 -- bash /opt/sgtm-iac/$payload/provision/write-env.sh"
-    "${ssh_pve[@]}" "pct exec 638 -- bash /opt/sgtm-iac/$payload/provision/start.sh"
+  start|start-existing)
+    # start recibe el secreto por stdin; start-existing reutiliza el .env privado.
+    if [[ "$1" == start ]]; then
+      "${ssh_pve[@]}" "pct exec 638 -- bash /opt/sgtm-iac/$payload/provision/write-env.sh"
+    fi
+    start_command="pct exec 638 -- bash /opt/sgtm-iac/$payload/provision/start.sh"
+    if ! "${ssh_pve[@]}" "$start_command" </dev/null; then
+      "${ssh_pve[@]}" 'umask 077; python3 - recover-docker 638 --hostname infra-sistenovo-edge --container sistenovo-sgtm-preview' \
+        < scripts/knowledge-platform/apparmor-exception.py
+      "${ssh_pve[@]}" "$start_command" </dev/null
+    fi
     ;;
   *)
     exit 2

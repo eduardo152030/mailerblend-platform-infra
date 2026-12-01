@@ -44,7 +44,7 @@
   "services/infra-nucleoedge/NOTES.md": "f8ed390d1e4cf9e19f6589664482eaca7e59cd82860a2908f748b02eddac162a",
   "services/infra-prom/NOTES.md": "295b31e460b7ca3eb3fef619e1c370499ad1dadfe1311e62d0a79a3c7e29defa",
   "services/infra-pulpo/NOTES.md": "affabe51a0f39725f7784d9149bed262b1b83e13b919064a8e05a502dccb6b94",
-  "services/infra-sistenovo-edge/NOTES.md": "be2dbf2764da236134d102d33526fd5a080e34b3241ff934ff09199cff696079",
+  "services/infra-sistenovo-edge/NOTES.md": "ac37c7acc0262c828f35467b0cc03166faa3a1018db4352558b90d9ff220876f",
   "services/infra-sistenovo-qa/NOTES.md": "a67b2801b5dc8d3cb7e60056bbff33d1e225a9be599a67a780ee015f7bc1d7a2",
   "services/infra-voicebox/NOTES.md": "5530c31a51d4c16ff622938bb975c3905be7d5bf684d0f9fa45e310d135cdbd4",
   "services/infra-webui/NOTES.md": "d0540efebf93eae74cfd2452f0f7bb69ad9343603fa92a22216087d5dcc88218",
@@ -60,7 +60,7 @@
   "docs/inventory/614-LXC-INVENTORY.md": "79915acd3807d6a33a9e8f7a1ef1ee728de3133186e74f11baf02321634423b3",
   "docs/inventory/610-LXC-INVENTORY.md": "641e80fd94cb41da128cfb95d9144d9eb584439386c8f8adaa4f66da28ef5bc6",
   "docs/inventory/619-LXC-INVENTORY.md": "95ce7f466cc50ad660c930eb0813a75fd75df0056804592ccac67b0306101a06",
-  "docs/roadmap/SISTENOVO-SGTM-DEPLOY.md": "1130bcc7bef45cb1386782ab86bae2accecb2963607b8af85212eef191dd337a",
+  "docs/roadmap/SISTENOVO-SGTM-DEPLOY.md": "d1c632c2dbc1f9b61a376c2e22cbe157234d76f7bc293b65d0ecda136474f9ad",
   "docs/inventory/627-LXC-INVENTORY.md": "097191a1d00c798b32d4e25f0800bedeb2912586fa182932177db945abefb585",
   "docs/inventory/631-LXC-INVENTORY.md": "10277d99368b1ecec592b91fcef6b55a420e7f6778f39e78f407451e53e21a0a"
 }

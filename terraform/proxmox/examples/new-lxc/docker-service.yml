@@ -1,5 +1,6 @@
 # Fictional TEST-NET-2, never apply/reserve.
 # Real approved Docker CT hit by keyctl 403: use the root-session workflow in docs/runbooks/NEW-LXC-PROVISIONING.md.
+# First Docker start: use the guarded AppArmor recovery in docs/runbooks/NEW-LXC-PROVISIONING.md if runc reports the exact documented error.
 service:
   name: example-docker
   vmid: 9992

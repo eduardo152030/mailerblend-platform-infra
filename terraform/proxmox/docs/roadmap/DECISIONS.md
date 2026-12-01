@@ -2953,3 +2953,15 @@ recurso, el plan dirigido y la verificación TLS y SSH. El permiso no cubre
 otros cambios de producción. Primer uso de este wrapper: CT638.
 [Procedimiento](../runbooks/NEW-LXC-PROVISIONING.md) ·
 [Evidencia resumida](SISTENOVO-SGTM-DEPLOY.md).
+
+
+## Recuperación AppArmor automática al primer arranque Docker
+
+01/12/2026 (Europe/Madrid). El propietario autoriza de forma permanente el
+remedio gestionado AppArmor para el primer arranque de LXC Docker ya
+aprobados, ante la denegación exacta de runc en ip_unprivileged_port_start.
+El script comprueba identidad y ausencia de cargas Docker, guarda el
+original, reinicia únicamente el CT y permite un reintento de la aplicación.
+Se conserva el modo LXC sin privilegios. Primer caso: CT638.
+[Procedimiento](../runbooks/NEW-LXC-PROVISIONING.md) ·
+[Evidencia resumida](SISTENOVO-SGTM-DEPLOY.md).
