@@ -1,6 +1,6 @@
 # sGTM de Sistenovo
 
-Fase A IN PROGRESS (01/12/2026, Europe/Madrid). CT638 preparado; publicación pendiente de OK.
+Fase A DONE y Fase B con infraestructura validada (01/12/2026, Europe/Madrid). Web pendiente de integrar y publicar.
 Rama `ops/sistenovo-sgtm`, worktree `/tmp/mailerblend-sistenovo-sgtm`, base y SHA de inicio
 `e486d321e6687f14836ba4a53fe3cf4186d5b574`. Referencia [D-048](CT615-SGTM-D048-RECOVERY.md).
 PR de revisión [#149](https://github.com/eduardo152030/mailerblend-platform-infra/pull/149).
@@ -198,3 +198,45 @@ recursos se revisa como un plan Terraform independiente.
 
 Fuera de alcance, rotación y alineación de Mailerblend
 en [issue #148](https://github.com/eduardo152030/mailerblend-platform-infra/issues/148).
+
+## Autorización de publicación
+
+01/12/2026. OK del propietario para vhosts, Certbot y recargas de CT109, y para instalar GTM-PCTN89RW en la web pública versionada.
+
+
+### Publicación CT109 y aceptación técnica
+
+01/12/2026, 14:57 CET. CT109 instaló ambos vhosts desde IaC. Nginx validado
+antes de recargar. Certbot nginx HTTP-01 emitió ambos certificados Let's Encrypt
+con vencimiento el 01/03/2027. Backup previo de los paths gestionados:
+`/root/sistenovo-sgtm-nginx.xLg3RN`. Conservar ese backup para restaurar el
+estado previo a la primera publicación. Una segunda aplicación conservó
+los PIDs de los workers. El hash del vhost Mailerblend se conservó y su
+GET /healthz siguió en 200.
+
+| Host | GET /healthz HTTPS | HTTP | IP original |
+|---|---|---|---|
+| data.sistenovo.es | 200 con TLS verificado | 301 hacia la misma ruta HTTPS | X-Real-IP y último X-Forwarded-For coinciden con el peer público de CT109 |
+| data-preview.sistenovo.es | 200 con TLS verificado | 301 hacia la misma ruta HTTPS | X-Real-IP y último X-Forwarded-For coinciden con el peer público de CT109 |
+
+Prueba de IP mediante dos GET con nonce desde un cliente HTTP externo. Se
+capturaron en CT638 únicamente las cabeceras de interés para las sondas y se
+correlacionaron con el access log dedicado de CT109. Sin publicar IPs ni
+conservar paquetes. El ensayo desde la LAN por sí solo no acreditó IP pública.
+
+### Snippet web GTM
+
+El sitio público redirige de sistenovo.es a www.sistenovo.es. Producción seguía
+sirviendo GTM-M4BZG4JN. El propietario confirmó que GTM-PCTN89RW lo sustituye.
+[PR web #5](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/pull/5)
+cambia el script del head y el iframe noscript del body en index.html, rama
+`feat/sistenovo-gtm-pctn89rw`, base `7cfbbcb3`, candidato `8d7b277a`.
+El build de Amplify se reprodujo localmente y los 13 HTML generados contienen
+solo el ID nuevo. Google respondió 200 para ambos recursos del nuevo contenedor.
+Chromium verificó una sola petición al nuevo ID en cada modo, con y sin JS,
+interceptando la red externa para evitar eventos.
+El checkout de aws-workshop sirvió para identificar el repositorio y no se editó.
+El propietario integra el PR web y Amplify publica main. Después verificar el
+HTML de producción y las peticiones del navegador a data.sistenovo.es. El JS
+público de GTM no mostró ese host como literal durante la revisión. El transporte
+de eventos y la recepción en GA4 siguen sin comprobar.

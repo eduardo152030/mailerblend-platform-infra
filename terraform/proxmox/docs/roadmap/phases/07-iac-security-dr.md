@@ -10,7 +10,8 @@ rechazo desde PVE PASS. Publicación de CT109 pendiente de segundo OK.
 En B, la excepción AppArmor aprobada recuperó CT638 del fallo runc. Ambos
 servicios están healthy, con GET 200 local/CT109 e idempotencia confirmada.
 El remedio queda preautorizado para primeros arranques Docker ya aprobados
-y requiere la evidencia exacta del fallo. Publicación de CT109 pendiente.
+y requiere la evidencia exacta del fallo. CT109 publicado con TLS, 301, GET 200
+e IP original verificados. Queda el release web de Amplify y la medición E2E.
 [Plan de despliegue](../SISTENOVO-SGTM-DEPLOY.md).
 
 

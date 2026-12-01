@@ -1,12 +1,11 @@
-## sGTM Sistenovo — Fases A y B IN PROGRESS
+## sGTM Sistenovo — infraestructura validada, web IN PROGRESS
 
-01/12/2026 (Europe/Madrid). CT638 listo; AppArmor gestionado y reinicio
-exclusivo autorizado. Preview antes de Serving, ambos healthy y GET 200
-local/CT109. Con Docker activo, PVE bloqueado y segunda ejecución idempotente.
-El remedio automático queda preautorizado para primeros arranques Docker
-ya aprobados ante el error exacto de runc. Siguiente: OK independiente de
-CT109 y validación pública TLS, redirección y cabeceras.
-[Plan y PR](SISTENOVO-SGTM-DEPLOY.md).
+01/12/2026 (Europe/Madrid). CT638 Preview y Serving healthy. CT109 publicó los
+dos vhosts y certificados por IaC. GET público 200, HTTP 301, TLS e IP original
+verificados. Segunda aplicación de Nginx sin recarga y Mailerblend 200.
+Snippet GTM-PCTN89RW validado en 13 HTML del build; pendiente integración del
+[PR web #5](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/pull/5),
+Amplify y verificación de eventos. [Plan y PR IaC](SISTENOVO-SGTM-DEPLOY.md).
 
 ## CT636 — EVA UI junto a CT622 — IN PROGRESS
 

@@ -2965,3 +2965,11 @@ original, reinicia únicamente el CT y permite un reintento de la aplicación.
 Se conserva el modo LXC sin privilegios. Primer caso: CT638.
 [Procedimiento](../runbooks/NEW-LXC-PROVISIONING.md) ·
 [Evidencia resumida](SISTENOVO-SGTM-DEPLOY.md).
+
+
+## Publicación y snippet GTM Sistenovo
+
+01/12/2026 (Europe/Madrid). El propietario autorizó los dos vhosts y sus
+certificados en CT109 y aprobó sustituir el contenedor web GTM-M4BZG4JN
+por GTM-PCTN89RW. La publicación y pruebas de infraestructura constan en
+[el plan](SISTENOVO-SGTM-DEPLOY.md). La web se integra por su PR y Amplify.
