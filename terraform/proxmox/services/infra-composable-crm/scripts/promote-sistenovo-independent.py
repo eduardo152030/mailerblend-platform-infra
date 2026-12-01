@@ -138,6 +138,10 @@ def main():
         or sql("BEGIN READ ONLY;" + catalog + "ROLLBACK;") != "postgres|f|t|t|t"):
         raise RuntimeError("Preflight state changed")
     old_bytes = (stage / "before.config").read_bytes()
+    declared = compose("config")["services"][service]
+    expected_env = declared.get("environment", {})
+    if any(env(current).get(k) != ("" if v is None else str(v)) for k, v in expected_env.items()):
+        raise RuntimeError("Runtime and Compose environment differ")
     if api:
         config = json.loads(old_bytes)
         config["services"][service]["image"] = image
@@ -167,11 +171,13 @@ def main():
     try:
         replace(candidate)
         planned = compose("config")["services"][service]
-        if planned["image"] != image or (not api and (planned.get("environment", {}).get(recipient) or "").strip()):
+        if planned != {**declared, "image": image} or (not api and (planned.get("environment", {}).get(recipient) or "").strip()):
             raise RuntimeError("Unsafe Compose output")
         compose("up")
         final = inspect(container)
-        if final["Image"] != before["candidate_image"] or env(final) != env(current):
+        if (final["Image"] != before["candidate_image"] or
+            any(env(final).get(k) != ("" if v is None else str(v)) for k, v in expected_env.items()) or
+            final["State"]["Status"] != "running"):
             raise RuntimeError("Unexpected image or environment change")
         if not api and env(final).get(recipient, "").strip():
             raise RuntimeError("Reminders enabled unexpectedly")
