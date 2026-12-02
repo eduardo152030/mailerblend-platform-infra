@@ -21,6 +21,7 @@ interface Batch {
   expires_at: string;
   row_count: number;
   blocked_at: string | null;
+  delivery_state: string;
 }
 
 const endpoint = "/_svc/v1/conversiones-offline/manual";
@@ -72,6 +73,12 @@ function ManualExport() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function recover(id: string) {
+    await request("/batches/" + id + "/recover", { method: "POST" });
+    await Promise.all([preview.refetch(), history.refetch()]);
+    setMessage("Conversiones liberadas. Selecciona de nuevo las filas elegibles para emitir otro lote.");
   }
 
   async function claim() {
@@ -133,7 +140,9 @@ function ManualExport() {
       </div>
       <h3 className="font-semibold">Historial de exportaciones</h3>
       <ul className="space-y-2">{history.data?.items.map(batch => <li key={batch.id} className="flex items-center gap-3">
-        <span>{new Date(batch.created_at).toLocaleString()} · {batch.provider} · {batch.row_count}</span>
+        <span>{new Date(batch.created_at).toLocaleString()} · {batch.provider} · {batch.row_count} · {batch.delivery_state}</span>
+        {batch.delivery_state === "expired_undelivered" && <Button variant="outline" disabled={busy}
+          onClick={() => void run(() => recover(batch.id))}>Liberar conversiones</Button>}
         <Button variant="outline" disabled={busy || Boolean(batch.blocked_at) || Date.parse(batch.expires_at) <= Date.now()}
           onClick={() => void run(() => download(batch.id))}>Descargar lote</Button>
       </li>)}</ul>

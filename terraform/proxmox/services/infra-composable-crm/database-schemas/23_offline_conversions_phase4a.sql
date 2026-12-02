@@ -6,7 +6,8 @@ ALTER TABLE conversiones_offline
     ADD COLUMN offline_project text,
     ADD COLUMN source_form_id uuid,
     ADD COLUMN export_batch_id uuid,
-    ADD COLUMN committed_quote_id uuid REFERENCES presupuestos(id),
+    ADD COLUMN committed_quote_id uuid,
+    ADD COLUMN committed_quote_revision bigint,
     ADD COLUMN value_confirmed_by uuid,
     ADD COLUMN value_confirmed_at timestamptz,
     ADD CONSTRAINT offline_v1_shape CHECK (
@@ -15,7 +16,7 @@ ALTER TABLE conversiones_offline
             AND platform IS NULL AND click_id IS NULL
             AND event_name IN ('Lead_Qualified','Lead_Won')
             AND (event_name <> 'Lead_Qualified' OR conversion_value IS NULL)
-            AND (conversion_value IS NULL OR (committed_quote_id IS NOT NULL AND value_confirmed_by IS NOT NULL
+            AND (conversion_value IS NULL OR (committed_quote_id IS NOT NULL AND committed_quote_revision IS NOT NULL AND value_confirmed_by IS NOT NULL
                  AND value_confirmed_at IS NOT NULL AND conversion_value >= 0))
         )
     );
@@ -47,14 +48,48 @@ CREATE TABLE offline_manual_batches (
     row_count integer NOT NULL CHECK (row_count > 0),
     ciphertext bytea,
     delivered_at timestamptz,
-    blocked_at timestamptz
+    blocked_at timestamptz,
+    purged_at timestamptz,
+    released_at timestamptz,
+    conversion_ids uuid[] NOT NULL CHECK (cardinality(conversion_ids) = row_count),
+    CHECK (released_at IS NULL OR (delivered_at IS NULL AND blocked_at IS NULL AND ciphertext IS NULL))
 );
+CREATE INDEX offline_manual_expiry ON offline_manual_batches(expires_at, id) WHERE ciphertext IS NOT NULL;
 ALTER TABLE conversiones_offline ADD FOREIGN KEY (export_batch_id) REFERENCES offline_manual_batches(id);
 
 CREATE FUNCTION offline_lock_opportunity(opportunity uuid) RETURNS void
 LANGUAGE sql SET search_path = pg_catalog, public AS $$
     SELECT pg_advisory_xact_lock(hashtextextended(opportunity::text, 404))
 $$;
+
+ALTER TABLE presupuestos ADD COLUMN offline_value_revision bigint NOT NULL DEFAULT 0;
+
+CREATE FUNCTION offline_lock_quote_change() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        PERFORM public.offline_lock_opportunity(OLD.oportunidad_id);
+        RETURN OLD;
+    END IF;
+    IF ROW(OLD.id, OLD.oportunidad_id, OLD.quote_value, OLD.currency, OLD.status, OLD.accepted_at,
+           to_jsonb(OLD)->'is_deleted', to_jsonb(OLD)->'deleted_at')
+        IS DISTINCT FROM
+       ROW(NEW.id, NEW.oportunidad_id, NEW.quote_value, NEW.currency, NEW.status, NEW.accepted_at,
+           to_jsonb(NEW)->'is_deleted', to_jsonb(NEW)->'deleted_at') THEN
+        PERFORM public.offline_lock_opportunity(least(OLD.oportunidad_id, NEW.oportunidad_id));
+        IF OLD.oportunidad_id <> NEW.oportunidad_id THEN
+            PERFORM public.offline_lock_opportunity(greatest(OLD.oportunidad_id, NEW.oportunidad_id));
+        END IF;
+        NEW.offline_value_revision := OLD.offline_value_revision + 1;
+    ELSE
+        NEW.offline_value_revision := OLD.offline_value_revision;
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER offline_lock_quote_change
+BEFORE UPDATE OR DELETE ON presupuestos
+FOR EACH ROW EXECUTE FUNCTION offline_lock_quote_change();
 
 CREATE FUNCTION offline_record_opportunity() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -155,7 +190,10 @@ WITH candidates AS (
           conversion_value IS NULL OR currency !~ '^[A-Z]{3}$' OR currency IS NULL OR NOT EXISTS (
             SELECT 1 FROM presupuestos q WHERE q.id=c.committed_quote_id AND q.oportunidad_id=c.oportunidad_id
                 AND q.status='Accepted' AND q.accepted_at IS NOT NULL
-                AND q.quote_value=c.conversion_value AND q.currency=c.currency)
+                AND q.quote_value=c.conversion_value AND q.currency=c.currency
+                AND q.offline_value_revision=c.committed_quote_revision
+                AND to_jsonb(q)->>'is_deleted' IS DISTINCT FROM 'true'
+                AND to_jsonb(q)->>'deleted_at' IS NULL)
         )
           THEN 'MISSING_COMMITTED_NET_VALUE'
         WHEN m.action IS NULL THEN 'ACTION_NOT_CONFIGURED'
@@ -184,12 +222,13 @@ BEGIN
     END IF;
 END $$;
 GRANT USAGE ON SCHEMA public TO crm_offline_export;
+GRANT SELECT (id, estado) ON oportunidades TO crm_offline_export;
 GRANT SELECT ON offline_conversion_eligibility, offline_manual_actions, offline_manual_batches,
     conversiones_offline, webform_attribution, webform_attribution_attempts,
     webform_original_identity, webform_ads_evidence, webform_ads_suppression, presupuestos
     TO crm_offline_export;
-GRANT UPDATE (export_batch_id, conversion_value, currency, committed_quote_id, value_confirmed_by, value_confirmed_at)
+GRANT UPDATE (export_batch_id, conversion_value, currency, committed_quote_id, committed_quote_revision, value_confirmed_by, value_confirmed_at)
     ON conversiones_offline TO crm_offline_export;
-GRANT INSERT, UPDATE (ciphertext, delivered_at, blocked_at) ON offline_manual_batches TO crm_offline_export;
+GRANT INSERT, UPDATE (ciphertext, delivered_at, blocked_at, purged_at, released_at) ON offline_manual_batches TO crm_offline_export;
 REVOKE ALL ON offline_conversion_eligibility, offline_manual_actions, offline_manual_batches FROM PUBLIC;
 COMMIT;

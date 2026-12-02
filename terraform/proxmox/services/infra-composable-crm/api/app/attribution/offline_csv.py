@@ -17,6 +17,7 @@ HEADERS = {
 
 
 def google_email(email: str) -> str:
+    """Manual Data Manager file rules retain plus tags, including for Gmail."""
     local, separator, domain = email.strip().lower().partition("@")
     if not separator or not local or not domain or "@" in domain or any(c.isspace() for c in local + domain):
         raise ValueError("Invalid address")

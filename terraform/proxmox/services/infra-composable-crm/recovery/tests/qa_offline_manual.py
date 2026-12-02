@@ -174,7 +174,21 @@ async def exercise(args, temp):
             cluster.psql(f"UPDATE offline_manual_batches SET expires_at=now()-interval '1 second' WHERE id='{other['id']}'")
             call(api, editor, "GET", ms_path, expected=410)
             assert cluster.psql("SELECT count(*) FROM offline_manual_batches WHERE ciphertext IS NULL AND delivered_at IS NOT NULL") == "2"
-            assert google_email(" A.B@Gmail.com ") == hashlib.sha256(b"ab@gmail.com").hexdigest()
+            call(api, editor, "POST", f"batches/{other['id']}/recover", expected=409)
+            vectors = {
+                " A.B@Gmail.com ": "ab@gmail.com",
+                " A.B+Tag@GoogleMail.com ": "ab+tag@googlemail.com",
+                " A.B+Tag@Gmail.com ": "ab+tag@gmail.com",
+                " A.B+Tag@Example.Test ": "a.b+tag@example.test",
+            }
+            for original, normalized in vectors.items():
+                assert google_email(original) == hashlib.sha256(normalized.encode()).hexdigest()
+            try:
+                google_email("a b@example.test")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Internal whitespace accepted")
             try:
                 serialize("google", [{"destination_name": "=2+2"}])
             except ValueError:
@@ -206,6 +220,69 @@ async def exercise(args, temp):
                 list(pool.map(transition, range(2)))
             assert cluster.psql(f"SELECT count(*) FROM conversiones_offline WHERE oportunidad_id='{delayed}'") == "1"
             print("Retirement after preview blocked claim; simultaneous Qualified transitions produced one event; legacy 300.00 preserved")
+            recovery, _ = await lab.create(cluster, gate, "offline-recovery", paid=True)
+            rec_contact, _, rec_deal = lab.commercial(cluster, recovery)[:3]
+            rec_id = cluster.psql(f"SELECT id FROM conversiones_offline WHERE oportunidad_id='{rec_deal}'")
+            rec_data = {"provider": "google", "ids": [rec_id]}
+            expired = call(api, editor, "POST", "batches", rec_data, 201)
+            expired_id = expired["id"]
+            cluster.psql(f"UPDATE offline_manual_batches SET expires_at=now()-interval '1 second' WHERE id='{expired_id}'")
+            lab.wait_until(lambda: cluster.psql(f"SELECT ciphertext IS NULL AND purged_at IS NOT NULL AND "
+                                              f"delivered_at IS NULL FROM offline_manual_batches WHERE id='{expired_id}'") == "t",
+                           seconds=36)
+            assert call(api, editor, "GET", "batches")["items"][0]["delivery_state"] == "expired_undelivered"
+
+            def recover_race(_):
+                try:
+                    return call(api, editor, "POST", f"batches/{expired_id}/recover")
+                except AssertionError as error:
+                    assert error.args[0][-2] == 409
+                    return None
+
+            with ThreadPoolExecutor(2) as pool:
+                released, = [result for result in pool.map(recover_race, range(2)) if result]
+            assert released["released"] == 1
+            regenerated = call(api, editor, "POST", "batches", rec_data, 201)
+            assert regenerated["id"] != expired_id and regenerated["checksum"] == expired["checksum"]
+            assert cluster.psql(f"SELECT conversion_ids[1]='{rec_id}' AND released_at IS NOT NULL "
+                                f"FROM offline_manual_batches WHERE id='{expired_id}'") == "t"
+            conn = await cluster.connect()
+            try:
+                await suppress(conn, UUID(recovery["submission_id"]), datetime.now(timezone.utc))
+            finally:
+                await conn.close()
+            call(api, editor, "GET", f"batches/{regenerated['id']}/download", expected=410)
+            call(api, editor, "POST", f"batches/{regenerated['id']}/recover", expected=409)
+            print("R01/R04: periodic purge without history; one concurrent release, same conversion and bytes on reissue; revoked download blocked")
+
+            race, _ = await lab.create(cluster, gate, "offline-race", paid=True)
+            race_contact, _, race_deal = lab.commercial(cluster, race)[:3]
+            cluster.psql(f"UPDATE oportunidades SET estado='Ganado' WHERE id='{race_deal}'")
+            race_won = cluster.psql(f"SELECT id FROM conversiones_offline WHERE oportunidad_id='{race_deal}' AND event_name='Lead_Won'")
+            race_qualified = cluster.psql(f"SELECT id FROM conversiones_offline WHERE oportunidad_id='{race_deal}' AND event_name='Lead_Qualified'")
+            race_quote = cluster.psql(f"""INSERT INTO presupuestos(contacto_id,oportunidad_id,quote_number,title,
+                quote_value,currency,status,accepted_at) VALUES ('{race_contact}','{race_deal}','QA-RACE','QA net committed',
+                120.45,'EUR','Accepted',now()) RETURNING id""").splitlines()[0]
+            call(api, editor, "POST", f"confirmed-value/{race_won}",
+                 {"quote_id": race_quote, "net_committed_without_tax": True})
+            conn = await cluster.connect()
+            try:
+                for sql, row_id in (
+                    (f"UPDATE presupuestos SET quote_value=121.45 WHERE id='{race_quote}'", race_won),
+                    (f"UPDATE oportunidades SET estado='Perdido' WHERE id='{race_deal}'", race_qualified),
+                ):
+                    async with conn.transaction():
+                        await conn.execute(sql)
+                        blocked = asyncio.create_task(asyncio.to_thread(
+                            call, api, editor, "POST", "batches", {"provider": "google", "ids": [row_id]}, 409,
+                        ))
+                        await asyncio.sleep(.2)
+                        assert not blocked.done()
+                    await blocked
+            finally:
+                await conn.close()
+            assert cluster.psql("SELECT count(*) FROM offline_manual_batches") == "4"
+            print("R03: quote edit and cancellation committed ahead of concurrent claims; both exports rejected")
             args.output.mkdir(mode=0o700, exist_ok=True)
             for name, content in (("google-synthetic.csv", google_csv), ("microsoft-synthetic.csv", microsoft_csv)):
                 with (args.output / name).open("wb") as file:
@@ -214,8 +291,8 @@ async def exercise(args, temp):
             print("Claims concurrent: one winner; 2 encrypted batches / 3 rows, replay identical, revocation and expiry block delivery")
         lab.require([lab.PG / "psql", *cluster.params(), "-d", lab.DB, "-v", "ON_ERROR_STOP=1",
                      "-f", schemas / "rollback/23_offline_conversions_phase4a.sql"])
-        assert cluster.psql("SELECT count(*) FROM offline_manual_batches") == "2"
-        print("Rollback preserves 2 batch audits")
+        assert cluster.psql("SELECT count(*) FROM offline_manual_batches") == "4"
+        print("Rollback preserves 4 batch audits")
     finally:
         cluster.stop()
 

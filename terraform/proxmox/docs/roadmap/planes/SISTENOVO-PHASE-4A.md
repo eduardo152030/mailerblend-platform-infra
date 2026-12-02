@@ -110,3 +110,37 @@ reales en loopback, autenticando con un JWT de fixture. Una prueba UI
 con respuestas simuladas cubrió selección, claim y recuperación en la
 interfaz. El login GoTrue y la validación en CT637 quedan para la
 instalación independiente autorizada.
+
+## Cierre R01–R04
+
+Ronda desde `6f38bdef07b0dfd578b468223a6e492aed436a4c`.
+El propietario aprobó 4A-FIX y 4A-QA condicionada a pruebas y revisión.
+
+- R01. El historial conserva la lista original de conversiones incluso
+  después de liberar un lote. Una acción explícita del operador libera
+  un lote caducado aún elegible cuando nunca se autorizó su entrega.
+  La nueva emisión requiere otro claim sobre las mismas conversiones.
+  Una entrega posible queda registrada antes de devolver bytes y exige
+  conciliación si caduca o se retira el permiso.
+- R02. Verificado el 02/12/2026. Para CSV manual se conservan los alias
+  `+`, se recorta espacio exterior, se pasa a minúsculas, se rechaza
+  espacio interior y se eliminan puntos solo en Gmail/Googlemail.
+  El [CSV de Data Manager](https://support.google.com/google-ads-data-manager/answer/14184381)
+  documenta puntos y espacios. La [regla de Data Manager API](https://developers.google.com/data-manager/api/devguides/concepts/formatting)
+  elimina además el alias Gmail/Googlemail. El serializador manual
+  conserva su contrato y se cubren vectores de ambos dominios y otros.
+- R03. Confirmación, claim, recuperación y descarga bloquean evidencia,
+  oportunidad y conversión en orden. Descarga y recuperación bloquean
+  primero el lote. La escritura comercial de oportunidad y presupuesto
+  usa el mismo advisory lock por oportunidad. Una revisión de valor
+  vincula la confirmación a la versión vigente del presupuesto.
+- R04. El ciclo de vida de CRM API ejecuta un pase cada 30 segundos
+  exclusivamente en QA habilitado. Borra ciphertext caducado con
+  `FOR UPDATE SKIP LOCKED`, conserva auditoría y evita esperar por una
+  descarga activa. No depende del historial ni requiere un servicio.
+
+La instalación acotada usa `compose.offline-phase4a.yml` sobre el
+candidato vigente y `provision-offline-qa.py` para custodiar el login
+dedicado, la clave de artefactos y los cuatro objetivos sintéticos. Se
+reutilizan cierre y reapertura de ingreso de L3. Web y Lambda conservan
+los artefactos existentes.
