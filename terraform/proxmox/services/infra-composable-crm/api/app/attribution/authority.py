@@ -8,17 +8,26 @@ import os
 import re
 import secrets
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException
 
-from .validation import PROVIDERS, TOUCHES, TTL, consent_expiry, instant, trim_expired
+from .validation import ORIGINS, PROVIDERS, TOUCHES, TTL, consent_expiry, declared, instant, public_url, trim_expired
 
 CAPABILITY = re.compile(r"[A-Za-z0-9_-]{43}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
+def qa_origin():
+    origin = os.getenv("QA_WEB_ORIGIN")
+    if (os.getenv("CRM_ATTRIBUTION_PROFILE") != "qa" or scope() != "sistenovo-qa" or
+        not origin or not origin.startswith("https://") or origin in ORIGINS or
+        origin == "https://data.sistenovo.es" or public_url(origin, (), False) != origin):
+        return None
+    return origin
+
+
 def enabled():
-    return os.getenv("CRM_ATTRIBUTION_V1_ENABLED") == "1"
+    return os.getenv("CRM_ATTRIBUTION_V1_ENABLED") == "1" and qa_origin() is not None
 
 
 def scope():
@@ -72,7 +81,7 @@ async def record_evidence(conn, key, trusted_scope, provider, purpose, state, po
             key, trusted_scope,
         ):
             return False
-        if state in {"REVOKED", "SUPPRESSED"}:
+        if state in {"DENIED", "REVOKED", "SUPPRESSED"}:
             await suppress(conn, key, verified_at)
             return True
         result = await conn.fetchval(
@@ -121,7 +130,7 @@ async def authorized_row(conn, key, trusted_scope, capability, now):
     if not trusted_scope or not CAPABILITY.fullmatch(capability or ""):
         return None
     row = await conn.fetchrow("SELECT * FROM webform_attribution_attempts WHERE submission_id=$1", key)
-    if row and row["source_scope"] == trusted_scope and row["expires_at"] > now and hmac.compare_digest(
+    if row and row["capability_digest"] and row["source_scope"] == trusted_scope and row["expires_at"] > now and hmac.compare_digest(
         bytes(row["capability_digest"]), digest(capability)
     ):
         return row
@@ -150,10 +159,22 @@ async def reserve(conn, key, trusted_scope, capability, digests, commercial, att
         row = await authorized_row(conn, key, trusted_scope, capability, now)
         if not row:
             return {"kind": "NOT_CONCLUSIVE"}
-        if row["commercial_digest"] and row["commercial_digest"] != digests["commercial"]:
+        commercial_fingerprint = fingerprint(commercial)
+        if row["commercial_digest"] and (row["commercial_digest"] != digests["commercial"] or
+                row["commercial_fingerprint"] != commercial_fingerprint):
             return {"kind": "CONFLICT"}
-        if await conn.fetchval("SELECT 1 FROM webform_intake_receipts WHERE submission_id=$1", key):
-            return {"kind": "CONFIRMED"}
+        receipt = await conn.fetchval(
+            "SELECT response::text FROM webform_intake_receipts WHERE submission_id=$1", key,
+        )
+        if receipt is not None:
+            if row["input_digest"] != digests["input"] or row["commercial_digest"] != digests["commercial"]:
+                return {"kind": "NOT_CONCLUSIVE"}
+            stored = json.loads(receipt)
+            if not isinstance(stored.get("contact_id"), str) or not stored["contact_id"]:
+                return {"kind": "NOT_CONCLUSIVE"}
+            return {"kind": "CONFIRMED", "response": {
+                "contact_id": stored["contact_id"], "triage": stored.get("triage"), "replayed": True,
+            }}
         if row["rejected_at"]:
             return {"kind": "DEFINITIVELY_REJECTED"}
         snapshot = attributed.attribution if attributed else None
@@ -176,12 +197,19 @@ async def reserve(conn, key, trusted_scope, capability, digests, commercial, att
         await conn.execute(
             """UPDATE webform_attribution_attempts SET input_digest=$2, commercial_digest=$3,
                payload_digest=$4, crm_fingerprint=$5, claim_digest=$6, claim_expires_at=$7,
-               attributed=$8 WHERE submission_id=$1""",
+               attributed=$8, commercial_fingerprint=$9 WHERE submission_id=$1""",
             key, digests["input"], digests["commercial"], chosen_digest, body_fingerprint,
-            digest(claim), expires_at, use_ads,
+            digest(claim), expires_at, use_ads, commercial_fingerprint,
         )
         return {"kind": "REPLAY" if bound else "NEW", "ads": ads_state,
                 "claim": claim, "payloadDigest": chosen_digest, "selection": "ATTRIBUTED" if use_ads else "COMMERCIAL"}
+
+
+async def has_reservation(conn, key):
+    # The current binary protects reserved keys even with the feature disabled.
+    if await conn.fetchval("SELECT to_regclass('public.webform_attribution_attempts') IS NOT NULL"):
+        return bool(await conn.fetchval("SELECT 1 FROM webform_attribution_attempts WHERE submission_id=$1", key))
+    return False
 
 
 async def accept_claim(conn, key, supplied, req, now):
@@ -214,46 +242,106 @@ def retention_limits():
     return value
 
 
-def next_expiry(snapshot, fallback, limits=None):
-    limits = limits or {}
-    dates = [
-        instant(snapshot[key]["captured_at"]) + timedelta(days=limits.get(snapshot[key]["provider"], 90))
-        for key in TOUCHES if snapshot[key]
-    ]
-    dates += [instant(snapshot[key]) + TTL for key in ("paid_ambiguity_at", "first_visit_at") if snapshot[key]]
+def live_attribution(snapshot, now, limits, deadlines):
+    result = trim_expired(snapshot, now, limits)
+    for key in TOUCHES:
+        touch = result[key]
+        if touch:
+            deadline = deadlines.get(touch["provider"] or "general")
+            if not deadline or instant(deadline) <= now:
+                result[key] = None
+    general = deadlines.get("general")
+    if not general or instant(general) <= now:
+        result["paid_ambiguity_at"] = result["first_visit_at"] = None
+    return result
+
+
+def next_expiry(snapshot, fallback, limits=None, deadlines=None):
+    limits, deadlines = limits or {}, deadlines or {}
+    dates = []
+    for key in TOUCHES:
+        if snapshot[key]:
+            provider = snapshot[key]["provider"]
+            deadline = deadlines.get(provider or "general")
+            due = instant(snapshot[key]["captured_at"]) + timedelta(days=limits.get(provider, 90))
+            dates.append(min(due, instant(deadline)) if deadline else due)
+    for key in ("paid_ambiguity_at", "first_visit_at"):
+        if snapshot[key]:
+            due = instant(snapshot[key]) + TTL
+            dates.append(min(due, instant(deadlines["general"])) if "general" in deadlines else due)
     if snapshot["consent"].get("updated_at"):
         dates.append(consent_expiry(snapshot["consent"]["updated_at"]))
     return min(dates) if dates else fallback
 
+
+async def evidence_deadlines(conn, key, snapshot, now):
+    deadlines = {}
+    for p in PROVIDERS:
+        if declared(snapshot["consent"], p):
+            until = await verified_evidence(conn, key, p, "ads_attribution", now)
+            if until:
+                deadlines[p] = until.isoformat(timespec="milliseconds")
+    if deadlines:
+        deadlines["general"] = min(deadlines.values(), key=instant)
+    return deadlines
+
+
+def identity_write_key():
+    version = os.getenv("CRM_ATTRIBUTION_IDENTITY_KEY_VERSION", "v1")
+    key = os.getenv("CRM_ATTRIBUTION_IDENTITY_KEY")
+    if not key or not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", version):
+        return None
+    try:
+        return version, Fernet(key.encode())
+    except (ValueError, UnicodeError):
+        return None
+
+
 async def save_snapshot(conn, formulario_id, key, snapshot, email, now):
     limits = retention_limits()
+    deadlines = await evidence_deadlines(conn, key, snapshot, now)
     await conn.execute(
-        """INSERT INTO webform_attribution(formulario_id,submission_id,snapshot,created_at,next_expiry_at,retention_days)
-           VALUES ($1,$2,$3::text::jsonb,$4,$5,$6::text::jsonb)""",
-        formulario_id, key, json.dumps(snapshot), now, next_expiry(snapshot, now, limits), json.dumps(limits),
+        """INSERT INTO webform_attribution(formulario_id,submission_id,snapshot,created_at,next_expiry_at,
+                  retention_days,evidence_deadlines)
+           VALUES ($1,$2,$3::text::jsonb,$4,$5,$6::text::jsonb,$7::text::jsonb)""",
+        formulario_id, key, json.dumps(snapshot), now, next_expiry(snapshot, now, limits, deadlines),
+        json.dumps(limits), json.dumps(deadlines),
     )
-    identity_key = os.getenv("CRM_ATTRIBUTION_IDENTITY_KEY")
+    write_key = identity_write_key()
     google = any(snapshot[t] and snapshot[t]["provider"] == "google" for t in TOUCHES)
-    if identity_key and google and snapshot["consent"]["ad_user_data"] == "granted":
+    if write_key and google and snapshot["consent"]["ad_user_data"] == "granted":
         expires = await verified_evidence(conn, key, "google", "ads_user_data", now)
         if expires:
-            encrypted = Fernet(identity_key.encode()).encrypt(email.encode())
+            version, cipher = write_key
             await conn.execute(
-                "INSERT INTO webform_original_identity VALUES ($1,$2,$3)", formulario_id, encrypted,
-                min(expires, next_expiry(snapshot, now, limits)),
+                """INSERT INTO webform_original_identity(formulario_id,encrypted_email,expires_at,key_version)
+                   VALUES ($1,$2,$3,$4)""", formulario_id, cipher.encrypt(email.encode()),
+                min(expires, next_expiry(snapshot, now, limits, deadlines)), version,
             )
 
 
-async def original_email(conn, formulario_id, identity_key, now):
-    """Private, purpose-limited resolver. No handler exposes this function."""
-    row = await conn.fetchrow(
-        """SELECT i.encrypted_email,a.submission_id FROM webform_original_identity i
-           JOIN webform_attribution a USING (formulario_id) WHERE i.formulario_id=$1 AND i.expires_at>$2""",
-        formulario_id, now,
-    )
-    if row and await verified_evidence(conn, row["submission_id"], "google", "ads_user_data", now):
-        return Fernet(identity_key).decrypt(bytes(row["encrypted_email"])).decode()
-    return None
+async def original_email(conn, formulario_id, identity_keys, now):
+    """Private resolver. The authorized operation must recheck before any external use."""
+    key = await conn.fetchval("SELECT submission_id FROM webform_attribution WHERE formulario_id=$1", formulario_id)
+    if not key:
+        return None
+    async with conn.transaction():
+        await lock(conn, key)
+        row = await conn.fetchrow(
+            """SELECT i.encrypted_email,i.key_version FROM webform_original_identity i
+               WHERE i.formulario_id=$1 AND i.expires_at>$2""", formulario_id, now,
+        )
+        if not row or not await verified_evidence(conn, key, "google", "ads_user_data", now) or not await verified_evidence(
+            conn, key, "google", "ads_attribution", now
+        ):
+            return None
+        key_material = identity_keys.get(row["key_version"])
+        if not key_material:
+            return None
+        try:
+            return Fernet(key_material).decrypt(bytes(row["encrypted_email"])).decode()
+        except (InvalidToken, ValueError, UnicodeError):
+            return None
 
 
 def redacted(snapshot):
@@ -277,7 +365,7 @@ async def suppress(conn, key, now):
         if row:
             await conn.execute(
                 """UPDATE webform_attribution SET snapshot=$2::text::jsonb,redacted_at=COALESCE(redacted_at,$3),
-                   next_expiry_at='infinity' WHERE submission_id=$1""",
+                   next_expiry_at='infinity',evidence_deadlines='{}' WHERE submission_id=$1""",
                 key, json.dumps(redacted(json.loads(row["snapshot"]))), now,
             )
             await conn.execute("DELETE FROM webform_original_identity WHERE formulario_id=$1", row["formulario_id"])
@@ -294,23 +382,49 @@ async def purge(conn, now, limit=100):
         async with conn.transaction():
             await lock(conn, key)
             row = await conn.fetchrow(
-                """SELECT formulario_id,snapshot::text,retention_days::text FROM webform_attribution
+                """SELECT formulario_id,snapshot::text,retention_days::text,evidence_deadlines::text FROM webform_attribution
                    WHERE submission_id=$1 AND next_expiry_at <= $2""", key, now,
             )
             if row:
                 previous = json.loads(row["snapshot"])
                 limits = json.loads(row["retention_days"])
+                deadlines = json.loads(row["evidence_deadlines"])
                 consent_at = previous["consent"]["updated_at"]
                 snapshot = (redacted(previous) if consent_at and consent_expiry(consent_at) <= now
-                            else trim_expired(previous, now, limits))
+                            else live_attribution(previous, now, limits, deadlines))
                 keep = useful(snapshot)
                 await conn.execute(
                     """UPDATE webform_attribution SET snapshot=$2::text::jsonb,redacted_at=COALESCE(redacted_at,$3),
                        next_expiry_at=COALESCE($4::timestamptz,'infinity') WHERE submission_id=$1""",
                     key, json.dumps(snapshot if keep else redacted(snapshot)), now,
-                    next_expiry(snapshot, now, limits) if keep else None,
+                    next_expiry(snapshot, now, limits, deadlines) if keep else None,
                 )
                 if not any(snapshot[t] and snapshot[t]["provider"] == "google" for t in TOUCHES):
                     await conn.execute("DELETE FROM webform_original_identity WHERE formulario_id=$1", row["formulario_id"])
     await conn.execute("DELETE FROM webform_original_identity WHERE expires_at <= $1", now)
     return len(due)
+
+
+async def close_expired_capabilities(conn, now, limit=100):
+    """Bounded compaction preserves a minimal key tombstone against legacy fallback."""
+    if not 1 <= limit <= 1000:
+        raise ValueError("Invalid cleanup batch")
+    rows = await conn.fetch(
+        """SELECT submission_id FROM webform_attribution_attempts
+          WHERE expires_at<=$1 AND capability_digest IS NOT NULL ORDER BY expires_at LIMIT $2""", now, limit,
+    )
+    closed = 0
+    for row in rows:
+        key = row["submission_id"]
+        async with conn.transaction():
+            await lock(conn, key)
+            changed = await conn.fetchval(
+                """UPDATE webform_attribution_attempts SET capability_digest=NULL, input_digest=NULL,
+                    commercial_digest=NULL,payload_digest=NULL,crm_fingerprint=NULL,claim_digest=NULL,
+                    claim_expires_at=NULL,commercial_fingerprint=NULL,capability_closed_at=$2
+                   WHERE submission_id=$1 AND expires_at <= $2 AND capability_digest IS NOT NULL RETURNING true""",
+                key, now,
+            )
+            if changed:
+                closed += 1
+    return closed

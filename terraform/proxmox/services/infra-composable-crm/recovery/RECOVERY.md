@@ -255,3 +255,21 @@ hasta verificar capacidad y efectos externos. Nunca iniciar simultáneamente dos
 apps sobre el mismo /data. No ejecutar `down`, `rm`, `--remove-orphans` ni recuperar
 un backup antiguo sobre bases vivas. Si se sospecha corrupción, restaurar el conjunto
 completo en otro CT aislado y decidir explícitamente qué punto de datos aceptar.
+
+## Reconciliación de atribución Sistenovo V1 en restauración aislada
+
+Mantener ingress cerrado. Restaurar el backup al entorno aislado y verificar
+fuera de la BD el corte temporal y la completitud del ledger desde el backup
+hasta la reapertura propuesta. El artefacto `schema_version: 1` lleva
+`entries` con UUID `submission_id` y fecha ISO 8601 `suppressed_at`.
+Con una conexión asyncpg al destino restaurado y la hora UTC actual, invocar
+`app.attribution.recovery.reconcile_restore(conn, ledger_path, expected_sha256, now)`.
+El SHA debe proceder de la custodia verificada. Un archivo ausente o corrupto
+bloquea la reconciliación. Una lista vacía exige certificación de completitud.
+
+Verificar preservación de registros y dedupe del outbox, e identificar
+escrituras post-backup mediante las fuentes operativas aprobadas antes de
+reabrir. Reaplicar únicamente operaciones conciliadas por su clave original.
+La herramienta reaplica supresión, purga y compactación en una transacción.
+La autorización del ledger externo, retención, RPO y roles de restauración
+requiere revisión antes de operar el procedimiento fuera del entorno aislado.

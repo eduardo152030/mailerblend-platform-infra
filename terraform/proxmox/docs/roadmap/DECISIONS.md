@@ -63,7 +63,7 @@ recuperación aceptada ni declararlos resueltos.
 - **Sistenovo, Fase 3.** Pendientes de aprobación: bootstrap anónimo y
   almacenamiento mínimo de capability, acceso y rotación de identidad
   original, autoridad de evidencia vigente y externalización del ledger
-  para restauraciones. [Plan CRM](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md).
+  para restauraciones. [Propuestas ADR-16 a ADR-21](planes/SISTENOVO-CRM-INTEGRATION-V1.md#adr-16-a-adr-21--propuestas).
 
 ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
 sin importe y compromisos recurrentes. Quedan como puertas de ejecución

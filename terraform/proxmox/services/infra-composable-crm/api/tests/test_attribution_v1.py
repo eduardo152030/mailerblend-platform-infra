@@ -117,6 +117,8 @@ async def pool(monkeypatch):
                                   database="phase3", min_size=1, max_size=4)
     monkeypatch.setenv("CRM_ATTRIBUTION_V1_ENABLED", "1")
     monkeypatch.setenv("CRM_ATTRIBUTION_SCOPE", "sistenovo-qa")
+    monkeypatch.setenv("CRM_ATTRIBUTION_PROFILE", "qa")
+    monkeypatch.setenv("QA_WEB_ORIGIN", "https://qa.example.test")
     monkeypatch.setenv("CRM_ATTRIBUTION_IDENTITY_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("CRM_FORM_NOTIFICATIONS_ENABLED", "1")
     monkeypatch.setenv("CRM_FORM_NOTIFICATION_RECIPIENTS", "notifications@example.test")
@@ -181,9 +183,9 @@ async def test_two_forms_same_contact_protected_identity_and_old_response(pool):
         await conn.execute("UPDATE contactos SET email=$2 WHERE id=$1::text::uuid", one[0]["contact_id"], f"replacement-{uuid4().hex}@example.test")
         from uuid import UUID
         form_id = UUID(one[0]["formulario_id"])
-        assert await authority.original_email(conn, form_id, os.environ["CRM_ATTRIBUTION_IDENTITY_KEY"].encode(), LIVE_NOW) == email
+        assert await authority.original_email(conn, form_id, {"v1": os.environ["CRM_ATTRIBUTION_IDENTITY_KEY"].encode()}, LIVE_NOW) == email
         await authority.suppress(conn, one[1], LIVE_NOW)
-        assert await authority.original_email(conn, form_id, os.environ["CRM_ATTRIBUTION_IDENTITY_KEY"].encode(), LIVE_NOW) is None
+        assert await authority.original_email(conn, form_id, {"v1": os.environ["CRM_ATTRIBUTION_IDENTITY_KEY"].encode()}, LIVE_NOW) is None
         assert (await attribution_receipt(AttemptRequest(submission_id=one[1], capability=one[2]), None, conn))["kind"] == "CONFIRMED"
         with pytest.raises(HTTPException, match="409"):
             await ingest(conn, one[1], payload)
@@ -323,7 +325,9 @@ async def test_http_claim_scope_projection_and_payload_redaction(pool, monkeypat
 
 @pytest.mark.asyncio
 async def test_postgres_restore_with_externalized_suppression(pool):
+    import hashlib
     import subprocess
+    from app.attribution.recovery import RestoreNotReady, reconcile_restore
     from tempfile import TemporaryDirectory
 
     bindir = os.getenv("PHASE3_PG_BIN")
@@ -357,9 +361,19 @@ async def test_postgres_restore_with_externalized_suppression(pool):
                 command("pg_restore", "-d", target, dump)
                 restored = await asyncpg.connect(host=env["PGHOST"], port=int(env["PGPORT"]), database=target)
                 try:
-                    for entry in ledger:
-                        await authority.suppress(restored, entry["submission_id"], entry["suppressed_at"])
-                    await authority.purge(restored, LIVE_NOW + timedelta(days=2), 10000)
+                    ledger_path = Path(directory) / "suppression.json"
+                    now = LIVE_NOW + timedelta(days=2)
+                    with pytest.raises(RestoreNotReady):
+                        await reconcile_restore(restored, ledger_path, "", now)
+                    ledger_path.write_text(json.dumps({"schema_version": 1, "entries": [
+                        {"submission_id": str(entry["submission_id"]),
+                         "suppressed_at": entry["suppressed_at"].isoformat()} for entry in ledger
+                    ]}))
+                    expected = hashlib.sha256(ledger_path.read_bytes()).hexdigest()
+                    with pytest.raises(RestoreNotReady):
+                        await reconcile_restore(restored, ledger_path, "0" * 64, now)
+                    for _ in range(2):
+                        await reconcile_restore(restored, ledger_path, expected, now)
                     for key, form_id in saved:
                         assert await restored.fetchval(
                             "SELECT snapshot->'last_paid_touch' = 'null' FROM webform_attribution WHERE submission_id=$1", key
@@ -462,3 +476,97 @@ def test_exact_mapped_campaign_without_click_and_realistic_wire_limit():
     assert len(encoded(value)) == 32768 and sanitize(value, LIVE_NOW) == value
     value["last_touch"]["utm_term"] += "x"
     assert sanitize(value, LIVE_NOW) is None
+
+
+@pytest.mark.asyncio
+async def test_confirmed_contract_and_capability_compaction(pool, monkeypatch):
+    async with pool.acquire() as conn:
+        key = uuid4()
+        cap = await setup(conn, key)
+        payload = lead(f"compaction-{key}@example.test")
+        reservation = await claim(conn, key, cap, payload)
+        result = await ingest(conn, key, payload, reservation["claim"])
+        assert await claim(conn, key, cap, payload) == {
+            "kind": "CONFIRMED",
+            "response": {"contact_id": result["contact_id"], "triage": result["triage"], "replayed": True},
+        }
+        assert await authority.receipt_status(conn, key, "sistenovo-qa", cap, LIVE_NOW) == "CONFIRMED"
+        for _ in range(2):
+            assert await authority.close_expired_capabilities(conn, LIVE_NOW + timedelta(hours=2), 1) <= 1
+        while await authority.close_expired_capabilities(conn, LIVE_NOW + timedelta(hours=2)):
+            pass
+        assert await authority.receipt_status(conn, key, "sistenovo-qa", cap, LIVE_NOW) == "NOT_CONCLUSIVE"
+        assert await conn.fetchval(
+            "SELECT capability_digest IS NULL AND input_digest IS NULL FROM webform_attribution_attempts WHERE submission_id=$1", key,
+        )
+        monkeypatch.setenv("CRM_ATTRIBUTION_V1_ENABLED", "false")
+        assert await conn.fetchval("SELECT 1 FROM webform_intake_receipts WHERE submission_id=$1", key)
+
+
+@pytest.mark.asyncio
+async def test_operational_deadline_and_wrong_identity_key(pool):
+    async with pool.acquire() as conn:
+        key = uuid4()
+        cap = await setup(conn, key, granted=False)
+        for purpose, minutes in (("ads_attribution", 30), ("ads_user_data", 15)):
+            assert await authority.record_evidence(
+                conn, key, "sistenovo-qa", "google", purpose, "VERIFIED",
+                "sistenovo-consent-v1", "TEST_REFERENCE", "synthetic", LIVE_NOW,
+                LIVE_NOW + timedelta(minutes=minutes),
+            )
+        payload = lead(f"deadline-{key}@example.test")
+        value = snapshot()
+        for touch in TOUCHES:
+            value[touch]["landing_url"] = authority.qa_origin() + "/contacto"
+        issued = await claim(conn, key, cap, payload, value)
+        assert issued["selection"] == "ATTRIBUTED"
+        result = await ingest(conn, key, {**payload, "attribution": value}, issued["claim"])
+        form_id = result["formulario_id"]
+        assert await conn.fetchval(
+            "SELECT snapshot->'last_paid_touch'->>'landing_url' FROM webform_attribution WHERE submission_id=$1", key,
+        ) == value["last_paid_touch"]["landing_url"]
+        assert await authority.original_email(conn, form_id, {}, LIVE_NOW) is None
+        assert await authority.original_email(conn, form_id, {"v1": b"wrong"}, LIVE_NOW) is None
+        await authority.purge(conn, LIVE_NOW + timedelta(minutes=20), 10000)
+        assert not await conn.fetchval(
+            "SELECT 1 FROM webform_original_identity WHERE formulario_id=$1::text::uuid", form_id,
+        )
+        assert await conn.fetchval(
+            "SELECT next_expiry_at FROM webform_attribution WHERE submission_id=$1", key,
+        ) == LIVE_NOW + timedelta(minutes=30)
+        await authority.purge(conn, LIVE_NOW + timedelta(minutes=30), 10000)
+        assert await conn.fetchval(
+            "SELECT snapshot->'last_paid_touch' = 'null' FROM webform_attribution WHERE submission_id=$1", key,
+        )
+
+
+def test_qa_origin_rejects_production(monkeypatch):
+    monkeypatch.setenv("QA_WEB_ORIGIN", "https://www.sistenovo.es")
+    assert authority.qa_origin() is None
+
+
+@pytest.mark.asyncio
+async def test_identity_acl_with_distinct_database_roles(pool):
+    ordinary = "ordinary_" + uuid4().hex
+    protected = "protected_" + uuid4().hex
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(f'CREATE ROLE "{ordinary}" NOLOGIN')
+            await conn.execute(f'CREATE ROLE "{protected}" NOLOGIN')
+            try:
+                async with conn.transaction():
+                    await conn.execute(f'SET LOCAL ROLE "{ordinary}"')
+                    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                        async with conn.transaction():
+                            await conn.fetch("SELECT encrypted_email FROM webform_original_identity")
+                    await conn.execute("RESET ROLE")
+                await conn.execute(f'GRANT SELECT(encrypted_email) ON webform_original_identity TO "{protected}"')
+                await conn.execute(f'SET LOCAL ROLE "{protected}"')
+                await conn.fetch("SELECT encrypted_email FROM webform_original_identity LIMIT 0")
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    async with conn.transaction():
+                        await conn.fetch("SELECT * FROM webform_original_identity")
+            finally:
+                await conn.execute("RESET ROLE")
+                await conn.execute(f'DROP OWNED BY "{protected}"')
+                await conn.execute(f'DROP ROLE "{ordinary}", "{protected}"')

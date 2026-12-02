@@ -5,7 +5,7 @@ borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
 aislada para revisión independiente. El lint global conserva fallos base.
 Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
 Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
-[Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md).
+[Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
 
 ## CT637 — Monitorización Sistenovo QA DONE
 

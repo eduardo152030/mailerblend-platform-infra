@@ -371,7 +371,7 @@ async def attribution_claim(req: ClaimRequest, _: None = Depends(require_attribu
     attributed = req.attributed
     if attributed:
         attributed.utm = None
-        attributed.attribution = sanitize(attributed.attribution, now, provider_days=authority.retention_limits())
+        attributed.attribution = sanitize(attributed.attribution, now, origins=frozenset({authority.qa_origin()}), provider_days=authority.retention_limits())
         normalize_request(attributed, req.submission_id)
         projection = attributed.model_copy(update={"attribution": None})
         if authority.fingerprint(projection) != authority.fingerprint(commercial):
@@ -419,9 +419,11 @@ async def intake_webform(
             await authority.lock(conn, idempotency_key)
             now = datetime.now(timezone.utc)
             if attribution_claim:
-                req.attribution = sanitize(req.attribution, now, provider_days=authority.retention_limits())
+                req.attribution = sanitize(req.attribution, now, origins=frozenset({authority.qa_origin()}), provider_days=authority.retention_limits())
             if authority.enabled():
                 claimed_ads = await authority.accept_claim(conn, idempotency_key, attribution_claim, req, now)
+            elif await authority.has_reservation(conn, idempotency_key):
+                raise HTTPException(409, "Reconciliation required")
             if "attribution" in req.model_fields_set and not claimed_ads and not attribution_claim:
                 # Match the historical fingerprint for equivalent commercial payloads.
                 req.model_fields_set.discard("attribution")

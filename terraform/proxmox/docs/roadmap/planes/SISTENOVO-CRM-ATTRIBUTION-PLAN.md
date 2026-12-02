@@ -193,3 +193,7 @@ Referencias de implantación: Web [#154](https://github.com/eduardo152030/mailer
 Lambda [#156](https://github.com/eduardo152030/mailerblend-platform-infra/issues/156),
 Offline [#155](https://github.com/eduardo152030/mailerblend-platform-infra/issues/155) y
 avisos [R6 #113](https://github.com/eduardo152030/mailerblend-platform-infra/issues/113).
+
+## Revisión independiente 01
+
+Ver [contrato, propuestas y resultados de revisión](SISTENOVO-CRM-INTEGRATION-V1.md).

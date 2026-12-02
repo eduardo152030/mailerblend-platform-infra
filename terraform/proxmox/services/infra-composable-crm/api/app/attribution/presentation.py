@@ -6,14 +6,14 @@ import json
 from app.core.crm_access import crm_auth_enabled
 
 from . import authority
-from .validation import TOUCHES, consent_expiry, instant, trim_expired
+from .validation import TOUCHES, consent_expiry, instant
 
 
 async def for_forms(conn, ids):
     if not ids or not authority.enabled() or not crm_auth_enabled():
         return {}
     rows = await conn.fetch(
-        """SELECT a.formulario_id,a.submission_id,a.snapshot::text,a.retention_days::text,a.redacted_at,
+        """SELECT a.formulario_id,a.submission_id,a.snapshot::text,a.retention_days::text,a.evidence_deadlines::text,a.redacted_at,
            EXISTS(SELECT 1 FROM webform_ads_suppression s WHERE s.submission_id=a.submission_id) AS suppressed
            FROM webform_attribution a WHERE formulario_id=ANY($1::uuid[])""", ids,
     )
@@ -22,9 +22,10 @@ async def for_forms(conn, ids):
     for row in rows:
         snapshot = json.loads(row["snapshot"])
         limits = json.loads(row["retention_days"])
+        deadlines = json.loads(row["evidence_deadlines"])
         declared_at = snapshot["consent"]["updated_at"]
         had_data = authority.useful(snapshot)
-        live = trim_expired(snapshot, now, limits)
+        live = authority.live_attribution(snapshot, now, limits, deadlines)
         if row["suppressed"] or not had_data and row["redacted_at"]:
             status = "REDACTED"
         elif not any(live[key] for key in (*TOUCHES, "paid_ambiguity_at")) or declared_at and consent_expiry(declared_at) <= now:
@@ -44,7 +45,8 @@ async def for_forms(conn, ids):
                         **{k: touch.get(k) for k in (
                             "provider", "acquisition", "utm_campaign", "utm_source", "utm_medium", "captured_at"
                         )},
-                        "expires_at": instant(touch["captured_at"]) + timedelta(days=limits.get(touch["provider"], 90)),
+                        "expires_at": min(instant(deadlines[touch["provider"] or "general"]),
+                            instant(touch["captured_at"]) + timedelta(days=limits.get(touch["provider"], 90))),
                     }
         result[row["formulario_id"]] = output
     return result
