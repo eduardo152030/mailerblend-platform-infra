@@ -73,6 +73,14 @@ recuperación aceptada ni declararlos resueltos.
 | QUALITY-01 | Aprobada | Lint en PR independientes; la integración local puede avanzar con los gates de lint en FAIL. |
 | ROLLBACK-01 | Aprobada | Conservar el esquema aditivo tras compactar capabilities y ensayar rollback seguro de aplicación. |
 
+## Aceptación local final de Fase 3I
+
+El Product Owner autorizó permisos sintéticos independientes por proveedor
+en el productor Web QA (E2E-09), mutación SQL exacta de un contacto sintético
+con aceptación L2-E2E + L2-DB (E2E-24), y backup físico, archivado WAL y PITR
+solo en clústeres desechables (E2E-38). Las políticas productivas de archivo,
+custodia, retención, RPO y RTO siguen pendientes.
+
 ## Propuestas / decisiones pendientes
 
 

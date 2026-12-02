@@ -7,11 +7,11 @@ Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
 Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
 [Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
 
-Fase 3I BLOCKED para aceptación completa. Cierre local 37 PASS y 3 BLOCKED.
-Quedan permisos por proveedor desde la navegación, edición de email por ID
-y recuperación comercial post-backup. Web sigue
-local por webhook de push y ausencia de auditoría autenticada Amplify.
-L3, producción y Fase 4 pendientes.
+Fase 3I con aceptación funcional local 40/40 PASS. E2E-09 productor
+QA, E2E-24 mutación SQL sintética y E2E-38 PITR/ledger quedaron verificados.
+La coordinación sigue BLOCKED para publicación Web (INT-G35) y el merge
+sigue pendiente por lint. Siguiente paso: revisión independiente y
+autorización separada de L3. CT637, producción y Fase 4 sin ejecutar.
 [Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
 
 ## CT637 — Monitorización Sistenovo QA DONE
