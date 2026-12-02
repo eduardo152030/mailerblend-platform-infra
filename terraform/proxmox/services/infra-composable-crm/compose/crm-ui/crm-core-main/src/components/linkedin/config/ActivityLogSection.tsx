@@ -16,9 +16,9 @@ export default function ActivityLogSection() {
   const { data: weeklyData, isLoading: loadingWeekly } = useLSSActivityStatsDaily({ days: 7 });
   const { data: recentData, isLoading: loadingRecent } = useLSSActivityLog({ hours: 24, limit: 20 });
 
-  const today = todayData as any;
-  const weekly = (weeklyData as any)?.stats ?? {};
-  const recent = (recentData as any)?.items ?? [];
+  const today = todayData;
+  const weekly = weeklyData?.stats ?? {};
+  const recent = recentData?.items ?? [];
 
   if (isError) return <p role="alert" className="text-destructive">No se pudo cargar esta configuración.</p>;
 
@@ -74,7 +74,7 @@ export default function ActivityLogSection() {
                     <tr key={type} className="border-t border-border/50">
                       <td className="py-1.5 pr-3 font-medium">{TYPE_META[type]?.emoji} {TYPE_META[type]?.label}</td>
                       {Object.keys(weekly).sort().map((date) => (
-                        <td key={date} className="text-center py-1.5 px-2">{(weekly[date] as any)?.[type] ?? 0}</td>
+                        <td key={date} className="text-center py-1.5 px-2">{weekly[date]?.[type] ?? 0}</td>
                       ))}
                     </tr>
                   ))}
@@ -95,7 +95,7 @@ export default function ActivityLogSection() {
         ) : (
           <Card>
             <CardContent className="pt-4 space-y-1">
-              {recent.map((act: any) => {
+              {recent.map((act) => {
                 const time = act.executed_at ? new Date(act.executed_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "";
                 const meta = TYPE_META[act.activity_type] || { emoji: "📊", label: act.activity_type };
                 const md = act.metadata || {};
@@ -104,8 +104,8 @@ export default function ActivityLogSection() {
                     <span className="text-muted-foreground w-12 shrink-0">[{time}]</span>
                     <span>{meta.emoji}</span>
                     <Badge variant="outline" className="text-[10px]">{act.activity_type}</Badge>
-                    {md.lead_name && <span className="text-muted-foreground">→ {md.lead_name}</span>}
-                    {md.segment && <span className="text-muted-foreground/60">({md.segment})</span>}
+                    {typeof md.lead_name === "string" && md.lead_name && <span className="text-muted-foreground">→ {md.lead_name}</span>}
+                    {typeof md.segment === "string" && md.segment && <span className="text-muted-foreground/60">({md.segment})</span>}
                   </div>
                 );
               })}

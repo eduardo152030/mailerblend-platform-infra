@@ -1,3 +1,4 @@
+import type { SourcingLead } from "@/lib/linkedin-contracts";
 import { useState, useRef, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -89,7 +90,7 @@ function ScoreStars({ score }: { score: number }) {
   );
 }
 
-function LeadCard({ lead, onClick, isFocused, onFocus }: { lead: Record<string, any>; onClick: () => void; isFocused?: boolean; onFocus?: () => void }) {
+function LeadCard({ lead, onClick, isFocused, onFocus }: { lead: SourcingLead; onClick: () => void; isFocused?: boolean; onFocus?: () => void }) {
   const pack = PACK_COLORS[lead.pack_candidate] || PACK_COLORS.NONE;
   const ref = useRef<HTMLDivElement>(null);
 
@@ -129,10 +130,10 @@ function LeadCard({ lead, onClick, isFocused, onFocus }: { lead: Record<string, 
 }
 
 export default function LSSLeadsPipeline() {
-  const [selectedLead, setSelectedLead] = useState<Record<string, any> | null>(null);
+  const [selectedLead, setSelectedLead] = useState<SourcingLead | null>(null);
   const [focusedCard, setFocusedCard] = useState<{ col: string; idx: number } | null>(null);
 
-  const handleColumnKeyDown = useCallback((e: React.KeyboardEvent, colKey: string, leads: any[]) => {
+  const handleColumnKeyDown = useCallback((e: React.KeyboardEvent, colKey: string, leads: SourcingLead[]) => {
     if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
     e.preventDefault();
 
@@ -151,14 +152,14 @@ export default function LSSLeadsPipeline() {
   const { data, isLoading, isError } = useLSSLeads({ limit: 200 });
   const { data: bookedData, isError: bookedError } = useLSSOutcomes({ outcome: "BOOKED", limit: 50 });
 
-  const allLeads = (data as any)?.items ?? [];
-  const bookedOutcomes = (bookedData as any)?.items ?? [];
+  const allLeads = data?.items ?? [];
+  const bookedOutcomes = bookedData?.items ?? [];
 
   // Build leads per column using real DB status mapping
   const getColumnLeads = (colKey: string) => {
     if (colKey === "BOOKED") {
       // BOOKED is an outcome, not a status - convert outcomes to lead-like objects
-      return bookedOutcomes.map((oc: any) => ({
+      return bookedOutcomes.map((oc) => ({
         id: oc.linkedin_lead_id,
         full_name: oc.lead_full_name || "Lead",
         title: oc.lead_title,
@@ -169,11 +170,11 @@ export default function LSSLeadsPipeline() {
       }));
     }
     const statuses = PIPELINE_STATUS_MAP[colKey] || [];
-    let leads = allLeads.filter((l: any) => statuses.includes(l.status));
+    let leads = allLeads.filter((l) => statuses.includes(l.status));
     if (colKey === "ACCEPTED") {
-      leads = leads.filter((l: any) => (l.total_attempts ?? 0) < 1);
+      leads = leads.filter((l) => (l.total_attempts ?? 0) < 1);
     } else if (colKey === "IN_CONVERSATION") {
-      leads = leads.filter((l: any) => (l.total_attempts ?? 0) >= 1);
+      leads = leads.filter((l) => (l.total_attempts ?? 0) >= 1);
     }
     return leads;
   };
@@ -232,7 +233,7 @@ export default function LSSLeadsPipeline() {
                   onKeyDown={(e) => handleColumnKeyDown(e, col.key, leads)}
                 >
                   <div className="space-y-2 min-h-[80px] p-1 rounded-lg bg-muted/30">
-                    {leads.map((lead: any, idx: number) => (
+                    {leads.map((lead, idx) => (
                       <LeadCard
                         key={lead.id}
                         lead={lead}
