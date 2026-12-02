@@ -1,3 +1,4 @@
+import type { SourcingLead, SourcingAttempt, SourcingConversation, SourcingApproval, SourcingOutcome } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -11,11 +12,11 @@ interface TimelineEvent {
 }
 
 interface Props {
-  lead: Record<string, any>;
-  attempts: Record<string, any>[];
-  conversations: Record<string, any>[];
-  approvals: Record<string, any>[];
-  outcome?: Record<string, any> | null;
+  lead: SourcingLead;
+  attempts: SourcingAttempt[];
+  conversations: SourcingConversation[];
+  approvals: SourcingApproval[];
+  outcome?: SourcingOutcome | null;
 }
 
 export default function LeadDetailTimeline({ lead, attempts, conversations, approvals, outcome }: Props) {

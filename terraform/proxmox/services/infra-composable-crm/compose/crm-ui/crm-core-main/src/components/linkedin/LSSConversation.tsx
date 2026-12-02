@@ -1,3 +1,4 @@
+import type { SourcingLead, SourcingConversation } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
@@ -12,8 +13,8 @@ export default function LSSConversation({
   lead,
   conversations,
 }: {
-  lead: Record<string, any>;
-  conversations: Record<string, any>[];
+  lead: SourcingLead;
+  conversations: SourcingConversation[];
 }) {
   return (
     <div className="flex flex-col h-full">
@@ -23,7 +24,7 @@ export default function LSSConversation({
 
       {/* Messages */}
       <div className="flex-1 space-y-4 mb-4">
-        {conversations.map((msg: any) => {
+        {conversations.map((msg) => {
           const isSent = msg.direction === "SENT";
           return (
             <div key={msg.id} className={`flex ${isSent ? "justify-end" : "justify-start"}`}>
