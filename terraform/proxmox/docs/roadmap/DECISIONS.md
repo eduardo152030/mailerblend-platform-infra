@@ -3039,3 +3039,11 @@ El Product Owner aprobó únicamente un usuario Basic Auth adicional en la previ
 ## Sistenovo · 4A-FIX y 4A-QA aprobadas el 02/12/2026
 
 Autorizada la remediación R01–R04 e instalación exclusivamente sintética en CT637 con revisión favorable y pruebas locales. Las condiciones se verificaron y CT637 completó aceptación QA. [Ejecución de Fase 4a](planes/SISTENOVO-PHASE-4A.md#aceptación-qa-ct637--02122026).
+
+## Sistenovo · L4 de preparación
+
+Autorizada la integración local y la inspección de solo lectura para
+preparar L4. La regresión CT637, publicación, integración remota y
+activación productiva requieren autorización posterior. La autoridad
+independiente permanece como decisión operativa de privacidad.
+[Plan de release L4](planes/SISTENOVO-L4-RELEASE.md).

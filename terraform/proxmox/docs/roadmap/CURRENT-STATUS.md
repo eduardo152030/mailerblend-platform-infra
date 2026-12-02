@@ -1,3 +1,7 @@
+## Sistenovo · L4 preparación de release IN PROGRESS
+
+02/12/2026. Candidatos consolidados localmente. CT637 queda pendiente de autorización de regresión L4. La autoridad independiente y la publicación Amplify condicionan la activación y el release. [Runbook y decisiones](planes/SISTENOVO-L4-RELEASE.md).
+
 ## Sistenovo · Atribución y conversiones offline V1
 
 02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
