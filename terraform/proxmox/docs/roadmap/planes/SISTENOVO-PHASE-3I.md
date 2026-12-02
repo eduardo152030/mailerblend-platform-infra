@@ -68,7 +68,7 @@ independiente de los candidatos y completar los escenarios locales pendientes.
 
 ## Resultado por escenario E2E
 
-36 escenarios PASS y 4 BLOCKED. Un ensayo HTTP o PostgreSQL se identifica por su nivel. BLOCKED significa
+37 escenarios PASS y 3 BLOCKED. Un ensayo HTTP o PostgreSQL se identifica por su nivel. BLOCKED significa
 que la combinación exigida aún carece de evidencia completa.
 
 | Escenario | Estado | Nivel | Evidencia |
@@ -99,7 +99,7 @@ que la combinación exigida aún carece de evidencia completa.
 | E2E-24 | BLOCKED | L2-DB | La rotación v1/v2 y el resolver privado pasan en PostgreSQL. El CRM actual solo ofrece upsert por email y carece de actualización del email por ID; usar el upsert crearía otro contacto. |
 | E2E-25 | PASS | L2-E2E | Chromium creó Ads e identidad. Una lectura concurrente esperó al lock de retirada y devolvió ausencia. Cero identidad y evidencias, un recibo confirmado, re-grant rechazado y UI real en REDACTED. |
 | E2E-26 | PASS | L2-E2E | UI real con JWT sintético, estado verificado/redactado y negativo HTTP 403. La oportunidad mostró el formulario de origen y ocultó IDs raw. |
-| E2E-27 | BLOCKED | L2-E2E | Los siete IDs pasaron el flujo completo y SQL confirmó bono exacto, un único bono por múltiples IDs y formularios independientes. Falta todo el recorrido de campaña mapeada sin ID y los umbrales integrados completos. |
+| E2E-27 | PASS | L2-E2E | Los siete IDs, campaña sin ID, orgánico, ausencia, caducidad, denegación, ambigüedad y múltiples IDs pasaron. PostgreSQL confirmó desglose, umbrales 25 Cold y 35 Qualified, 45 Qualified sin Ads y formularios independientes. La prueba de campaña valida el bono con un payload sin ID; catálogo operativo pendiente. |
 | E2E-28 | PASS | L2-E2E | Restricción SQL limitada al UUID forzó 502 desde Chromium; cero contactos, recibos y snapshots, con reintento exitoso tras quitarla. |
 | E2E-29 | PASS | L2-E2E | Restricción de recibo limitada al UUID forzó 502 desde Chromium, rollback íntegro y reintento posterior exitoso. |
 | E2E-30 | PASS | L2-E2E | Outbox 1 tras pérdida y reconciliación; regresión aislada de dedupe por reintento. El worker permanece apagado. |
@@ -118,10 +118,10 @@ que la combinación exigida aún carece de evidencia completa.
 
 | Conjunto | Resultado | Gates |
 |---|---|---|
-| INT | PASS | G01–G06 (decisiones, checkpoints, digests, R09, rollback e integridad del ledger), G08–G18 (bootstrap, sesiones, cliente, claims, concurrencia SQL, pérdida, lookup), G19–G20 (capability, scope, retirada), G22–G25 (snapshots, rotación), G27–G29 (UI, outbox y fallo seguro de QA), G31–G34 (egress, remediación lint, preflight y límites) |
-| INT | BLOCKED | G07 (matriz de scoring integral), G21 (permisos por proveedor en navegación), G26 (restore post-backup), G30 (matriz E2E), G35 (publicación Web) |
-| Web | PASS ISOLATED | G01–G07, G09, G11–G12, G15–G18 |
-| Web | BLOCKED | G08, G10, G13, G19–G20, quedan carreras/fallos de almacenamiento, verificación completa de eventos, rollback y publicación |
+| INT | PASS | G01–G06 (decisiones, checkpoints, digests, R09, rollback e integridad del ledger), G07 (scoring en HTTP y SQL), G08–G18 (bootstrap, sesiones, cliente, claims, concurrencia SQL, pérdida, lookup), G19–G20 (capability, scope, retirada), G22–G25 (snapshots, rotación), G27–G29 (UI, outbox y fallo seguro de QA), G31–G34 (egress, remediación lint, preflight y límites) |
+| INT | BLOCKED | G21 (permisos por proveedor en navegación), G26 (restore post-backup), G30 (matriz E2E), G35 (publicación Web) |
+| Web | PASS ISOLATED | G01–G09, G11–G12, G15–G18 |
+| Web | BLOCKED | G10, G13, G19–G20, quedan fallos de almacenamiento antes de bootstrap, verificación completa de eventos de medición, rollback y publicación |
 | Web | FAIL | G14, lint del candidato |
 | Lambda | PASS ISOLATED | G01–G15, G18–G19, G22–G23, suites y tráfico HTTP local |
 | Lambda | PASS WITH DOUBLES | G16, fault injection de respuesta y pruebas de reconciliación |
@@ -136,8 +136,7 @@ que la combinación exigida aún carece de evidencia completa.
 
 Los gates de restore que figuran aislados acreditan reconciliación de
 supresión y expiración en una BD restaurada, con rollout y custodia de
-producción pendientes. Los gates de scoring aislados acreditan los
-vectores ADR-22 en el motor y la ingesta, con recorridos E2E restantes.
+producción pendientes. ADR-22 está verificada en HTTP y SQL. La activación del catálogo de campañas sigue su preflight independiente.
 
 ## Artefactos L2 de referencia
 
@@ -166,7 +165,7 @@ Comandos reproducibles en `/tmp/sistenovo-3i-runtime` con el runtime aislado
 arrancado. `node claims-closeout-browser.mjs` cubre 19 y 37.
 `node expiry-closeout-browser.mjs` cubre 20, `node evidence-closeout-browser.mjs`
 y `node suppress-ui-browser.mjs` cubren 21 y 25. `node consent-closeout-browser.mjs`
-cubre 23. `node closeout-browser.mjs` cubre 32 y la evidencia parcial de 09 y 27.
+cubre 23. `node closeout-browser.mjs` cubre 27 y 32, y la evidencia parcial de 09.
 `python3 policy-closeout.py` y `python3 rollback-closeout.py` cubren 34 y 40.
 Las dos últimas usan exclusivamente puertos loopback adicionales. El
 ensayo R09/R11 se reejecuta con `pytest -q tests/test_attribution_v1.py` y los
