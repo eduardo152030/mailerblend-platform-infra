@@ -1,6 +1,6 @@
-## Sistenovo · L4 preparación de release IN PROGRESS
+## Sistenovo · L4 release IN PROGRESS
 
-02/12/2026. Candidatos consolidados localmente. CT637 queda pendiente de autorización de regresión L4. PR Web #7 es la fuente V1 según la enmienda ADR-19. Quedan la regresión CT637 y la autorización de publicación, activación y release. [Runbook y decisiones](planes/SISTENOVO-L4-RELEASE.md).
+02/12/2026. L4-QA, publicación, integración, producción y cierre autorizados bajo controles. Instalación CT637 y migración 27 verificadas; aceptación consolidada en curso. Publicación de Web y Lambda condicionada a verificar disparadores AWS. Activación publicitaria condicionada a información de privacidad que cubra la atribución y el matching offline. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
 
 ## Sistenovo · Atribución y conversiones offline V1
 

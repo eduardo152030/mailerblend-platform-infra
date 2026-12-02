@@ -8,6 +8,8 @@ const root = resolve(process.argv[2]);
 const origin = "https://www.sistenovo.es";
 const api = "https://exnixipxv8.execute-api.eu-west-1.amazonaws.com";
 const prefix = "/prod/api/leads/";
+const gateway = process.env.L4_LOOPBACK_GATEWAY;
+if (gateway && !/^http:\/\/127\.0\.0\.1:\d+$/.test(gateway)) throw new Error("Laboratory gateway must be loopback");
 const browser = await chromium.launch({ executablePath: process.env.QA_CHROMIUM, args: ["--no-proxy-server"] });
 
 async function visit(seed) {
@@ -33,6 +35,18 @@ async function visit(seed) {
       }
       const operation = url.pathname.slice(prefix.length);
       calls.push({ operation, payload: req.postDataJSON() });
+      if (gateway) {
+        const headers = await req.allHeaders();
+        const forwarded = { Origin: origin, "Content-Type": "application/json" };
+        for (const name of ["idempotency-key", "x-attribution-capability"]) {
+          if (headers[name]) forwarded[name] = headers[name];
+        }
+        const response = await fetch(gateway + "/api/leads/" + operation, {
+          method: "POST", headers: forwarded, body: req.postData(), redirect: "error",
+        });
+        return route.fulfill({ status: response.status, body: await response.text(),
+          headers: { "content-type": "application/json", "access-control-allow-origin": origin } });
+      }
       const json = operation.endsWith("/bootstrap") ? {
         submission_id: randomUUID(), capability: "a".repeat(43), expires_at: new Date(Date.now() + 300000).toISOString(),
       } : operation.endsWith("/withdraw") ? { kind: "SUPPRESSED" } : { ok: true };
@@ -111,9 +125,12 @@ try {
     for (const key of ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization", "microsoft_ad_storage"]) {
       assert.equal(consent[key], "granted");
     }
+    await test.page.evaluate(() => sessionStorage.setItem("sistenovo_reconciliation_v1", "expired"));
+    const withdrawal = test.page.waitForResponse(response => response.url().endsWith("/reconciliation/withdraw"));
     await test.page.getByRole("button", { name: "Configurar cookies", exact: true }).click();
     await test.page.getByRole("button", { name: "Rechazar", exact: true }).click();
     await test.page.waitForFunction(() => window.sistenovoConsent.read() === "denied" && !localStorage.getItem("sistenovo_attribution_v1"));
+    assert.equal((await withdrawal).status(), 200);
     assert.deepEqual(test.calls.map(item => item.operation), ["reconciliation/bootstrap", "submit", "reconciliation/withdraw"]);
     await test.context.close();
     console.log(provider + ": accept, reload, shared snapshot, synthetic fixture isolation, configured withdrawal");

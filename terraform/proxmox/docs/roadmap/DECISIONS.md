@@ -3055,3 +3055,12 @@ por formulario con procedencia de navegador. El registro central por
 visitante pasa a mejora opcional. Se conservan los controles de finalidad,
 vigencia, retirada y supresión.
 [Auditoría y alcance](planes/SISTENOVO-L4-RELEASE.md#captación-y-consentimiento--enmienda-adr-19).
+
+## Sistenovo · L4 final autorizado el 02/12/2026
+
+El Product Owner autorizó L4-QA, L4-PUBLISH, L4-MERGE, L4-PROD y L4-CLOSE
+condicionados a identidad, revisión, privacidad, CI, backup y recuperación.
+La autorización excluye importaciones reales a Ads, cambios publicitarios y
+Fase 4b. La migración 27 concilia instalaciones previas de 21–23 con el
+contrato de consentimiento de L4. Los grants 24 y 26 conservan sus perfiles
+productivo y QA respectivamente.

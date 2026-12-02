@@ -236,3 +236,34 @@ reservada para el procedimiento productivo. El build Web comercial con
 atribución apagada y los bundles Git Web y Lambda se distribuyen por
 separado con su propio manifiesto. Pendiente la autorización L4-QA y la
 regresión en CT637.
+
+## Ejecución final · 02/12/2026
+
+El Product Owner autorizó QA, publicación, merges, despliegue y cierre bajo
+los controles de esta secuencia. Referencia de inicio de CRM
+`816f992158a95a0682addffc3c200121e922d99b`. La revisión independiente
+detectó que un marcador de recibo activo caducado bloqueaba otras
+retiradas. Web se corrigió en `9f33415ee875adfd70f4e8ac18768060a984f214`
+(árbol `3474bb7b95f32b1f62771d8e42c5c3062a31bfb8`). CRM ejecutable y
+Lambda conservan las revisiones de la tabla.
+
+Migración 27 validada en instalación limpia PostgreSQL 16 y aplicada
+incrementalmente sobre 21–23 en CT637 el 02/12/2026. Preserva propietario,
+permisos y barrera de seguridad de la vista. Backup QA protegido en CT637
+`/var/backups/sistenovo-qa-l4.lg1kV9Nb`, con TOC y checksums verificados.
+Se instaló el candidato exacto con [el instalador L4 versionado](../../../services/infra-sistenovo-qa/runtime/install-l4.sh).
+Un 403 inicial de la preview se corrigió fijando el modo del directorio
+Web a 0755, ahora incluido en el instalador.
+
+El laboratorio aislado ejecutó Chromium, Lambda, CRM y PostgreSQL en
+perfil de consentimiento productivo con transporte local. Verificó
+Google y Microsoft, alta comercial sin consentimiento, retirada con el
+recibo activo caducado, conservación de recibos y borrado de identidad.
+
+La revisión detectó que el banner y el aviso vigentes describen analítica
+y navegación, pero no la atribución publicitaria y el matching offline.
+Mantener apagadas esas capacidades hasta aprobar y desplegar información
+adecuada y recoger una decisión aplicable. La publicación Web y Lambda
+requiere verificar AWS en la cuenta CDK `321875578069`, región esperada
+`eu-west-1` y la app Amplify conectada. La sesión carece de perfil AWS
+autenticado para verificar app, ramas, previews y disparadores efectivos.
