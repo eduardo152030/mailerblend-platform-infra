@@ -1,6 +1,6 @@
 # Sistenovo · Fase 4a y CSV manual
 
-02/12/2026, Europe/Madrid. [Issue #155](https://github.com/eduardo152030/mailerblend-platform-infra/issues/155) de la épica #153.
+02/12/2026, Europe/Madrid. [Issue #155](https://github.com/eduardo152030/mailerblend-platform-infra/issues/155) de la épica #153. [Draft #161](https://github.com/eduardo152030/mailerblend-platform-infra/pull/161).
 Rama `feature/sistenovo-offline-conversions-phase4a`, worktree
 `/tmp/sistenovo-offline-4a`, base CRM #159
 `640c43c449fd7bdf01c4267c1f865126ca087121`. [Arquitectura aprobada](SISTENOVO-ATTRIBUTION-PLAN.md).

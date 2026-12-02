@@ -116,15 +116,26 @@ WITH candidates AS (
         WHEN snapshot->>'paid_ambiguity_at' IS NOT NULL THEN 'AMBIGUOUS_PLATFORM'
         WHEN candidate_provider IS NULL THEN 'NO_PAID_TOUCH'
         WHEN candidate_provider NOT IN ('google','microsoft') THEN 'UNSUPPORTED_PLATFORM'
-        WHEN storage = 'denied' OR consent->'provider_permissions'->>candidate_provider = 'denied' THEN 'CONSENT_DENIED'
+        WHEN storage = 'denied' OR consent->'provider_permissions'->>candidate_provider = 'denied'
+          OR (candidate_provider = 'google' AND consent->>'ad_user_data' = 'denied') THEN 'CONSENT_DENIED'
         WHEN storage IS DISTINCT FROM 'granted'
-          OR consent->'provider_permissions'->>candidate_provider IS DISTINCT FROM 'granted' THEN 'CONSENT_UNKNOWN'
-        WHEN e.revoked_at IS NOT NULL OR e.state IN ('REVOKED','SUPPRESSED','DENIED') THEN 'CONSENT_REVOKED'
+          OR consent->'provider_permissions'->>candidate_provider IS DISTINCT FROM 'granted'
+          OR (candidate_provider = 'google' AND consent->>'ad_user_data' IS DISTINCT FROM 'granted')
+          THEN 'CONSENT_UNKNOWN'
+        WHEN e.revoked_at IS NOT NULL OR e.state IN ('REVOKED','SUPPRESSED','DENIED')
+          OR (candidate_provider = 'google' AND (u.revoked_at IS NOT NULL OR u.state IN ('REVOKED','SUPPRESSED','DENIED')))
+          THEN 'CONSENT_REVOKED'
         WHEN e.state = 'EXPIRED' OR e.expires_at <= statement_timestamp()
           OR (consent->>'updated_at')::timestamptz + interval '6 months' <= statement_timestamp()
-          OR (evidence_deadlines->>candidate_provider)::timestamptz <= statement_timestamp() THEN 'CONSENT_EXPIRED'
+          OR (evidence_deadlines->>candidate_provider)::timestamptz <= statement_timestamp()
+          OR (candidate_provider = 'google' AND (u.state = 'EXPIRED' OR u.expires_at <= statement_timestamp()))
+          THEN 'CONSENT_EXPIRED'
         WHEN e.state IS DISTINCT FROM 'VERIFIED' OR e.policy_version IS DISTINCT FROM 'sistenovo-consent-v1'
-          OR e.verified_at > statement_timestamp() OR evidence_deadlines->>candidate_provider IS NULL THEN 'CONSENT_NOT_VERIFIABLE'
+          OR e.verified_at > statement_timestamp() OR evidence_deadlines->>candidate_provider IS NULL
+          OR consent->>'updated_at' IS NULL
+          OR (candidate_provider = 'google' AND (u.state IS DISTINCT FROM 'VERIFIED'
+              OR u.policy_version IS DISTINCT FROM 'sistenovo-consent-v1' OR u.verified_at > statement_timestamp()))
+          THEN 'CONSENT_NOT_VERIFIABLE'
         WHEN captured_at + make_interval(days => COALESCE((retention_days->>candidate_provider)::int, 90)) <= statement_timestamp()
           THEN 'EXPIRED_ATTRIBUTION'
         WHEN estado = 'Perdido' OR (event_name = 'Lead_Won' AND estado <> 'Ganado') THEN 'INVALID_COMMERCIAL_EVENT'
@@ -136,12 +147,9 @@ WITH candidates AS (
           THEN 'OUTSIDE_UPLOAD_WINDOW'
         WHEN candidate_provider = 'microsoft' AND COALESCE(touch->>'msclkid','') !~ '^[A-Fa-f0-9]{32}$'
           THEN 'MISSING_REQUIRED_IDENTIFIER'
-        WHEN candidate_provider = 'google' AND (
-          consent->>'ad_user_data' IS DISTINCT FROM 'granted'
-          OR u.state IS DISTINCT FROM 'VERIFIED' OR u.policy_version IS DISTINCT FROM 'sistenovo-consent-v1'
-          OR u.revoked_at IS NOT NULL OR u.verified_at > statement_timestamp() OR u.expires_at <= statement_timestamp()
-          OR NOT EXISTS (SELECT 1 FROM webform_original_identity i
-                         WHERE i.formulario_id=c.source_form_id AND i.expires_at > statement_timestamp())
+        WHEN candidate_provider = 'google' AND NOT EXISTS (
+          SELECT 1 FROM webform_original_identity i
+          WHERE i.formulario_id=c.source_form_id AND i.expires_at > statement_timestamp()
         ) THEN 'MISSING_REQUIRED_IDENTIFIER'
         WHEN event_name = 'Lead_Won' AND (
           conversion_value IS NULL OR currency !~ '^[A-Z]{3}$' OR currency IS NULL OR NOT EXISTS (
