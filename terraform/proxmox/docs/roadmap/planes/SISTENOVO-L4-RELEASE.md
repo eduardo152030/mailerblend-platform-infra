@@ -17,9 +17,9 @@ paquete quedan en su manifiesto.
 
 | Candidato | Commit | Árbol |
 |---|---|---|
-| CRM API/UI | `64bd346959600417226b97d985241f43e67688ad` | `a5ff9100b8dc3802f3dd6fae278606395446ce58` |
-| Web | `c570df4e76a77bef371ac03e7b3bf84784f78649` | `2cf8b53d3af4363aa49cc2b2ed7fa93807b100e9` |
-| Lambda | `b36414c1a8456f8a5ee2ec808760e873079e8bef` | `7120293efb89776db5e265e51f919a32175c9573` |
+| CRM API/UI | `c8def932302c865477c46b399dc8cc40d34f5bc8` | `c191ef99e2074985925338ca1498fe876fe70f62` |
+| Web | `e81f9641af3f3574e57a492020111ab2c2df1b6b` | `cd2013c3dec03d677a9e87ef3a46b19f3008d204` |
+| Lambda | `6ca6b07debc06c3896d54eaa10b7b6fcd4138cf9` | `ace7087644469fc934f00121129da7e25c9f6dfb` |
 
 Web conserva el candidato local `bb701492` y la corrección independiente
 `c7cf27cc`; la integración local aplica esa corrección una vez. Lambda
@@ -31,42 +31,66 @@ L4, comparando el árbol con el candidato ensayado. Si el historial cambia,
 verificar nuevamente el árbol y main. Coordinar Lambda y Web por separado
 porque sus publicaciones tienen disparadores externos.
 
-## Captación y autoridad
+## Captación y consentimiento · enmienda ADR-19
 
-El modo Web `attribution-production` mantiene el endpoint comercial
-actual y desactiva captura, transmisión y reconciliación V1 aunque se
-inyecten variables QA. Lambda conserva su perfil `API_ENV=prod` y el
-flujo comercial idempotente. El perfil QA exige sus guardas exactas.
-En CRM, `CRM_ATTRIBUTION_PROFILE=production` no habilita claims de Ads.
-Los UUID reservados siguen protegidos del camino comercial incompatible.
+PR Web #7 está implementado. El objeto exacto
+`c9cfca02f366025b3c509e2965e59165cff14f7b` fue auditado. Amplify #86
+y 01/12/2026 corresponden al despliegue reportado.
 
-La inspección del banner confirma que `sistenovo_consent` y
-`consent_update` representan decisiones de navegador. GTM/Consent Mode
-y UET sirven para señalización. sGTM transporta eventos. Ninguno acredita
-por sí mismo la concesión y retirada verificable por envío y finalidad
-para el CRM. GDPR comercial sigue exclusivamente comercial.
+| Fuente exacta Web #7 | Comportamiento |
+|---|---|
+| [index.html:4–14](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/index.html#L4-L14) | Defaults Google Consent Mode v2 y UET denegados. |
+| [index.html:16–38](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/index.html#L16-L38) | Clave, versión, timestamps y caducidad de seis meses UTC. |
+| [index.html:40–74](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/index.html#L40-L74) | Google, Microsoft y Clarity, borrado de cookies de medición. |
+| [index.html:76–103](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/index.html#L76-L103) | API, evento y aplicación antes de GTM. |
+| [CookieBanner.tsx:8–25](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/src/components/shared/CookieBanner.tsx#L8-L25) · [69–75](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/src/components/shared/CookieBanner.tsx#L69-L75) | Mostrar, aceptar, rechazar y cerrar como denegación. |
+| [Footer.tsx:38–44](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/src/components/layout/Footer.tsx#L38-L44) · [vite-env.d.ts:3–8](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/blob/c9cfca02f366025b3c509e2965e59165cff14f7b/src/vite-env.d.ts#L3-L8) | Configurar cookies y contrato TypeScript consumido. |
 
-**Bloqueo de activación.** El propietario y privacidad deben elegir el
-emisor de consentimiento independiente, aprobar finalidades, política,
-prueba y retención, y autorizar la integración. El emisor ha de originar
-una decisión verificable fuera del payload comercial, vincularla a la
-capability del recibo y a proveedor/finalidad, autenticar al firmante,
-impedir replay y registrar revocaciones idempotentes bajo el bloqueo
-del envío. Debe existir evidencia verificable para ad_storage,
-ads_attribution y ads_user_data donde corresponda. Hay que validar
-autoridad, revocación y restauración en CT637 antes de habilitar tráfico.
-Mientras quede pendiente, la ruta comercial permanece disponible.
+La fuente de verdad es `sistenovo_consent` + `consent_update`. La
+extensión `readRecord()` reutiliza el mismo lector y deja intacta la
+API `read()/save()`. La decisión única alimenta `ad_storage`,
+`analytics_storage`, `ad_user_data`, `ad_personalization` y
+`microsoft_ad_storage`. Se mapea v1 a `sistenovo-consent-v1` y
+`savedAt` a RFC3339 UTC. Google y Microsoft reciben los permisos
+efectivamente representados. Meta, LinkedIn y TikTok quedan unknown.
+La fixture granular se mantiene en QA. El registro central de decisiones
+y la extracción del módulo reutilizable quedan como mejoras futuras.
 
-El export `CRM_OFFLINE_MANUAL_PRODUCTION=1` requiere base esperada
-explícita, login miembro de `crm_offline_export_production`, JWT de
-operador y emisor aprobado `verified:<id>`. Requiere scope
-`sistenovo-production` y que coincida el emisor tanto en atribución como
-en ads_user_data Google. No admite bases QA, evidence synthetic,
-dominios reservados ni identificadores de prueba. Ambas opciones QA y
-producción juntas cierran el export. Mantener ambas apagadas en release
-hasta validación y autorización. Se conserva Qualified NULL, vínculo
-por formulario, Won Decimal, exclusión legacy, revocación, expiración,
-purga, liberación explícita y conciliación de entrega incierta.
+```mermaid
+flowchart LR
+  B["Banner Web PR #7 · implementado"] --> S["sistenovo_consent y consent_update"]
+  S --> A["Attribution Engine"]
+  A --> L["Lambda y capability del recibo"]
+  L --> C["Snapshot CRM por formulario"]
+  C --> E["Elegibilidad, exportación y supresión"]
+  S -. "Mejora opcional" .-> R["Registro central futuro"]
+```
+
+CRM registra procedencia `browser-snapshot:v1` y estado
+`SNAPSHOT_VALIDATED`. Valida permisos compartidos, versión, tiempo,
+scope y capability. Es validación del snapshot enviado por el navegador.
+QA conserva evidencia separada. Se mantiene la comprobación de proveedor
+y finalidad, el TTL y el bloqueo de export o descarga tras supresión.
+La autorización del Product Owner no constituye una certificación RGPD.
+
+Al retirar permiso, el motor detiene captura/transmisión y limpia
+atribución local. Propaga la retirada para referencias identificables
+mediante las capabilities existentes, conservadas en la pestaña hasta
+caducidad. Envíos sin referencia, referencias de otras sesiones o
+capabilities vencidas requieren el flujo de privacidad del CRM. Borrar
+cookies no revoca históricamente todas las filas. El recibo y los datos
+comerciales se conservan.
+
+El flujo comercial permanece disponible al faltar permiso, incluso si
+bootstrap falla antes de enviar. Las reservas existentes conservan
+reconciliación fail-closed. La activación productiva exige flags
+explícitos coordinados en Web, Lambda y CRM, scopes y orígenes productivos,
+rutas y secreto de autoridad. El export productivo exige
+`CRM_OFFLINE_MANUAL_PRODUCTION=1`, base esperada, login miembro de
+`crm_offline_export_production`, JWT de operador, provenance
+`browser-snapshot:v1`, objetivo y permisos aplicables. Ambas opciones QA
+y producción juntas cierran el export. Los perfiles permanecen apagados
+por defecto.
 
 ## Catálogo, custodia y publicación
 
@@ -151,7 +175,7 @@ acredita ejecución en CT637 ni producción.
    revocación, expiración y roles. Validar build de producción sin
    fixture ni captura. Si falla, cerrar ingreso y volver a imágenes
    verificadas con el contrato de reservas compatible.
-3. Obtener autorización de merge y corte, cerrar hallazgos de autoridad,
+3. Obtener autorización de merge y corte, validar la integración del consentimiento,
    publicación y R6 aplicables. Preparar artefactos productivos sin
    claves QA. CRM UI requiere el JWT anónimo autorizado del despliegue
    GoTrue productivo. Confirmar composición efectiva del release.
@@ -175,7 +199,7 @@ acredita ejecución en CT637 ni producción.
    conservar SQL aditivo. Nunca reabrir con un binario que desconozca
    UUID reservados.
 6. Activar atribución gradualmente solo tras aprobación y verificación
-   del emisor real, revocación, TTL y compatibilidad. Ante un fallo,
+   de PR #7, revocación, TTL y compatibilidad. Ante un fallo,
    desactivar captura/transmisión y retirar la capacidad de nuevos
    claims. Mantener recepción compatible para reconciliar reservas.
 7. Tras validar objetivos y permisos, autorizar productor y perfil de
@@ -188,11 +212,27 @@ No se ejecutó el corte ni se inició Fase 4b.
 
 ## Evidencia local
 
-Los árboles combinados obtuvieron ESLint CRM 0/12 y Web 0/8, TypeScript y
-build. Vitest CRM 1/1, Web 9/9, Lambda Jest 2/2. PostgreSQL 16 aislado
-validó grants de release y trigger apagado. Backend 43/43 incluye dos
-negativas de perfiles. Chromium con nginx, gateway, Lambda, CRM y
-PostgreSQL locales pasó E2E-09 A–H, E2E-24 y verificación de proxy. Un
-ensayo de perfil Web confirmó que flags QA inyectados no modifican el
-endpoint comercial ni habilitan captura en el build de producción.
-El paquete disponible para regresión es QA y se verifica por checksum.
+ESLint terminó con 0 errores y 12 avisos en CRM, y 0 errores y 8
+avisos en Web. Pasaron TypeScript, los builds, Vitest CRM 1/1, Web 2/2,
+Jest Lambda 2/2 y backend 47/47 sobre PostgreSQL 16 aislado.
+
+Chromium verificó el banner real y el adaptador Web con todas las
+solicitudes interceptadas. Cubrió rechazo, recarga, cierre, caducidad,
+decisión inválida, envío comercial, señales Google y Microsoft, aislamiento
+de la fixture QA y retirada con el recibo conocido. El backend verificó
+procedencia del snapshot, retirada idempotente, rechazo de capability
+incorrecta, borrado de identidad y conservación del recibo comercial.
+
+La regresión sintética integrada con nginx, gateway, Lambda, CRM, Chromium
+y PostgreSQL locales pasó E2E-09 A–H, E2E-24 y verificación de proxy. La
+regresión 4a verificó descarga idéntica en CRM, concurrencia, exclusión y
+bloqueo de descarga tras revocación. La prueba de retirada del perfil
+productivo y la regresión de exportación se ejecutaron por separado.
+
+El paquete inmutable para CT637 incluye el manifiesto SHA-256, imágenes
+CRM API/UI, bundle Lambda, Web QA y las migraciones 21–23 como referencia
+para arranque limpio. Conserva los grants 26 de QA. La migración 24 queda
+reservada para el procedimiento productivo. El build Web comercial con
+atribución apagada y los bundles Git Web y Lambda se distribuyen por
+separado con su propio manifiesto. Pendiente la autorización L4-QA y la
+regresión en CT637.

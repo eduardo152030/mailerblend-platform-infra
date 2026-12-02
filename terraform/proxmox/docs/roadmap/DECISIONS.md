@@ -65,7 +65,7 @@ recuperación aceptada ni declararlos resueltos.
 | ADR-16 | ACCEPTED | Capability opaca de 256 bits antes del primer POST. |
 | ADR-17 | ACCEPTED | PostgreSQL como única autoridad transaccional, con los recibos existentes y claims temporales. |
 | ADR-18 | ACCEPTED | sessionStorage mínimo para reconciliación comercial. |
-| ADR-19 | ACCEPTED | Evidencia operativa de consentimiento independiente de la declaración y del recibo. |
+| ADR-19 | ACCEPTED | Requisito original de evidencia independiente. Sustituido para producción V1 por la enmienda del 02/12/2026. |
 | ADR-20 | ACCEPTED | Identidad original cifrada, segregada y con rotación de claves. |
 | ADR-21 | ACCEPTED | Ledger durable de supresión y restauración cerrada por defecto. |
 | ADR-22 | ACCEPTED | Bono único de 10 por GCLID, GBRAID, WBRAID o MSCLKID elegible con autorización vigente. Pesos comerciales e históricos intactos. |
@@ -3044,6 +3044,14 @@ Autorizada la remediación R01–R04 e instalación exclusivamente sintética en
 
 Autorizada la integración local y la inspección de solo lectura para
 preparar L4. La regresión CT637, publicación, integración remota y
-activación productiva requieren autorización posterior. La autoridad
-independiente permanece como decisión operativa de privacidad.
+activación productiva requieren autorización posterior. La enmienda ADR-19 define ahora la fuente de consentimiento aplicable.
 [Plan de release L4](planes/SISTENOVO-L4-RELEASE.md).
+
+
+## ADR-19 · Enmienda aprobada el 02/12/2026
+
+PR Web #7 es la fuente de verdad V1. CRM valida y registra el snapshot
+por formulario con procedencia de navegador. El registro central por
+visitante pasa a mejora opcional. Se conservan los controles de finalidad,
+vigencia, retirada y supresión.
+[Auditoría y alcance](planes/SISTENOVO-L4-RELEASE.md#captación-y-consentimiento--enmienda-adr-19).

@@ -160,8 +160,7 @@ conservan su semántica. Propuesta conservadora pendiente: capturar datos de
 Google con `ad_storage=granted`, de Microsoft con
 `microsoft_ad_storage=granted`, y exigir permiso explícito aplicable a cada
 otro proveedor antes de capturar sus IDs. El contrato admite los siete IDs.
-El banner actual debe acreditar el alcance de cada permiso antes de activar
-captura para esos proveedores. Para exportar exigir permiso vigente aplicable
+La enmienda ADR-19 delimita el alcance de producción de PR #7 a Google y Microsoft. Para exportar exigir permiso vigente aplicable
 al proveedor y, para Google, `ad_user_data=granted`. Analytics y
 personalización se registran como señales separadas. Unknown y denied cierran
 la vía publicitaria para su finalidad. Si el almacenamiento falla, enviar el
@@ -262,9 +261,10 @@ custodio autorizado para borrar copias no importadas o reconciliar el envío.
 
 ```mermaid
 flowchart LR
-  P0["Fase 0 · contrato y revisión"] --> W["Fase 1 · Web"]
+  B["PR #7 implementado · sistenovo_consent y consent_update"] --> W["Fase 1 · Attribution Engine"]
+  P0["Fase 0 · contrato y revisión"] --> W
   P0 --> L["Fase 2 · Lambda"]
-  P0 --> C["Fase 3 · CRM"]
+  P0 --> C["Fase 3 · snapshot CRM por formulario"]
   W --> E["E2E aislado"]
   L --> E
   C --> E
@@ -611,3 +611,15 @@ reconstruir, declarar el resultado no reproducible.
 | [#153](https://github.com/eduardo152030/mailerblend-platform-infra/issues/153) | Contrato y aceptación transversal de #154 Web, #156 Lambda, #157 snapshots/retención e identidad CRM, #155 productor/valoración/elegibilidad/CSV. |
 
 La aprobación de ADR-01–15 no autoriza ejecutar estas fases.
+
+
+## Enmienda ADR-19 · 02/12/2026
+
+El Product Owner confirma PR Web #7 como fuente V1. La decisión
+compartida se registra como snapshot validado de navegador por formulario.
+Se sustituye la obligatoriedad del emisor independiente en producción.
+Se conservan versión, finalidad, fecha, capability, revocación,
+supresión y retención. El registro central y un módulo extraído para
+otros proyectos quedan como mejoras futuras. Esta decisión técnica
+no certifica cumplimiento RGPD.
+[Auditoría y contrato actualizado](SISTENOVO-L4-RELEASE.md#captación-y-consentimiento--enmienda-adr-19).
