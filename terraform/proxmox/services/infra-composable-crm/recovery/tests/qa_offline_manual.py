@@ -42,6 +42,7 @@ def call(port, token, method, path, body=None, expected=200):
 async def exercise(args, temp):
     from app.attribution.authority import record_evidence, suppress
     from app.attribution.offline_csv import google_email, serialize
+    from app.routers.v1.offline_manual import purge_expired
 
     cluster = lab.Cluster(temp, "offline", lab.free_port())
     shutil.copyfile(args.lambda_bundle, temp / "lead-handler.mjs")
@@ -232,7 +233,22 @@ async def exercise(args, temp):
             rec_data = {"provider": "google", "ids": [rec_id]}
             expired = call(api, editor, "POST", "batches", rec_data, 201)
             expired_id = expired["id"]
-            cluster.psql(f"UPDATE offline_manual_batches SET expires_at=now()-interval '1 second' WHERE id='{expired_id}'")
+            locking = await cluster.connect()
+            sweeper = await cluster.connect()
+            try:
+                await locking.execute(
+                    "UPDATE offline_manual_batches SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+                    UUID(expired_id),
+                )
+                async with locking.transaction():
+                    assert await locking.fetchval(
+                        "SELECT ciphertext IS NOT NULL FROM offline_manual_batches WHERE id=$1 FOR UPDATE",
+                        UUID(expired_id),
+                    )
+                    assert await asyncio.wait_for(purge_expired(sweeper), timeout=1) == 0
+            finally:
+                await locking.close()
+                await sweeper.close()
             lab.wait_until(lambda: cluster.psql(f"SELECT ciphertext IS NULL AND purged_at IS NOT NULL AND "
                                               f"delivered_at IS NULL FROM offline_manual_batches WHERE id='{expired_id}'") == "t",
                            seconds=36)
