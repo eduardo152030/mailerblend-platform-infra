@@ -30,6 +30,9 @@ def qa_origin():
 
 
 def enabled():
+    # Production claims remain dark until an independent consent issuer is integrated.
+    if os.getenv("CRM_ATTRIBUTION_PROFILE") == "production":
+        return False
     return os.getenv("CRM_ATTRIBUTION_V1_ENABLED") == "1" and qa_origin() is not None
 
 
