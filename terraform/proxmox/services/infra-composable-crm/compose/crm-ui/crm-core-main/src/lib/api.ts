@@ -10,6 +10,14 @@ export interface PaginatedResponse<T = Record<string, unknown>> {
   total: number;
 }
 
+type RateUsage = { sent_today: number; cap: number; remaining: number; can_send: boolean };
+export type RateLimit = {
+  limit_type: string;
+  description: string | null;
+  limit_value: number;
+  is_active: boolean;
+};
+
 type ActivityCounts = Record<string, number>;
 type ActivityEntry = {
   id: string;
@@ -295,9 +303,9 @@ export const linkedinSourcing = {
   // Rate Limits
   rateLimits: {
     currentStatus: () =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/rate-limits/current/status`),
+      request<{ invites: RateUsage; messages: RateUsage; cooldown_active: boolean }>(`/linkedin-sourcing/rate-limits/current/status`),
     list: () =>
-      request<{ items: Record<string, unknown>[] }>(`/linkedin-sourcing/rate-limits`),
+      request<{ items: RateLimit[]; count: number }>(`/linkedin-sourcing/rate-limits`),
     patch: (limitType: string, data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/rate-limits/${limitType}`, { method: "PATCH", body: JSON.stringify(data) }),
   },

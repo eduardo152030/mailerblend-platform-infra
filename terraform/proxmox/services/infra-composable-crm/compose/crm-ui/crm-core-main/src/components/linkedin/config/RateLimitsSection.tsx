@@ -1,3 +1,4 @@
+import type { RateLimit } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -31,7 +32,7 @@ function StatusCard({ icon: Icon, title, sent, cap, remaining, canSend }: {
   );
 }
 
-function LimitConfigCard({ limit }: { limit: Record<string, any> }) {
+function LimitConfigCard({ limit }: { limit: RateLimit }) {
   return (
     <Card>
       <CardContent className="flex items-center justify-between gap-3 py-4">
@@ -49,8 +50,8 @@ export default function RateLimitsSection() {
   const { data: statusData, isLoading: loadingStatus , isError } = useLSSRateLimitStatus();
   const { data: limitsData, isLoading: loadingLimits } = useLSSRateLimits();
 
-  const status = statusData as any;
-  const limits = (limitsData as any)?.items ?? [];
+  const status = statusData;
+  const limits = limitsData?.items ?? [];
 
   if (isError) return <p role="alert" className="text-destructive">No se pudo cargar esta configuración.</p>;
 
@@ -85,7 +86,7 @@ export default function RateLimitsSection() {
           <p className="text-sm text-muted-foreground">No hay límites configurados.</p>
         ) : (
           <div className="space-y-3">
-            {limits.map((limit: any) => (
+            {limits.map((limit) => (
               <LimitConfigCard key={limit.limit_type} limit={limit} />
             ))}
           </div>
