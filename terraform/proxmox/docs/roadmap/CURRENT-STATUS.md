@@ -1,6 +1,6 @@
-## Sistenovo · L4 release IN PROGRESS
+## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
-02/12/2026. L4-QA, publicación, integración, producción y cierre autorizados bajo controles. CT637 instalado y validado por LAN; retirada por recibo validada con el perfil productivo en laboratorio aislado. Publicación de Web y Lambda condicionada a verificar disparadores AWS. Activación publicitaria condicionada a información de privacidad que cubra la atribución y el matching offline. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
+03/12/2026. Captación comercial productiva verificada con POST real y replay idempotente. Gateway prod incorpora bootstrap, receipt y withdraw; Lambda mantiene esas operaciones apagadas. La activación de atribución espera la aprobación del aviso y una nueva decisión aplicable. CSV manual espera además los cuatro objetivos publicitarios. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
 
 ## Sistenovo · Atribución y conversiones offline V1
 

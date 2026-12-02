@@ -3064,3 +3064,13 @@ La autorización excluye importaciones reales a Ads, cambios publicitarios y
 Fase 4b. La migración 27 concilia instalaciones previas de 21–23 con el
 contrato de consentimiento de L4. Los grants 24 y 26 conservan sus perfiles
 productivo y QA respectivamente.
+
+## Sistenovo · Corte comercial en infraestructura existente
+
+03/12/2026. La autorización del Product Owner abarcó actualizar los
+componentes existentes. Los change sets con reemplazos condicionales
+de Gateway quedaron sin ejecutar. Se reutilizó el bundle generado por
+CDK para actualizar solo el código de la Lambda existente, con revisión
+fijada, validación previa y rollback verificado. La activación mantiene
+separados privacidad, nuevas rutas y configuración de objetivos Ads.
+[Registro productivo](planes/SISTENOVO-L4-RELEASE.md#corte-productivo--03122026).
