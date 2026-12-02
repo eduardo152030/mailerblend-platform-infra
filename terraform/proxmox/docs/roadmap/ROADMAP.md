@@ -1,6 +1,6 @@
 ## Sistenovo · L4 release IN PROGRESS
 
-02/12/2026. L4-QA, publicación, integración, producción y cierre autorizados bajo controles. CT637 instalado y validado por LAN; retirada por recibo validada con el perfil productivo en laboratorio aislado. Publicación de Web y Lambda condicionada a verificar disparadores AWS. Activación publicitaria condicionada a información de privacidad que cubra la atribución y el matching offline. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
+02/12/2026. CT637 instalado y validado por LAN. Retirada por recibo validada con el perfil productivo en laboratorio aislado. CRM #159–#162 integrado y copia CT618 restaurada con éxito en PostgreSQL aislado. Corte coordinado pendiente de sesión AWS autenticada para verificar Amplify y los disparadores de publicación. La activación publicitaria requiere cobertura de privacidad y los destinos manuales requieren mapeos verificados. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
 
 ## Sistenovo · Atribución y conversiones offline V1
 

@@ -113,14 +113,14 @@ datos respaldados. Rotar autoridad y clave de lote con prueba de
 rollback, sin revelar valores. El recovery requiere restauración
 aislada, verificación de recibos y ledger de supresión firmado con
 registro de corte, continuidad y reconciliación de artefactos emitidos.
-El backup de producción y las claves de release quedan por autorizar.
+La autorización final ya cubre backup y custodia. El ensayo aislado figura al final; la copia final con escritores drenados se toma antes de migrar.
 WAL permanece en su configuración vigente.
 
 GitHub muestra un webhook Amplify activo con evento push. El buildspec
 versionado ejecuta build frontend y contempla publicación backend por
 rutas. Falta acceso AWS autenticado para verificar app, región, auto-build,
 previews y webhooks en Amplify. No publicar la rama Web ni Lambda hasta
-demostrar seguridad y recibir autorización expresa. Los bundles locales
+verificar los disparadores efectivos bajo la autorización L4-PUBLISH. Los bundles locales
 verificados preservan ambos candidatos.
 
 R6 #113 sigue abierto. Se corrigió el bypass de verificación del
@@ -290,3 +290,30 @@ laboratorio aislado productivo.
   y el matching offline siguen pendientes de información aprobada.
 - #159, #160 y #161 integrados con `crm-security` aprobado. La integración
   de fuente Git es independiente de la instalación en CT618.
+
+### Integración y ensayo CT618
+
+CRM #159, #160, #161 y #162 quedaron fusionados. Los cuatro PR obtuvieron
+`crm-security` satisfactorio. El árbol de servicios de main
+`e0aceb11db84be34a12c6ef6ef43d926d911c995` coincide con el verificado
+en #162. Web #8 y Lambda #6 conservan las ramas remotas previas por los
+disparadores de publicación pendientes.
+
+Se creó en CT618 la copia protegida
+`/var/backups/sistenovo-l4-rehearsal.waEcnuky`. Se verificaron TOC,
+SHA-256, runtime e IDs de rollback. Se restauró el dump y los roles
+sin contraseñas en PostgreSQL temporal sin red. En la copia pasaron
+21 → 22 → 23 → 24 → 27 con los roles productivos, sin alterar los
+conteos comerciales, importes históricos ni recibos. El productor
+quedó pausado y el ledger y los lotes comenzaron vacíos. Este ensayo
+usó una captura lógica en línea. El corte exige una copia final con
+escritores drenados y restauración verificada.
+
+CT618 conserva su runtime observado. La Web pública respondió HTTP 200
+en Contacto y privacidad. Falta iniciar una sesión AWS autorizada y
+verificar STS, lectura de Amplify (app, ramas, previews, webhooks y
+jobs), Lambda y CloudFormation antes de publicar o cortar. La cuenta
+esperada por CDK es `321875578069`, región `eu-west-1`; la app Amplify
+aún requiere identificación autenticada. Permanecen pendientes el
+smoke comercial del nuevo runtime, la verificación de TLS del relay
+usado por Lambda R6 y los cuatro objetivos publicitarios.
