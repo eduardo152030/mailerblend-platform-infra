@@ -1,7 +1,7 @@
 # Reglas permanentes para AWS y aceptación en CT637
 
 02/12/2026 (Europe/Madrid). Fase 7. Versión 1.
-Estado: aprobado por el propietario en el chat; implementación en curso.
+Estado: DONE documental; PR #164 abierto para revisión.
 
 - Rama: `docs/aws-ct637-agent-rules`.
 - Worktree: `../mailerblend-platform-infra-aws-ct637-rules`.
@@ -18,6 +18,14 @@ roadmap y el estado actual.
 Quedan excluidos los cambios de infraestructura, las operaciones en AWS, las
 modificaciones de CT637 y la ejecución de pruebas que alteren sus datos. La
 aprobación de este plan no autoriza ninguna de esas acciones.
+
+## Ampliación `review-01`
+
+02/12/2026 (Europe/Madrid). A petición del propietario, incorporar al último
+commit la actualización de `terraform/proxmox/.clineignore` preparada en el
+checkout principal. Base de la ronda: `14d5f2a65bae6fee8681cb2e009ac6933c236cde`.
+Copiar el archivo sin modificar su origen y conservar el diff anterior.
+
 
 ## Criterios de aceptación
 
@@ -43,5 +51,20 @@ aceptación en CT637 ni realizar operaciones en AWS.
 
 ## Resultado y publicación
 
-Pendiente al crear el plan. Registrar aquí las validaciones, el resultado y
-la URL del PR durante el cierre.
+02/12/2026 (Europe/Madrid). Implementación documental completada:
+
+- `git diff --check` y `git diff --cached --check`: PASS.
+- Contenido obligatorio de las reglas 12 y 13 y referencias de `AGENTS.md`: PASS.
+- Seis destinos de enlaces locales añadidos: PASS.
+- Diff inicial limitado a seis archivos documentales, sin secretos ni cambios ajenos.
+- Sin operaciones AWS, cambios en CT637 ni pruebas de aceptación.
+
+[PR #164](https://github.com/eduardo152030/mailerblend-platform-infra/pull/164)
+abierto para revisión; aprobación e integración pendientes del propietario.
+
+### Resultado `review-01`
+
+`.clineignore` copiado byte a byte desde el checkout principal, conservando el
+origen. `git diff --check`: PASS. La ronda contiene únicamente ese archivo y
+la trazabilidad de este plan, incorporados al último commit por petición del
+propietario.
