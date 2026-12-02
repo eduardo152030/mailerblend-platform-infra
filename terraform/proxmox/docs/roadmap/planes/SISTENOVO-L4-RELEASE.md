@@ -483,3 +483,37 @@ Antes de autorizar un despliegue futuro, comparar el ZIP con el
 `CodeSha256` vigente, preservar el desplegable anterior y comprobar
 que el change set mantiene el stage, las rutas y los permisos
 efectivos. El código y la configuración productivos siguen intactos.
+
+### Consentimiento de medición v2 · candidato para aprobación
+
+El mismo banner permite elegir analítica y medición publicitaria.
+`sistenovo_consent` versión 2 conserva ambas decisiones durante seis
+meses naturales y deja la versión 1 pendiente de una elección nueva.
+La casilla del formulario se conserva como decisión comercial
+independiente. El perfil productivo exige `sistenovo-consent-v2` en
+Web, Lambda y CRM. La personalización publicitaria queda denegada.
+Retirar la medición publicitaria mantiene la analítica si sigue
+autorizada y reutiliza la supresión por recibo.
+
+El aviso candidato conserva los datos publicados de Sistenovo
+(Barcelona, info@sistenovo.es) y los derechos que figuran en el aviso
+vigente. Distingue Google Analytics y Microsoft Clarity de Google Ads
+y Microsoft Advertising y explica el matching SHA-256 de Google y
+MSCLKID de Microsoft. Las referencias públicas de los proveedores se
+pudieron contrastar. Falta confirmar la denominación jurídica del
+responsable, la entidad contratante y el mecanismo de transferencia
+que corresponden a las cuentas de Sistenovo, además de verificar
+los controles por finalidad en GTM y sGTM antes de activar.
+[Transferencias de Google](https://business.safety.google/intl/es/adsdatatransfers/)
+· [Acuerdo de Microsoft Advertising](https://help.ads.microsoft.com/apex/index/3/en/60218).
+
+Los límites son seis meses para la decisión, hasta 90 días desde
+captura para atribución y hasta 90 días para identidad protegida
+mientras esté autorizada. El CSV cifrado queda disponible 15 minutos.
+Se conserva el plazo comercial existente. El productor y export manual
+siguen apagados. El export todavía requiere que su vista de elegibilidad
+distinga evidencia productiva v2 de evidencia de QA v1, además de los
+cuatro objetivos verificados. Ese requisito no condiciona la captura
+con consentimiento. La deuda de reconciliación AWS queda en
+[#167](https://github.com/eduardo152030/mailerblend-platform-infra/issues/167)
+con la protección de despliegue vigente.

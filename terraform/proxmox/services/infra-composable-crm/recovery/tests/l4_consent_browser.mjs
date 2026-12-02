@@ -90,16 +90,19 @@ try {
   assert.equal(await first.page.evaluate(() => window.sistenovoConsent.read()), null);
   const defaults = await first.page.evaluate(() => Array.from(window.dataLayer.find(item => item[0] === "consent" && item[1] === "default"))[2]);
   assert.equal(defaults.ad_storage, "denied");
-  await first.page.getByRole("button", { name: "Rechazar", exact: true }).click();
+  await first.page.getByRole("button", { name: "Configurar", exact: true }).click();
+  await first.page.getByRole("checkbox", { name: "Analítica del sitio" }).check();
+  await first.page.getByRole("button", { name: "Guardar selección" }).click();
   await first.page.reload();
   assert.equal(await first.page.evaluate(() => window.sistenovoConsent.read()), "denied");
+  assert.equal(await first.page.evaluate(() => window.sistenovoConsent.readRecord().analytics), "granted");
   await submit(first.page);
   assert.deepEqual(first.calls.map(item => item.operation), ["submit"]);
   assert.ok(!first.calls[0].payload.attribution);
   await first.context.close();
-  console.log("Default denied, reject, reload denied, commercial submission without consent");
+  console.log("Default denied, analytics-only survives reload, commercial submission without advertising consent");
 
-  for (const record of [{ version: 1, value: "granted", savedAt: 1 }, { version: 999, value: "granted", savedAt: Date.now() }]) {
+  for (const record of [{ version: 1, value: "granted", savedAt: Date.now() }, { version: 2, value: "granted", analytics: "granted", savedAt: 1 }, { version: 999, value: "granted", savedAt: Date.now() }]) {
     const invalid = await visit(record);
     assert.equal(await invalid.page.evaluate(() => window.sistenovoConsent.readRecord()), null);
     await invalid.page.getByRole("button", { name: "Cerrar", exact: true }).click();
@@ -120,17 +123,20 @@ try {
     const consent = test.calls.find(item => item.operation === "submit").payload.attribution.consent;
     const record = await test.page.evaluate(() => window.sistenovoConsent.readRecord());
     assert.equal(consent.updated_at, new Date(record.savedAt).toISOString());
-    assert.equal(consent.policy_version, "sistenovo-consent-v1");
+    assert.equal(consent.policy_version, "sistenovo-consent-v2");
     assert.deepEqual(consent.provider_permissions, { google: "granted", microsoft: "granted", meta: "unknown", linkedin: "unknown", tiktok: "unknown" });
-    for (const key of ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization", "microsoft_ad_storage"]) {
+    for (const key of ["ad_storage", "analytics_storage", "ad_user_data", "microsoft_ad_storage"]) {
       assert.equal(consent[key], "granted");
     }
+    assert.equal(consent.ad_personalization, "denied");
     await test.page.evaluate(() => sessionStorage.setItem("sistenovo_reconciliation_v1", "expired"));
     const withdrawal = test.page.waitForResponse(response => response.url().endsWith("/reconciliation/withdraw"));
     await test.page.getByRole("button", { name: "Configurar cookies", exact: true }).click();
-    await test.page.getByRole("button", { name: "Rechazar", exact: true }).click();
+    await test.page.getByRole("checkbox", { name: "Medición publicitaria y conversiones offline" }).uncheck();
+    await test.page.getByRole("button", { name: "Guardar selección" }).click();
     await test.page.waitForFunction(() => window.sistenovoConsent.read() === "denied" && !localStorage.getItem("sistenovo_attribution_v1"));
     assert.equal((await withdrawal).status(), 200);
+    assert.equal(await test.page.evaluate(() => window.sistenovoConsent.readRecord().analytics), "granted");
     assert.deepEqual(test.calls.map(item => item.operation), ["reconciliation/bootstrap", "submit", "reconciliation/withdraw"]);
     await test.context.close();
     console.log(provider + ": accept, reload, shared snapshot, synthetic fixture isolation, configured withdrawal");

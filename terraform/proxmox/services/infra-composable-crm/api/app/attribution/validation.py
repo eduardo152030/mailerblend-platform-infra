@@ -104,7 +104,7 @@ def trim_expired(value, now, provider_days=None):
     return result
 
 
-def sanitize(raw, now, origins=ORIGINS, campaigns=(), provider_days=None):
+def sanitize(raw, now, origins=ORIGINS, campaigns=(), provider_days=None, consent_version="sistenovo-consent-v1"):
     try:
         # Match JSON.stringify's escaping of lone surrogates, then reject them in
         # retained identifiers/UTMs. Unknown properties are discarded below.
@@ -136,7 +136,7 @@ def sanitize(raw, now, origins=ORIGINS, campaigns=(), provider_days=None):
     times = {key: instant(value[key]["captured_at"]) if value[key] else None for key in TOUCHES}
     times.update({key: instant(value[key]) if value[key] else None for key in ("first_visit_at", "paid_ambiguity_at")})
     consent = value["consent"]
-    if (consent["policy_version"] != "sistenovo-consent-v1" or not consent["updated_at"] or
+    if (consent["policy_version"] != consent_version or not consent["updated_at"] or
         instant(consent["updated_at"]) > now or now >= consent_expiry(consent["updated_at"]) or
         not any(declared(consent, p) for p in PROVIDERS)):
         return None

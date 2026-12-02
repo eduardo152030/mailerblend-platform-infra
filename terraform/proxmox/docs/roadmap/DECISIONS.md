@@ -3074,3 +3074,11 @@ CDK para actualizar solo el código de la Lambda existente, con revisión
 fijada, validación previa y rollback verificado. La activación mantiene
 separados privacidad, nuevas rutas y configuración de objetivos Ads.
 [Registro productivo](planes/SISTENOVO-L4-RELEASE.md#corte-productivo--03122026).
+
+## Sistenovo · Finalidades separadas y renovación del consentimiento
+
+03/12/2026. El Product Owner aprobó los límites operativos y la separación
+de analítica y medición publicitaria en el banner existente. La aprobación
+del texto definitivo precede a su publicación y a la activación del perfil
+productivo. CSV manual y productor conservan la puerta de objetivos Ads.
+[Consentimiento v2](planes/SISTENOVO-L4-RELEASE.md#consentimiento-de-medición-v2--candidato-para-aprobación).

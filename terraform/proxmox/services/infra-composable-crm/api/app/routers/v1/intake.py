@@ -396,7 +396,10 @@ async def attribution_claim(req: ClaimRequest, _: None = Depends(require_attribu
     attributed = req.attributed
     if attributed:
         attributed.utm = None
-        attributed.attribution = sanitize(attributed.attribution, now, origins=authority.supported_origins(), provider_days=authority.retention_limits())
+        attributed.attribution = sanitize(
+            attributed.attribution, now, origins=authority.supported_origins(),
+            provider_days=authority.retention_limits(), consent_version=authority.consent_version(),
+        )
         normalize_request(attributed, req.submission_id)
         projection = attributed.model_copy(update={"attribution": None})
         if authority.fingerprint(projection) != authority.fingerprint(commercial):
@@ -444,7 +447,10 @@ async def intake_webform(
             await authority.lock(conn, idempotency_key)
             now = datetime.now(timezone.utc)
             if attribution_claim:
-                req.attribution = sanitize(req.attribution, now, origins=authority.supported_origins(), provider_days=authority.retention_limits())
+                req.attribution = sanitize(
+                    req.attribution, now, origins=authority.supported_origins(),
+                    provider_days=authority.retention_limits(), consent_version=authority.consent_version(),
+                )
             if authority.enabled():
                 claimed_ads = await authority.accept_claim(conn, idempotency_key, attribution_claim, req, now)
             elif await authority.has_reservation(conn, idempotency_key):

@@ -778,10 +778,14 @@ async def test_production_snapshot_provenance_and_withdrawal(pool, monkeypatch, 
         value = snapshot(now, provider=provider, field=field)
         for k in THREE:
             value[k][field] = synthetic_id
-        value["consent"]["ad_personalization"] = "granted"
+        value["consent"].update(policy_version="sistenovo-consent-v2", analytics_storage="denied",
+                                ad_personalization="denied")
         value["consent"]["provider_permissions"] = {
             p: "granted" if p in ("google", "microsoft") else "unknown" for p in authority.PROVIDERS
         }
+        assert not authority.snapshot_purposes({**value, "consent": {
+            **value["consent"], "policy_version": "sistenovo-consent-v1",
+        }}, now)
         issued = await claim(conn, key, cap, form, value)
         assert issued["selection"] == "ATTRIBUTED"
         result = await ingest(conn, key, {**form, "attribution": value}, issued["claim"])
