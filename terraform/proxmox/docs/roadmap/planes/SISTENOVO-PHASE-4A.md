@@ -104,7 +104,9 @@ bloqueó la generación. Los dos CSV sintéticos pasaron SHA-256.
 
 TypeScript, ESLint focalizado, build y Vitest pasaron. Suite backend
 general 27 PASS y 14 omitidas por dependencias de laboratorio. El ensayo
-PostgreSQL anterior es el específico de la fase. Chromium verificó
-filtros, estado, generación, descarga y recuperación del build CRM con
-respuestas API simuladas y red restringida a loopback. La validación
-integrada de esa UI en CT637 queda para su instalación autorizada.
+PostgreSQL anterior es el específico de la fase. Chromium verificó el
+filtro y descargó el mismo CSV del historial contra la API y PostgreSQL
+reales en loopback, autenticando con un JWT de fixture. Una prueba UI
+con respuestas simuladas cubrió selección, claim y recuperación en la
+interfaz. El login GoTrue y la validación en CT637 quedan para la
+instalación independiente autorizada.

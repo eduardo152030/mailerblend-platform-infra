@@ -5,8 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 from urllib.error import HTTPError
 from urllib.request import Request
@@ -155,6 +157,14 @@ async def exercise(args, temp):
             ms_path = f"batches/{other['id']}/download"
             microsoft_csv = call(api, editor, "GET", ms_path)
             assert b"Microsoft Click ID" in microsoft_csv and microsoft_csv.endswith(b",,\r\n")
+            if args.ui_dist:
+                subprocess.run(
+                    ["node", str(Path(__file__).with_name("qa_offline_browser.mjs")), str(args.ui_dist)],
+                    input=json.dumps({"api": f"http://127.0.0.1:{api}", "token": editor,
+                                      "batch": issued["id"], "checksum": issued["checksum"]}),
+                    env=lab.SAFE_ENV | {name: os.environ[name] for name in ("QA_PLAYWRIGHT_MODULE", "QA_CHROMIUM")},
+                    text=True, check=True, timeout=60,
+                )
             conn = await cluster.connect()
             try:
                 await suppress(conn, UUID(google["submission_id"]), datetime.now(timezone.utc))
@@ -214,6 +224,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-bin", required=True, type=Path)
     parser.add_argument("--lambda-bundle", required=True, type=Path)
+    parser.add_argument("--ui-dist", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     lab.PG = args.pg_bin
