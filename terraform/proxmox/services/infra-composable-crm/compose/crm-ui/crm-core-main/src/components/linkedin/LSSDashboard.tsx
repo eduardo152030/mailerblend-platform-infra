@@ -1,3 +1,4 @@
+import type { SourcingLead } from "@/lib/linkedin-contracts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -75,20 +76,20 @@ export default function LSSDashboard() {
   const [conversacionesOpen, setConversacionesOpen] = useState(false);
   const [convertidosOpen, setConvertidosOpen] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
-  const [selectedLead, setSelectedLead] = useState<Record<string, any> | null>(null);
+  const [selectedLead, setSelectedLead] = useState<SourcingLead | null>(null);
 
   const { data: bookedData, isLoading: bookedLoading } = useLSSOutcomes(
     { outcome: "BOOKED", limit: 50 }
   );
-  const bookedOutcomes = (bookedData as any)?.items ?? [];
+  const bookedOutcomes = bookedData?.items ?? [];
 
   // FIX 1: Use active_conversations_list from dashboard instead of fetching by status
-  const convLeads = (d => d?.active_conversations_list ?? [])(data as any);
+  const convLeads = data?.active_conversations_list ?? [];
 
   const { data: convertedLeadsData, isLoading: convertedLoading } = useLSSLeads(
     convertidosOpen ? { status: "CONVERTED", limit: 50 } : { limit: 1 }
   );
-  const convertedLeads = convertidosOpen ? ((convertedLeadsData as any)?.items ?? []) : [];
+  const convertedLeads = convertidosOpen ? (convertedLeadsData?.items ?? []) : [];
 
   // "Por Pack" usa by_pack del dashboard endpoint
 
@@ -97,7 +98,7 @@ export default function LSSDashboard() {
   const handleConversacionesClick = () => setConversacionesOpen(true);
   const handleConvertidosClick = () => setConvertidosOpen(true);
 
-  const handleSelectLead = (lead: Record<string, any>, closeDialog: () => void) => {
+  const handleSelectLead = (lead: SourcingLead, closeDialog: () => void) => {
     closeDialog();
     setSelectedLead(lead);
   };
@@ -118,7 +119,7 @@ export default function LSSDashboard() {
     return <p className="text-sm text-destructive">Error cargando dashboard LSS</p>;
   }
 
-  const d = data as Record<string, any>;
+  const d = data;
   const statusCounts = (d.by_status ?? {}) as Record<string, number>;
 
   // Use by_status counts as fallback since some API fields may return 0
@@ -227,7 +228,7 @@ export default function LSSDashboard() {
 
       {/* Rate limit indicators + 7d mini stats */}
       {(() => {
-        const rl = rateLimitData as any;
+        const rl = rateLimitData;
         return (
           <Card>
             <CardContent className="pt-4 pb-3 px-5 space-y-2">
@@ -350,7 +351,7 @@ export default function LSSDashboard() {
           ) : (
             <ScrollArea className="max-h-[50vh]">
               <div className="space-y-2">
-                {bookedOutcomes.map((oc: any) => {
+                {bookedOutcomes.map((oc) => {
                   const packColor = PACK_COLORS[oc.lead_pack_candidate] || PACK_COLORS.NONE;
                   return (
                     <Card
@@ -390,7 +391,7 @@ export default function LSSDashboard() {
           ) : (
             <ScrollArea className="max-h-[50vh]">
               <div className="space-y-2">
-                {convLeads.map((lead: any) => (
+                {convLeads.map((lead) => (
                   <Card
                     key={lead.lead_id || lead.id}
                     className="cursor-pointer hover:ring-1 hover:ring-primary/30 transition-all"
@@ -426,7 +427,7 @@ export default function LSSDashboard() {
           ) : (
             <ScrollArea className="max-h-[50vh]">
               <div className="space-y-2">
-                {convertedLeads.map((lead: any) => (
+                {convertedLeads.map((lead) => (
                   <Card
                     key={lead.id}
                     className="cursor-pointer hover:ring-1 hover:ring-primary/30 transition-all"
@@ -452,14 +453,14 @@ export default function LSSDashboard() {
             <DialogTitle className="text-base">🔔 Drafts Pendientes de Aprobación</DialogTitle>
           </DialogHeader>
           {(() => {
-            const pendingList = (d.pending_approvals_list ?? []) as any[];
+            const pendingList = d.pending_approvals_list ?? [];
             if (pendingList.length === 0) {
               return <p className="text-sm text-muted-foreground py-4 text-center">No hay drafts pendientes.</p>;
             }
             return (
               <ScrollArea className="max-h-[60vh]">
                 <div className="space-y-3">
-                  {pendingList.map((ap: any) => {
+                  {pendingList.map((ap) => {
                     const packColor = PACK_COLORS[ap.lead_pack_candidate] || PACK_COLORS.NONE;
                     return (
                       <Card key={ap.approval_id}>

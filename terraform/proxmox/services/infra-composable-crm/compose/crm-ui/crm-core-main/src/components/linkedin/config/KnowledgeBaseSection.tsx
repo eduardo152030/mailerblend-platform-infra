@@ -1,3 +1,4 @@
+import type { KnowledgeEntry } from "@/lib/linkedin-contracts";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,14 @@ function parseContent(raw: unknown): Record<string, unknown> {
   return raw as Record<string, unknown>;
 }
 
-function KnowledgeEntryCard({ entry }: { entry: Record<string, any> }) {
+function propertyText(record: unknown, key: string): string {
+  if (!record || typeof record !== "object" || !(key in record)) return "";
+  const value = (record as Record<string, unknown>)[key];
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  return Array.isArray(value) ? value.filter(item => typeof item === "string").join(", ") : "";
+}
+
+function KnowledgeEntryCard({ entry }: { entry: KnowledgeEntry }) {
   const [expanded, setExpanded] = useState(false);
   const content = parseContent(entry.content);
   const borderClass = PACK_BORDER[entry.target_pack] || "border-l-muted";
@@ -54,7 +62,7 @@ function KnowledgeEntryCard({ entry }: { entry: Record<string, any> }) {
             <>
               {content.tagline && <p className="italic text-muted-foreground">{String(content.tagline)}</p>}
               {content.pricing && (
-                <p className="font-medium">💰 {typeof content.pricing === "object" ? (content.pricing as any)?.base_monthly || JSON.stringify(content.pricing) : String(content.pricing)}</p>
+                <p className="font-medium">💰 {typeof content.pricing === "object" ? propertyText(content.pricing, "base_monthly") || JSON.stringify(content.pricing) : String(content.pricing)}</p>
               )}
               {Array.isArray(content.what_includes) && (
                 <div>
@@ -78,12 +86,12 @@ function KnowledgeEntryCard({ entry }: { entry: Record<string, any> }) {
             <>
               {content.company_profile && (
                 <div className="space-y-1">
-                  <p><strong>Tamaño:</strong> {(content.company_profile as any)?.size}</p>
-                  <p><strong>Revenue:</strong> {(content.company_profile as any)?.revenue}</p>
+                  <p><strong>Tamaño:</strong> {propertyText(content.company_profile, "size")}</p>
+                  <p><strong>Revenue:</strong> {propertyText(content.company_profile, "revenue")}</p>
                 </div>
               )}
               {content.decision_maker && (
-                <p><strong>Decisor:</strong> {Array.isArray((content.decision_maker as any)?.title) ? (content.decision_maker as any).title.join(", ") : String((content.decision_maker as any)?.title || "")}</p>
+                <p><strong>Decisor:</strong> {propertyText(content.decision_maker, "title")}</p>
               )}
               {Array.isArray(content.trigger_symptoms) && (
                 <div>
@@ -111,12 +119,12 @@ export default function KnowledgeBaseSection() {
   const [category, setCategory] = useState<string>("ALL");
   const [pack, setPack] = useState<string>("ALL");
 
-  const params: Record<string, any> = { limit: 50 };
+  const params: { limit: number; category?: string; target_pack?: string } = { limit: 50 };
   if (category !== "ALL") params.category = category;
   if (pack !== "ALL") params.target_pack = pack;
 
   const { data, isLoading , isError } = useLSSKnowledgeBase(params);
-  const entries = (data as any)?.items ?? [];
+  const entries = data?.items ?? [];
 
   if (isError) return <p role="alert" className="text-destructive">No se pudo cargar esta configuración.</p>;
 
@@ -149,7 +157,7 @@ export default function KnowledgeBaseSection() {
         <p className="text-sm text-muted-foreground text-center py-8">No hay entradas para estos filtros.</p>
       ) : (
         <div className="space-y-3">
-          {entries.map((entry: any) => <KnowledgeEntryCard key={entry.id} entry={entry} />)}
+          {entries.map((entry) => <KnowledgeEntryCard key={entry.id} entry={entry} />)}
         </div>
       )}
     </div>

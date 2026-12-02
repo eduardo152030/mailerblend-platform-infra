@@ -1,3 +1,4 @@
+import type { InviteTemplate, KnowledgeEntry, SourcingDashboard, SourcingLead, SourcingOutcome, SourcingSnapshot } from "./linkedin-contracts";
 import { crmFetch } from "./crm-session";
 
 const BASE_URL = "/_svc/v1";
@@ -9,6 +10,35 @@ export interface PaginatedResponse<T = Record<string, unknown>> {
   count: number;
   total: number;
 }
+
+type RateUsage = { sent_today: number; cap: number; remaining: number; can_send: boolean };
+export type RateLimit = {
+  limit_type: string;
+  description: string | null;
+  limit_value: number;
+  is_active: boolean;
+};
+
+type ActivityCounts = Record<string, number>;
+type ActivityEntry = {
+  id: string;
+  activity_type: string;
+  executed_at: string | null;
+  metadata: Record<string, unknown> | null;
+};
+type CooldownEntry = {
+  id: string;
+  is_active: boolean;
+  trigger_reason: string;
+  cooldown_start: string | null;
+  cooldown_end: string | null;
+};
+type CooldownStatus = { cooldown_active: false } | {
+  cooldown_active: true;
+  trigger_reason: string;
+  cooldown_end: string;
+  remaining_hours: number;
+};
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await crmFetch(`${BASE_URL}${path}`, {
@@ -211,9 +241,9 @@ export const linkedinSourcing = {
       status?: string; pack_candidate?: string; segment?: string;
       min_score?: number; max_score?: number;
     } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/leads${qs(p)}`),
+      request<PaginatedResponse<SourcingLead>>(`/linkedin-sourcing/leads${qs(p)}`),
     get: (id: string) => request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}`),
-    snapshot: (id: string) => request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}/snapshot`),
+    snapshot: (id: string) => request<SourcingSnapshot>(`/linkedin-sourcing/leads/${id}/snapshot`),
     patch: (id: string, data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     import: (data: { leads: Record<string, unknown>[]; auto_classify?: boolean }) =>
@@ -251,17 +281,17 @@ export const linkedinSourcing = {
   // Outcomes
   outcomes: {
     list: (p: { limit?: number; offset?: number; outcome?: string; lead_id?: string; days?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/outcomes${qs(p)}`),
+      request<PaginatedResponse<SourcingOutcome>>(`/linkedin-sourcing/outcomes${qs(p)}`),
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/outcomes`, { method: "POST", body: JSON.stringify(data) }),
   },
   // Dashboard
   dashboard: (p: { days?: number } = {}) =>
-    request<Record<string, unknown>>(`/linkedin-sourcing/dashboard${qs(p)}`),
+    request<SourcingDashboard>(`/linkedin-sourcing/dashboard${qs(p)}`),
   // Knowledge Base
   knowledgeBase: {
     list: (p: { category?: string; target_pack?: string; limit?: number; offset?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/knowledge-base${qs(p)}`),
+      request<PaginatedResponse<KnowledgeEntry>>(`/linkedin-sourcing/knowledge-base${qs(p)}`),
     context: (pack: string, p: { categories?: string } = {}) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/knowledge-base/context/${pack}${qs(p)}`),
     create: (data: Record<string, unknown>) =>
@@ -274,34 +304,34 @@ export const linkedinSourcing = {
   // Rate Limits
   rateLimits: {
     currentStatus: () =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/rate-limits/current/status`),
+      request<{ invites: RateUsage; messages: RateUsage; cooldown_active: boolean }>(`/linkedin-sourcing/rate-limits/current/status`),
     list: () =>
-      request<{ items: Record<string, unknown>[] }>(`/linkedin-sourcing/rate-limits`),
+      request<{ items: RateLimit[]; count: number }>(`/linkedin-sourcing/rate-limits`),
     patch: (limitType: string, data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/rate-limits/${limitType}`, { method: "PATCH", body: JSON.stringify(data) }),
   },
   // Activity Log
   activityLog: {
     statsToday: () =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/activity-log/stats/today`),
+      request<{ stats: ActivityCounts }>(`/linkedin-sourcing/activity-log/stats/today`),
     statsDaily: (p: { days?: number } = {}) =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/activity-log/stats/daily${qs(p)}`),
+      request<{ stats: Record<string, ActivityCounts> }>(`/linkedin-sourcing/activity-log/stats/daily${qs(p)}`),
     list: (p: { hours?: number; limit?: number; offset?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/activity-log${qs(p)}`),
+      request<PaginatedResponse<ActivityEntry>>(`/linkedin-sourcing/activity-log${qs(p)}`),
   },
   // Cooldowns
   cooldowns: {
     status: () =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/cooldowns/status`),
+      request<CooldownStatus>(`/linkedin-sourcing/cooldowns/status`),
     list: (p: { limit?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/cooldowns${qs(p)}`),
+      request<PaginatedResponse<CooldownEntry>>(`/linkedin-sourcing/cooldowns${qs(p)}`),
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/cooldowns`, { method: "POST", body: JSON.stringify(data) }),
   },
   // Invite Templates
   inviteTemplates: {
     list: (p: { limit?: number; offset?: number; is_active?: boolean; target_pack?: string } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/invite-templates${qs(p)}`),
+      request<{ templates: InviteTemplate[]; count: number; items?: InviteTemplate[] }>(`/linkedin-sourcing/invite-templates${qs(p)}`),
     get: (id: string) => request<Record<string, unknown>>(`/linkedin-sourcing/invite-templates/${id}`),
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/invite-templates`, { method: "POST", body: JSON.stringify(data) }),
