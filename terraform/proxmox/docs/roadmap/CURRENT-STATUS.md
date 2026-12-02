@@ -7,11 +7,11 @@ Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
 Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
 [Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
 
-Fase 3I BLOCKED para aceptación completa. Pasaron los recorridos Chromium
-locales Google, Microsoft y sin Ads con pérdida de respuesta y reconciliación,
-con recibo y outbox comprobados en PostgreSQL. Web queda local por webhook
-de push y Amplify pendiente de verificar. ADR-16 a ADR-22, QA-01, QUALITY-01
-y ROLLBACK-01 aprobadas. L3, producción y Fase 4 pendientes.
+Fase 3I BLOCKED para aceptación completa. Cierre local 36 PASS y 4 BLOCKED.
+Quedan permisos por proveedor desde la navegación, edición de email por ID,
+matriz de scoring integral y recuperación comercial post-backup. Web sigue
+local por webhook de push y ausencia de auditoría autenticada Amplify.
+L3, producción y Fase 4 pendientes.
 [Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
 
 ## CT637 — Monitorización Sistenovo QA DONE

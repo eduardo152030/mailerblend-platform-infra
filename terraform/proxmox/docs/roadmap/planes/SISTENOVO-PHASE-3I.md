@@ -68,58 +68,58 @@ independiente de los candidatos y completar los escenarios locales pendientes.
 
 ## Resultado por escenario E2E
 
-26 escenarios PASS y 14 BLOCKED. Un ensayo HTTP o PostgreSQL se identifica por su nivel. BLOCKED significa
+36 escenarios PASS y 4 BLOCKED. Un ensayo HTTP o PostgreSQL se identifica por su nivel. BLOCKED significa
 que la combinación exigida aún carece de evidencia completa.
 
-| Escenario | Estado | Evidencia |
-|---|---|---|
-| E2E-01 | PASS | Chromium capturó GCLID en inicio, navegó a Contacto, guardó snapshot y mostró la proyección en CRM UI. |
-| E2E-02 | PASS | Chromium con MSCLKID, una proyección Microsoft y un outbox. |
-| E2E-03 | PASS | Chromium con GBRAID y WBRAID en intentos separados. |
-| E2E-04 | PASS | Chromium y SQL distinguieron primer toque y último pagado Google del último no directo orgánico. |
-| E2E-05 | PASS | Navegación pagado → orgánico → directo. El directo conservó la atribución y las fechas anteriores. |
-| E2E-06 | PASS | Tras un toque Google, llegada con Google y Microsoft dejó marcador sin IDs ni último pagado en SQL. |
-| E2E-07 | PASS | Chromium denegado, recibo/snapshot/outbox 1/0/1. |
-| E2E-08 | PASS | HTTP real con bootstrap sin evidencia y alta comercial exitosa. |
-| E2E-09 | BLOCKED | Falta escenario Chromium con permisos distintos simultáneos. |
-| E2E-10 | PASS | Varios formularios del mismo contacto en UI; cada alta tiene su propio recibo y snapshot. |
-| E2E-11 | PASS | Repetición HTTP real con misma clave y mismo contacto retornado. |
-| E2E-12 | PASS | Cambio comercial sobre clave confirmada devuelve HTTP 409. |
-| E2E-13 | PASS | Dos POST simultáneos desde Chromium por gateway real devolvieron 409 y 200; SQL confirmó un recibo y un outbox. |
-| E2E-14 | PASS | Chromium descartó respuesta confirmada tras el commit y recuperó el estado. |
-| E2E-15 | PASS | Misma pestaña recargó con tres campos operativos, recibió CONFIRMED y limpió la referencia. |
-| E2E-16 | PASS | Lookup HTTP real antes de enviar devuelve solo NOT_CONCLUSIVE. |
-| E2E-17 | PASS | Chromium recibió solo NOT_CONCLUSIVE tras caducidad inducida en PostgreSQL y el POST fue rechazado con 409. |
-| E2E-18 | PASS | Capability errónea y scope distinto inducido en BD dieron solo NOT_CONCLUSIVE en Chromium. |
-| E2E-19 | BLOCKED | Carrera de retirada entre claim y finalización con fallos inyectados pendiente. |
-| E2E-20 | BLOCKED | Expiración y purga en pruebas aisladas; falta reintento integrado. |
-| E2E-21 | BLOCKED | PostgreSQL comprueba 15 min de identidad y 30 min de Ads, falta recorrido integrado temporal. |
-| E2E-22 | PASS | Dos pestañas, retirada mientras se espera el Web Lock. El toque pendiente no se guardó con escritura normal, escritura fallida o escritura y borrado fallidos. |
-| E2E-23 | BLOCKED | Evento storage obsoleto no reautorizó en tres variantes de fallos. Falta variar el orden de BroadcastChannel. Con escritura y borrado fallidos un documento nuevo tras cerrar ambas pestañas todavía leyó el grant persistido; la evidencia CRM sigue siendo necesaria. |
-| E2E-24 | BLOCKED | Identidad original frente a edición probada en PostgreSQL; falta recorrido integrado. |
-| E2E-25 | BLOCKED | Supresión conserva recibo y elimina identidad en PostgreSQL; falta recorrido integrado. |
-| E2E-26 | PASS | UI real con JWT sintético, estado verificado/redactado y negativo HTTP 403. La oportunidad mostró el formulario de origen y ocultó IDs raw. |
-| E2E-27 | BLOCKED | Scoring aprobado probado en la suite CRM; falta matriz completa en el recorrido integrado. |
-| E2E-28 | PASS | Restricción SQL limitada al UUID forzó 502 desde Chromium; cero contactos, recibos y snapshots, con reintento exitoso tras quitarla. |
-| E2E-29 | PASS | Restricción de recibo limitada al UUID forzó 502 desde Chromium, rollback íntegro y reintento posterior exitoso. |
-| E2E-30 | PASS | Outbox 1 tras pérdida y reconciliación; regresión aislada de dedupe por reintento. El worker permanece apagado. |
-| E2E-31 | BLOCKED | Legacy probado en aislamiento; falta repetir el perfil legacy completo con gateway. |
-| E2E-32 | BLOCKED | Suites L1 contra fallback; falta escenario integrado. |
-| E2E-33 | PASS | El origen QA y /contacto sobrevivieron a Web, Lambda y CRM en SQL. |
-| E2E-34 | BLOCKED | Pruebas independientes bloquean combinaciones inválidas; falta configurar el runtime completo contra ellas. |
-| E2E-35 | PASS | Ráfaga de 28 bootstraps: 10 admitidos, 18 HTTP 429 y cero recibos. La compactación con límite 1 afectó una sola capability. |
-| E2E-36 | PASS | Chromium perdió bootstrap, no hizo POST comercial y SQL mostró cero recibos. |
-| E2E-37 | BLOCKED | Expiración y reemplazo probados en PostgreSQL; falta gateway con tiempo controlado. |
-| E2E-38 | BLOCKED | Restore real en PostgreSQL aislado pasa; falta validar reapertura y conciliación post-backup. |
-| E2E-39 | PASS | Restore aislado rechazó archivo ausente, firmado pero truncado, stale o con hueco. |
-| E2E-40 | BLOCKED | Flags y DDL seguros probados. Legacy permitió ingreso reservado durante ensayo revertido; falta probar cierre del ingress en runtime completo. |
+| Escenario | Estado | Nivel | Evidencia |
+|---|---|---|---|
+| E2E-01 | PASS | L2-E2E | Chromium capturó GCLID en inicio, navegó a Contacto, guardó snapshot y mostró la proyección en CRM UI. |
+| E2E-02 | PASS | L2-E2E | Chromium con MSCLKID, una proyección Microsoft y un outbox. |
+| E2E-03 | PASS | L2-E2E | Chromium con GBRAID y WBRAID en intentos separados. |
+| E2E-04 | PASS | L2-E2E | Chromium y SQL distinguieron primer toque y último pagado Google del último no directo orgánico. |
+| E2E-05 | PASS | L2-E2E | Navegación pagado → orgánico → directo. El directo conservó la atribución y las fechas anteriores. |
+| E2E-06 | PASS | L2-E2E | Tras un toque Google, llegada con Google y Microsoft dejó marcador sin IDs ni último pagado en SQL. |
+| E2E-07 | PASS | L2-E2E | Chromium denegado, recibo/snapshot/outbox 1/0/1. |
+| E2E-08 | PASS | L2-HTTP | HTTP real con bootstrap sin evidencia y alta comercial exitosa. |
+| E2E-09 | BLOCKED | L2-E2E | Comandos de Chromium confirmaron Google/Microsoft con evidencia separada y ambos denegados. Falta variar el permiso por proveedor desde la navegación del productor Web. |
+| E2E-10 | PASS | L2-E2E | Varios formularios del mismo contacto en UI; cada alta tiene su propio recibo y snapshot. |
+| E2E-11 | PASS | L2-HTTP | Repetición HTTP real con misma clave y mismo contacto retornado. |
+| E2E-12 | PASS | L2-HTTP | Cambio comercial sobre clave confirmada devuelve HTTP 409. |
+| E2E-13 | PASS | L2-E2E | Dos POST simultáneos desde Chromium por gateway real devolvieron 409 y 200; SQL confirmó un recibo y un outbox. |
+| E2E-14 | PASS | L2-E2E | Chromium descartó respuesta confirmada tras el commit y recuperó el estado. |
+| E2E-15 | PASS | L2-E2E | Misma pestaña recargó con tres campos operativos, recibió CONFIRMED y limpió la referencia. |
+| E2E-16 | PASS | L2-HTTP | Lookup HTTP real antes de enviar devuelve solo NOT_CONCLUSIVE. |
+| E2E-17 | PASS | L2-E2E | Chromium recibió solo NOT_CONCLUSIVE tras caducidad inducida en PostgreSQL y el POST fue rechazado con 409. |
+| E2E-18 | PASS | L2-E2E | Capability errónea y scope distinto inducido en BD dieron solo NOT_CONCLUSIVE en Chromium. |
+| E2E-19 | PASS | L2-E2E | El gateway pausó entre claim y finalización. Retirada previa y durante espera del advisory lock provocaron 409 y estado NOT_CONCLUSIVE, 0 recibos y 0 snapshots; la repetición retirada no admitió Ads ni camino legacy. |
+| E2E-20 | PASS | L2-E2E | Chromium perdió respuesta tras commit. Purga con reloj de prueba superó el TTL del toque sin vencer la capability. Lookup con la referencia original y un único POST. Recibo, formulario, oportunidad y outbox 1/1/1/1. |
+| E2E-21 | PASS | L2-E2E + L2-DB | Altas Chromium reales. Reloj de prueba 16/31/46 min comprobó identidad de 15 min, Google de 30 min y Microsoft de 45 min. Ambos recibos se conservaron. |
+| E2E-22 | PASS | L2-E2E | Dos pestañas, retirada mientras se espera el Web Lock. El toque pendiente no se guardó con escritura normal, escritura fallida o escritura y borrado fallidos. |
+| E2E-23 | PASS | L2-E2E | Dos pestañas y lock con eventos storage y consent_update atrasados, BroadcastChannel demorado y fallos de escritura/borrado. Grant persistido tras cerrar pestañas sin prueba CRM carece de autoridad. |
+| E2E-24 | BLOCKED | L2-DB | La rotación v1/v2 y el resolver privado pasan en PostgreSQL. El CRM actual solo ofrece upsert por email y carece de actualización del email por ID; usar el upsert crearía otro contacto. |
+| E2E-25 | PASS | L2-E2E | Chromium creó Ads e identidad. Una lectura concurrente esperó al lock de retirada y devolvió ausencia. Cero identidad y evidencias, un recibo confirmado, re-grant rechazado y UI real en REDACTED. |
+| E2E-26 | PASS | L2-E2E | UI real con JWT sintético, estado verificado/redactado y negativo HTTP 403. La oportunidad mostró el formulario de origen y ocultó IDs raw. |
+| E2E-27 | BLOCKED | L2-E2E | Los siete IDs pasaron el flujo completo y SQL confirmó bono exacto, un único bono por múltiples IDs y formularios independientes. Falta todo el recorrido de campaña mapeada sin ID y los umbrales integrados completos. |
+| E2E-28 | PASS | L2-E2E | Restricción SQL limitada al UUID forzó 502 desde Chromium; cero contactos, recibos y snapshots, con reintento exitoso tras quitarla. |
+| E2E-29 | PASS | L2-E2E | Restricción de recibo limitada al UUID forzó 502 desde Chromium, rollback íntegro y reintento posterior exitoso. |
+| E2E-30 | PASS | L2-E2E | Outbox 1 tras pérdida y reconciliación; regresión aislada de dedupe por reintento. El worker permanece apagado. |
+| E2E-31 | PASS | L2-HTTP | Gateway legacy real dio alta y replay 200. Contacto/formulario/oportunidad/outbox/recibo 1/1/1/1/1. Una clave reservada V1 devolvió 409 y quedó sin recibo. |
+| E2E-32 | PASS | L2-E2E | Versión, consentimiento, Unicode, cronología, tamaño y conflicto inválidos desde Chromium. Cada alta conservó un recibo/outbox, cero snapshot y cero bono pese a campos legacy. |
+| E2E-33 | PASS | L2-E2E | El origen QA y /contacto sobrevivieron a Web, Lambda y CRM en SQL. |
+| E2E-34 | PASS | L2-HTTP | Gateway y CRMAPI reales rechazaron origen, destinos erróneo y productivo, secreto u origen ausente, allowlist contradictoria, scope e incompatibilidad de retención. Cero recibos para el intento inválido. |
+| E2E-35 | PASS | L2-E2E | Ráfaga de 28 bootstraps: 10 admitidos, 18 HTTP 429 y cero recibos. La compactación con límite 1 afectó una sola capability. |
+| E2E-36 | PASS | L2-E2E | Chromium perdió bootstrap, no hizo POST comercial y SQL mostró cero recibos. |
+| E2E-37 | PASS | L2-E2E | Claim sustituido, vencido, ajeno y con payload diferente rechazados con 409. Cero primera escritura y recuperación legítima del mismo intento con un solo recibo. |
+| E2E-38 | BLOCKED | L2-DB + L2-HTTP | Restore con HMAC y no resurrección pasa. Escritura posterior al pg_dump: fuente recibo/outbox 1/1 y restaurado 0/0. archive_mode off en el ensayo. Se requiere backup físico + WAL/PITR verificable o recuperación autorizada equivalente. Se mantuvo cerrado el ingreso del restaurado. |
+| E2E-39 | PASS | L2-DB | Restore aislado rechazó archivo ausente, firmado pero truncado, stale o con hueco. |
+| E2E-40 | PASS | L2-HTTP | Gateway aislado cerrado antes de ejecutar legacy. Puerto rechazó escritura con reserva activa. Esquema, reserva y recibo preservados. Reapertura solo tras iniciar binario compatible y comprobar estados. |
 
 ## Gates reevaluados
 
 | Conjunto | Resultado | Gates |
 |---|---|---|
-| INT | PASS | G01–G04 (decisiones, checkpoints, digests, regresión R09), G06 (ledger incompleto), G08–G18 (bootstrap, sesiones, cliente, claims, concurrencia SQL, pérdida, lookup), G19 (capability y scope), G24–G25 (snapshots, rotación), G27–G28 (UI, outbox), G31–G34 (egress, remediación lint, preflight y límites) |
-| INT | BLOCKED | G05 (rollback/ingress), G07 (matriz de scoring integral), G20–G23 (matriz de autorización, expiración y races), G26 (restore post-backup), G29–G30 (política integrada y E2E), G35 (publicación Web) |
+| INT | PASS | G01–G06 (decisiones, checkpoints, digests, R09, rollback e integridad del ledger), G08–G18 (bootstrap, sesiones, cliente, claims, concurrencia SQL, pérdida, lookup), G19–G20 (capability, scope, retirada), G22–G25 (snapshots, rotación), G27–G29 (UI, outbox y fallo seguro de QA), G31–G34 (egress, remediación lint, preflight y límites) |
+| INT | BLOCKED | G07 (matriz de scoring integral), G21 (permisos por proveedor en navegación), G26 (restore post-backup), G30 (matriz E2E), G35 (publicación Web) |
 | Web | PASS ISOLATED | G01–G07, G09, G11–G12, G15–G18 |
 | Web | BLOCKED | G08, G10, G13, G19–G20, quedan carreras/fallos de almacenamiento, verificación completa de eventos, rollback y publicación |
 | Web | FAIL | G14, lint del candidato |
@@ -127,9 +127,10 @@ que la combinación exigida aún carece de evidencia completa.
 | Lambda | PASS WITH DOUBLES | G16, fault injection de respuesta y pruebas de reconciliación |
 | Lambda | PASS DOCUMENTAL | G17, G21, G24, dependencias, empaquetado y rollback |
 | Lambda | PASS | G25, borrador existente y trazabilidad |
-| Lambda | BLOCKED | G20, suites y typecheck pasan, falta verificación integral de build CDK esta ronda |
+| Lambda | PASS ISOLATED | G20, Jest, suites del handler, cliente de autoridad, typecheck, build, Node 20 y Cloud Assembly CDK offline. |
 | CRM | PASS ISOLATED | G01–G09, G11–G25, G26, G28, suites PostgreSQL y UI con pruebas aisladas |
-| CRM | BLOCKED | G10 y G27, rollback e ingress completo, roles efectivos y proxy |
+| CRM | PASS ISOLATED | G10, esquema conservado y rollback de aplicación con ingress cerrado. |
+| CRM | BLOCKED | G27, roles efectivos y proxy de CT637. |
 | CRM | FAIL | G29, lint del candidato |
 | CRM | PASS | G30, borrador existente y evidencia de revisión |
 
@@ -150,3 +151,40 @@ vectores ADR-22 en el motor y la ingesta, con recorridos E2E restantes.
   CRM `7edf02d7ecc0864bc9e3271e4d2b253e0b123ff1` (77/12). Faltan 77
   correcciones de tipos, con contratos reales y estrechamiento de tipos
   en los límites de API, antes de proponer PR CRM de lint.
+
+## Cierre local de seguimiento
+
+Revisiones finales del runtime local. Web `c8d816f28465eb0796cb643ecdd68fe6ff878fdd`,
+bundle `00ce5b3695a29539a0b68810eba78df35de1823ec45b9c73ec6fd62ca5622bbe`.
+Lambda `f17705a6f07a380ef0c0bfcc2210ee96cd634ce7`, bundle Node 20
+`3e79b96663819ed2322e75efce8aeb65c3ae0c542e4f32c64c8a10a2526f8b70`.
+CRM corresponde a la revisión que contiene este plan y conserva el bundle CRM UI
+de la ronda anterior. Los digests de imágenes inmutables de CT637 quedan por
+preparar y verificar bajo autorización L3. Migraciones 21 y 22.
+
+Comandos reproducibles en `/tmp/sistenovo-3i-runtime` con el runtime aislado
+arrancado. `node claims-closeout-browser.mjs` cubre 19 y 37.
+`node expiry-closeout-browser.mjs` cubre 20, `node evidence-closeout-browser.mjs`
+y `node suppress-ui-browser.mjs` cubren 21 y 25. `node consent-closeout-browser.mjs`
+cubre 23. `node closeout-browser.mjs` cubre 32 y la evidencia parcial de 09 y 27.
+`python3 policy-closeout.py` y `python3 rollback-closeout.py` cubren 34 y 40.
+Las dos últimas usan exclusivamente puertos loopback adicionales. El
+ensayo R09/R11 se reejecuta con `pytest -q tests/test_attribution_v1.py` y los
+binarios y socket privados especificados por las variables PHASE3_PG_*.
+Fixture de red bloquea destinos distintos de CRM loopback. Chromium bloquea
+tráfico externo. Los procesos de aplicación y PostgreSQL se detienen tras el ensayo.
+
+Amplify sigue BLOCKED para publicar Web. GitHub confirma webhook activo de push.
+La sesión carece de perfil AWS autorizado, credenciales y CLI, por lo que faltan
+lecturas autenticadas de aplicación, región, auto-build, ramas, previews y jobs.
+El candidato local se conserva en bundle Git verificable. Lint Web independiente
+sigue 0/8. CRM lint pasa de 77 a 69 errores con 12 avisos en el
+[Draft #160](https://github.com/eduardo152030/mailerblend-platform-infra/pull/160).
+WEB-G14 y CRM-G29 siguen FAIL en candidatos de atribución.
+
+Solicitud L3 separada, aún pendiente de autorización. Aprobar solo el
+preflight y el ensayo de los SHA anteriores en CT637 con DNS/TLS privado,
+artefactos inmutables, grants PostgreSQL observados, secreto QA dedicado,
+evidencia sintética, Mailpit y egress cerrado. Exigir restore con garantía
+post-backup e ingress cerrado al ejecutar legacy. Sin cambio ni ejecución en
+CT637 durante esta ronda. Fase 4 TODO.

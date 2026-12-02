@@ -337,7 +337,7 @@ async def test_postgres_restore_with_externalized_suppression(pool):
     target = "phase3_restore_" + uuid4().hex
     async with pool.acquire() as conn:
         saved = []
-        for offset in (0, 89):
+        for case, offset in enumerate((0, 89, 0)):
             key = uuid4()
             cap = await setup(conn, key, user_data=True)
             data = lead(f"restore-{uuid4().hex}@example.test")
@@ -347,6 +347,27 @@ async def test_postgres_restore_with_externalized_suppression(pool):
             assert issued["selection"] == "ATTRIBUTED"
             result = await ingest(conn, key, {**data, "attribution": value}, issued["claim"])
             saved.append((key, result["formulario_id"]))
+            if case == 2:
+                # Model a pre-fix row where neither paid candidate had been removed.
+                marker = LIVE_NOW
+                older = (marker - timedelta(minutes=2)).isoformat()
+                value["first_touch"]["captured_at"] = older
+                value["last_paid_touch"] = {"acquisition": "paid", "provider": "microsoft",
+                    "captured_at": older, "msclkid": "TEST_RESTORE_AMBIGUITY"}
+                value["last_touch"] = {"acquisition": "ambiguous_paid", "provider": None,
+                    "captured_at": marker.isoformat()}
+                value["first_visit_at"] = older
+                value["paid_ambiguity_at"] = marker.isoformat()
+                deadlines = {name: (marker + duration).isoformat() for name, duration in (
+                    ("general", timedelta(hours=1)), ("google", timedelta(days=3)),
+                    ("microsoft", timedelta(days=4)),
+                )}
+                await conn.execute(
+                    "UPDATE webform_attribution SET snapshot=$2::jsonb, evidence_deadlines=$3::jsonb, "
+                    "next_expiry_at=$4 WHERE submission_id=$1",
+                    key, json.dumps(value), json.dumps(deadlines), marker + timedelta(hours=1),
+                )
+
 
         env = {**os.environ, "PGHOST": os.environ["PHASE3_PG_SOCKET"], "PGPORT": os.environ["PHASE3_PG_PORT"]}
         def command(name, *args):
