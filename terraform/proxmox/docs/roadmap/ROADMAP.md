@@ -1,3 +1,17 @@
+## Plataforma de conocimiento — E2E de Outline, Draw.io y PlantUML DONE técnico
+
+02/12/2026 (Europe/Madrid), Fase 7. Documento sintético único en Welcome,
+UUID `14b33e83-3218-402a-bad1-4d298264e459`, conservado para revisión.
+Login Dex `/home`, popup Draw.io autoalojado, rectángulo y elipse tras recarga
+y reapertura, SVG/PNG por CT635 y lectura de PNG/fuente: PASS. Publicaciones
+repetidas sin cambio de revisión ni adjuntos; revisión final 15. Los ocho nodos
+vacíos dejados por sondas se retiraron conservando el exterior y el Draw.io real.
+Sin cambios de permisos, infraestructura, otras páginas ni issues #94–97.
+[Plan](planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md) ·
+[evidencia](evidence/2026-12-02-knowledge-e2e-result.json).
+Siguiente: revisión del propietario; #94–97 permanecen diferidos.
+
+
 ## Sistenovo · L4 release IN PROGRESS
 
 02/12/2026. L4-QA, publicación, integración, producción y cierre autorizados bajo controles. CT637 instalado y validado por LAN; retirada por recibo validada con el perfil productivo en laboratorio aislado. Publicación de Web y Lambda condicionada a verificar disparadores AWS. Activación publicitaria condicionada a información de privacidad que cubra la atribución y el matching offline. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
