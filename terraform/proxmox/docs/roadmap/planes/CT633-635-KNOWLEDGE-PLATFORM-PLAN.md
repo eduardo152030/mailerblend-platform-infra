@@ -355,3 +355,5 @@ Documento conservado para revisión:
 [Prueba de integración](https://infra-doc.mailerblend.com/doc/prueba-de-integracion-outline-drawio-y-plantuml-nqJGWm0hfn).
 [Evidencia no sensible](../evidence/2026-12-02-knowledge-e2e-result.json).
 Sin cambios de permisos, infraestructura, otras páginas ni issues #94–97.
+
+[PR #166](https://github.com/eduardo152030/mailerblend-platform-infra/pull/166).
