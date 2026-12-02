@@ -357,3 +357,31 @@ Documento conservado para revisión:
 Sin cambios de permisos, infraestructura, otras páginas ni issues #94–97.
 
 [PR #166](https://github.com/eduardo152030/mailerblend-platform-infra/pull/166).
+
+## Ronda review-01 — Content Agent y naming de pruebas
+
+03/12/2026 Europe/Madrid. Base de revisión
+`f2d09ccaf1e66770f3890dea3ec8c28ced0d99d9`; misma rama, worktree y PR #166.
+El propietario solicita un nombre más descriptivo para el script y un prompt
+completo que facilite el uso frecuente de Outline, Draw.io y PlantUML.
+
+Alcance: renombrar `e2e-browser.py` a `e2e-browser-docs.py`, crear una guía
+operativa reutilizable para el Content Agent, incluir preguntas previas,
+plantillas profesionales, taxonomía de colecciones/proyectos, separación de
+decisiones y criterios verificados para elegir API o navegador. No crear ni
+modificar colecciones productivas ni permisos en esta ronda.
+
+Aceptación: ninguna referencia operativa conserva el nombre anterior; la guía enlaza el
+publicador y el script, protege revisiones/secretos y exige lectura posterior.
+Sintaxis, ayuda del script, JSON, enlaces locales y `git diff --check` PASS.
+La creación real de proyectos y su taxonomía requerirá alcance y aprobación.
+
+### Resultado review-01 — DONE local
+
+Script renombrado a `scripts/knowledge-platform/e2e-browser-docs.py` sin cambios
+de comportamiento. La guía
+`docs/runbooks/knowledge-platform/CONTENT-AGENT.md` contiene el prompt maestro,
+31 preguntas previas, matriz API/navegador basada en la E2E, flujo híbrido,
+taxonomía de proyectos, ocho dominios de decisión, plantillas y checklists.
+QUICK-START, integración, ROADMAP y CURRENT-STATUS enlazan la guía. No se crearon
+colecciones ni permisos productivos. Sintaxis, ayuda, JSON y enlaces PASS.

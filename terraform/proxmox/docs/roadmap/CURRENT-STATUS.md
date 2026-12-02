@@ -8,7 +8,10 @@ repetidas sin cambio de revisión ni adjuntos; revisión final 15. Los ocho nodo
 vacíos dejados por sondas se retiraron conservando el exterior y el Draw.io real.
 Sin cambios de permisos, infraestructura, otras páginas ni issues #94–97.
 [Plan](planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md) ·
-[evidencia](evidence/2026-12-02-knowledge-e2e-result.json).
+[evidencia](evidence/2026-12-02-knowledge-e2e-result.json) ·
+[Content Agent](../runbooks/knowledge-platform/CONTENT-AGENT.md).
+La guía define 31 preguntas previas, taxonomía por proyectos, decisiones por
+dominio y el flujo híbrido API para contenido/PlantUML y navegador para Draw.io.
 Siguiente: revisión del propietario; #94–97 permanecen diferidos.
 
 

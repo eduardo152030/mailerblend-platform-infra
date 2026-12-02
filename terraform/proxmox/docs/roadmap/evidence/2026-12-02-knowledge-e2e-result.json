@@ -18,6 +18,7 @@
   },
   "drawio": {
     "popup_origin": "https://infra-diagrams.mailerblend.com/",
+    "browser_script": "scripts/knowledge-platform/e2e-browser-docs.py",
     "first_save_files_create": "2xx",
     "second_save_files_create": "2xx",
     "rectangle_and_ellipse_saved": true,
