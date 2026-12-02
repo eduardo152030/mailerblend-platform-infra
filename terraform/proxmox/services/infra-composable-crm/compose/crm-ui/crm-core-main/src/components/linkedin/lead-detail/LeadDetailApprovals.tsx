@@ -1,3 +1,4 @@
+import type { SourcingApproval } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { format } from "date-fns";
@@ -5,7 +6,7 @@ import { es } from "date-fns/locale";
 import { Bot } from "lucide-react";
 
 interface Props {
-  approvals: Record<string, any>[];
+  approvals: SourcingApproval[];
 }
 
 export default function LeadDetailApprovals({ approvals }: Props) {

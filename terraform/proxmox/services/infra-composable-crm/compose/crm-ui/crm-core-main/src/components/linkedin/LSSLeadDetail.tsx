@@ -1,3 +1,4 @@
+import type { SourcingLead } from "@/lib/linkedin-contracts";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,17 +13,17 @@ import LeadDetailApprovals from "./lead-detail/LeadDetailApprovals";
 import LeadDetailTimeline from "./lead-detail/LeadDetailTimeline";
 import LSSConversation from "./LSSConversation";
 
-export default function LSSLeadDetail({ lead, onClose }: { lead: Record<string, any>; onClose: () => void }) {
+export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; onClose: () => void }) {
   const [tab, setTab] = useState("overview");
   const { data: snapshot, isLoading, isError } = useLSSLeadSnapshot(lead.id);
   const { data: outcomesData } = useLSSOutcomes({ lead_id: lead.id, limit: 1 });
 
-  const snap = snapshot as Record<string, any> | undefined;
+  const snap = snapshot;
   const leadData = snap?.lead ?? lead;
   const attempts = snap?.attempts ?? [];
   const conversations = snap?.conversations ?? [];
   const approvals = snap?.approvals ?? [];
-  const outcome = ((outcomesData as any)?.items ?? [])[0] ?? null;
+  const outcome = outcomesData?.items[0] ?? null;
 
   return (
     <Sheet open onOpenChange={onClose}>

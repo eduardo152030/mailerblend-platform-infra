@@ -1,3 +1,4 @@
+import type { InviteTemplate } from "@/lib/linkedin-contracts";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +21,7 @@ function TemplateCard({
   template,
   onViewStats,
 }: {
-  template: any;
+  template: InviteTemplate;
   onViewStats: () => void;
 }) {
   const rate = template.times_sent > 0
@@ -61,9 +62,9 @@ function TemplateCard({
   );
 }
 
-function StatsModal({ open, onClose, template, allTemplates }: { open: boolean; onClose: () => void; template: any; allTemplates: any[] }) {
+function StatsModal({ open, onClose, template, allTemplates }: { open: boolean; onClose: () => void; template: InviteTemplate; allTemplates: InviteTemplate[] }) {
   const rate = template.times_sent > 0 ? (template.times_accepted / template.times_sent) * 100 : 0;
-  const bestRate = Math.max(...allTemplates.map((t: any) => t.times_sent > 0 ? (t.times_accepted / t.times_sent) * 100 : 0));
+  const bestRate = Math.max(...allTemplates.map((t) => t.times_sent > 0 ? (t.times_accepted / t.times_sent) * 100 : 0));
   const isBest = rate >= bestRate && template.times_sent > 0;
 
   return (
@@ -95,7 +96,7 @@ function StatsModal({ open, onClose, template, allTemplates }: { open: boolean; 
               <table className="w-full text-xs">
                 <thead className="bg-muted/50"><tr><th className="text-left p-2">Template</th><th className="text-right p-2">Enviadas</th><th className="text-right p-2">Accept Rate</th></tr></thead>
                 <tbody>
-                  {allTemplates.map((t: any) => {
+                  {allTemplates.map((t) => {
                     const r = t.times_sent > 0 ? ((t.times_accepted / t.times_sent) * 100).toFixed(1) : "0.0";
                     const isThis = t.id === template.id;
                     const isBestRow = t.times_sent > 0 && parseFloat(r) >= bestRate;
@@ -135,7 +136,7 @@ function StatsModal({ open, onClose, template, allTemplates }: { open: boolean; 
 export default function InviteTemplatesSection() {
   const { data, isLoading , isError } = useLSSInviteTemplates({ limit: 50 });
 
-  const templates: any[] = (data as any)?.templates ?? (data as any)?.items ?? [];
+  const templates = data?.templates ?? data?.items ?? [];
   const active = templates.filter((t) => t.is_active);
   const inactive = templates.filter((t) => !t.is_active);
 
@@ -144,7 +145,7 @@ export default function InviteTemplatesSection() {
   const globalRate = totalSent > 0 ? ((totalAccepted / totalSent) * 100).toFixed(1) : "0.0";
   const totalWeight = active.reduce((s, t) => s + (t.weight ?? 0), 0);
 
-  const [statsModal, setStatsModal] = useState<{ open: boolean; template?: any }>({ open: false });
+  const [statsModal, setStatsModal] = useState<{ open: boolean; template?: InviteTemplate }>({ open: false });
 
   if (isError) return <p role="alert" className="text-destructive">No se pudo cargar esta configuración.</p>;
 

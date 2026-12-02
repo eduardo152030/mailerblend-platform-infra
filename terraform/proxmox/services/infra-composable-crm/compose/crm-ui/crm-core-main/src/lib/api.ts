@@ -1,3 +1,4 @@
+import type { InviteTemplate, KnowledgeEntry, SourcingDashboard, SourcingLead, SourcingOutcome, SourcingSnapshot } from "./linkedin-contracts";
 import { crmFetch } from "./crm-session";
 
 const BASE_URL = "/_svc/v1";
@@ -240,9 +241,9 @@ export const linkedinSourcing = {
       status?: string; pack_candidate?: string; segment?: string;
       min_score?: number; max_score?: number;
     } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/leads${qs(p)}`),
+      request<PaginatedResponse<SourcingLead>>(`/linkedin-sourcing/leads${qs(p)}`),
     get: (id: string) => request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}`),
-    snapshot: (id: string) => request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}/snapshot`),
+    snapshot: (id: string) => request<SourcingSnapshot>(`/linkedin-sourcing/leads/${id}/snapshot`),
     patch: (id: string, data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     import: (data: { leads: Record<string, unknown>[]; auto_classify?: boolean }) =>
@@ -280,17 +281,17 @@ export const linkedinSourcing = {
   // Outcomes
   outcomes: {
     list: (p: { limit?: number; offset?: number; outcome?: string; lead_id?: string; days?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/outcomes${qs(p)}`),
+      request<PaginatedResponse<SourcingOutcome>>(`/linkedin-sourcing/outcomes${qs(p)}`),
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/outcomes`, { method: "POST", body: JSON.stringify(data) }),
   },
   // Dashboard
   dashboard: (p: { days?: number } = {}) =>
-    request<Record<string, unknown>>(`/linkedin-sourcing/dashboard${qs(p)}`),
+    request<SourcingDashboard>(`/linkedin-sourcing/dashboard${qs(p)}`),
   // Knowledge Base
   knowledgeBase: {
     list: (p: { category?: string; target_pack?: string; limit?: number; offset?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/knowledge-base${qs(p)}`),
+      request<PaginatedResponse<KnowledgeEntry>>(`/linkedin-sourcing/knowledge-base${qs(p)}`),
     context: (pack: string, p: { categories?: string } = {}) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/knowledge-base/context/${pack}${qs(p)}`),
     create: (data: Record<string, unknown>) =>
@@ -330,7 +331,7 @@ export const linkedinSourcing = {
   // Invite Templates
   inviteTemplates: {
     list: (p: { limit?: number; offset?: number; is_active?: boolean; target_pack?: string } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/invite-templates${qs(p)}`),
+      request<{ templates: InviteTemplate[]; count: number; items?: InviteTemplate[] }>(`/linkedin-sourcing/invite-templates${qs(p)}`),
     get: (id: string) => request<Record<string, unknown>>(`/linkedin-sourcing/invite-templates/${id}`),
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/invite-templates`, { method: "POST", body: JSON.stringify(data) }),
