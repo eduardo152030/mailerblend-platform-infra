@@ -90,3 +90,11 @@ de respuesta y recarga, retirada, expiración, representación CRM y outbox con
 datos sintéticos. Para rollback, cerrar ingress, dejar de admitir nuevas
 reservas, reconciliar las activas, apagar flags y conservar migraciones 21/22,
 recibos y ledger. Mantener ingress cerrado con binarios que ignoran reservas.
+
+### Auditoría L3-A del 02/12/2026
+
+[Preflight efectivo, SHA y PRE-01–20](../../../docs/roadmap/planes/CT637-L3-PREFLIGHT.md).
+El runtime observado conserva ingesta legacy, volumen de CRM QA y
+Mailpit aislado. L3-B queda pendiente de gates, revisión exacta Web y
+artefactos inmutables. La fixture de permisos del origen local no se
+activa en el hostname CT637. No se modificó el runtime.

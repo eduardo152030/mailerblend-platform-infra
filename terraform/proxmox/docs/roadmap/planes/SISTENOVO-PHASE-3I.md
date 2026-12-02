@@ -224,3 +224,12 @@ Web pasó typecheck, build QA y nueve tests. Lambda conserva su SHA aprobado.
   digests de imágenes antes de instalar. PITR cubre aceptación local.
   Cualquier ensayo de restauración en CT637 requiere autorización separada
   y un destino aislado. Preservar el gate de rollback e ingress cerrado.
+
+
+## L3-A CT637 y QUALITY-02
+
+Consultar [PRE-01–20 y L3-G01–25](CT637-L3-PREFLIGHT.md). Auditoría en
+lectura realizada el 02/12/2026. L3-A BLOCKED, L3-B NOT EXECUTED y
+40/40 local preservado. Draft #160 vuelve a revisión con 0 errores/12
+avisos. Los HEAD de atribución conservan sus gates lint hasta integrar
+sus correcciones; los snapshots combinados se prueban aparte.

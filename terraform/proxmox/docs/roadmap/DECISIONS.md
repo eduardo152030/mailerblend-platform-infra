@@ -81,6 +81,14 @@ con aceptación L2-E2E + L2-DB (E2E-24), y backup físico, archivado WAL y PITR
 solo en clústeres desechables (E2E-38). Las políticas productivas de archivo,
 custodia, retención, RPO y RTO siguen pendientes.
 
+## Sistenovo · L3 CT637 y QUALITY-02
+
+El Product Owner autorizó L3-A en lectura, L3-B únicamente tras preflight,
+revisión independiente del SHA Web exacto, artefactos, aislamiento y
+rollback verificados, y QUALITY-02 hasta cero errores en Draft #160.
+Se mantiene prohibido restaurar o activar archivado WAL en CT637 bajo
+esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
+
 ## Propuestas / decisiones pendientes
 
 

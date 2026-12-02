@@ -12,6 +12,10 @@ QA, E2E-24 mutación SQL sintética y E2E-38 PITR/ledger quedaron verificados.
 La coordinación sigue BLOCKED para publicación Web (INT-G35) y el merge
 sigue pendiente por lint. Siguiente paso: revisión independiente y
 autorización separada de L3. CT637, producción y Fase 4 sin ejecutar.
+L3-A CT637 auditado en lectura, BLOCKED. L3-B NOT EXECUTED. Faltan
+revisión Web exacta, aislamiento completo, rutas/grants, artefactos, backup
+y rollback verificables. QUALITY-02 deja #160 en 0 errores/12 avisos.
+[Preflight CT637](planes/CT637-L3-PREFLIGHT.md).
 [Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
 
 ## CT637 — Monitorización Sistenovo QA DONE

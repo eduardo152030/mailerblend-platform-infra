@@ -356,3 +356,11 @@ fallos, frecuencia de restauraciones, cifrado, roles, custodia de claves y
 ledger, ciclo de vida, reconciliación de avisos y rollout IaC en CT618/CT9618.
 La aceptación local conserva esas decisiones y cualquier ensayo en CT637
 queda sujeto a autorización separada.
+
+## Límite de la auditoría CT637 del 02/12/2026
+
+El [preflight L3-A](../../../docs/roadmap/planes/CT637-L3-PREFLIGHT.md)
+observó una BD QA de 15 MB y 11 GiB libres, sin localizar un respaldo
+verificable en el barrido acotado. L3-B queda pendiente. El PITR local
+aceptado sigue como evidencia L2. Un restore en CT637, un destino de
+ensayo adicional o activar archivado WAL requieren autorización separada.
