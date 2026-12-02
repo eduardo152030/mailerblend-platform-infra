@@ -1,0 +1,110 @@
+# Sistenovo · Fase 4a y CSV manual
+
+02/12/2026, Europe/Madrid. [Issue #155](https://github.com/eduardo152030/mailerblend-platform-infra/issues/155) de la épica #153.
+Rama `feature/sistenovo-offline-conversions-phase4a`, worktree
+`/tmp/sistenovo-offline-4a`, base CRM #159
+`640c43c449fd7bdf01c4267c1f865126ca087121`. [Arquitectura aprobada](SISTENOVO-ATTRIBUTION-PLAN.md).
+La validación se realiza en PostgreSQL aislado. CT637 queda pendiente de
+revisión independiente y autorización de instalación.
+
+## Eventos y valor
+
+La [migración 23](../../../services/infra-composable-crm/database-schemas/23_offline_conversions_phase4a.sql)
+reusa `conversiones_offline`. El productor SQL vive en la transacción de la
+oportunidad, incluido el alta desde intake. Conserva una identidad por
+proyecto, oportunidad y acción, y el formulario original. El tenant
+Sistenovo se identifica por el proyecto fijo en su base dedicada.
+`Perdido` invalida la exportación mientras dure. La reapertura no duplica
+eventos, y Won requiere `Ganado`. Qualified registra NULL.
+
+El campo de presupuesto existente `quote_value` no acredita por sí solo
+el neto contractual. Mientras falte evidencia, Won queda excluido con
+`MISSING_COMMITTED_NET_VALUE`. La resolución autenticada vincula un
+presupuesto aceptado de la oportunidad y exige confirmar expresamente que
+su total representa el neto sin IVA y exclusivamente comprometido. El
+registro fija el presupuesto, actor, fecha, `NUMERIC` y moneda. Para un
+recurrente de 500 EUR durante 12 meses garantizados, el presupuesto
+aceptado debe documentar 6000 EUR netos tras aplicar los ajustes
+acordados. Cualquier modificación posterior del presupuesto que invalide
+la confirmación bloquea la exportación. Los históricos quedan como
+`LEGACY` y conservan sus importes.
+
+La vista `offline_conversion_eligibility` proyecta estado y primer motivo
+del plan sin datos de matching. Una conversión exportada conserva ese
+estado aun si aparece un motivo posterior que impide descargar. El lote
+cifrado caduca en 15 minutos. La descarga revalida el lote y su checksum
+bajo los mismos bloqueos que el claim. Si se bloquea después de entregar,
+`delivered_at` y `blocked_at` permiten conciliar la copia ya emitida. La
+consulta de historial del operador retira ciphertext vencido. El estado
+`exported` acredita emisión del archivo y no es una respuesta de Ads.
+Los importes en la API de preview se serializan como cadenas decimales.
+
+## Formatos manuales verificados el 02/12/2026
+
+- Google Ads Data Manager permite mapear columnas de origen. Se exportan
+  acción, timestamp UTC con offset, valor y moneda opcionales, Order ID,
+  GCLID opcional y Email normalizado en CRM y SHA-256 hexadecimal. Se
+  eliminan puntos solo en la parte local de Gmail y Googlemail. El
+  resolver privado requiere el email original y revalida la evidencia.
+  La vista exige explícitamente `ad_user_data=granted`. GBRAID y WBRAID
+  siguen en V1 y no se asignan a columnas de este CSV. Se usa el esquema
+  de fuente de Data Manager. [Preparar datos](https://support.google.com/google-ads-data-manager/answer/14184381)
+  · [Transformaciones y hash](https://support.google.com/google-ads-data-manager/answer/13762359).
+- Microsoft Offline Conversions usa Microsoft Click ID, Conversion Name,
+  Conversion Time, Conversion Value y Conversion Currency. El offset por
+  fila es `+0000`. MSCLKID consta de 32 caracteres hexadecimales. El valor
+  y la moneda quedan vacíos para Qualified cuando el objetivo se ha
+  validado para ese mapeo. Microsoft aplica el límite de 90 días desde
+  el clic. El candidato limita además las ventanas configuradas por
+  acción. `captured_at` representa la llegada observada.
+  [Documentación oficial de importación manual](https://github.com/MicrosoftDocs/Advertising/blob/main/advertising/msa-help/hlp_BA_CONC_UETv2OfflineConversion.md).
+
+`offline_manual_actions` empieza vacío. En QA se cargan exclusivamente
+acciones sintéticas aprobadas con sus ventanas. Solo un objetivo cuyo
+mapeo permita omitir valor puede habilitar `accepts_empty_value`.
+Validar esos ajustes y los nombres en una eventual revisión de release.
+El CSV protege contra fórmulas mediante campos tipados y una lista de
+caracteres permitidos, además del escapado CSV estándar.
+
+## Instalación futura y rollback
+
+Con autorización CT637 y backup verificado, aplicar 23 con
+`ON_ERROR_STOP=1` después de 21/22 y grants 26. Mantener el perfil
+sintético y comprobar permisos, productor, preview, export y redacción
+antes de habilitar a operadores. Provisionar un login dedicado sin
+superusuario y concederle `crm_offline_export`, separado del login
+ordinario. Configurar `CRM_OFFLINE_MANUAL_DSN`,
+`CRM_OFFLINE_MANUAL_SYNTHETIC=1`, la clave de identidad del resolver y
+una clave Fernet separada `CRM_OFFLINE_ARTIFACT_KEY`. Custodiar valores
+fuera de Git. La API exige un JWT de editor o administrador y una base
+QA, evidencia sintética y matching sintético. Mantener los CSV fuera
+de Git. Agotar o retirar ciphertext caducado al cerrar la prueba.
+
+Para revertir, apagar primero la opción de exportación, conciliar los
+archivos emitidos y [desactivar el trigger](../../../services/infra-composable-crm/database-schemas/rollback/23_offline_conversions_phase4a.sql).
+El rollback conserva los eventos, lotes y tablas aditivas. La revisión
+de release debe definir la custodia y la eliminación periódica de
+artefactos vencidos, y confirmar el mapeo de cada objetivo.
+
+4b podrá reutilizar la identidad comercial y el registro de lotes para
+resultados de proveedores, reconciliación, reintentos y ajustes.
+Los adaptadores futuros se conectarán a Data Manager API y Microsoft
+Advertising API bajo su propia fase.
+
+## Resultado local
+
+PostgreSQL 16 nuevo, gateway y API reales en loopback. Alta Qualified en
+intake, transición Qualified concurrente, Ganado, cancelación y reapertura,
+confirmación exacta de 6000.00 EUR, dos formularios de un contacto, motivos
+de ambigüedad y consentimiento, histórico y rollback verificados. Dos
+claims concurrentes produjeron un ganador. El ensayo guardó dos lotes
+cifrados y tres filas, con recuperación de los mismos bytes y bloqueo
+por revocación y caducidad. La retirada entre preview y claim también
+bloqueó la generación. Los dos CSV sintéticos pasaron SHA-256.
+
+TypeScript, ESLint focalizado, build y Vitest pasaron. Suite backend
+general 27 PASS y 14 omitidas por dependencias de laboratorio. El ensayo
+PostgreSQL anterior es el específico de la fase. Chromium verificó
+filtros, estado, generación, descarga y recuperación del build CRM con
+respuestas API simuladas y red restringida a loopback. La validación
+integrada de esa UI en CT637 queda para su instalación autorizada.

@@ -4,7 +4,7 @@
 borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
 aislada para revisión independiente. El lint global conserva fallos base.
 Autoridad anónima, roles efectivos e integración verificados en CT637 QA.
-Fase 4a TODO, preparada para autorización separada.
+Fase 4a IN PROGRESS, con candidato local de productor y CSV sintético. Pendientes revisión independiente y autorización de CT637. [Fase 4a](planes/SISTENOVO-PHASE-4A.md).
 [Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
 
 Fase 3I con aceptación funcional local 40/40 PASS. E2E-09 productor

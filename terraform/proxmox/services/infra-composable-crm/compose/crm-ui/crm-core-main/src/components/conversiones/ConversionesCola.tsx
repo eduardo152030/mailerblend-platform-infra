@@ -59,9 +59,6 @@ export default function ConversionesCola() {
                         <StatusBadge value={String(item.platform ?? "")} />
                         <StatusBadge value={status} />
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Click ID: <span className="font-mono">{String(item.click_id ?? "—").substring(0, 30)}...</span>
-                      </p>
                       <div className="flex items-center gap-3 text-xs text-muted-foreground">
                         {item.conversion_value && <span>Valor: €{Number(item.conversion_value).toLocaleString("es-ES")}</span>}
                         <span>Creada: {item.created_at ? new Date(String(item.created_at)).toLocaleString("es-ES") : "—"}</span>
