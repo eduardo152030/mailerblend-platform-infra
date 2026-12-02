@@ -10,15 +10,15 @@ Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
 Fase 3I con aceptación funcional local 40/40 PASS. E2E-09 productor
 QA, E2E-24 mutación SQL sintética y E2E-38 PITR/ledger quedaron verificados.
 La coordinación sigue BLOCKED para publicación Web (INT-G35) y el merge
-sigue pendiente por lint. Siguiente paso: revisión independiente y
-autorización separada de L3. CT637, producción y Fase 4 sin ejecutar.
-L3-A CT637 auditado en lectura, BLOCKED. L3-B NOT EXECUTED. Faltan
+sigue pendiente de coordinación de las ramas de lint. Producción y Fase 4
+siguen sin ejecutar.
+En el preflight histórico, L3-A quedó BLOCKED antes de B1. Entonces faltaban
 revisión Web exacta, aislamiento completo, rutas/grants, artefactos, backup
 y rollback verificables. QUALITY-02 deja #160 en 0 errores/12 avisos.
 [Preflight CT637](planes/CT637-L3-PREFLIGHT.md).
 [Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
 
-L3-P CT637 preparado en local. L3-B permanece pendiente de revisión Web y autorización de ejecución. [Paquete y propuesta](planes/CT637-L3-P-CANDIDATE.md).
+02/12/2026. L3-EXEC y ROLLBACK-02 aprobados por Product Owner. CT637 ejecutó B1 y B2, y reabrió el ingreso privado en B3. B3 sigue BLOCKED para la aceptación completa por la prueba Web autenticada desde LAN. [Ejecución L3](planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
 
 
 ## CT637 — Monitorización Sistenovo QA DONE

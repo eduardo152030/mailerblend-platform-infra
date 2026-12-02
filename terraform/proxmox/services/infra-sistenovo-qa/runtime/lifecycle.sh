@@ -19,6 +19,22 @@ case "${1:-}" in
     "${candidate[@]}" config --format json | python3 "$root/runtime/candidate-policy.py"
     ;;
 
+  candidate-edge-check|candidate-ingress)
+    "${candidate[@]}" config --format json | python3 "$root/runtime/candidate-policy.py"
+    firewall="$root/runtime/candidate-edge.nft"
+    # Replace atomically and retain the guard if startup fails.
+    {
+      if nft list table inet sistenovo_qa_candidate_edge >/dev/null 2>&1; then
+        printf '%s\n' 'delete table inet sistenovo_qa_candidate_edge'
+      fi
+      cat "$firewall"
+      if [[ "$1" == candidate-edge-check ]]; then
+        printf '%s\n' 'insert rule inet sistenovo_qa_candidate_edge forward oifname "snvqa-edge" counter drop'
+      fi
+    } | nft -f -
+    "${candidate[@]}" up -d --no-deps --no-build --pull never tls-upstream
+    ;;
+
   up)
     umask 077
     if [[ ! -e "$state" ]]; then
@@ -36,5 +52,5 @@ case "${1:-}" in
   stop) "${compose[@]}" stop ;;
   status) "${compose[@]}" ps ;;
   check|users) python3 "$lifecycle" "$1" --state "$state" ;;
-  *) printf 'Uso: %s up|stop|status|check|users|candidate-plan\n' "$0" >&2; exit 2 ;;
+  *) printf 'Uso: %s up|stop|status|check|users|candidate-plan|candidate-edge-check|candidate-ingress\n' "$0" >&2; exit 2 ;;
 esac

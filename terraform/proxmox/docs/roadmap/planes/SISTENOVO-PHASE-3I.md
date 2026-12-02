@@ -238,3 +238,10 @@ sus correcciones; los snapshots combinados se prueban aparte.
 ## Preparación L3-P
 
 [Candidato local y controles escalonados](CT637-L3-P-CANDIDATE.md). La prueba operativa y la revisión Web independiente permanecen pendientes.
+
+
+## Ejecución CT637
+
+B1 y B2 ejecutados. B3 reabierto en la LAN privada con pruebas parciales.
+La matriz 40/40 de laboratorio conserva su nivel previo. Para la evidencia
+nueva y el criterio de cierre, consultar el [registro L3](CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).

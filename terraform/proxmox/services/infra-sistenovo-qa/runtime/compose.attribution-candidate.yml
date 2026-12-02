@@ -5,6 +5,8 @@ services:
     pull_policy: never
     command: ["sh", "-ec", "python -m app.attribution.qa_preflight && exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8080"]
     environment:
+      CRM_FORM_NOTIFICATIONS_ENABLED: "1"
+      CRM_FORM_NOTIFICATION_RECIPIENTS: notifications-qa@example.test
       CRM_ATTRIBUTION_PROFILE: qa
       CRM_ATTRIBUTION_SCOPE: sistenovo-qa
       QA_WEB_ORIGIN: ${QA_WEB_ORIGIN:?Set the verified private HTTPS QA origin}
@@ -17,6 +19,8 @@ services:
     pull_policy: never
   worker:
     profiles: [qa-mailpit-verified]
+    environment:
+      CRM_FORM_NOTIFICATIONS_WORKER_ENABLED: "1"
     image: ${QA_CRM_API_IMAGE:?Provide the verified immutable CRMAPI artifact}
     pull_policy: never
   lead-gateway:
@@ -24,11 +28,22 @@ services:
       CRM_ATTRIBUTION_V1_ENABLED: "true"
       CRM_ATTRIBUTION_AUTHORITY_SECRET: ${QA_ATTRIBUTION_AUTHORITY_SECRET:?Inject the dedicated QA authority secret}
   proxy:
+    networks: !override [default]
+    ports: !reset []
     volumes:
       - ${QA_RUNTIME_DIR:?Set the private staged runtime directory}/qa-public-auth.js:/etc/nginx/qa-public-auth.js:ro
+  preview:
+    networks: !override [default]
+    ports: !reset []
   tls-upstream:
+    networks: !override [default, candidate-edge]
+    dns: [127.0.0.1]
     ports: !override
       - "192.168.1.74:18443:8443"
 networks:
   ingress:
     internal: true
+  candidate-edge:
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: snvqa-edge

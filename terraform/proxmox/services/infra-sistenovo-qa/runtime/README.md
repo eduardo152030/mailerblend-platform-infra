@@ -98,3 +98,15 @@ El runtime observado conserva ingesta legacy, volumen de CRM QA y
 Mailpit aislado. L3-B queda pendiente de gates, revisión exacta Web y
 artefactos inmutables. La fixture de permisos del origen local no se
 activa en el hostname CT637. No se modificó el runtime.
+
+### CT637 con Attribution V1
+
+Para el candidato instalado aplicar la composición de tres capas con
+`candidate.env` protegido y ejecutar `lifecycle.sh candidate-plan`. Usar
+`candidate-edge-check` para montar el guard nft y mantener cerrado el
+tráfico LAN durante las validaciones. Tras readiness, `candidate-ingress`
+habilita solo CT109. Si CT637 reinicia, volver a aplicar el guard antes de
+arrancar el upstream. El arranque ordinario con dos capas corresponde al
+runtime QA anterior. El perfil `qa-mailpit-verified` requiere verificar
+egress y Mailpit antes de habilitar el worker.
+[Registro de ejecución](../../../docs/roadmap/planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).

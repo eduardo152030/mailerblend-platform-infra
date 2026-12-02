@@ -52,6 +52,8 @@ def main():
         fd = os.open(args.public_auth, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
         with os.fdopen(fd, "w") as stream:
             stream.write("window.sistenovoQaAnon = " + json.dumps(public_key) + ";\n")
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o644)
 
 
 if __name__ == "__main__":

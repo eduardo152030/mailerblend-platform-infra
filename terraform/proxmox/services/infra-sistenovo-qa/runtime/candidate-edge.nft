@@ -1,0 +1,13 @@
+table inet sistenovo_qa_candidate_edge {
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname "snvqa-edge" counter drop
+    }
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        iifname "snvqa-edge" ct direction reply ct state established accept
+        iifname "snvqa-edge" counter drop
+        oifname "snvqa-edge" ip saddr 192.168.1.71 tcp dport 8443 ct original ip daddr 192.168.1.74 ct original proto-dst 18443 accept
+        oifname "snvqa-edge" counter drop
+    }
+}

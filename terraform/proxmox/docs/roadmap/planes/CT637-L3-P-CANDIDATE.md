@@ -155,3 +155,110 @@ Reservar 2 GiB para staging, descompresión, carga y copias temporales, además
 del espacio de rollback y de los volúmenes existentes. La cifra histórica
 de 11 GiB proviene del preflight y debe comprobarse de nuevo. La carga con
 Docker y la conectividad efectiva de las redes en CT637 quedan por validar.
+
+## Ejecución L3 del 02/12/2026
+
+Ronda iniciada en `8c787ee5c4fa8ba4311c2643cfa4a6ea3dc9136e`, worktree
+`/tmp/sistenovo-crm-phase3`, rama `feature/sistenovo-crm-attribution-v1`,
+[Draft CRM #159](https://github.com/eduardo152030/mailerblend-platform-infra/pull/159).
+El Product Owner aprobó L3-EXEC y ROLLBACK-02. El revisor separado reprodujo
+el build Web `bb7014922cbb8baf1e2e5d9a9db785a5af89bb73` a partir de Git
+y comparó todo el árbol byte a byte con la transferencia
+`289f38991adaae57ad32a36935d94d8183f91256414d187d033ca9326d437f6e`.
+Comprobó las guardas QA, capability, origen y los perfiles positivos y
+negativos en Chromium. Script Web SHA-256
+`61e98a6c1ef61ea435fe8670a749dbb4286bc77802e04c99453341e6ec83bb10`.
+
+### B1 y B2
+
+B1 PASS. Host y LAN verificados por SSH estricto y TLS. Con los escritores
+detenidos, se verificó el backup custom QA por `pg_restore -l` y SHA-256,
+así como el tar de runtime, IDs anteriores y manifiesto Web archivo a
+archivo. El dump de 378.290 bytes quedó protegido en CT637, fuera de Git.
+El puerto CT637 18443 quedó cerrado antes del backup y de instalar.
+Se preservaron imágenes anteriores, archivos exactos del runtime, TLS
+e inventario. Se conservaron los secretos previos y se generaron claves
+QA separadas con `candidate.env` en 0600.
+
+B2 PASS. PostgreSQL 16.16 en `sistenovo_qa` con `archive_mode=off`.
+Migraciones 21 → 22 → 26 aplicadas con `ON_ERROR_STOP=1`. Verificados
+API ready, UI, Web por hash, autoridad 200/404, denegaciones normalizadas
+del proxy, bootstrap y lookup mínimo, escritura QA y aislamiento de Auth
+y del texto cifrado. Nginx validó configuración.
+
+Docker 29 asignó IDs de manifiesto a las imágenes cargadas. Se verificó
+en un export del daemon que los manifiestos cargados referencian los
+bytes exactos de configuración del paquete. Identidades efectivas:
+
+| Componente | Fuente o SHA-256 | ID efectivo |
+|---|---|---|
+| Web | `bb7014922cbb8baf1e2e5d9a9db785a5af89bb73` | HTML `7190f6f89b7609acfb0a4982175d80258175d6e5dab23a95a9fb065122756b43` |
+| Lambda | `f17705a6f07a380ef0c0bfcc2210ee96cd634ce7` | bundle `3e79b96663819ed2322e75efce8aeb65c3ae0c542e4f32c64c8a10a2526f8b70` |
+| CRM API | `5679352dac289c748961b62a3ee72865d4760117` | `sha256:2d7bfa68ed350ef7fd01766724ba5d93a99a3f36edee72e54bd8517dc2e00517` |
+| CRM UI | `5679352dac289c748961b62a3ee72865d4760117` | `sha256:60504603d079bec755ba7d568b3c5fc9e789e65c8679a261ed2234f3025c124d` |
+
+Docker 29 omitió la publicación desde redes internas. El ajuste
+versionado conserva los servicios en red interna y conecta únicamente
+el TLS upstream a un bridge IPv4 dedicado. La tabla nft de CT637
+descarta conexiones nuevas desde ese bridge y limita el ingreso a CT109
+por el bind LAN de CT637. El upstream admite el cierre B2 con
+`candidate-edge-check` y la reapertura con `candidate-ingress`.
+Dos canarios sintéticos probaron bloqueo hacia el host y otro bridge.
+Los demás namespaces carecen de ruta por defecto. Se corrigió asimismo
+el modo del JS que contiene solo el JWT anónimo QA, para que nginx pueda
+leerlo con umask 077. No cambiaron el Web revisado, Lambda ni las imágenes.
+El overlay habilita avisos comerciales a un único destinatario sintético
+y el worker opt-in entrega exclusivamente en Mailpit.
+
+### B3 y límites de aceptación
+
+La LAN resolvió ambos nombres a CT109 y verificó TLS. CRM respondió 200,
+DB ready y ruta reservada 404. La preview mantuvo Basic Auth 401 para el
+caso anónimo. El acceso TCP directo a CT637 desde otro cliente LAN quedó
+bloqueado. Chromium autenticó un operador en CRM UI por LAN, abrió el
+listado y comprobó una proyección sin datos privados.
+
+Chromium ejecutó el Web con el origen QA y transporte administrativo
+SSH hasta la preview real de CT637. La cadena siguió por nginx, gateway,
+Lambda, CRMAPI y PostgreSQL. Pasaron E2E-09 A–H, GBRAID y WBRAID. Cada
+intento exitoso produjo un recibo, un formulario y una oportunidad.
+Hubo seis snapshots con proveedor, uno ambiguo sin ganador y tres casos
+con cero snapshots. La prueba asertó el bono ADR-22 en los casos pagados.
+Con el outbox habilitado, el replay y la pérdida de respuesta con recarga
+de la misma pestaña dejaron un recibo, un formulario, una oportunidad,
+un snapshot y un evento. La fixture privada resolvió y suprimió la
+identidad E2E-24 preservando el recibo, formulario y oportunidad. Dos
+peticiones concurrentes con la misma capability respondieron 200/200 con
+un recibo, un formulario, una oportunidad y un outbox. Mailpit confirmó un
+mensaje y un evento enviado en un intento para el formulario del replay,
+sin duplicados. Un control de salud intermedio verificó dos eventos
+sintéticos enviados en un intento y cero pendientes. Dos envíos del
+mismo contacto mantuvieron formularios, oportunidades, recibos y snapshots
+independientes. Una evidencia expirada produjo recibo, formulario y
+oportunidad sin snapshot ni bono Ads. En los servicios candidatos se
+verificó ausencia de claves, cabecera capability y emails de fixture en
+la muestra de logs revisada.
+
+B3 BLOCKED para aceptación completa. La prueba Web autenticada desde LAN queda pendiente de
+acceso Basic Auth de QA. Los demás escenarios de la matriz conservan su
+evidencia L2 previa. No se repitió PITR ni se inició Fase 4. R6 #113 sigue
+abierto. Publicación de Web/Amplify y merges permanecen pendientes de su
+proceso de release.
+
+### Custodia Basic Auth y siguiente paso
+
+El vhost de CT109 `/etc/nginx/conf.d/sistenovo-qa.conf` usa
+`/etc/nginx/sistenovo-qa/preview.htpasswd` (0640, root:www-data).
+El directorio protegido de staging original conserva una copia .htpasswd.
+El runner histórico `runtime/test-equivalence.py --state <directorio>`
+espera un archivo protegido `preview-pass` bajo ese directorio. La
+referencia se comprobó en Git, CT109 y el aprovisionamiento. La búsqueda
+acotada de metadatos de PVE, CT109, CT637 y el equipo de trabajo no localizó
+ese archivo ni una referencia a un gestor en el deploy original. Ningún
+hash, valor o credencial se volcó ni se modificó. Se mantiene la misma
+configuración de autenticación en CT109.
+
+CT637 queda sano y con ingreso privado. Para cerrar B3 falta recuperar
+la credencial original por el canal de custodia y ejecutar el ensayo Web
+autenticado por LAN. Mantener Fase 4a pendiente hasta aceptar B3 y resolver
+los gates de release aplicables.

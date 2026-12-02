@@ -3018,3 +3018,14 @@ por GTM-PCTN89RW. La publicación y pruebas de infraestructura constan en
 ## Propuesta pendiente · Ejecución escalonada L3 CT637
 
 L3-B1 protege e instala, L3-B2 verifica con ingreso cerrado y L3-B3 valida en ingreso privado. La propuesta requiere aceptación expresa. [Mapa de controles](planes/CT637-L3-P-CANDIDATE.md).
+
+
+## Sistenovo · L3-EXEC y ROLLBACK-02 aprobados el 02/12/2026
+
+El Product Owner autorizó B1, B2 y B3 exclusivamente en CT637, incluidos
+backup, cierre y reapertura de ingreso, custodia, despliegue IaC, migraciones
+21/22 y grants 26, y ensayos sintéticos. Se acepta preservar y verificar
+los archivos exactos del Web anterior para rollback. Un revisor separado
+dio un dictamen favorable sobre Web `bb7014922cbb8baf1e2e5d9a9db785a5af89bb73`
+y la transferencia `289f38991adaae57ad32a36935d94d8183f91256414d187d033ca9326d437f6e`.
+[Registro de ejecución](planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
