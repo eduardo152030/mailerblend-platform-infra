@@ -326,8 +326,9 @@ async def test_http_claim_scope_projection_and_payload_redaction(pool, monkeypat
 @pytest.mark.asyncio
 async def test_postgres_restore_with_externalized_suppression(pool):
     import hashlib
+    import hmac
     import subprocess
-    from app.attribution.recovery import RestoreNotReady, reconcile_restore
+    from app.attribution.recovery import RestoreCheckpoint, RestoreNotReady, reconcile_restore
     from tempfile import TemporaryDirectory
 
     bindir = os.getenv("PHASE3_PG_BIN")
@@ -363,17 +364,35 @@ async def test_postgres_restore_with_externalized_suppression(pool):
                 try:
                     ledger_path = Path(directory) / "suppression.json"
                     now = LIVE_NOW + timedelta(days=2)
+                    checkpoint = RestoreCheckpoint("isolated", "sistenovo-qa", LIVE_NOW, 40, now, 41)
+                    signing_key = os.urandom(32)
+                    document = {
+                        "schema_version": 2, "source": "isolated", "scope": "sistenovo-qa",
+                        "backup_at": LIVE_NOW.isoformat(), "covered_through": now.isoformat(),
+                        "generated_at": now.isoformat(), "first_sequence": 41, "last_sequence": 41,
+                        "entries": [{"sequence": 41, "submission_id": str(entry["submission_id"]),
+                                     "suppressed_at": entry["suppressed_at"].isoformat()} for entry in ledger],
+                    }
+
+                    def signed(value):
+                        ledger_path.write_text(json.dumps(value))
+                        return hmac.new(signing_key, ledger_path.read_bytes(), hashlib.sha256).hexdigest()
+
                     with pytest.raises(RestoreNotReady):
-                        await reconcile_restore(restored, ledger_path, "", now)
-                    ledger_path.write_text(json.dumps({"schema_version": 1, "entries": [
-                        {"submission_id": str(entry["submission_id"]),
-                         "suppressed_at": entry["suppressed_at"].isoformat()} for entry in ledger
-                    ]}))
-                    expected = hashlib.sha256(ledger_path.read_bytes()).hexdigest()
+                        await reconcile_restore(restored, ledger_path, "", signing_key, checkpoint, now)
+                    for changed in (
+                        {**document, "entries": []},
+                        {**document, "scope": "different"},
+                        {**document, "covered_through": LIVE_NOW.isoformat()},
+                        {**document, "entries": [{**document["entries"][0], "sequence": 42}]},
+                    ):
+                        with pytest.raises(RestoreNotReady):
+                            await reconcile_restore(restored, ledger_path, signed(changed), signing_key, checkpoint, now)
+                    signature = signed(document)
                     with pytest.raises(RestoreNotReady):
-                        await reconcile_restore(restored, ledger_path, "0" * 64, now)
+                        await reconcile_restore(restored, ledger_path, "0" * 64, signing_key, checkpoint, now)
                     for _ in range(2):
-                        await reconcile_restore(restored, ledger_path, expected, now)
+                        await reconcile_restore(restored, ledger_path, signature, signing_key, checkpoint, now)
                     for key, form_id in saved:
                         assert await restored.fetchval(
                             "SELECT snapshot->'last_paid_touch' = 'null' FROM webform_attribution WHERE submission_id=$1", key
@@ -540,8 +559,9 @@ async def test_operational_deadline_and_wrong_identity_key(pool):
         )
 
 
-def test_qa_origin_rejects_production(monkeypatch):
-    monkeypatch.setenv("QA_WEB_ORIGIN", "https://www.sistenovo.es")
+@pytest.mark.parametrize("origin", ["https://www.sistenovo.es", "https://www.sistenovo.es:8443"])
+def test_qa_origin_rejects_production(monkeypatch, origin):
+    monkeypatch.setenv("QA_WEB_ORIGIN", origin)
     assert authority.qa_origin() is None
 
 
@@ -570,3 +590,152 @@ async def test_identity_acl_with_distinct_database_roles(pool):
                 await conn.execute("RESET ROLE")
                 await conn.execute(f'DROP OWNED BY "{protected}"')
                 await conn.execute(f'DROP ROLE "{ordinary}", "{protected}"')
+
+
+@pytest.mark.parametrize("provider,field", [("google", "gclid"), ("microsoft", "msclkid")])
+@pytest.mark.parametrize("offset,survives", [(-1, False), (0, False), (1, True)])
+def test_expiring_ambiguity_cannot_restore_an_earlier_paid_touch(provider, field, offset, survives):
+    marker = LIVE_NOW - timedelta(seconds=2)
+    value = snapshot(marker + timedelta(seconds=offset), provider=provider, field=field)
+    value["paid_ambiguity_at"] = marker.isoformat()
+    value["last_touch"] = {"acquisition": "organic", "provider": None, "captured_at": LIVE_NOW.isoformat()}
+    live = authority.live_attribution(value, LIVE_NOW, {}, {
+        "general": LIVE_NOW.isoformat(),
+        provider: (LIVE_NOW + timedelta(days=1)).isoformat(),
+    })
+    assert live["paid_ambiguity_at"] is None
+    assert (live["last_paid_touch"] is not None) == survives
+    assert (live["first_touch"] is not None) == survives
+
+
+@pytest.mark.asyncio
+async def test_bootstrap_http_persists_only_digest(pool, monkeypatch):
+    from app.main import app
+    from app.db.pool import get_db
+    from httpx import ASGITransport, AsyncClient
+
+    monkeypatch.setenv("CRM_ATTRIBUTION_AUTHORITY_SECRET", "synthetic-authority-fixture")
+    async with pool.acquire() as conn:
+        async def db():
+            yield conn
+
+        app.dependency_overrides[get_db] = db
+        try:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test.invalid") as client:
+                url = "/v1/intake/internal/attribution/bootstrap"
+                assert (await client.post(url)).status_code == 404
+                response = await client.post(url, json={"scope": "untrusted"},
+                    headers={"X-Attribution-Authority-Secret": "synthetic-authority-fixture"})
+                assert response.status_code == 200
+                value = response.json()
+                from uuid import UUID
+                key = UUID(value["submission_id"])
+                attempt = await conn.fetchrow("SELECT * FROM webform_attribution_attempts WHERE submission_id=$1", key)
+                assert attempt["source_scope"] == "sistenovo-qa"
+                assert bytes(attempt["capability_digest"]) == authority.digest(value["capability"])
+                assert not await conn.fetchval("SELECT 1 FROM webform_intake_receipts WHERE submission_id=$1", key)
+        finally:
+            app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.mark.asyncio
+async def test_purge_removes_older_paid_touch_before_dropping_ambiguity(pool):
+    async with pool.acquire() as conn:
+        key = uuid4()
+        cap = await setup(conn, key)
+        payload = lead(f"ambiguity-{key}@example.test")
+        value = snapshot(LIVE_NOW - timedelta(seconds=10))
+        reservation = await claim(conn, key, cap, payload, value)
+        await ingest(conn, key, {**payload, "attribution": value}, reservation["claim"])
+        value["paid_ambiguity_at"] = LIVE_NOW.isoformat()
+        value["last_touch"] = {"acquisition": "organic", "provider": None, "captured_at": LIVE_NOW.isoformat()}
+        deadlines = {"general": LIVE_NOW.isoformat(), "google": (LIVE_NOW + timedelta(days=1)).isoformat()}
+        await conn.execute(
+            """UPDATE webform_attribution SET snapshot=$2::jsonb, evidence_deadlines=$3::jsonb,
+               next_expiry_at=$4 WHERE submission_id=$1""", key, json.dumps(value), json.dumps(deadlines), LIVE_NOW,
+        )
+        await authority.purge(conn, LIVE_NOW)
+        row = json.loads(await conn.fetchval("SELECT snapshot::text FROM webform_attribution WHERE submission_id=$1", key))
+        assert not row["paid_ambiguity_at"]
+        assert not any(row[touch] for touch in TOUCHES)
+        assert await conn.fetchval("SELECT 1 FROM webform_intake_receipts WHERE submission_id=$1", key)
+
+
+@pytest.mark.parametrize("provider,field,baseline,candidate", [
+    ("google", "gclid", 70, 70), ("google", "gbraid", 60, 70), ("google", "wbraid", 60, 70),
+    ("microsoft", "msclkid", 70, 70), ("meta", "fbclid", 70, 60),
+    ("linkedin", "li_fat_id", 70, 60), ("tiktok", "ttclid", 60, 60),
+])
+def test_adr22_click_scoring(provider, field, baseline, candidate):
+    from app.routers.v1.intake import compute_triage
+    from app.attribution.validation import scoreable_click
+    legacy = compute_triage(LeadIntakeRequest.model_validate(lead(utm={field: "TEST_MATRIX"})))
+    eligible = sanitize(snapshot(provider=provider, field=field), LIVE_NOW)
+    v1 = compute_triage(LeadIntakeRequest.model_validate(lead()), verified_click=scoreable_click(eligible))
+    assert (legacy["score"], v1["score"]) == (baseline, candidate)
+    for result, score in ((legacy, baseline), (v1, candidate)):
+        assert result["lead_tag"] == ("Qualified" if score == 70 else "Hot")
+        assert result["breakdown"].get("click_id_present", 0) == score - 60
+
+
+@pytest.mark.asyncio
+async def test_active_reservation_rejects_ingress_with_flag_off(pool, monkeypatch):
+    async with pool.acquire() as conn:
+        key = uuid4()
+        cap = await setup(conn, key, granted=False)
+        payload = lead(f"flag-off-{key}@example.test")
+        issued = await claim(conn, key, cap, payload)
+        monkeypatch.setenv("CRM_ATTRIBUTION_V1_ENABLED", "0")
+        for token in (None, issued["claim"]):
+            with pytest.raises(HTTPException, match="409"):
+                await ingest(conn, key, payload, token)
+        assert not await conn.fetchval("SELECT 1 FROM webform_intake_receipts WHERE submission_id=$1", key)
+        assert await conn.fetchval(
+            "SELECT claim_digest IS NOT NULL FROM webform_attribution_attempts WHERE submission_id=$1", key,
+        )
+        monkeypatch.setenv("CRM_ATTRIBUTION_V1_ENABLED", "1")
+        result = await ingest(conn, key, payload, issued["claim"])
+        assert result["contact_id"]
+
+
+@pytest.mark.asyncio
+async def test_identity_write_rotation_and_explicit_read_versions(pool, monkeypatch):
+    first_key = os.environ["CRM_ATTRIBUTION_IDENTITY_KEY"].encode()
+    second_key = Fernet.generate_key()
+    async with pool.acquire() as conn:
+        forms = []
+        for version, material in (("v1", first_key), ("v2", second_key)):
+            monkeypatch.setenv("CRM_ATTRIBUTION_IDENTITY_KEY_VERSION", version)
+            monkeypatch.setenv("CRM_ATTRIBUTION_IDENTITY_KEY", material.decode())
+            key = uuid4()
+            cap = await setup(conn, key, user_data=True)
+            email = f"rotate-{key}@example.test"
+            payload, value = lead(email), snapshot()
+            issued = await claim(conn, key, cap, payload, value)
+            result = await ingest(conn, key, {**payload, "attribution": value}, issued["claim"])
+            forms.append((result["formulario_id"], email, version))
+        for form, email, version in forms:
+            assert await authority.original_email(conn, form, {"v1": first_key, "v2": second_key}, LIVE_NOW) == email
+            if version == "v1":
+                assert await authority.original_email(conn, form, {"v2": second_key}, LIVE_NOW) is None
+
+
+def test_adr22_thresholds_and_single_bonus():
+    base_payload = lead()
+    base_payload["form"] = {"servicio_relacionado": "Cloud y DevOps", "mensaje": "m" * 30}
+    request = LeadIntakeRequest.model_validate(base_payload)
+    assert (compute_triage(request)["score"], compute_triage(request)["lead_tag"]) == (25, "Cold")
+    value = snapshot()
+    for touch in TOUCHES:
+        value[touch]["gbraid"] = "TEST_BRAID_MATRIX"
+    multiple = compute_triage(request, verified_click=scoreable_click(sanitize(value, LIVE_NOW)))
+    assert (multiple["score"], multiple["lead_tag"], multiple["breakdown"]["click_id_present"]) == (35, "Qualified", 10)
+
+    base_payload["form"]["mensaje"] = "m" * 250
+    commercial = compute_triage(LeadIntakeRequest.model_validate(base_payload))
+    assert commercial["score"] == 45 and commercial["lead_tag"] == "Qualified"
+    assert "click_id_present" not in commercial["breakdown"]
+
+    for touch in TOUCHES:
+        value[touch]["msclkid"] = "TEST_CONFLICT"
+    assert not scoreable_click(sanitize(value, LIVE_NOW))

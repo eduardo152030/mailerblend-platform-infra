@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
@@ -12,28 +13,51 @@ class RestoreNotReady(RuntimeError):
     pass
 
 
-async def reconcile_restore(conn, ledger_path, expected_sha256, now):
-    """The operator supplies the independently verified digest of a complete ledger."""
+@dataclass(frozen=True)
+class RestoreCheckpoint:
+    source: str
+    scope: str
+    backup_at: datetime
+    backup_sequence: int
+    required_through: datetime
+    required_sequence: int
+
+
+async def reconcile_restore(conn, ledger_path, signature, signing_key, checkpoint, now):
+    """The checkpoint comes from recovery control, independently of the signed ledger."""
     try:
         raw = ledger_path.read_bytes()
-        if not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), expected_sha256):
+        if len(signing_key) < 32 or not hmac.compare_digest(
+            hmac.new(signing_key, raw, hashlib.sha256).hexdigest(), signature
+        ):
             raise ValueError
         ledger = json.loads(raw)
-        if set(ledger) != {"schema_version", "entries"} or ledger["schema_version"] != 1:
-            raise ValueError
-        if not isinstance(ledger["entries"], list):
+        covered = datetime.fromisoformat(ledger["covered_through"])
+        generated = datetime.fromisoformat(ledger["generated_at"])
+        first = checkpoint.backup_sequence + 1
+        if (
+            ledger["schema_version"] != 2 or ledger["source"] != checkpoint.source
+            or ledger["scope"] != checkpoint.scope
+            or datetime.fromisoformat(ledger["backup_at"]) != checkpoint.backup_at
+            or not checkpoint.backup_at <= checkpoint.required_through <= covered <= generated <= now
+            or ledger["first_sequence"] != first
+            or ledger["last_sequence"] != checkpoint.required_sequence
+            or checkpoint.required_sequence < checkpoint.backup_sequence
+            or not isinstance(ledger["entries"], list)
+            or len(ledger["entries"]) != checkpoint.required_sequence - checkpoint.backup_sequence
+        ):
             raise ValueError
         entries = {}
-        for record in ledger["entries"]:
-            if set(record) != {"submission_id", "suppressed_at"}:
+        for sequence, record in enumerate(ledger["entries"], first):
+            if set(record) != {"sequence", "submission_id", "suppressed_at"} or record["sequence"] != sequence:
                 raise ValueError
             key = UUID(record["submission_id"])
             suppressed_at = datetime.fromisoformat(record["suppressed_at"])
-            if key in entries or suppressed_at.tzinfo is None or suppressed_at > now:
+            if key in entries or not checkpoint.backup_at <= suppressed_at <= covered:
                 raise ValueError
             entries[key] = suppressed_at
     except (OSError, ValueError, TypeError, KeyError) as error:
-        raise RestoreNotReady("Verified suppression ledger required") from error
+        raise RestoreNotReady("Authenticated and complete suppression ledger required") from error
 
     async with conn.transaction():
         for key, suppressed_at in sorted(entries.items()):

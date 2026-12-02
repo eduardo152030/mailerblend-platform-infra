@@ -8,11 +8,15 @@ if (process.env.API_ENV !== "qa" || !origin || new URL(origin).origin !== origin
   throw new Error("Un entorno QA privado y el CRMAPI interno son obligatorios");
 }
 
-const route = "/api/leads/submit";
+const routes = new Set(["/api/leads/submit"]);
+if (process.env.CRM_ATTRIBUTION_V1_ENABLED === "true" && process.env.CRM_ATTRIBUTION_AUTHORITY_SECRET) {
+  routes.add("/api/leads/reconciliation/bootstrap");
+  routes.add("/api/leads/reconciliation/receipt");
+}
 const cors = {
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "OPTIONS, POST",
-  "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, X-Request-Id",
+  "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, X-Request-Id, X-Attribution-Capability",
   Vary: "Origin",
 };
 let tokens = 10;
@@ -35,7 +39,8 @@ function throttle() {
 const server = createServer(async (request, response) => {
   const requestId = randomUUID();
   const url = new URL(request.url || "/", "http://localhost");
-  if (url.pathname !== route) return send(response, 404, {});
+  const route = url.pathname;
+  if (!routes.has(route) || url.search) return send(response, 404, {});
   if (request.headers.origin !== origin) return send(response, 403, { Vary: "Origin" });
   if (request.method === "OPTIONS") return send(response, 204, cors);
   if (request.method !== "POST") return send(response, 405, { ...cors, Allow: "POST, OPTIONS" });
@@ -77,4 +82,4 @@ const server = createServer(async (request, response) => {
   }
 });
 server.requestTimeout = 15_000;
-server.listen(8080, "0.0.0.0");
+server.listen(8080, process.env.QA_GATEWAY_LOOPBACK === "1" ? "127.0.0.1" : "0.0.0.0");

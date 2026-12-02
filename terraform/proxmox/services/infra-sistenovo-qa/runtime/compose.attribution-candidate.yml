@@ -1,0 +1,13 @@
+# Optional L3 candidate override. Apply only after CT637 is explicitly authorized.
+services:
+  api:
+    environment:
+      CRM_ATTRIBUTION_PROFILE: qa
+      CRM_ATTRIBUTION_SCOPE: sistenovo-qa
+      QA_WEB_ORIGIN: ${QA_WEB_ORIGIN:?Set the verified private HTTPS QA origin}
+      CRM_ATTRIBUTION_V1_ENABLED: "1"
+      CRM_ATTRIBUTION_AUTHORITY_SECRET: ${QA_ATTRIBUTION_AUTHORITY_SECRET:?Inject the dedicated QA authority secret}
+  lead-gateway:
+    environment:
+      CRM_ATTRIBUTION_V1_ENABLED: "true"
+      CRM_ATTRIBUTION_AUTHORITY_SECRET: ${QA_ATTRIBUTION_AUTHORITY_SECRET:?Inject the dedicated QA authority secret}

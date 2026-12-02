@@ -258,14 +258,17 @@ completo en otro CT aislado y decidir explícitamente qué punto de datos acepta
 
 ## Reconciliación de atribución Sistenovo V1 en restauración aislada
 
-Mantener ingress cerrado. Restaurar el backup al entorno aislado y verificar
-fuera de la BD el corte temporal y la completitud del ledger desde el backup
-hasta la reapertura propuesta. El artefacto `schema_version: 1` lleva
-`entries` con UUID `submission_id` y fecha ISO 8601 `suppressed_at`.
-Con una conexión asyncpg al destino restaurado y la hora UTC actual, invocar
-`app.attribution.recovery.reconcile_restore(conn, ledger_path, expected_sha256, now)`.
-El SHA debe proceder de la custodia verificada. Un archivo ausente o corrupto
-bloquea la reconciliación. Una lista vacía exige certificación de completitud.
+Mantener ingress cerrado. Restaurar el backup al entorno aislado. Obtener
+del control de recuperación, por un canal independiente del archivo,
+`RestoreCheckpoint` con origen, scope, instante y secuencia del backup,
+instante y secuencia exigidos para la restauración. El ledger v2 identifica
+origen, scope, backup, intervalo, generación y secuencia continua. Cada entrada
+contiene secuencia, UUID y fecha de supresión. La firma HMAC-SHA-256 se valida
+con clave explícita de custodia. Una lista incompleta, un scope incorrecto, un
+watermark antiguo o una secuencia faltante bloquean incluso con firma válida.
+Invocar `reconcile_restore(conn, ledger_path, signature, signing_key, checkpoint, now)`.
+La prueba local usa material efímero. Mantener el ingress cerrado hasta
+conciliar las escrituras posteriores al backup con las fuentes aprobadas.
 
 Verificar preservación de registros y dedupe del outbox, e identificar
 escrituras post-backup mediante las fuentes operativas aprobadas antes de

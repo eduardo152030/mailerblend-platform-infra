@@ -4,7 +4,7 @@ import json
 import os
 import secrets
 from typing import Any, Dict, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Header
@@ -351,6 +351,22 @@ def require_attribution_authority(
         expected.encode(), supplied.encode()
     ):
         raise HTTPException(404, "Not found")
+
+
+@router.post("/internal/attribution/bootstrap")
+async def attribution_bootstrap(_: None = Depends(require_attribution_authority),
+                                conn: Connection = Depends(get_db)):
+    for _ in range(3):
+        key = uuid4()
+        now = datetime.now(timezone.utc)
+        try:
+            capability = await authority.issue_attempt(conn, key, authority.scope(), now)
+        except HTTPException as error:
+            if error.status_code != 409:
+                raise
+            continue
+        return {"submission_id": key, "capability": capability, "expires_at": now + authority.CAPABILITY_TTL}
+    raise HTTPException(503, "Bootstrap unavailable")
 
 
 @router.post("/internal/attribution/receipt")

@@ -7,21 +7,24 @@ import json
 import os
 import re
 import secrets
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException
 
-from .validation import ORIGINS, PROVIDERS, TOUCHES, TTL, consent_expiry, declared, instant, public_url, trim_expired
+from .validation import PROVIDERS, TOUCHES, TTL, consent_expiry, declared, instant, public_url, trim_expired
 
 CAPABILITY = re.compile(r"[A-Za-z0-9_-]{43}")
+CAPABILITY_TTL = timedelta(hours=1)
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def qa_origin():
     origin = os.getenv("QA_WEB_ORIGIN")
     if (os.getenv("CRM_ATTRIBUTION_PROFILE") != "qa" or scope() != "sistenovo-qa" or
-        not origin or not origin.startswith("https://") or origin in ORIGINS or
-        origin == "https://data.sistenovo.es" or public_url(origin, (), False) != origin):
+        not origin or not origin.startswith("https://") or public_url(origin, (), False) != origin):
+        return None
+    if urlsplit(origin).hostname in {"sistenovo.es", "www.sistenovo.es", "data.sistenovo.es"}:
         return None
     return origin
 
@@ -63,7 +66,7 @@ async def issue_attempt(conn, key, trusted_scope, now):
         inserted = await conn.fetchval(
             """INSERT INTO webform_attribution_attempts(submission_id,source_scope,capability_digest,expires_at)
                VALUES ($1,$2,$3,$4) ON CONFLICT (submission_id) DO NOTHING RETURNING true""",
-            key, trusted_scope, digest(capability), now + timedelta(hours=1),
+            key, trusted_scope, digest(capability), now + CAPABILITY_TTL,
         )
         if not inserted:
             raise HTTPException(409, "Attempt already reserved")
@@ -140,6 +143,7 @@ async def authorized_row(conn, key, trusted_scope, capability, now):
 async def receipt_status(conn, key, trusted_scope, capability, now):
     async with conn.transaction():
         await lock(conn, key)
+        now = max(now, datetime.now(timezone.utc))
         row = await authorized_row(conn, key, trusted_scope, capability, now)
         if not row:
             return "NOT_CONCLUSIVE"
@@ -156,6 +160,7 @@ async def reserve(conn, key, trusted_scope, capability, digests, commercial, att
         return {"kind": "NOT_CONCLUSIVE"}
     async with conn.transaction():
         await lock(conn, key)
+        now = max(now, datetime.now(timezone.utc))
         row = await authorized_row(conn, key, trusted_scope, capability, now)
         if not row:
             return {"kind": "NOT_CONCLUSIVE"}

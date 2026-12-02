@@ -58,12 +58,23 @@ fueron probados.** No generar retroactivamente resultados de UAT ni extender la 
 a la aceptación de F4. Los pendientes heredados permanecen abiertos, sin reabrir la
 recuperación aceptada ni declararlos resueltos.
 
+## Sistenovo · Aprobadas por Product Owner el 02/12/2026
+
+| ID | Estado | Decisión |
+|---|---|---|
+| ADR-16 | ACCEPTED | Capability opaca de 256 bits antes del primer POST. |
+| ADR-17 | ACCEPTED | PostgreSQL como única autoridad transaccional, con los recibos existentes y claims temporales. |
+| ADR-18 | ACCEPTED | sessionStorage mínimo para reconciliación comercial. |
+| ADR-19 | ACCEPTED | Evidencia operativa de consentimiento independiente de la declaración y del recibo. |
+| ADR-20 | ACCEPTED | Identidad original cifrada, segregada y con rotación de claves. |
+| ADR-21 | ACCEPTED | Ledger durable de supresión y restauración cerrada por defecto. |
+| ADR-22 | ACCEPTED | Bono único de 10 por GCLID, GBRAID, WBRAID o MSCLKID elegible con autorización vigente. Pesos comerciales e históricos intactos. |
+| QA-01 | Aprobada | Capability de una hora y claim de 30 segundos, exclusivos de QA. |
+| QUALITY-01 | Aprobada | Lint en PR independientes; la integración local puede avanzar con los gates de lint en FAIL. |
+| ROLLBACK-01 | Aprobada | Conservar el esquema aditivo tras compactar capabilities y ensayar rollback seguro de aplicación. |
+
 ## Propuestas / decisiones pendientes
 
-- **Sistenovo, Fase 3.** Pendientes de aprobación: bootstrap anónimo y
-  almacenamiento mínimo de capability, acceso y rotación de identidad
-  original, autoridad de evidencia vigente y externalización del ledger
-  para restauraciones. [Propuestas ADR-16 a ADR-21](planes/SISTENOVO-CRM-INTEGRATION-V1.md#adr-16-a-adr-21--propuestas).
 
 ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
 sin importe y compromisos recurrentes. Quedan como puertas de ejecución

@@ -89,17 +89,18 @@ def trim_expired(value, now, provider_days=None):
     """Apply each deadline independently and avoid resurrection via an expired marker."""
     provider_days = provider_days or {}
     result = dict(value)
+    marker = instant(value["paid_ambiguity_at"]) if value["paid_ambiguity_at"] else None
     for key in TOUCHES:
         touch = result[key]
         if touch:
             days = min(90, provider_days.get(touch["provider"], 90))
-            if now >= instant(touch["captured_at"]) + timedelta(days=days):
+            captured = instant(touch["captured_at"])
+            ambiguous = marker and touch["acquisition"] == "paid" and captured <= marker
+            if ambiguous or now >= captured + timedelta(days=days):
                 result[key] = None
     for key in ("first_visit_at", "paid_ambiguity_at"):
         if result[key] and now >= instant(result[key]) + TTL:
             result[key] = None
-            if key == "paid_ambiguity_at":
-                result["last_paid_touch"] = None
     return result
 
 

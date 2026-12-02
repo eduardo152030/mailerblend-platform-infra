@@ -197,3 +197,9 @@ avisos [R6 #113](https://github.com/eduardo152030/mailerblend-platform-infra/iss
 ## Revisión independiente 01
 
 Ver [contrato, propuestas y resultados de revisión](SISTENOVO-CRM-INTEGRATION-V1.md).
+
+## Integración local coordinada
+
+La [Fase 3I](SISTENOVO-PHASE-3I.md) registra el cierre de R09–R11 y los
+ensayos L1/L2 coordinados. El [registro](../DECISIONS.md) contiene las
+decisiones aprobadas para esta ronda.
