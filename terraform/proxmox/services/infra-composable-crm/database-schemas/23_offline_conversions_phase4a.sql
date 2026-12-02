@@ -72,9 +72,11 @@ BEGIN
         RETURN OLD;
     END IF;
     IF ROW(OLD.id, OLD.oportunidad_id, OLD.quote_value, OLD.currency, OLD.status, OLD.accepted_at,
+           OLD.line_items, OLD.version, OLD.valid_until, OLD.rejected_at,
            to_jsonb(OLD)->'is_deleted', to_jsonb(OLD)->'deleted_at')
         IS DISTINCT FROM
        ROW(NEW.id, NEW.oportunidad_id, NEW.quote_value, NEW.currency, NEW.status, NEW.accepted_at,
+           NEW.line_items, NEW.version, NEW.valid_until, NEW.rejected_at,
            to_jsonb(NEW)->'is_deleted', to_jsonb(NEW)->'deleted_at') THEN
         PERFORM public.offline_lock_opportunity(least(OLD.oportunidad_id, NEW.oportunidad_id));
         IF OLD.oportunidad_id <> NEW.oportunidad_id THEN

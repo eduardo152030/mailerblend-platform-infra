@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 import hashlib
 import json
 import os
@@ -189,6 +190,11 @@ async def exercise(args, temp):
                 pass
             else:
                 raise AssertionError("Internal whitespace accepted")
+            sample = {"id": uuid4(), "destination_name": "QA Google", "conversion_value": Decimal("12.34"),
+                      "currency": "EUR", "conversion_time": datetime.now(timezone.utc),
+                      "original_email": "safe@example.test", "gclid": "UnmarkedFixtureClick"}
+            assert b"UnmarkedFixtureClick" not in serialize("google", [sample])
+            assert b"TEST_PITR" in google_csv
             try:
                 serialize("google", [{"destination_name": "=2+2"}])
             except ValueError:
@@ -268,7 +274,7 @@ async def exercise(args, temp):
             conn = await cluster.connect()
             try:
                 for sql, row_id in (
-                    (f"UPDATE presupuestos SET quote_value=121.45 WHERE id='{race_quote}'", race_won),
+                    (f"UPDATE presupuestos SET line_items='[{{}}]'::jsonb WHERE id='{race_quote}'", race_won),
                     (f"UPDATE oportunidades SET estado='Perdido' WHERE id='{race_deal}'", race_qualified),
                 ):
                     async with conn.transaction():

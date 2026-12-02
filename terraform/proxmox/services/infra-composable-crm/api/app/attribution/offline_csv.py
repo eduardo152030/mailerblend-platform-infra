@@ -48,7 +48,7 @@ def serialize(provider, items) -> bytes:
         common = (name, at.strftime("%Y-%m-%d %H:%M:%S+0000"), value, currency)
         if provider == "google":
             gclid = row.get("gclid") or ""
-            if gclid and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}", gclid):
+            if not re.fullmatch(r"TEST_[A-Za-z0-9_-]{1,250}", gclid):
                 gclid = ""
             writer.writerow((*common, str(row["id"]), gclid, google_email(row["original_email"])))
         else:
