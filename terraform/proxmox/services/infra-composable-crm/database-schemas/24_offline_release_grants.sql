@@ -43,7 +43,12 @@ REVOKE SELECT (id, estado) ON oportunidades FROM crm_offline_export;
 GRANT SELECT, INSERT, UPDATE ON webform_attribution_attempts TO :"crm_writer";
 GRANT SELECT ON webform_ads_evidence, webform_ads_suppression TO :"crm_writer";
 GRANT SELECT, INSERT ON webform_attribution TO :"crm_writer";
-GRANT INSERT ON webform_original_identity TO :"crm_writer";
+GRANT INSERT, DELETE ON webform_original_identity TO :"crm_writer";
+GRANT SELECT (formulario_id) ON webform_original_identity TO :"crm_writer";
+GRANT INSERT, DELETE ON webform_ads_evidence TO :"crm_writer";
+GRANT UPDATE (snapshot, redacted_at, next_expiry_at, evidence_deadlines)
+    ON webform_attribution TO :"crm_writer";
+GRANT INSERT ON webform_ads_suppression TO :"crm_writer";
 
 GRANT USAGE ON SCHEMA public TO crm_offline_export_production;
 GRANT SELECT (id, estado) ON oportunidades TO crm_offline_export_production;

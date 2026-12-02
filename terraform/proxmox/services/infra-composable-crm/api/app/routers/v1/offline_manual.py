@@ -30,10 +30,9 @@ def export_profile():
 def evidence_context():
     if export_profile() == "qa":
         return "sistenovo-qa", "synthetic"
-    issuer = os.getenv("CRM_OFFLINE_VERIFIED_AUTHORITY", "")
-    if export_profile() != "production" or not issuer.startswith("verified:") or not issuer[9:].strip():
-        raise HTTPException(503, "Production consent authority unavailable")
-    return "sistenovo-production", issuer
+    if export_profile() != "production":
+        raise HTTPException(503, "Production export profile unavailable")
+    return "sistenovo-production", "browser-snapshot:v1"
 
 
 def operator(access: CRMAccess = Depends(require_crm_access)):

@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS webform_ads_evidence (
     submission_id uuid NOT NULL REFERENCES webform_attribution_attempts(submission_id) ON DELETE CASCADE,
     provider text NOT NULL CHECK (provider IN ('google','microsoft','meta','linkedin','tiktok')),
     purpose text NOT NULL CHECK (purpose IN ('ads_attribution','ads_user_data')),
-    state text NOT NULL CHECK (state IN ('VERIFIED','NOT_VERIFIABLE','DENIED','REVOKED','EXPIRED','SUPPRESSED')),
+    state text NOT NULL CHECK (state IN ('VERIFIED','SNAPSHOT_VALIDATED','NOT_VERIFIABLE','DENIED','REVOKED','EXPIRED','SUPPRESSED')),
     policy_version text NOT NULL,
     evidence_ref text NOT NULL,
     authority text NOT NULL,
