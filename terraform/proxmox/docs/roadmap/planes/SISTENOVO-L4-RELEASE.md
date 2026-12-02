@@ -317,3 +317,62 @@ esperada por CDK es `321875578069`, región `eu-west-1`; la app Amplify
 aún requiere identificación autenticada. Permanecen pendientes el
 smoke comercial del nuevo runtime, la verificación de TLS del relay
 usado por Lambda R6 y los cuatro objetivos publicitarios.
+
+### Corte productivo · 03/12/2026
+
+AWS se verificó desde `aws-workshop` mediante SSH estricto, con la clave
+pública del CT103 obtenida por el PVE ya verificado. STS confirmó la cuenta
+`321875578069` en `eu-west-1`. Amplify `d1uix0v45g82sm` solo tiene
+`main`, con builds automáticos, previews desactivadas y buildspec
+efectivo de frontend. No hubo cambios en el backend de Amplify.
+
+CT618 pasó la verificación de la copia final con escritores drenados,
+en `/var/backups/sistenovo-l4-cutover.k6FCg0oC/backup`. Restauración
+aislada sin red y checksums aprobados. Se aplicaron 21, 22, 23, 24 y 27
+atómicamente a `postgres` 16.11. El productor quedó pausado. El escritor
+carece de lectura del email cifrado, GoTrue carece de lectura del
+historial y el rol dedicado conserva los grants. Los intentos V1 y
+lotes siguen vacíos. WAL permanece apagado.
+
+| Componente | Referencia operativa |
+|---|---|
+| CRM Git | `e0aceb11db84be34a12c6ef6ef43d926d911c995` |
+| CRM API | `sha256:0ca15aa0bdaecb0f9baf3b4b6d1e7862d5be1d1d430f4e3253cd2df19e417326` |
+| CRM UI | `sha256:db0bf8a630f7b70a3536d4509aaa619eb650205b7228c063475b2db4387c74c2` |
+| Lambda Git | `59dd028a54b18f72f3c801d1b8b077b8e1ee1881` |
+| Lambda revisión | `5832298f-db40-4176-a53e-9960c2b230e8` |
+| Lambda CodeSha256 | `U1/7tyA/EyZLuozzZRxDhQ42j7WlboO7XKoylZJI9Ag=` |
+| Web Git | `acfa699f70e6ebf3c7a87d63a6f46c53f6c9ff55` |
+| Amplify | App `d1uix0v45g82sm`, `main`, job `87` |
+
+Los change sets CDK/CloudFormation marcaron reemplazos condicionales
+en Gateway y quedaron sin ejecutar. Se usó el ZIP exacto producido por
+CDK para actualizar solo el código de la Lambda existente, con revisión
+fijada y dry-run aprobado. El stack conserva su referencia anterior de
+código y no se debe reaplicar sin revisar ese cambio. El ZIP de rollback
+queda protegido en `aws-workshop` bajo
+`/root/sistenovo-l4-lambda.OV5qZrbr/leads-backend-Form/`.
+Gateway conserva el despliegue `12njau`, con OPTIONS 204 e idempotencia.
+Lambda rechazó JSON inválido con HTTP 400. El relay configurado pasó
+STARTTLS y verificación de certificado. GoTrue, el worker de avisos y
+las variables efectivas de Lambda se conservaron. R6 continúa en #113.
+
+Para rollback de CRM conservar el SQL aditivo y usar las imágenes y
+configuraciones verificadas de la copia final. El rollback API está en
+`/opt/healthcheck-d051/crm-api/compose.before-20261202T230136Z.json`.
+Para Lambda verificar la revisión vigente y la huella del ZIP anterior.
+El rollback Web corresponde a la publicación #86 de Amplify.
+
+Atribución V1 queda apagada hasta cubrir atribución y matching offline
+en la información de privacidad y obtener una decisión aplicable.
+Las rutas nuevas de Gateway necesitarían aprobación específica de
+infraestructura. CSV manual productivo y productor quedan apagados
+hasta verificar también los cuatro objetivos. Fase 4b sigue en #163.
+
+Amplify #87 terminó `SUCCEED` para el commit Web de la tabla. Chromium
+verificó HTTPS, banner con decisión inicial y rechazo, formulario
+comercial y confirmación de pantalla. Se interceptó el POST del
+navegador y se bloquearon terceros. El preflight 204 y el rechazo 400
+se probaron contra Gateway real. La consulta agregada desde el corte
+todavía no mostró recibos naturales en ese intervalo. La persistencia
+de formularios válidos conserva la evidencia CT637 y de laboratorio.
