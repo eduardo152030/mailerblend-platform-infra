@@ -376,3 +376,110 @@ navegador y se bloquearon terceros. El preflight 204 y el rechazo 400
 se probaron contra Gateway real. La consulta agregada desde el corte
 todavía no mostró recibos naturales en ese intervalo. La persistencia
 de formularios válidos conserva la evidencia CT637 y de laboratorio.
+
+### Aviso y banner para aprobación del Product Owner
+
+**Texto del banner.** Con tu permiso, usamos tecnologías de medición para
+analizar la navegación y saber qué campañas generan consultas y ventas.
+Podemos medir esas conversiones con Google Ads y Microsoft Advertising.
+Puedes aceptar o rechazar esta medición y cambiar tu decisión en
+«Configurar cookies». [Más información](https://www.sistenovo.es/politica-privacidad).
+
+**Sección propuesta del aviso existente. Medición publicitaria y
+conversiones offline.** Si aceptas la medición publicitaria, Sistenovo
+puede guardar el origen de la visita y el identificador de clic
+facilitado por Google Ads o Microsoft Advertising. Si nos contactas,
+podemos vincular esos datos con tu formulario y, si de la consulta
+resulta una oportunidad cualificada o una venta, comunicar la conversión
+a la plataforma correspondiente para medir la eficacia de la campaña.
+
+En Google Ads, cuando hayas autorizado el uso de datos para el matching,
+podemos enviar un hash SHA-256 del correo electrónico que facilitaste
+en el formulario. Google puede utilizar ese hash para asociar la
+conversión con una interacción publicitaria previa. Para Microsoft
+Advertising utilizamos el identificador de clic de Microsoft. Aplicamos
+la decisión de medición del banner. Puedes enviar el formulario aunque
+rechaces la medición publicitaria.
+
+El navegador conserva cada toque publicitario durante un máximo de
+90 días desde su captura. Para la atribución en CRM aplicamos el menor
+plazo entre ese máximo, el plazo aprobado para la finalidad y la
+ventana efectiva del destino. Los datos comerciales del formulario
+siguen sus propios plazos. Puedes retirar tu permiso en «Configurar
+cookies». Dejaremos de recoger y enviar atribución y suprimiremos la
+atribución local. Cuando podamos identificar el envío previo, podremos
+bloquear su uso posterior en CRM. Si ya no conservas la referencia de
+ese envío, puedes solicitar la retirada o ejercer tus derechos de
+acceso, rectificación, supresión, oposición, portabilidad y limitación
+por el canal indicado en este aviso, info@sistenovo.es.
+
+La aprobación debe confirmar que el texto refleja los plazos, los
+destinatarios y sus condiciones reales. El cambio introduce una
+finalidad material. Antes de encenderla hay que incrementar la versión
+del registro del banner y coordinar su correspondencia con la versión
+aceptada por Web, Lambda y CRM. La decisión anterior vuelve a pendiente
+y las etiquetas permanecen denegadas hasta una decisión aplicable.
+
+### Smoke comercial productivo y verificación de objetivos
+
+03/12/2026. Un envío controlado y marcado para excluirlo de marketing,
+con medición denegada y terceros bloqueados, salió por el navegador al
+Gateway real. El replay usó la misma clave. Ambos devolvieron HTTP 200
+y el mismo contacto. CRM comprobó un recibo, un formulario, un contacto
+y una oportunidad, sin snapshot ni conversión. Hubo dos entregas de
+outbox configuradas, cada una en estado `sent` con un intento. No se
+registran aquí claves ni identificadores del ensayo.
+
+Para configurar el export, el operador debe devolver una fila por
+destino y evento: Google Qualified, Google Won, Microsoft Qualified y
+Microsoft Won. Cada fila debe identificar cuenta y entorno, ID y nombre
+exactos de la acción, estado, fuente de importación y método de matching,
+ventana clic→conversión, plazo conversión→carga, zona del conector,
+moneda, regla de recuento o deduplicación y tratamiento del valor.
+Qualified debe admitir valor vacío sin sustituirlo por un importe.
+Won usa neto contractual confirmado y moneda ISO. En Google confirmar
+aceptación de condiciones de Enhanced Conversions for Leads y mapeo
+de Data Manager. En Microsoft confirmar el objetivo Offline Conversions
+y el mapeo MSCLKID. Adjuntar evidencia de configuración sin datos de
+clientes. La activación y la primera importación real son pasos
+separados. [Google Data Manager](https://support.google.com/google-ads-data-manager/answer/14184381)
+· [Microsoft Offline Conversions](https://github.com/MicrosoftDocs/Advertising/blob/main/advertising/msa-help/hlp_BA_CONC_UETv2OfflineConversion.md).
+
+La rama adicional `feature/sistenovo-web-attribution-v1` apunta al
+candidato ya contenido en Web main y no tiene PR abiertos. Antes de
+eliminarla, verificar otra vez el SHA actual, que sea ancestro de main
+y que no existan PR ni automatizaciones que dependan de ella. La
+eliminación de la referencia no requiere reescribir main.
+
+### Gateway de reconciliación · 03/12/2026
+
+CloudFormation completó `sistenovo-v1-gateway-unicode` sobre el stack
+y la API REST existentes. Se añadieron recursos subordinados para POST
+y OPTIONS de `/api/leads/reconciliation/bootstrap`, `receipt` y
+`withdraw`. Se conservó el despliegue anterior `12njau` y se cambió
+el stage `prod` en sitio a `dds51n`. El change set validado añadió 15
+recursos autorizados y no reemplazó recursos existentes. Las rutas
+se derivaron del CDK versionado; solo se trasladaron los recursos de
+reconciliación, sus permisos y el nuevo despliegue al template vigente.
+Los templates protegidos permanecen en el directorio de staging de
+`aws-workshop`.
+
+CORS respondió para ambos orígenes Web aprobados. El origen ajeno no
+recibió autorización. Los POST de reconciliación respondieron 404
+mientras el perfil está apagado. Los cuatro POST internos de autoridad
+sin credenciales devolvieron 404. La ruta comercial conservó su
+comportamiento. Para rollback del Gateway conservar todas las rutas
+en IaC hasta reconciliar el stack y volver a apuntar el stage al
+despliegue anterior si se detecta una regresión.
+
+Se dejó el ZIP exacto en el bucket de artefactos verificado por
+`CodeSha256`. El change set separado
+`sistenovo-v1-reconcile-exact-code` solo cambia `Lambda.Code` en
+el template. CloudFormation marca reemplazos condicionales de cinco
+permisos existentes debido a sus referencias dinámicas al ARN de
+Lambda. Quedó sin ejecutar. Hasta obtener un change set libre de
+reemplazos, no aplicar directamente CDK sobre el stack productivo.
+Antes de autorizar un despliegue futuro, comparar el ZIP con el
+`CodeSha256` vigente, preservar el desplegable anterior y comprobar
+que el change set mantiene el stage, las rutas y los permisos
+efectivos. El código y la configuración productivos siguen intactos.
