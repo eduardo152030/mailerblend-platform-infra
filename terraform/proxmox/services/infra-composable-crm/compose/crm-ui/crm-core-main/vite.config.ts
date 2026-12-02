@@ -14,7 +14,10 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
-  plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
+  plugins: [react(), mode === "development" && componentTagger(), process.env.VITE_CRM_UI_RUNTIME_AUTH === "1" && {
+    name: "ct637-public-auth",
+    transformIndexHtml: () => [{ tag: "script", attrs: { src: "/qa-public-auth.js" }, injectTo: "head-prepend" as const }],
+  }].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

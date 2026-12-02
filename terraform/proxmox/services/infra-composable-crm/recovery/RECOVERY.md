@@ -255,3 +255,112 @@ hasta verificar capacidad y efectos externos. Nunca iniciar simultáneamente dos
 apps sobre el mismo /data. No ejecutar `down`, `rm`, `--remove-orphans` ni recuperar
 un backup antiguo sobre bases vivas. Si se sospecha corrupción, restaurar el conjunto
 completo en otro CT aislado y decidir explícitamente qué punto de datos aceptar.
+
+## Reconciliación de atribución Sistenovo V1 en restauración aislada
+
+Mantener ingress cerrado. Restaurar el backup al entorno aislado. Obtener
+del control de recuperación, por un canal independiente del archivo,
+`RestoreCheckpoint` con origen, scope, instante y secuencia del backup,
+instante y secuencia exigidos para la restauración. El ledger v2 identifica
+origen, scope, backup, intervalo, generación y secuencia continua. Cada entrada
+contiene secuencia, UUID y fecha de supresión. La firma HMAC-SHA-256 se valida
+con clave explícita de custodia. Una lista incompleta, un scope incorrecto, un
+watermark antiguo o una secuencia faltante bloquean incluso con firma válida.
+Invocar `reconcile_restore(conn, ledger_path, signature, signing_key, checkpoint, now)`.
+La prueba local usa material efímero. Mantener el ingress cerrado hasta
+conciliar las escrituras posteriores al backup con las fuentes aprobadas.
+
+Verificar preservación de registros y dedupe del outbox, e identificar
+escrituras post-backup mediante las fuentes operativas aprobadas antes de
+reabrir. Reaplicar únicamente operaciones conciliadas por su clave original.
+La herramienta reaplica supresión, purga y compactación en una transacción.
+La autorización del ledger externo, retención, RPO y roles de restauración
+requiere revisión antes de operar el procedimiento fuera del entorno aislado.
+
+## Ensayo WAL/PITR local de Fase 3I
+
+El [tooling de aceptación](tests/qa_pitr.py) crea clústeres PostgreSQL 16
+desechables en `/tmp` con sockets privados, sin escucha TCP. El origen usa
+`wal_level=replica`, `archive_mode=on` y copia atómica de segmentos completos
+a un directorio con permisos 0700. Los destinos usan sockets, puertos y
+directorios distintos. Las aplicaciones y el gateway escuchan en loopback.
+El proceso Node limita fetch a la ruta privada de ingesta del CRM local.
+El worker de correo permanece apagado.
+
+```mermaid
+flowchart LR
+  H["Gateway local → Lambda → CRMAPI"] --> P["PostgreSQL 16 origen"]
+  P --> B["pg_basebackup + pg_verifybackup"]
+  P --> W["WAL archivado"]
+  B --> T["Clúster destino · recovery.signal"]
+  W --> T
+  T --> C["Target y transacciones comprobados"]
+  L["Ledger HMAC poscorte"] --> S["Supresión y purga"]
+  C --> S
+  S --> R["Ingreso local compatible"]
+```
+
+Ejecutar desde el módulo con Python del CRM, Node y binarios PostgreSQL 16,
+y el bundle Lambda Node 20 del candidato revisado. La prueba inicializa las
+migraciones y datos sintéticos. No acepta DSN de destino.
+
+```bash
+PYTHONPATH="$PWD/services/infra-composable-crm/api" \
+  python services/infra-composable-crm/recovery/tests/qa_pitr.py \
+  --local-synthetic-only --pg-bin "$QA_PG_BIN" --lambda-bundle "$QA_LAMBDA_BUNDLE"
+```
+
+Un backup físico verificado precedió dos commits reales por HTTP. La prueba
+descartó la respuesta de uno después del commit y conservó su referencia.
+Forzó el cambio de segmento y esperó el segmento requerido completo antes
+de recuperar `qa_required_commercial`. En el último ensayo el objetivo fue
+`0/3006818`, timeline 1, con promoción al timeline 2. El identificador de
+sistema coincidió entre clústeres. Los tres contactos, formularios,
+oportunidades, cualificaciones, recibos con fingerprint, reservas, enlaces
+de snapshot/identidad y eventos outbox coincidieron en el punto recuperado.
+El outbox contenía filas pendientes y una marcada como enviada por la
+fixture. La prueba verificó deduplicación del registro y dejó la entrega
+externa pendiente de conciliación en R6.
+
+Antes de abrir ingress, una solicitud de recibo encontró el puerto cerrado.
+La reconciliación aplicó el ledger HMAC de una retirada posterior al target
+y la purga de una atribución vencida independiente. Dos aplicaciones
+conservaron el recibo y la identidad cifrada fue eliminada según el propósito.
+Una propuesta de nueva evidencia para el envío retirado fue rechazada.
+Tras reabrir el candidato compatible, lookup CONFIRMED y replay conservaron
+los registros originales.
+
+| Negativo | Resultado local |
+|---|---|
+| N01 · WAL faltante | Target inalcanzable dentro del plazo. |
+| N02 · Backup incompleto | `pg_verifybackup` rechazó el manifiesto con un archivo requerido ausente. |
+| N03 · WAL corrupto | PostgreSQL rechazó la recuperación. |
+| N04 · Timeline incorrecto | Timeline 99 rechazado. |
+| N05 · Target prematuro | PostgreSQL arrancó y la comparación detectó el recibo faltante. |
+| N06 · Ledger ausente o firma inválida | Reconciliación rechazó readiness. |
+| N07 · Ledger autenticado incompleto u obsoleto | Reconciliación rechazó readiness. |
+| N08 · Reaplicación | Conservó recibos sin efectos duplicados. |
+| N09 · Lookup durante recuperación | Ingreso cerrado hasta completar validaciones y privacidad. |
+| N10 · Outbox pendiente/enviado | Identidades de filas y estado preservados al target, sin SMTP. |
+
+Medición local orientativa en PostgreSQL 16.16. Backup **50.311.579 bytes**
+en **0,76 s**, WAL archivado **50.331.986 bytes** y promoción del destino en
+**0,67 s**. La prueba acredita un punto recuperable después de observar el
+archivo del segmento. El archivado asíncrono puede dejar commits aún fuera
+del archivo ante un fallo. La garantía depende de la cobertura WAL, de la
+durabilidad independiente y de la reconciliación de efectos externos.
+
+Para producción siguen pendientes RPO y RTO, destino y durabilidad del
+archivo, retención y frecuencia de backup, capacidad, monitorización de
+fallos, frecuencia de restauraciones, cifrado, roles, custodia de claves y
+ledger, ciclo de vida, reconciliación de avisos y rollout IaC en CT618/CT9618.
+La aceptación local conserva esas decisiones y cualquier ensayo en CT637
+queda sujeto a autorización separada.
+
+## Límite de la auditoría CT637 del 02/12/2026
+
+El [preflight L3-A](../../../docs/roadmap/planes/CT637-L3-PREFLIGHT.md)
+observó una BD QA de 15 MB y 11 GiB libres, sin localizar un respaldo
+verificable en el barrido acotado. L3-B queda pendiente. El PITR local
+aceptado sigue como evidencia L2. Un restore en CT637, un destino de
+ensayo adicional o activar archivado WAL requieren autorización separada.

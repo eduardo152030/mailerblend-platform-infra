@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from asyncpg import Connection
 from pydantic import BaseModel
 
+from app.attribution.presentation import for_forms
 from app.db import get_db
 
 router = APIRouter(prefix="/v1/oportunidades", tags=["oportunidades"])
@@ -286,9 +287,12 @@ async def oportunidad_snapshot(
         oportunidad_id,
     )
 
+    form_id = op.get("formulario_id")
+    attribution = await for_forms(conn, [form_id] if form_id else [])
     return {
         "oportunidad": dict(op),
         "contacto": dict(contacto) if contacto else None,
+        **({"attribution_v1": attribution[form_id]} if form_id in attribution else {}),
         "historial": [dict(r) for r in historial],
     }
 

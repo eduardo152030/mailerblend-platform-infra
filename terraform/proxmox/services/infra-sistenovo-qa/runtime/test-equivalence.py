@@ -20,6 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--historical", type=Path, required=True)
     parser.add_argument("--state", type=Path, required=True)
+    parser.add_argument("--preview-user", default="qa")
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--ssh-known", type=Path, required=True)
     parser.add_argument("--relay-ip", type=IPv4Address)
@@ -59,7 +60,7 @@ def main():
             trace = str(uuid4())
             domain = "qa-" + trace + "@example.com"
             page = browser.new_page(
-                http_credentials={"username": "qa", "password": preview_pass, "origin": WEB},
+                http_credentials={"username": args.preview_user, "password": preview_pass, "origin": WEB},
                 **(pw.devices["iPhone 13"] if profile == "mobile" else {}),
             )
             outbound = set()

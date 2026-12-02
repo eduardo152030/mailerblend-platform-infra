@@ -1,13 +1,25 @@
 ## Sistenovo · Atribución y conversiones offline V1
 
-01/12/2026 (Europe/Madrid). Fase 0 documental IN PROGRESS en Fase 7 de
-infraestructura. Contrato, auditoría de código y pruebas de contrato locales.
-Cotejo efectivo de releases, PostgreSQL y decisiones operativas pendientes.
-ADR-01–15 aprobados. Contrato V1 de tres toques, bloqueo de ambigüedad,
-retención desde captura y valoración Qualified sin importe. CT637 es QA
-oficial y L3 permanece pendiente. Fases 1–4 TODO y sujetas a autorización.
-Siguiente paso: revisión independiente y aceptación documental del HEAD.
-[Plan](planes/SISTENOVO-ATTRIBUTION-PLAN.md).
+02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
+borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
+aislada para revisión independiente. El lint global conserva fallos base.
+Autoridad anónima, roles efectivos e integración verificados en CT637 QA.
+Fase 4a TODO, preparada para autorización separada.
+[Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
+
+Fase 3I con aceptación funcional local 40/40 PASS. E2E-09 productor
+QA, E2E-24 mutación SQL sintética y E2E-38 PITR/ledger quedaron verificados.
+La coordinación sigue BLOCKED para publicación Web (INT-G35) y el merge
+sigue pendiente de coordinación de las ramas de lint. Producción y Fase 4
+siguen sin ejecutar.
+En el preflight histórico, L3-A quedó BLOCKED antes de B1. Entonces faltaban
+revisión Web exacta, aislamiento completo, rutas/grants, artefactos, backup
+y rollback verificables. QUALITY-02 deja #160 en 0 errores/12 avisos.
+[Preflight CT637](planes/CT637-L3-PREFLIGHT.md).
+[Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
+
+02/12/2026. L3-EXEC y ROLLBACK-02 aprobados por Product Owner. CT637 ejecutó B1 y B2, y reabrió el ingreso privado en B3. B3 PASS por Chromium autenticado desde LAN. Aceptación integrada L3 y Fase 3I funcional DONE. [Ejecución L3](planes/CT637-L3-P-CANDIDATE.md#cierre-l3-b3-desde-lan).
+
 
 ## CT637 — Monitorización Sistenovo QA DONE
 
