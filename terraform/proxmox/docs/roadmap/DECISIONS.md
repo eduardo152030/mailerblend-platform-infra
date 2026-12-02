@@ -3013,3 +3013,8 @@ Se conserva el modo LXC sin privilegios. Primer caso: CT638.
 certificados en CT109 y aprobó sustituir el contenedor web GTM-M4BZG4JN
 por GTM-PCTN89RW. La publicación y pruebas de infraestructura constan en
 [el plan](SISTENOVO-SGTM-DEPLOY.md). La web se integra por su PR y Amplify.
+
+
+## Propuesta pendiente · Ejecución escalonada L3 CT637
+
+L3-B1 protege e instala, L3-B2 verifica con ingreso cerrado y L3-B3 valida en ingreso privado. La propuesta requiere aceptación expresa. [Mapa de controles](planes/CT637-L3-P-CANDIDATE.md).

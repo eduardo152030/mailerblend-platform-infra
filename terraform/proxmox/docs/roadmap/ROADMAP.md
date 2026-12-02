@@ -18,6 +18,9 @@ y rollback verificables. QUALITY-02 deja #160 en 0 errores/12 avisos.
 [Preflight CT637](planes/CT637-L3-PREFLIGHT.md).
 [Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
 
+L3-P CT637 preparado en local. L3-B permanece pendiente de revisión Web y autorización de ejecución. [Paquete y propuesta](planes/CT637-L3-P-CANDIDATE.md).
+
+
 ## CT637 — Monitorización Sistenovo QA DONE
 
 01/12/2026 (Europe/Madrid). Node y cAdvisor UP en Prometheus. Fleet y Details

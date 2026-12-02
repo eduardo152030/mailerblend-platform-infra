@@ -233,3 +233,8 @@ lectura realizada el 02/12/2026. L3-A BLOCKED, L3-B NOT EXECUTED y
 40/40 local preservado. Draft #160 vuelve a revisión con 0 errores/12
 avisos. Los HEAD de atribución conservan sus gates lint hasta integrar
 sus correcciones; los snapshots combinados se prueban aparte.
+
+
+## Preparación L3-P
+
+[Candidato local y controles escalonados](CT637-L3-P-CANDIDATE.md). La prueba operativa y la revisión Web independiente permanecen pendientes.
