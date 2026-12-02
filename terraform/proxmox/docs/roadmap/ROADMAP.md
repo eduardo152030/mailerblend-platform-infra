@@ -4,13 +4,13 @@
 borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
 aislada para revisión independiente. El lint global conserva fallos base.
 Autoridad anónima, roles efectivos e integración verificados en CT637 QA.
-Fase 4a IN PROGRESS, con candidato local de productor y CSV sintético. 4A-FIX y 4A-QA aprobadas. Instalación CT637 condicionada a evidencia y revisión favorable. [Fase 4a](planes/SISTENOVO-PHASE-4A.md).
+Fase 4a DONE en CT637 QA. R01–R04 corregidos, revisión independiente favorable y CSV sintéticos validados por LAN con GoTrue. Release productivo, Amplify y R6 siguen su propio seguimiento. [Aceptación QA de Fase 4a](planes/SISTENOVO-PHASE-4A.md#aceptación-qa-ct637--02122026).
 [Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
 
 Fase 3I con aceptación funcional local 40/40 PASS. E2E-09 productor
 QA, E2E-24 mutación SQL sintética y E2E-38 PITR/ledger quedaron verificados.
 La coordinación sigue BLOCKED para publicación Web (INT-G35) y el merge
-sigue pendiente de coordinación de las ramas de lint. Producción y Fase 4
+sigue pendiente de coordinación de las ramas de lint. Producción y Fase 4b
 siguen sin ejecutar.
 En el preflight histórico, L3-A quedó BLOCKED antes de B1. Entonces faltaban
 revisión Web exacta, aislamiento completo, rutas/grants, artefactos, backup

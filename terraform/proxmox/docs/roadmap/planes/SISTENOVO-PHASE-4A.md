@@ -4,8 +4,7 @@
 Rama `feature/sistenovo-offline-conversions-phase4a`, worktree
 `/tmp/sistenovo-offline-4a`, base CRM #159
 `640c43c449fd7bdf01c4267c1f865126ca087121`. [Arquitectura aprobada](SISTENOVO-ATTRIBUTION-PLAN.md).
-La validación se realiza en PostgreSQL aislado. CT637 queda pendiente de
-revisión independiente y autorización de instalación.
+La validación se realiza en PostgreSQL aislado. CT637 completó la validación QA tras revisión independiente y autorización de instalación.
 
 ## Eventos y valor
 
@@ -34,8 +33,7 @@ del plan sin datos de matching. Una conversión exportada conserva ese
 estado aun si aparece un motivo posterior que impide descargar. El lote
 cifrado caduca en 15 minutos. La descarga revalida el lote y su checksum
 bajo los mismos bloqueos que el claim. Si se bloquea después de entregar,
-`delivered_at` y `blocked_at` permiten conciliar la copia ya emitida. La
-consulta de historial del operador retira ciphertext vencido. El estado
+`delivered_at` y `blocked_at` permiten conciliar la copia ya emitida. El mantenimiento periódico de CRM API retira ciphertext vencido. El estado
 `exported` acredita emisión del archivo y no es una respuesta de Ads.
 Los importes en la API de preview se serializan como cadenas decimales.
 
@@ -82,9 +80,7 @@ de Git. Agotar o retirar ciphertext caducado al cerrar la prueba.
 
 Para revertir, apagar primero la opción de exportación, conciliar los
 archivos emitidos y [desactivar el trigger](../../../services/infra-composable-crm/database-schemas/rollback/23_offline_conversions_phase4a.sql).
-El rollback conserva los eventos, lotes y tablas aditivas. La revisión
-de release debe definir la custodia y la eliminación periódica de
-artefactos vencidos, y confirmar el mapeo de cada objetivo.
+El rollback conserva los eventos, lotes y tablas aditivas. La revisión de release debe aprobar la custodia, la retención operativa y el mapeo de cada objetivo real.
 
 4b podrá reutilizar la identidad comercial y el registro de lotes para
 resultados de proveedores, reconciliación, reintentos y ajustes.
@@ -144,3 +140,51 @@ candidato vigente y `provision-offline-qa.py` para custodiar el login
 dedicado, la clave de artefactos y los cuatro objetivos sintéticos. Se
 reutilizan cierre y reapertura de ingreso de L3. Web y Lambda conservan
 los artefactos existentes.
+
+
+## Aceptación QA CT637 · 02/12/2026
+
+**Fase 4a DONE en QA.** La revisión independiente fue favorable para
+`07e380c0ad2b2c81c81b5beb568217fe43b9b5ac`. Verificó la guarda
+`TEST_` de GCLID sintético y la revisión de presupuesto tras cambios
+comerciales, incluidas partidas con el mismo importe. El backend completo
+pasó 41/41, incluidas las 14 pruebas previamente omitidas. También
+pasaron TypeScript, lint focalizado, build, Vitest y el ensayo de Chromium
+con API y PostgreSQL locales.
+
+Se cerró el ingreso antes del backup y se verificaron el dump de
+416.277 bytes con `pg_restore -l`, el runtime anterior y los IDs de
+rollback. La migración 23 se aplicó exclusivamente en `sistenovo_qa`.
+Se verificaron los grants efectivos del login dedicado, la separación de
+credenciales y la conservación de Web y Lambda. Transferencia exacta
+SHA-256 `643d4aa26e58da63f2a88de9f5db3d71d6f066fd92d2b30c6599a592114a7706`.
+IDs de manifiesto cargados:
+
+| Componente | ID efectivo |
+|---|---|
+| CRM API | `sha256:ade6e616fe9c001faceafe342ab745a7d04579dceceaacb21efde40bb247a2dc` |
+| CRM UI | `sha256:e2933aa99d836d33a352704c8013083cfc1897f3c66deec8840c27b38317e0e5` |
+
+Chromium por LAN autenticó la Web mediante Basic Auth y el CRM mediante
+GoTrue real. Google, Microsoft y el caso denegado produjeron un recibo,
+formulario y oportunidad cada uno. El replay Google recuperó el recibo
+sin duplicarlo. El caso denegado, cualificado posteriormente en CRM, se
+excluyó por ausencia de toque pagado. Google y Microsoft emitieron dos
+filas cada uno, Qualified NULL y Won confirmado por 6000.00 EUR y
+500.25 EUR respectivamente. Cada descarga desde el historial reprodujo
+los mismos bytes. Los controles 401/403 se verificaron con ausencia de
+sesión y con el operador viewer.
+
+El lote caducado nunca entregado perdió ciphertext por mantenimiento
+sin acceso al historial. Se liberó explícitamente y se reemitió con
+la misma conversión y checksum. La supresión posterior bloqueó un
+claim y la descarga de ese lote, y marcó el Google ya entregado para
+conciliación. Resultado PostgreSQL al cierre: siete conversiones V1,
+cuatro lotes, dos registros de entrega posible, una liberación y dos
+purgas. Los conteos e importes legacy permanecieron iguales. CT637 quedó
+sano, con ingreso privado y el bind directo bloqueado.
+
+La aceptación anterior cubre únicamente QA sintética. Quedan la
+revisión de integración, autorización de release productivo, custodia
+y mapeos de objetivos reales y R6 #113. No hubo cargas a Ads ni se
+inició Fase 4b.

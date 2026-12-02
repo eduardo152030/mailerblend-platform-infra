@@ -3034,3 +3034,8 @@ y la transferencia `289f38991adaae57ad32a36935d94d8183f91256414d187d033ca9326d43
 ## Sistenovo · Usuario dedicado de pruebas LAN aprobado
 
 El Product Owner aprobó únicamente un usuario Basic Auth adicional en la preview QA de CT109. La aceptación B3 se cerró por LAN. [Cierre y custodia](planes/CT637-L3-P-CANDIDATE.md#cierre-l3-b3-desde-lan).
+
+
+## Sistenovo · 4A-FIX y 4A-QA aprobadas el 02/12/2026
+
+Autorizada la remediación R01–R04 e instalación exclusivamente sintética en CT637 con revisión favorable y pruebas locales. Las condiciones se verificaron y CT637 completó aceptación QA. [Ejecución de Fase 4a](planes/SISTENOVO-PHASE-4A.md#aceptación-qa-ct637--02122026).
