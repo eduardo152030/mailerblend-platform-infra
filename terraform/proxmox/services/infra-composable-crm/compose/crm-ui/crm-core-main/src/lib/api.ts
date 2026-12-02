@@ -10,6 +10,27 @@ export interface PaginatedResponse<T = Record<string, unknown>> {
   total: number;
 }
 
+type ActivityCounts = Record<string, number>;
+type ActivityEntry = {
+  id: string;
+  activity_type: string;
+  executed_at: string | null;
+  metadata: Record<string, unknown> | null;
+};
+type CooldownEntry = {
+  id: string;
+  is_active: boolean;
+  trigger_reason: string;
+  cooldown_start: string | null;
+  cooldown_end: string | null;
+};
+type CooldownStatus = { cooldown_active: false } | {
+  cooldown_active: true;
+  trigger_reason: string;
+  cooldown_end: string;
+  remaining_hours: number;
+};
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await crmFetch(`${BASE_URL}${path}`, {
     headers: { "Content-Type": "application/json" },
@@ -283,18 +304,18 @@ export const linkedinSourcing = {
   // Activity Log
   activityLog: {
     statsToday: () =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/activity-log/stats/today`),
+      request<{ stats: ActivityCounts }>(`/linkedin-sourcing/activity-log/stats/today`),
     statsDaily: (p: { days?: number } = {}) =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/activity-log/stats/daily${qs(p)}`),
+      request<{ stats: Record<string, ActivityCounts> }>(`/linkedin-sourcing/activity-log/stats/daily${qs(p)}`),
     list: (p: { hours?: number; limit?: number; offset?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/activity-log${qs(p)}`),
+      request<PaginatedResponse<ActivityEntry>>(`/linkedin-sourcing/activity-log${qs(p)}`),
   },
   // Cooldowns
   cooldowns: {
     status: () =>
-      request<Record<string, unknown>>(`/linkedin-sourcing/cooldowns/status`),
+      request<CooldownStatus>(`/linkedin-sourcing/cooldowns/status`),
     list: (p: { limit?: number } = {}) =>
-      request<PaginatedResponse>(`/linkedin-sourcing/cooldowns${qs(p)}`),
+      request<PaginatedResponse<CooldownEntry>>(`/linkedin-sourcing/cooldowns${qs(p)}`),
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/cooldowns`, { method: "POST", body: JSON.stringify(data) }),
   },
