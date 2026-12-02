@@ -1,3 +1,12 @@
+## Reglas permanentes para AWS y aceptación en CT637
+
+02/12/2026 (Europe/Madrid), Fase 7. Cambio de gobierno documental: la regla 12
+exige autorización expresa y específica para cambios en AWS; la regla 13
+establece CT637 como entorno oficial de aceptación y Mailpit como destino de
+correo de prueba. Sin operaciones AWS ni modificaciones o pruebas en CT637.
+[Plan](planes/CLINE-AWS-CT637-RULES-PLAN.md).
+
+
 ## Sistenovo · Atribución y conversiones offline V1
 
 02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
