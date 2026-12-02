@@ -111,7 +111,7 @@ async def on_startup() -> None:
     Inicializa el pool de conexiones a la base de datos al arrancar la aplicación.
     """
     await get_pool()
-    if getenv("CRM_OFFLINE_MANUAL_SYNTHETIC") == "1":
+    if offline_manual.export_profile() is not None:
         app.state.offline_maintenance = asyncio.create_task(offline_manual.maintain())
 
 

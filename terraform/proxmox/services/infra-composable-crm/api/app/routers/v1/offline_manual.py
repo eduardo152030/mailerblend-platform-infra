@@ -21,26 +21,52 @@ router = APIRouter(prefix="/v1/conversiones-offline/manual")
 Provider = Literal["google", "microsoft"]
 
 
+def export_profile():
+    qa = os.getenv("CRM_OFFLINE_MANUAL_SYNTHETIC") == "1"
+    production = os.getenv("CRM_OFFLINE_MANUAL_PRODUCTION") == "1"
+    return "qa" if qa and not production else "production" if production and not qa else None
+
+
+def evidence_context():
+    if export_profile() == "qa":
+        return "sistenovo-qa", "synthetic"
+    if export_profile() != "production":
+        raise HTTPException(503, "Production export profile unavailable")
+    return "sistenovo-production", "browser-snapshot:v1"
+
+
 def operator(access: CRMAccess = Depends(require_crm_access)):
     if not access.allows_project("form_entries", write=True):
         raise HTTPException(403, "Offline export forbidden")
-    if os.getenv("CRM_OFFLINE_MANUAL_SYNTHETIC") != "1":
+    if export_profile() is None:
         raise HTTPException(404, "Offline export unavailable")
     return access
 
 
 @asynccontextmanager
 async def database():
+    profile = export_profile()
+    if profile is None:
+        raise HTTPException(503, "Offline export unavailable")
+    evidence_context()
     dsn = os.getenv("CRM_OFFLINE_MANUAL_DSN")
     if not dsn:
         raise HTTPException(503, "Offline export unavailable")
+    db, role = (
+        (["sistenovo_qa", "sistenovo_offline_test"], "crm_offline_export")
+        if profile == "qa" else
+        ([os.getenv("CRM_OFFLINE_PRODUCTION_DATABASE", "")], "crm_offline_export_production")
+    )
+    if profile == "production" and any(name in {"", "sistenovo_qa", "sistenovo_offline_test"} for name in db):
+        raise HTTPException(503, "Production database not configured")
     conn = await asyncpg.connect(dsn)
     try:
-        # Keep this implementation synthetic-only until a separate release.
-        if not await conn.fetchval("""SELECT current_database() IN ('sistenovo_qa','sistenovo_offline_test')
-            AND pg_has_role(current_user, 'crm_offline_export', 'MEMBER')
-            AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)"""):
-            raise HTTPException(503, "Offline QA database required")
+        if not await conn.fetchval(
+            """SELECT current_database()::text = ANY($1::text[])
+               AND pg_has_role(current_user, to_regrole($2), 'MEMBER')
+               AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)""", db, role,
+        ):
+            raise HTTPException(503, "Offline database or role does not match profile")
         yield conn
     finally:
         await conn.close()
@@ -74,6 +100,7 @@ async def locked_candidates(conn, ids):
 
 
 async def candidates(conn, ids, provider, batch=None):
+    scope, issuer = evidence_context()
     rows = await conn.fetch(
         """SELECT v.*, m.destination_name, c.export_batch_id,
                   a.snapshot->'last_paid_touch'->>'gclid' AS gclid,
@@ -83,10 +110,13 @@ async def candidates(conn, ids, provider, batch=None):
            JOIN offline_manual_actions m ON (m.project,m.provider,m.action)=(v.project,v.provider,v.event_name)
            JOIN webform_attribution a ON a.formulario_id=v.source_form_id
            JOIN webform_attribution_attempts t ON t.submission_id=a.submission_id
-           WHERE v.id=ANY($1::uuid[]) AND v.provider=$2 AND t.source_scope='sistenovo-qa'
+           WHERE v.id=ANY($1::uuid[]) AND v.provider=$2 AND t.source_scope=$3
              AND EXISTS (SELECT 1 FROM webform_ads_evidence e WHERE e.submission_id=t.submission_id
-                         AND e.provider=v.provider AND e.purpose='ads_attribution' AND e.authority='synthetic')
-           ORDER BY v.id""", ids, provider,
+                         AND e.provider=v.provider AND e.authority=$4 AND e.purpose='ads_attribution')
+             AND (v.provider <> 'google' OR EXISTS (
+                 SELECT 1 FROM webform_ads_evidence u WHERE u.submission_id=t.submission_id
+                   AND u.provider='google' AND u.authority=$4 AND u.purpose='ads_user_data'))
+           ORDER BY v.id""", ids, provider, scope, issuer,
     )
     if len(rows) != len(ids):
         raise HTTPException(409, "Batch is no longer eligible")
@@ -103,11 +133,15 @@ async def candidates(conn, ids, provider, batch=None):
             email = await original_email(conn, row["source_form_id"], {
                 os.getenv("CRM_ATTRIBUTION_IDENTITY_KEY_VERSION", "v1"): identity_key,
             }, now)
-            if not email or not email.lower().endswith("@example.test"):
-                raise HTTPException(409, "Synthetic identity required")
+            domain = email.strip().lower().rpartition("@")[2] if email else ""
+            synthetic_email = domain == "example.test"
+            forbidden_domain = (domain in {"example.com", "example.net", "example.org", "localhost"}
+                                or domain.endswith((".test", ".invalid", ".example", ".localhost")))
+            if not email or (not synthetic_email if export_profile() == "qa" else forbidden_domain):
+                raise HTTPException(409, "Identifier does not match release profile")
             item["original_email"] = email
-        elif not (row["msclkid"] or "").startswith("00000000"):
-            raise HTTPException(409, "Synthetic click required")
+        elif (row["msclkid"] or "").startswith("00000000") != (export_profile() == "qa"):
+            raise HTTPException(409, "Identifier does not match release profile")
         items.append(item)
     return items
 
@@ -124,12 +158,28 @@ class ConfirmValue(BaseModel):
 
 @router.get("/preview")
 async def preview(provider: Provider, _access=Depends(operator)):
+    scope, issuer = evidence_context()
     async with database() as conn:
         rows = await conn.fetch(
-            """SELECT id, project, oportunidad_id, source_form_id, event_name, conversion_time, provider,
-                      conversion_value::text AS conversion_value, currency, status, reason, evidence_reference
-               FROM offline_conversion_eligibility WHERE provider=$1 OR provider IS NULL
-               ORDER BY conversion_time DESC, id LIMIT 200""", provider,
+            """SELECT v.id, project, oportunidad_id, source_form_id, event_name, conversion_time, provider,
+                      conversion_value::text AS conversion_value, currency,
+                      CASE WHEN unsupported.profile_mismatch THEN 'excluded' ELSE status END AS status,
+                      CASE WHEN unsupported.profile_mismatch THEN 'CONSENT_NOT_VERIFIABLE' ELSE reason END AS reason,
+                      evidence_reference
+               FROM offline_conversion_eligibility v
+               LEFT JOIN webform_attribution_attempts t ON t.submission_id=v.evidence_reference
+               CROSS JOIN LATERAL (
+                 SELECT $2='sistenovo-production' AND v.status='pending' AND (
+                   t.source_scope IS DISTINCT FROM $2 OR NOT EXISTS (
+                     SELECT 1 FROM webform_ads_evidence e WHERE e.submission_id=t.submission_id
+                       AND e.provider=v.provider AND e.authority=$3 AND e.purpose='ads_attribution')
+                   OR (v.provider='google' AND NOT EXISTS (
+                     SELECT 1 FROM webform_ads_evidence u WHERE u.submission_id=t.submission_id
+                       AND u.provider='google' AND u.authority=$3 AND u.purpose='ads_user_data'))
+                 ) AS profile_mismatch
+               ) unsupported
+               WHERE provider=$1 OR provider IS NULL
+               ORDER BY conversion_time DESC, v.id LIMIT 200""", provider, scope, issuer,
         )
         return {"items": [dict(row) for row in rows]}
 
@@ -240,7 +290,7 @@ async def claim(body: BatchRequest, access=Depends(operator)):
         await locked_candidates(conn, ids)
         items = await candidates(conn, ids, body.provider)
         try:
-            content = serialize(body.provider, items)
+            content = serialize(body.provider, items, synthetic=export_profile() == "qa")
         except ValueError:
             raise HTTPException(409, "Unsupported CSV mapping") from None
         batch = uuid4()
@@ -273,7 +323,7 @@ async def download(batch_id: UUID, access=Depends(operator)):
                     content = cipher.decrypt(batch["ciphertext"])
                     allowed = (batch["mapping_version"] == VERSION
                                and hashlib.sha256(content).hexdigest() == batch["checksum"]
-                               and content == serialize(batch["provider"], items))
+                               and content == serialize(batch["provider"], items, synthetic=export_profile() == "qa"))
                 except HTTPException as error:
                     if error.status_code != 409:
                         raise

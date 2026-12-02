@@ -132,11 +132,12 @@ WITH candidates AS (
            a.snapshot AS snapshot, a.snapshot->'last_paid_touch' AS touch,
            a.snapshot->'consent' AS consent,
            a.retention_days, a.evidence_deadlines,
-           s.submission_id IS NOT NULL AS suppressed
+           s.submission_id IS NOT NULL AS suppressed, t.source_scope
     FROM conversiones_offline c
     JOIN oportunidades o ON o.id = c.oportunidad_id
     LEFT JOIN webform_attribution a ON a.formulario_id = c.source_form_id
     LEFT JOIN webform_ads_suppression s ON s.submission_id = a.submission_id
+    LEFT JOIN webform_attribution_attempts t ON t.submission_id = a.submission_id
 ), prepared AS (
     SELECT c.*, touch->>'provider' AS candidate_provider,
            (touch->>'captured_at')::timestamptz AS captured_at,
@@ -167,10 +168,12 @@ WITH candidates AS (
           OR (evidence_deadlines->>candidate_provider)::timestamptz <= statement_timestamp()
           OR (candidate_provider = 'google' AND (u.state = 'EXPIRED' OR u.expires_at <= statement_timestamp()))
           THEN 'CONSENT_EXPIRED'
-        WHEN e.state IS DISTINCT FROM 'VERIFIED' OR e.policy_version IS DISTINCT FROM 'sistenovo-consent-v1'
+        WHEN NOT coalesce((source_scope='sistenovo-qa' AND e.state='VERIFIED' AND e.authority<>'browser-snapshot:v1')
+            OR (source_scope='sistenovo-production' AND e.state='SNAPSHOT_VALIDATED' AND e.authority='browser-snapshot:v1'), false) OR e.policy_version IS DISTINCT FROM 'sistenovo-consent-v1'
           OR e.verified_at > statement_timestamp() OR evidence_deadlines->>candidate_provider IS NULL
           OR consent->>'updated_at' IS NULL
-          OR (candidate_provider = 'google' AND (u.state IS DISTINCT FROM 'VERIFIED'
+          OR (candidate_provider = 'google' AND (NOT coalesce((source_scope='sistenovo-qa' AND u.state='VERIFIED' AND u.authority<>'browser-snapshot:v1')
+              OR (source_scope='sistenovo-production' AND u.state='SNAPSHOT_VALIDATED' AND u.authority='browser-snapshot:v1'), false)
               OR u.policy_version IS DISTINCT FROM 'sistenovo-consent-v1' OR u.verified_at > statement_timestamp()))
           THEN 'CONSENT_NOT_VERIFIABLE'
         WHEN captured_at + make_interval(days => COALESCE((retention_days->>candidate_provider)::int, 90)) <= statement_timestamp()

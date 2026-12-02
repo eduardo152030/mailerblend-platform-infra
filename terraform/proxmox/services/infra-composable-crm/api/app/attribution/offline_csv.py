@@ -28,7 +28,7 @@ def google_email(email: str) -> str:
     return hashlib.sha256(f"{local}@{domain}".encode("utf-8")).hexdigest()
 
 
-def serialize(provider, items) -> bytes:
+def serialize(provider, items, *, synthetic=True) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.writer(output, lineterminator="\r\n")
     writer.writerow(HEADERS[provider])
@@ -48,7 +48,8 @@ def serialize(provider, items) -> bytes:
         common = (name, at.strftime("%Y-%m-%d %H:%M:%S+0000"), value, currency)
         if provider == "google":
             gclid = row.get("gclid") or ""
-            if not re.fullmatch(r"TEST_[A-Za-z0-9_-]{1,250}", gclid):
+            if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}", gclid)
+                    or gclid.startswith("TEST_") != synthetic):
                 gclid = ""
             writer.writerow((*common, str(row["id"]), gclid, google_email(row["original_email"])))
         else:

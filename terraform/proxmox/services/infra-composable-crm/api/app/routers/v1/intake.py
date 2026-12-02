@@ -377,6 +377,15 @@ async def attribution_receipt(req: AttemptRequest, _: None = Depends(require_att
     )}
 
 
+@router.post("/internal/attribution/withdraw")
+async def attribution_withdraw(req: AttemptRequest, _: None = Depends(require_attribution_authority),
+                               conn: Connection = Depends(get_db)):
+    accepted = await authority.withdraw_known(
+        conn, req.submission_id, authority.scope(), req.capability, datetime.now(timezone.utc),
+    )
+    return {"kind": "SUPPRESSED" if accepted else "NOT_CONCLUSIVE"}
+
+
 @router.post("/internal/attribution/claim")
 async def attribution_claim(req: ClaimRequest, _: None = Depends(require_attribution_authority),
                             conn: Connection = Depends(get_db)):
@@ -387,7 +396,7 @@ async def attribution_claim(req: ClaimRequest, _: None = Depends(require_attribu
     attributed = req.attributed
     if attributed:
         attributed.utm = None
-        attributed.attribution = sanitize(attributed.attribution, now, origins=frozenset({authority.qa_origin()}), provider_days=authority.retention_limits())
+        attributed.attribution = sanitize(attributed.attribution, now, origins=authority.supported_origins(), provider_days=authority.retention_limits())
         normalize_request(attributed, req.submission_id)
         projection = attributed.model_copy(update={"attribution": None})
         if authority.fingerprint(projection) != authority.fingerprint(commercial):
@@ -435,7 +444,7 @@ async def intake_webform(
             await authority.lock(conn, idempotency_key)
             now = datetime.now(timezone.utc)
             if attribution_claim:
-                req.attribution = sanitize(req.attribution, now, origins=frozenset({authority.qa_origin()}), provider_days=authority.retention_limits())
+                req.attribution = sanitize(req.attribution, now, origins=authority.supported_origins(), provider_days=authority.retention_limits())
             if authority.enabled():
                 claimed_ads = await authority.accept_claim(conn, idempotency_key, attribution_claim, req, now)
             elif await authority.has_reservation(conn, idempotency_key):
