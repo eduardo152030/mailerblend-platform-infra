@@ -262,3 +262,42 @@ CT637 queda sano y con ingreso privado. Para cerrar B3 falta recuperar
 la credencial original por el canal de custodia y ejecutar el ensayo Web
 autenticado por LAN. Mantener Fase 4a pendiente hasta aceptar B3 y resolver
 los gates de release aplicables.
+
+
+## Cierre L3-B3 desde LAN
+
+02/12/2026, Europe/Madrid. Ronda iniciada en
+`29f892daa1915a184c84c011531215c81639a6d1` en la rama
+`feature/sistenovo-crm-attribution-v1` del [Draft #159](https://github.com/eduardo152030/mailerblend-platform-infra/pull/159).
+
+El Product Owner autorizó agregar exclusivamente `sistenovo-qa-runner`
+en el vhost Web QA de CT109. Se verificó una única referencia activa al
+archivo `/etc/nginx/sistenovo-qa/preview.htpasswd`, exclusiva del vhost
+`qa-web.mailerblend.com`, con ACL LAN vigente. El archivo conserva
+`root:www-data` y modo 0640. Se conservó byte a byte el contenido previo
+y se añadió una entrada. La validación `nginx -t` pasó y la autenticación
+funcionó sin reload. Las huellas del archivo antes y después se guardaron
+junto al backup en el estado protegido. La credencial queda en CT109,
+`/root/sistenovo-qa-runner/preview-pass` (0600, directorio 0700).
+El [runbook](../../../services/infra-sistenovo-qa/runtime/README.md)
+documenta cómo recuperarla en memoria por SSH estricto.
+
+**L3-B3 PASS. Aceptación integrada L3 y Fase 3I funcional DONE.**
+Desde LAN se verificó DNS privado, TLS válido y HTTP 401/401/200 con
+acceso anónimo, incorrecto y autorizado, respectivamente. Chromium
+navegó de landing a Contacto por el ingreso HTTPS real. Se reutilizaron
+E2E-09-A/B/C. Los tres casos tuvieron un recibo, un formulario, una
+oportunidad y un evento outbox por envío. Google GCLID y Microsoft MSCLKID
+persistieron cada uno un snapshot y obtuvieron el bono de 10 puntos
+ADR-22. El caso denegado conservó la alta comercial y tuvo cero
+snapshots y cero bono. El replay de Google conservó la identidad
+comercial y la recarga reconcilió el recibo. CRM UI autenticado comprobó
+la proyección redacted y el 404 de autoridad. Mailpit registró tres
+mensajes para tres eventos, todos enviados en un intento, sin duplicados.
+
+CT637 queda operativo y la matriz funcional local 40/40 se conserva.
+Fase 4a queda preparada para el siguiente encargo autorizado. Sus
+entradas serán el modelo y los recibos de atribución validados, el
+snapshot de consentimiento de cada envío y los requisitos ADR-08/09/10
+para vista SQL, idempotencia y exportación manual sintética.
+Release productivo, Amplify y R6 #113 conservan su propio seguimiento.

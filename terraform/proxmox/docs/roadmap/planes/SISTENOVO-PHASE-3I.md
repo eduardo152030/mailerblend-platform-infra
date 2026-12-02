@@ -1,6 +1,6 @@
 # Sistenovo · Fase 3I · Integración local
 
-02/12/2026, Europe/Madrid. BLOCKED para aceptación completa. Épica #153, tareas Web #154, Lambda #156, CRM #157 y Offline #155. Dependencias R2 #109, R5 #112 y R6 #113.
+02/12/2026, Europe/Madrid. DONE para aceptación funcional QA. Épica #153, tareas Web #154, Lambda #156, CRM #157 y Offline #155. Dependencias R2 #109, R5 #112 y R6 #113.
 
 | Componente | Worktree | Rama | PR | HEAD inicial verificado |
 |---|---|---|---|---|
@@ -242,6 +242,6 @@ sus correcciones; los snapshots combinados se prueban aparte.
 
 ## Ejecución CT637
 
-B1 y B2 ejecutados. B3 reabierto en la LAN privada con pruebas parciales.
+B1, B2 y B3 PASS. B3 completó la validación autenticada por LAN privada.
 La matriz 40/40 de laboratorio conserva su nivel previo. Para la evidencia
-nueva y el criterio de cierre, consultar el [registro L3](CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
+nueva y el criterio de cierre, consultar el [registro L3](CT637-L3-P-CANDIDATE.md#cierre-l3-b3-desde-lan).

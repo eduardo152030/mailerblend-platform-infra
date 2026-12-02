@@ -3029,3 +3029,8 @@ los archivos exactos del Web anterior para rollback. Un revisor separado
 dio un dictamen favorable sobre Web `bb7014922cbb8baf1e2e5d9a9db785a5af89bb73`
 y la transferencia `289f38991adaae57ad32a36935d94d8183f91256414d187d033ca9326d437f6e`.
 [Registro de ejecución](planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
+
+
+## Sistenovo · Usuario dedicado de pruebas LAN aprobado
+
+El Product Owner aprobó únicamente un usuario Basic Auth adicional en la preview QA de CT109. La aceptación B3 se cerró por LAN. [Cierre y custodia](planes/CT637-L3-P-CANDIDATE.md#cierre-l3-b3-desde-lan).

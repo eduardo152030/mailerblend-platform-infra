@@ -3,8 +3,8 @@
 02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
 borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
 aislada para revisión independiente. El lint global conserva fallos base.
-Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
-Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
+Autoridad anónima, roles efectivos e integración verificados en CT637 QA.
+Fase 4a TODO, preparada para autorización separada.
 [Plan](planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md). [Revisión 01 y handoff](planes/SISTENOVO-CRM-INTEGRATION-V1.md).
 
 Fase 3I con aceptación funcional local 40/40 PASS. E2E-09 productor
@@ -18,7 +18,7 @@ y rollback verificables. QUALITY-02 deja #160 en 0 errores/12 avisos.
 [Preflight CT637](planes/CT637-L3-PREFLIGHT.md).
 [Plan de Fase 3I](planes/SISTENOVO-PHASE-3I.md).
 
-02/12/2026. L3-EXEC y ROLLBACK-02 aprobados por Product Owner. CT637 ejecutó B1 y B2, y reabrió el ingreso privado en B3. B3 sigue BLOCKED para la aceptación completa por la prueba Web autenticada desde LAN. [Ejecución L3](planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
+02/12/2026. L3-EXEC y ROLLBACK-02 aprobados por Product Owner. CT637 ejecutó B1 y B2, y reabrió el ingreso privado en B3. B3 PASS por Chromium autenticado desde LAN. Aceptación integrada L3 y Fase 3I funcional DONE. [Ejecución L3](planes/CT637-L3-P-CANDIDATE.md#cierre-l3-b3-desde-lan).
 
 
 ## CT637 — Monitorización Sistenovo QA DONE

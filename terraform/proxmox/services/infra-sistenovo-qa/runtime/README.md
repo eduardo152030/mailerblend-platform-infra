@@ -110,3 +110,16 @@ arrancar el upstream. El arranque ordinario con dos capas corresponde al
 runtime QA anterior. El perfil `qa-mailpit-verified` requiere verificar
 egress y Mailpit antes de habilitar el worker.
 [Registro de ejecución](../../../docs/roadmap/planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
+
+### Credencial del runner Web por LAN
+
+El usuario `sistenovo-qa-runner` se provisiona solo en CT109 con
+`provision-preview-runner.py` y el vhost QA versionado. Su referencia es
+`/root/sistenovo-qa-runner/preview-pass` en CT109. Un operador autorizado
+puede leerla por SSH estricto directamente a la entrada o memoria del
+runner. Evitar la salida estándar de consola, trazas, variables de
+entorno y argumentos con el valor. El runner histórico admite
+`--preview-user sistenovo-qa-runner` y espera `preview-pass` en su
+directorio de estado protegido. En CT109, el directorio 0700 incluye el
+backup 0600 y el registro de checksum. La lectura del archivo de
+contraseñas por Nginx se efectuó sin reload.
