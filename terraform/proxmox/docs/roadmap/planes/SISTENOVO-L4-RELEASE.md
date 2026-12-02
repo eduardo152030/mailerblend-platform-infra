@@ -267,3 +267,26 @@ adecuada y recoger una decisión aplicable. La publicación Web y Lambda
 requiere verificar AWS en la cuenta CDK `321875578069`, región esperada
 `eu-west-1` y la app Amplify conectada. La sesión carece de perfil AWS
 autenticado para verificar app, ramas, previews y disparadores efectivos.
+
+### Resultado de QA y puertas de producción
+
+La regresión CT637 por LAN pasó Basic Auth 401/401/200 con TLS, Web con
+Google, Microsoft y consentimiento denegado, replay con recibo, y una
+entrega de outbox confirmada por cada uno de los tres envíos sintéticos.
+GoTrue real validó 401/403. En CRM se comprobaron Qualified sin importe,
+Won exacto por 6000.00 y 500.25 EUR, CSV de ambos destinos y reproducción
+idéntica, caducidad y recuperación, y revocación antes de claim y
+descarga. Se conservaron los conteos e importes legacy. CT637 usa
+supresión operativa QA; la retirada pública por recibo se probó en el
+laboratorio aislado productivo.
+
+- CRM API QA: `sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa`.
+- CRM UI QA: `sha256:7c663121554e59389c7ec43de265a2e5e33edb8444179bf7ec69e425baf492b9`.
+- Producción observada en lectura: CT618, PostgreSQL 16.11, base
+  `postgres`, archivado WAL apagado. API, UI y PostgreSQL sanos.
+  Las tablas de intentos y lotes offline todavía no estaban instaladas.
+- La política pública y Contacto respondieron HTTP 200. La política
+  pública cubre cookies técnicas y analítica. La finalidad publicitaria
+  y el matching offline siguen pendientes de información aprobada.
+- #159, #160 y #161 integrados con `crm-security` aprobado. La integración
+  de fuente Git es independiente de la instalación en CT618.
