@@ -4,7 +4,9 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const origin = 'https://qa-local.example.test:8443';
+const origin = process.env.QA_BROWSER_ORIGIN ?? 'https://qa-local.example.test:8443';
+assert.ok(['https://qa-local.example.test:8443', 'https://qa-web.mailerblend.com'].includes(origin));
+const host = new URL(origin).hostname;
 const socket = process.env.QA_PG_SOCKET;
 assert.match(socket, /^\/tmp\/[a-zA-Z0-9_/-]+$/);
 assert.ok(!socket.split('/').includes('..'));
@@ -14,7 +16,7 @@ const publicKey = execFileSync('openssl', ['pkey', '-pubin', '-outform', 'der'],
 const pin = createHash('sha256').update(publicKey).digest('base64');
 const browser = await chromium.launch({ executablePath: process.env.QA_CHROMIUM, args: [
   '--no-proxy-server', '--disable-quic',
-  '--host-resolver-rules=MAP qa-local.example.test 127.0.0.1, MAP * ~NOTFOUND',
+  `--host-resolver-rules=MAP ${host} 127.0.0.1:8443, MAP * ~NOTFOUND`,
   `--ignore-certificate-errors-spki-list=${pin}`,
 ] });
 const gateway = 'http://127.0.0.1:' + Number(process.env.QA_GATEWAY_PORT ?? 8080);

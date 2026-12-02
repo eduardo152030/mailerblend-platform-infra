@@ -107,19 +107,19 @@ def process(command, env, port):
 
 
 @contextmanager
-def ingress(lab, cluster, api_settings=None):
+def ingress(lab, cluster, api_settings=None, origin=ORIGIN, authority_secret=None):
     assert cluster.psql("SHOW listen_addresses") == ""
     api_port, gate_port = free_port(), free_port()
-    secret = secrets.token_urlsafe(24)
-    common = {"CRM_ATTRIBUTION_AUTHORITY_SECRET": secret, "CRM_INGEST_SECRET": secret}
+    secret = authority_secret or secrets.token_urlsafe(32)
+    common = {"CRM_ATTRIBUTION_AUTHORITY_SECRET": secret, "CRM_INGEST_SECRET": secrets.token_urlsafe(32)}
     api = common | {
         "PYTHONPATH": str(CRM / "api"), "CRM_ATTRIBUTION_PROFILE": "qa",
-        "CRM_ATTRIBUTION_SCOPE": "sistenovo-qa", "QA_WEB_ORIGIN": ORIGIN,
+        "CRM_ATTRIBUTION_SCOPE": "sistenovo-qa", "QA_WEB_ORIGIN": origin,
         "CRM_ATTRIBUTION_V1_ENABLED": "1", "CRM_ATTRIBUTION_IDENTITY_KEY": KEY,
         "CRM_FORM_NOTIFICATIONS_ENABLED": "1", "CRM_FORM_NOTIFICATION_RECIPIENTS": "notify@example.test",
         "CRM_DB_DSN": f"postgresql://{USER}@/{DB}?host={cluster.socket}&port={cluster.port}",
     }
-    gate = common | {"API_ENV": "qa", "CRM_API_BASE": "http://api:8080", "SISTENOVO_QA_WEB_ORIGIN": ORIGIN,
+    gate = common | {"API_ENV": "qa", "CRM_API_BASE": "http://api:8080", "SISTENOVO_QA_WEB_ORIGIN": origin,
                      "CRM_ATTRIBUTION_V1_ENABLED": "true", "QA_GATEWAY_LOOPBACK": "1"}
     source = (QA / "gateway.mjs").read_text()
     assert 'server.listen(8080,' in source

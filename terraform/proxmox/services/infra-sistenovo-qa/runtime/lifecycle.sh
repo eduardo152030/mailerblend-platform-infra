@@ -10,7 +10,15 @@ compose=(docker compose -p sistenovo-crm-qa
   -f "$root/services/infra-composable-crm/compose/sistenovo-qa/compose.yml"
   -f "$root/runtime/compose.yml" --env-file "$state")
 
+candidate=("${compose[@]}" -f "$root/runtime/compose.attribution-candidate.yml"
+  --env-file "$root/candidate.env")
+
 case "${1:-}" in
+  candidate-plan)
+    # Validate only. Compose JSON can contain secrets: keep it in the pipeline.
+    "${candidate[@]}" config --format json | python3 "$root/runtime/candidate-policy.py"
+    ;;
+
   up)
     umask 077
     if [[ ! -e "$state" ]]; then
@@ -28,5 +36,5 @@ case "${1:-}" in
   stop) "${compose[@]}" stop ;;
   status) "${compose[@]}" ps ;;
   check|users) python3 "$lifecycle" "$1" --state "$state" ;;
-  *) printf 'Uso: %s up|stop|status|check|users\n' "$0" >&2; exit 2 ;;
+  *) printf 'Uso: %s up|stop|status|check|users|candidate-plan\n' "$0" >&2; exit 2 ;;
 esac

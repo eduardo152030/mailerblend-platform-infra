@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import asyncpg
-from app.attribution.authority import original_email
+from app.attribution.authority import original_email, suppress
 
 
 async def run(submission, email):
@@ -48,7 +48,14 @@ async def run(submission, email):
             assert await conn.fetch(query, submission) == rows
             assert await conn.fetchval("SELECT count(*) FROM contactos WHERE email=ANY($1::text[])", [email, updated]) == 1
             assert await original_email(conn, before["form"], ring, now) == email
-        print("E2E-24: one contact mutation; form, deal, receipt and ciphertext unchanged")
+        if await conn.fetchval("SELECT to_regrole('crm_qa_fixture') IS NOT NULL"):
+            async with conn.transaction():
+                await conn.execute("SET LOCAL ROLE crm_qa_fixture")
+                assert await original_email(conn, before["form"], ring, now) == email
+                await suppress(conn, submission, now)
+                assert await original_email(conn, before["form"], ring, now) is None
+                assert await conn.fetchval("SELECT count(*) FROM webform_intake_receipts WHERE submission_id=$1", submission) == 1
+        print("E2E-24: one contact mutation; form, deal, receipt and ciphertext unchanged before optional suppression")
     finally:
         await conn.close()
 
