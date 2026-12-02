@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import suppress
 from os import getenv
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -8,7 +10,7 @@ from app.core.crm_access import bearer, crm_auth_enabled, require_crm_access
 from app.db import get_pool, close_pool
 from app.routers import health
 from app.notifications import admin as notification_admin
-from app.routers.v1 import conversiones_offline, form_entries as form_entries_lists
+from app.routers.v1 import conversiones_offline, offline_manual, form_entries as form_entries_lists
 
 from app.routers.v1.contacts import router as contacts_router
 from app.routers.v1.intake import router as intake_router
@@ -85,6 +87,7 @@ app.include_router(proveedores.router, dependencies=smart_management)
 # Routers de módulos internos
 # -----------------------------
 app.include_router(timeline.router, dependencies=form_entries)
+app.include_router(offline_manual.router)
 app.include_router(conversiones_offline.router, dependencies=form_entries)
 app.include_router(form_entries_lists.router, dependencies=form_entries)
 
@@ -108,6 +111,8 @@ async def on_startup() -> None:
     Inicializa el pool de conexiones a la base de datos al arrancar la aplicación.
     """
     await get_pool()
+    if getenv("CRM_OFFLINE_MANUAL_SYNTHETIC") == "1":
+        app.state.offline_maintenance = asyncio.create_task(offline_manual.maintain())
 
 
 @app.on_event("shutdown")
@@ -115,6 +120,11 @@ async def on_shutdown() -> None:
     """
     Cierra el pool de conexiones a la base de datos al apagar la aplicación.
     """
+    task = getattr(app.state, "offline_maintenance", None)
+    if task is not None:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
     await close_pool()
 
 
