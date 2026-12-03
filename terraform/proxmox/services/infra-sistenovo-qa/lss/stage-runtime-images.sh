@@ -28,9 +28,10 @@ print('sha256:'+item['builds'][0]['config_sha256'])
 PY
 )
   iid=$(mktemp /tmp/lss-image-id-XXXXXX)
-  args=(docker build --no-cache --pull=false --platform linux/amd64
+  args=("$root/tools/buildx" build --no-cache --pull=false --platform linux/amd64
+        --provenance=false --output "type=docker,name=lss-local/$name:$revision,rewrite-timestamp=true"
         --build-arg "$arg=$revision" --iidfile "$iid"
-        -t "lss-local/$name:$revision" -f "$source/terraform/proxmox/$context/$file")
+        -f "$source/terraform/proxmox/$context/$file")
   if [ "$name" = crm-ui ]; then
     args+=(--build-arg VITE_CRM_AUTH_ANON_KEY= --build-arg CRM_UI_RUNTIME_AUTH=0)
   fi
@@ -38,7 +39,7 @@ PY
     args+=(--build-arg PYTHON_IMAGE=docker.io/library/python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df)
   fi
   args+=("$source/terraform/proxmox/$context")
-  SOURCE_DATE_EPOCH=$epoch DOCKER_BUILDKIT=1 "${args[@]}"
+  SOURCE_DATE_EPOCH=$epoch "${args[@]}"
   actual=$(cat "$iid"); rm -f "$iid"
   [ "$actual" = "$expected" ] || { echo "$name image config mismatch" >&2; exit 1; }
   printf '%s %s VERIFIED\n' "$name" "$actual"
