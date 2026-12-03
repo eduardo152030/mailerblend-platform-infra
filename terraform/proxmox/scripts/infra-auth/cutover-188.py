@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 import re
 import socket
+import stat
+import os
 import subprocess
 import tempfile
 
@@ -67,6 +69,8 @@ def require_frozen(member):
                            "{{.State.Status}} {{.HostConfig.RestartPolicy.Name}}", member[2])).decode().strip()
     if status != "exited no":
         raise RuntimeError("GoTrue must be stopped with automatic restart disabled")
+    if scalar(member, "SELECT NOT rolcanlogin FROM pg_roles WHERE rolname='crm_auth'") != "t":
+        raise RuntimeError("The auth SQL role must be NOLOGIN throughout transfer")
     if scalar(member, "SELECT count(*) FROM pg_stat_activity WHERE usename='crm_auth'") != "0":
         raise RuntimeError("GoTrue SQL connections are still present")
 
@@ -82,6 +86,16 @@ FROM pg_tables WHERE schemaname='auth' ORDER BY tablename
 SELECT format('SELECT %L,last_value,is_called FROM %I.%I', sequencename, schemaname, sequencename)
 FROM pg_sequences WHERE schemaname='auth' ORDER BY sequencename
 \gexec
+SELECT rolname,rolsuper,rolinherit,rolcreaterole,rolcreatedb,rolcanlogin,rolreplication,rolbypassrls
+FROM pg_roles WHERE rolname='crm_auth';
+SELECT parent.rolname,child.rolname,a.admin_option,a.inherit_option,a.set_option
+FROM pg_auth_members a JOIN pg_roles parent ON parent.oid=a.roleid JOIN pg_roles child ON child.oid=a.member
+WHERE 'crm_auth' IN (parent.rolname,child.rolname) ORDER BY parent.rolname,child.rolname;
+SELECT t.typname,e.enumsortorder,e.enumlabel
+FROM pg_type t JOIN pg_enum e ON e.enumtypid=t.oid
+WHERE t.typnamespace='auth'::regnamespace ORDER BY t.typname,e.enumsortorder;
+SELECT sequencename,sequenceowner,data_type,start_value,min_value,max_value,increment_by,cycle,cache_size
+FROM pg_sequences WHERE schemaname='auth' ORDER BY sequencename;
 SELECT nspname,pg_get_userbyid(nspowner),nspacl
 FROM pg_namespace WHERE nspname='auth';
 SELECT relname,relkind,pg_get_userbyid(relowner),relacl,relrowsecurity,relforcerowsecurity
@@ -117,17 +131,50 @@ def integrity(member, directory):
 
 
 
+def check_window(approval):
+    now = datetime.now(timezone.utc)
+    if not datetime.fromisoformat(approval["valid_from"]) <= now < datetime.fromisoformat(approval["valid_until"]):
+        raise ValueError("Outside the authorized execution window")
+
+
+def copy_frozen(src, dst, directory, verify_window):
+    for member in (src, dst):
+        require_frozen(member)
+    expected = integrity(src, directory)
+    # Native archive options from #186. The migration archive lives only in
+    # a private temporary filesystem on the PVE node.
+    with tempfile.TemporaryFile(dir=directory) as archive:
+        run(pg_cmd(src, "pg_dump", "-U", "postgres", "-Fc", "-n", "auth",
+                   "-d", "postgres"), stdout=archive)
+        if archive.tell() == 0:
+            raise RuntimeError("Archive is empty")
+        archive.seek(0)
+        for member in (src, dst):
+            require_frozen(member)
+        verify_window()
+        run(pg_cmd(dst, "pg_restore", "-U", "postgres", "--exit-on-error",
+                   "--clean", "--if-exists", "--single-transaction", "-d", "postgres"),
+            stdin=archive)
+    require_frozen(src)
+    require_frozen(dst)
+    if expected != integrity(src, directory) or expected != integrity(dst, directory):
+        raise RuntimeError("Auth integrity comparison failed; keep both writers stopped")
+
+
 def transfer(direction, authorization, directory):
     if socket.gethostname() != "pve":
         raise RuntimeError("Run on the verified PVE node")
-    approved = json.loads(authorization.read_text())
+    descriptor = os.open(authorization, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor) as manifest:
+        details = os.fstat(manifest.fileno())
+        if not stat.S_ISREG(details.st_mode) or details.st_uid != 0 or details.st_mode & 0o077:
+            raise ValueError("Approval file must be a private regular file owned by root")
+        approved = json.load(manifest)
     if approved.get("issue") != 188 or approved.get("direction") != direction:
         raise ValueError("Missing approval for this transfer direction")
     if approved.get("script_sha256") != hashlib.sha256(Path(__file__).read_bytes()).hexdigest():
         raise ValueError("Script does not match the authorized artifact")
-    now = datetime.now(timezone.utc)
-    if not datetime.fromisoformat(approved["valid_from"]) <= now < datetime.fromisoformat(approved["valid_until"]):
-        raise ValueError("Outside the authorized execution window")
+    check_window(approved)
     if approved.get("freeze_verified") is not True or approved.get("recovery_verified") is not True:
         raise ValueError("Freeze and existing recovery means must be verified")
     directory = directory.resolve()
@@ -138,27 +185,8 @@ def transfer(direction, authorization, directory):
         src, dst = dst, src
     with Path("/run/lock/infra-auth-cutover-188.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for member in (src, dst):
-            require_frozen(member)
-        expected = integrity(src, directory)
-        # Match the #186 native archive and restore options. Stage only in a
-        # private, operator-approved temporary filesystem on the PVE node.
-        with tempfile.TemporaryFile(dir=directory) as archive:
-            run(pg_cmd(src, "pg_dump", "-U", "postgres", "-Fc", "-n", "auth",
-                       "-d", "postgres"), stdout=archive)
-            if archive.tell() == 0:
-                raise RuntimeError("Archive is empty")
-            archive.seek(0)
-            for member in (src, dst):
-                require_frozen(member)
-            run(pg_cmd(dst, "pg_restore", "-U", "postgres", "--exit-on-error",
-                       "--clean", "--if-exists", "--single-transaction", "-d", "postgres"),
-                stdin=archive)
-        require_frozen(src)
-        require_frozen(dst)
-        if expected != integrity(src, directory) or expected != integrity(dst, directory):
-            raise RuntimeError("Auth integrity comparison failed; keep both writers stopped")
-        print("Auth transfer and integrity comparison complete; both writers remain stopped.")
+        copy_frozen(src, dst, directory, lambda: check_window(approved))
+    print("Auth transfer and integrity comparison complete; both writers remain stopped.")
 
 
 def main():

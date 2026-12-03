@@ -45,29 +45,46 @@ configuraciones vivas y secretos permanecen privados.
    CT618 en memoria. Preservar el volumen de PostgreSQL, clave sintética y
    entorno original. Cargar el drop-in de firewall primero, validar nft y
    comprobar ACL antes de habilitar el perfil productivo. Preparar pero no
-   arrancar GoTrue destino todavía.
+   arrancar GoTrue destino todavía. Crear `/etc/infra-auth/cutover.freeze`
+   antes de recargar systemd. La condición persiste en disco y evita la
+   reactivación automática; el drop-in detiene solo auth y conserva la
+   BBDD. Durante el freeze usar parada Docker acotada, nunca detener la
+   unidad aislada anterior que pararía todo el proyecto.
 3. Congelar el acceso público con el candidato 503. Drenar peticiones en
    curso, suspender aprovisionadores/automaciones confirmados y verificar
    ausencia de escritores alternativos. Desactivar reinicio automático de
    ambos contenedores GoTrue y detener solo ambos GoTrue. Verificar que sus
-   estados son `exited no`, que no quedan conexiones `crm_auth` y que
+   estados son `exited no`. Ejecutar `ALTER ROLE crm_auth NOLOGIN` en
+   ambos PostgreSQL como operador autorizado y verificar que no quedan
+   conexiones del rol. Comprobar que los supervisores/automatizaciones
+   no pueden reabrir la admisión y que
    CRMAPI, UI, notificaciones y PostgreSQL en CT618 siguen operativos.
 4. En PVE ejecutar `python3 cutover-188.py transfer forward --authorization AUTORIZACION --private-directory DIRECTORIO`.
    El directorio privado reside bajo `/run` y debe tener capacidad verificada.
    El manifiesto de ejecución contiene `issue: 188`, `direction: forward`,
    `script_sha256`, `valid_from` y `valid_until` ISO con offset, y las
    verificaciones humanas `freeze_verified: true`, `recovery_verified: true`.
-   Se genera únicamente a partir de la autorización registrada. La rutina
+   Se genera únicamente a partir de la autorización registrada como
+   archivo regular privado de root. La ventana se comprueba de nuevo
+   inmediatamente antes de restaurar. La rutina
    reutiliza `pg_dump -Fc -n auth` y `pg_restore --single-transaction` del
    ensayo #186. Compara tablas completas mediante huellas calculadas en
    PostgreSQL, secuencias, columnas, permisos, funciones y objetos del
-   catálogo. Los dos escritores deben seguir parados al terminar.
+   catálogo. Los dos escritores deben seguir parados al terminar. Si
+   expira el proceso o falla pct, mantener los dos roles NOLOGIN, verificar
+   si el backend de restauración sigue activo y medir el estado efectivo.
+   No repetir a ciegas. Se probó la misma función de transferencia y sus
+   sentencias PostgreSQL 16 contra dos bases sintéticas: alta, secuencia,
+   mutación de revocación y reconciliación inversa preservadas.
 5. Con el acceso público aún congelado, arrancar solo el destino con
-   el perfil de corte y comprobar salud, firmante, networking y CA desde
+   el perfil de corte. Reabrir LOGIN solo en destino, retirar su sentinel
+   y comprobar salud, firmante, networking y CA desde
    el contenedor. Instalar el candidato destino en CT109 y revalidar TLS,
    login de prueba autorizado, sesión/refresh/logout y recuperación de
    prueba permitida. Comprobar CRM UI, CRMAPI, EVA y alertas. Mantener el
-   GoTrue legado parado y los servicios de negocio CT618 disponibles.
+   GoTrue legado parado con el rol en NOLOGIN y los servicios de negocio
+   CT618 disponibles. Validar rechazo desde otros orígenes, acceso al
+   host CT639 y egress distinto de CT632, y rechazo de TLS sin CA válida.
 6. Propuesta de ventana **02:00–03:00 Europe/Madrid**, fecha a acordar
    tras cerrar puertas. Operaciones PVE/CRM ejecuta; propietario ejerce
    go/no-go. Interrupción estimada **5–10 minutos**, no medida en CT618.
@@ -83,10 +100,11 @@ que el estado original de CT618 sigue autoritativo. Restaurar el vhost
 original, habilitar exclusivamente GoTrue legado y verificar contrato.
 
 Si el destino pudo aceptar una mutación, asumir que hay estado que
-reconciliar. Restaurar primero la barrera 503, detener el escritor
-destino, confirmar ausencia de clientes de escritura y ejecutar
+reconciliar. Restaurar primero la barrera 503, reinstalar el sentinel
+CT639, detener el escritor destino, volver a cerrar su rol con NOLOGIN,
+confirmar ausencia de clientes de escritura y ejecutar
 `transfer rollback` con autorización explícita para la dirección inversa.
-Revalidar el resultado antes de reactivar CT618 o restaurar el upstream
+Revalidar el resultado antes de devolver LOGIN a CT618 o restaurar el upstream
 original. Ante divergencia o error de restauración, mantener el freeze y
 escalar al propietario. No usar la copia histórica como sustituto del
 estado autoritativo ni devolver tráfico a una fuente desactualizada.
