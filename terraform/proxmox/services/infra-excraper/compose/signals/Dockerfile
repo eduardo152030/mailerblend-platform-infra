@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.lock /app/requirements.lock
 RUN python -c 'import os,re; assert re.fullmatch(r"[0-9a-f]{40}", os.environ["SIGNALS_WORKER_REVISION"])' \
-    && pip install --no-cache-dir --require-hashes --no-deps -r /app/requirements.lock
+    && pip install --no-cache-dir --require-hashes --no-deps -r /app/requirements.lock \
+    && python -m compileall -q --force --invalidation-mode checked-hash /usr/local/lib/python3.12/site-packages
 COPY signals_worker.py /app/signals_worker.py
 USER 65532:65532
 EXPOSE 3001

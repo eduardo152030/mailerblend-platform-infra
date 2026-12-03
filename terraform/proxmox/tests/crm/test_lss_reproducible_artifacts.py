@@ -44,6 +44,8 @@ class ArtifactDefinitionTests(unittest.TestCase):
         for path in paths:
             text = path.read_text()
             self.assertNotIn("pip install --no-cache-dir --upgrade", text)
+            if path.name == "Dockerfile" and "/api/" in str(path) or path.parent.name == "signals":
+                self.assertIn("--invalidation-mode checked-hash", text)
             for line in text.splitlines():
                 if line.startswith("FROM "):
                     self.assertIn("@sha256:", line, path)
