@@ -30,7 +30,7 @@
   "inventory/services/infra-prom.yml": "dc2684a2a6202dac66237fd9e66916532c524828be3007f83d3e77abcccfedba",
   "inventory/services/infra-pulpo.yml": "8b5458acdbc2f45b2c4e07e28e43b15fede205cf3e7890590f07bb9a4c684d5b",
   "inventory/services/infra-sistenovo-edge.yml": "d1e6d0b3cf875bf56a40ad2db9fc3bfaf6d3178ae73aa26aabd69c725921aab0",
-  "inventory/services/infra-sistenovo-qa.yml": "a12fe5374c155ec36288f923fa603cabdccac680f29f2fd4f60ec56949c8d7a8",
+  "inventory/services/infra-sistenovo-qa.yml": "de9fb4ad7b0e097829ea4d36ce47df7a5cfa55ba3021f99c8068ca9ee3291a7b",
   "inventory/services/infra-svc01.yml": "31e321cf08d55b26b1ee6cc9ea4431651aeee62aac2810331af962fba1df82af",
   "inventory/services/infra-voicebox.yml": "4d331e7a6e5142f6fe60fd19687e7e1afffb759118aa5945ed68e9ecbee476a6",
   "inventory/services/infra-webui.yml": "9a97b7d7bdacf6f6026d4ae03e30296905ee3b639ba60335a04f35b89eb1d9cb",

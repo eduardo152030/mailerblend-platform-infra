@@ -1,3 +1,26 @@
+## LinkedIn Stealth Sourcing Wave 2 — CT637 QA IN PROGRESS local
+
+03/12/2026 (Europe/Madrid). Inventario sanitizado de solo lectura verifica CT637
+running con 3 vCPU/3 GiB/15 GiB, 8,9 GiB libres, 11 contenedores y los servicios
+Sistenovo L3/L4 conservados. La historia disponible de 48 puntos horarios muestra
+0,0823 cores máximos, ~567 MiB RAM máxima y ~12 MiB swap; no se extrapola a una
+semana. Recomendación condicionada: **CT637 QUALIFIED SUBJECT TO RESOURCE
+EXPANSION**, con Profile B 4 vCPU/6 GiB/2 GiB swap/30 GiB como mínimo propuesto.
+No hay resize ni despliegue autorizado o ejecutado.
+
+La preparación separa Sistenovo estable, candidatos LSS y rehearsal desechable;
+añade manifiesto de preservación, lifecycle con negative tests, mocks, red/firewall,
+observabilidad, backup/regresión y rollback. Dieciséis pruebas locales PASS. Docker
+Engine, firewall efectivo, backup/restore y aceptación CT637 siguen abiertos. #245
+ya contiene endpoint candidate local; #253 reconcilia #246 y la integración temporal
+#244+#246 logra 60 passed/0 skipped. El plan Profile B actual es 1 add por ausencia
+de state y está bloqueado; no apply. #192/#240 permanecen abiertos. Producción y
+CT637 running intactos. [Plan](planes/LSS-WAVE2-CT637-QA.md) ·
+[cualificación](../projects/linkedin-stealth-sourcing/CT637-QA-QUALIFICATION.md).
+[PR #252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252)
+abierto para preparación. Siguiente: revisión independiente y autorizaciones separadas.
+
+
 ## Fase 7 · Infra-auth #184 — IN PROGRESS
 
 3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).
@@ -15,6 +38,25 @@ dependencias y riesgos de continuidad. La dirección arquitectónica está
 aprobada. La ejecución productiva queda pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
 del esquema auth y restauración en aislamiento.
 [PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
+
+## LinkedIn Stealth Sourcing — Wave 0 MERGED; Wave 1 revisión local
+
+03/12/2026. PR #237 fusionado con autorización PO y HEAD fijado `fb09967c`; merge
+`06e45713a02c3f1d6829035c815de213809bf7dc`, 25 archivos de auditoría en main.
+Root/Epics #173–#181 permanecen abiertos y producción BLOCKED. #216 sigue OPEN
+superseded pendiente PO; #238 conserva retirement. Gobernanza compartida: #243.
+
+Wave 1 CRM (#195/#196/#200/#201/#203): implementación local con una migración 28,
+lifecycle separado, aprobación JWT/digest transaccional y ledger append-only manual.
+13/13 tests PostgreSQL 16 sintéticos PASS; reconciliación 67/repeat/rollback/reapply
+PASS. Suite API 42 PASS/16 SKIP/2 FAIL preexistentes en base (#246). Sin producción.
+Revisión remedia rollback post-write y metadata ambigua; rollback posterior exige
+forward recovery. PR244 BLOCKED por quality gate/revisión independiente separada.
+Wave 1 CT620 (#230/#231) se entrega en PR independiente; #231 no se cierra antes
+de #218/#238/#235. PRs: [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244)
+y [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
+Siguiente: revisión de ambos PR, sin merge ni despliegue.
+
 
 ## LinkedIn Stealth Sourcing — decisiones PO registradas; merge PO pendiente
 

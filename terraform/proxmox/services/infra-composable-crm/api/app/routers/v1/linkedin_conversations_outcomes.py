@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from asyncpg import Connection
 from pydantic import BaseModel
 
+from app.core.crm_access import CRMAccess, require_linkedin_editor
 from app.db import get_db
 
 router = APIRouter(prefix="/v1/linkedin-sourcing", tags=["linkedin-sourcing"])
@@ -46,6 +47,7 @@ def _clamp_limit(limit: int) -> int:
 async def create_message(
     data: ConversationWrite,
     conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
 ) -> Dict[str, Any]:
     """
     Crear un mensaje en una conversación.
@@ -61,6 +63,8 @@ async def create_message(
     }
     """
     payload = data.model_dump(exclude_unset=True)
+    if payload.get("direction") == "SENT":
+        raise HTTPException(409, "Use the user-reported action API; conversations cannot assert delivery")
     linkedin_lead_id = payload.get("linkedin_lead_id")
     message_text = payload.get("message_text")
     direction = payload.get("direction")
@@ -103,7 +107,7 @@ async def create_message(
         UUID(linkedin_lead_id),
         message_text,
         direction,
-        payload.get("sent_by", "api"),
+        str(access.subject),
         payload.get("sentiment"),
         payload.get("intent")
     )
@@ -188,6 +192,7 @@ async def get_lead_conversations(
 async def create_outcome(
     data: OutcomeWrite,
     conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
 ) -> Dict[str, Any]:
     """
     Registrar outcome final de un lead.
@@ -269,26 +274,11 @@ async def create_outcome(
         payload.get("calendar_event_id"),
         payload.get("calendar_event_url"),
         scheduled_at,
-        payload.get("recorded_by", "api")
+        str(access.subject)
     )
     
-    # Mapear outcome a status del lead
-    status_mapping = {
-        "BOOKED": "CONVERTED",        # BOOKED no existe, usar CONVERTED
-        "CONVERTED": "CONVERTED",
-        "NOT_FIT": "ARCHIVED",        # NOT_FIT no existe, usar ARCHIVED
-        "GHOSTED": "ARCHIVED",        # GHOSTED no existe, usar ARCHIVED
-        "INTERESTED_LATER": "ENGAGE_LATER"
-    }
-    new_status = status_mapping.get(outcome)
-    
-    if new_status:
-        await conn.execute(
-            "UPDATE linkedin_leads SET status = $1, updated_at = NOW() WHERE id = $2",
-            new_status,
-            UUID(linkedin_lead_id)
-        )
-    
+    # Commercial lifecycle/conversion belongs to #227/#228/#229; no legacy status bypass.
+
     row = await conn.fetchrow(
         "SELECT * FROM linkedin_outcomes WHERE id = $1",
         new_id

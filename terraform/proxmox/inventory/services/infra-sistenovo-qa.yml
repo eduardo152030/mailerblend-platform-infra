@@ -2,10 +2,11 @@ service:
   name: infra-sistenovo-qa
   vmid: 637
 resources:
-  cpu: 3
-  memory: 3072
-  swap: 1024
-  disk_gb: 15
+  # Profile B proposal for isolated LSS QA; apply requires separate PO authorization.
+  cpu: 4
+  memory: 6144
+  swap: 2048
+  disk_gb: 30
 os:
   template_file_id: local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst
   name: Debian 12
