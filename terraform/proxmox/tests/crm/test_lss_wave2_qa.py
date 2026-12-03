@@ -282,6 +282,10 @@ class ManifestTests(unittest.TestCase):
         router = (ROOT / "services/infra-sistenovo-qa/lss/router.conf").read_text()
         self.assertIn("proxy_pass http://crm-ui:8080;", router)
         self.assertIn("127.0.0.1:18099:8083", data["services"]["router"]["ports"])
+        isolation = (ROOT / "services/infra-sistenovo-qa/lss/runtime_isolation.sh").read_text()
+        self.assertIn("DOCKER-USER", isolation)
+        self.assertIn("trap restore EXIT", isolation)
+        self.assertNotIn("flush table", isolation)
 
 
 if __name__ == "__main__":
