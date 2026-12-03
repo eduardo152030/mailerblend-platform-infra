@@ -9,6 +9,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+from threading import Event, Thread
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import UUID
@@ -243,7 +244,9 @@ def crm_matrix(session, subject, business):
         outcomes.append(response.status_code == expected and
                         (expected != 200 or response.json().get("id") == subject and
                          response.json().get("project_key") == partition))
-    return all(outcomes)
+    denied_write = client.post("/v1/gastos", params={"project_key": "Mailerblend"},
+                               headers={"Authorization": f"Bearer {token}"}, json={})
+    return all(outcomes) and denied_write.status_code == 403
 
 
 def recovery(stack, email, password):
@@ -279,6 +282,14 @@ def recovery(stack, email, password):
     return False
 
 
+def sample_resources(stack):
+    result = run(["docker", "stats", "--no-stream", "--format", "{{json .}}",
+                  stack.container("auth"), stack.container("postgres")])
+    stats = [json.loads(row) for row in result.splitlines()]
+    return {name: {"cpu_pct": record["CPUPerc"], "memory": record["MemUsage"]}
+            for name, record in zip(("auth", "postgres"), stats, strict=True)}
+
+
 def bench(stack, email, password):
     def one(_):
         start = time.monotonic()
@@ -288,14 +299,35 @@ def bench(stack, email, password):
         renewal = refresh(stack, session["refresh_token"])[0] if status == 200 else 0
         return status == renewal == 200, login_s, time.monotonic() - start
 
+    stop = Event()
+    measurements = []
+
+    def observe():
+        while not stop.is_set():
+            measurements.append(sample_resources(stack))
+            stop.wait(0.25)
+
+    idle = sample_resources(stack)
+    wal_before = stack.sql("SELECT pg_current_wal_insert_lsn()")
+    sampler = Thread(target=observe)
+    sampler.start()
     start = time.monotonic()
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        samples = list(pool.map(one, range(8)))
-    elapsed = time.monotonic() - start
-    return {"login_avg_ms": round(sum(x[1] for x in samples) * 125, 1),
-            "refresh_avg_ms": round(sum(x[2] for x in samples) * 125, 1),
-            "pairs_per_second": round(8 / elapsed, 2),
-            "errors": sum(not x[0] for x in samples)}
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            samples = list(pool.map(one, range(16)))
+        elapsed = time.monotonic() - start
+    finally:
+        stop.set()
+        sampler.join()
+    wal_generated = stack.sql(
+        f"SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), '{wal_before}')"
+    )
+    return {"login_avg_ms": round(sum(x[1] for x in samples) * 1000 / len(samples), 1),
+            "refresh_avg_ms": round(sum(x[2] for x in samples) * 1000 / len(samples), 1),
+            "pairs_per_second": round(len(samples) / elapsed, 2),
+            "errors": sum(not x[0] for x in samples),
+            "wal_generated_bytes": int(wal_generated),
+            "idle": idle, "concurrent_samples": measurements}
 
 
 def verify_network(stack, services):
@@ -338,6 +370,9 @@ def exercise(source, destination, business, archive, key):
     check("wrong_password_rejected", login(source, email, "invalid-password")[0] in REJECTED)
     check("signup_disabled", request(source.auth, "/signup",
                                      {"email": "new@example.test", "password": password})[0] in REJECTED)
+    invalid_verify, _, _ = send(source.auth + "/verify", "POST",
+                               {"type": "recovery", "token": "invalid", "email": email})
+    check("invalid_recovery_rejected", invalid_verify in REJECTED)
     source.stop_auth()
     transfer(source, destination, archive, "initial")
     start = time.monotonic()
@@ -385,11 +420,9 @@ def exercise(source, destination, business, archive, key):
                         {"user_metadata": {"rehearsal": "retained"}}, admin_token(key.encode()))
     check("acknowledged_metadata_mutation", status == 200)
     RESULT["metrics"]["workload"] = bench(destination, email, updated_password)
-    check("bounded_workload", RESULT["metrics"]["workload"]["errors"] == 0)
+    check("bounded_workload", RESULT["metrics"]["workload"]["errors"] == 0
+          and bool(RESULT["metrics"]["workload"]["concurrent_samples"]))
     RESULT["metrics"]["destination_db"] = destination.footprint()
-    RESULT["metrics"]["docker_stats"] = [json.loads(x) for x in run(
-        ["docker", "stats", "--no-stream", "--format", "{{json .}}",
-         destination.container("auth"), destination.container("postgres")]).splitlines()]
     status, last = login(destination, new_email, password)
     check("new_user_has_session_before_rollback", status == 200)
     start = time.monotonic()
@@ -424,6 +457,7 @@ def main():
             exercise(source, destination, business, Path(work) / "backup.enc", key)
         except Exception as error:
             failure = type(error).__name__
+            RESULT["last_check"] = next(reversed(RESULT["tests"]), None)
             if isinstance(error, subprocess.CalledProcessError):
                 failure += f" exit={error.returncode} executable={Path(error.cmd[0]).name}"
         finally:
