@@ -12,7 +12,7 @@ epoch=1796325730
 output=$root/runtime-images.env
 [ -d "$source" ] && [ -f "$evidence" ] && [ -f "$upstream" ]
 [ ! -e "$output" ]
-install -d -m 700 "$root/oci"
+install -d -m 700 "$root/oci-v0.39.1"
 umask 077
 for name in crm-api crm-ui signals-worker mock e2e; do
   case "$name" in
@@ -28,10 +28,10 @@ assert item['source_commit']=='d1df56e49c17dd455a4776efdc666d07cc65a32e'
 print('sha256:'+item['builds'][0]['config_sha256'])
 PY
 )
-  archive=$root/oci/$name.tar
+  archive=$root/oci-v0.39.1/$name.tar
   [ ! -e "$archive" ]
   iid=$(mktemp /tmp/lss-image-id-XXXXXX)
-  args=("$root/tools/buildx" build --no-cache --pull=false --platform linux/amd64
+  args=("$root/tools/buildx-v0.39.1" build --no-cache --pull=false --platform linux/amd64
         --provenance=false --output "type=oci,dest=$archive,rewrite-timestamp=true"
         --build-arg "$arg=$revision" --iidfile "$iid"
         -f "$source/terraform/proxmox/$context/$file")
