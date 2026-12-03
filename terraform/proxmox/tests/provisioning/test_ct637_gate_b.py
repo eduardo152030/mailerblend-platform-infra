@@ -28,7 +28,7 @@ class CT637GateBTests(unittest.TestCase):
         text = RESTORE.read_text()
         for required in ("--execute", "listen_addresses=''", "phase3", "--no-owner",
                          "--no-privileges", "trap cleanup EXIT", "rto_seconds",
-                         "stable_sistenovo_qa_untouched"):
+                         "stable_sistenovo_qa_untouched", '[ "$(stat -c %a "$key_file")" = 600 ]'):
             self.assertIn(required, text)
         self.assertNotIn("-d sistenovo_qa", text)
         self.assertNotIn("StrictHostKeyChecking=no", text)

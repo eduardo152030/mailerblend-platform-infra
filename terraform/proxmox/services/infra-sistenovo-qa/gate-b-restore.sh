@@ -14,7 +14,7 @@ api_dir=$4
 python=$5
 [ -f "$ciphertext" ] && [ ! -L "$ciphertext" ]
 [ -f "$key_file" ] && [ ! -L "$key_file" ]
-[ $(( $(stat -c %a "$key_file") & 077 )) -eq 0 ]
+[ "$(stat -c %a "$key_file")" = 600 ]
 [ -x "$pg_bin/initdb" ] && [ -x "$pg_bin/pg_restore" ]
 [ -d "$api_dir/tests" ] && [ -x "$python" ]
 work=$(mktemp -d /tmp/ct637-gateb-restore-XXXXXX)
