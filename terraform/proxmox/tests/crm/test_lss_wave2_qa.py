@@ -279,6 +279,9 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(data["services"]["crm-ui"]["healthcheck"]["test"][-1],
                          "http://127.0.0.1:8080/healthz")
         self.assertIn("/home/node/.cache:size=128m,mode=0700,uid=1000,gid=1000", data["services"]["n8n"]["tmpfs"])
+        router = (ROOT / "services/infra-sistenovo-qa/lss/router.conf").read_text()
+        self.assertIn("proxy_pass http://crm-ui:8080;", router)
+        self.assertIn("127.0.0.1:18099:8083", data["services"]["router"]["ports"])
 
 
 if __name__ == "__main__":
