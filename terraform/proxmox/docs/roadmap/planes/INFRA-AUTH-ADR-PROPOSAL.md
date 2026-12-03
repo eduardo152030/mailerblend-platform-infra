@@ -10,7 +10,8 @@ aprobó esta decisión y sus objetivos el 3 de diciembre de 2026.
 
 ## Decisión aprobada
 
-Extraer GoTrue v2.197.0 y PostgreSQL 16 de identidad a infra-auth, conservando
+Extraer GoTrue v2.197.0 y PostgreSQL 16.11 dedicado a identidad al mismo
+CT independiente infra-auth, conservando
 CRMAPI, las tablas de negocio y sus permisos en CT618. **Adoptar la extracción nativa.** La inspección encontró cero dependencias SQL
 cruzadas en los controles ejecutados. GoTrue y CRMAPI usan la misma base
 `postgres`, pero el rol de CRMAPI carece de USAGE sobre auth y de SELECT
@@ -125,7 +126,7 @@ el runner ni el workflow de #186.
 
 ## Experimento de restauración propuesto · #186
 
-1. Crear un laboratorio efímero con PostgreSQL 16, GoTrue fijado al
+1. Crear un laboratorio efímero con PostgreSQL 16.11, GoTrue fijado al
    digest observado, datos sintéticos, red cerrada y DNS de ensayo.
    Bloquear acceso a DB de CT618, SMTP productivo, webhooks y servicios
    externos. Usar sumidero SMTP y claves sintéticas independientes.
@@ -149,8 +150,9 @@ el runner ni el workflow de #186.
 5. Medir RTO/RPO, espacio temporal, memoria y conexiones. Simular
    conmutación y vuelta con escrituras de identidad en destino y un
    único escritor. Conciliar antes de reabrir el origen. Aceptación:
-   pérdida dentro de RPO aprobado, ningún UUID duplicado y ningún acceso
-   ampliado. Cualquier ensayo posterior con estado real requiere protocolo
+   cero pérdida de mutaciones confirmadas durante corte y reversión,
+   ningún UUID duplicado y ningún acceso ampliado. Medir aparte si la
+   recuperación ante incidente cumple el RPO operativo de 15 minutos. Cualquier ensayo posterior con estado real requiere protocolo
    separado de acceso, red, cifrado, retención y eliminación aprobado.
 
 ## Consumidores y dimensionamiento
