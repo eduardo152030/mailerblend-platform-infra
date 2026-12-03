@@ -1,4 +1,17 @@
-# PR #244 independent review — review-01
+# PR #244 review evidence and independent handoff
+
+## review-02 — current candidate handoff
+
+- Base: `d9d5cf739b007c989cd090fc159ad36002756830`; inicio post-sync `eeac563b79b18b98506d0943e4db8e696818ea67`.
+- La sesión Cline actual sincronizó/ejecutó pruebas; no es revisión independiente. El HEAD final exacto y diff se verifican en cuerpo PR/API por una sesión separada.
+- #244: 58 passed, 2 pre-existing #246 fixture failures, 0 skipped. Las 16 PHASE3 y 12 pruebas Wave 1 PostgreSQL se ejecutaron.
+- Temporal #244 + #253: **60 passed, 0 failed, 0 skipped**. No se publicó ni fusionó el árbol temporal.
+- Sin cambio de aplicación en esta ronda documental/post-sync; sin CT637/producción.
+- Siguiente revisor: contrastar diff completo, migración 28/rollback, 13 focused, suite completa y CI del HEAD final. #253 debe integrarse/revisarse por su propio PR; no copiar el fix a #244.
+
+La evidencia review-01 siguiente es histórica y sus skips/rojos ya no describen el resultado local actual; sí conserva los hallazgos de diseño que deben contrastarse.
+
+# Histórico — review-01
 
 **Original HEAD:** `e80946db3bbf94cb868a17a1354485076772b6a5`.
 **Base:** `06e45713a02c3f1d6829035c815de213809bf7dc`.

@@ -53,7 +53,17 @@ restaurado=67 y reapply=67. Evidencia `/tmp/lss-wave1-test-artifacts/migration-r
 **PR:** [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244).
 Revisión independiente pendiente; issues abiertos para QA/despliegue/aceptación.
 
-## Ronda `review-01` — revisión independiente
+## Ronda `review-02` — sincronización y ejecución PostgreSQL completa
+
+- Base main: `d9d5cf739b007c989cd090fc159ad36002756830`; inicio tras merge: `eeac563b79b18b98506d0943e4db8e696818ea67`.
+- Implementación/pruebas: sesión Cline actual; no es revisión independiente y la evidencia anterior no cubre el nuevo HEAD.
+- #244 sincronizado: **58 passed, 2 failed, 0 skipped**. Los dos fallos son exclusivamente la fixture preexistente #246; las 16 integraciones PHASE3 y los 12 casos Wave 1 con `LSS_TEST_PG_BIN` se ejecutaron.
+- Temporal no publicado: #244 `eeac563b…` + archivo de test de #253: **60 passed, 0 failed, 0 skipped**.
+- Main intacto `d9d5cf…`: 45 passed, 2 failed, 0 skipped. No hay fallo nuevo atribuible a #244.
+- Logs: `/tmp/lss-244-eeac563-all-pg16.log`, `/tmp/lss-244-eeac563-plus-246-all-pg16.log`; entorno PostgreSQL 16.16 socket-only/TCP disabled.
+- Pendientes: revisión independiente del HEAD final, CI del nuevo push, rehearsal/QA CT637 y aceptación PO. No merge/despliegue.
+
+## Ronda `review-01` — evidencia histórica
 
 - **SHA original revisado:** `e80946db3bbf94cb868a17a1354485076772b6a5`.
 - **Alcance:** auditoría completa, remediación de rollback/ambigüedad/lifecycle,

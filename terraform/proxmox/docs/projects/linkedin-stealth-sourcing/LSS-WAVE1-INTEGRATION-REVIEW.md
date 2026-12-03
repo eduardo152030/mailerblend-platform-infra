@@ -1,5 +1,15 @@
 # Wave 1 combined integration review
 
+## review-02 — 03/12/2026
+
+- Base común actual: `d9d5cf739b007c989cd090fc159ad36002756830`.
+- #244 sincronizado `eeac563b79b18b98506d0943e4db8e696818ea67`: 58 passed/2 failed/0 skipped.
+- Árbol temporal basado en ese #244 más el archivo `test_l4_release_profiles.py` del PR #253: 60 passed/0 failed/0 skipped. Es working tree desechable, sin commit/push/merge.
+- #245 tiene una ronda provider posterior; exige una integración nueva con el HEAD final de ambos PR antes de cualquier aceptación. No reutilizar `82bb1dd4` como evidencia actual.
+- Toda evidencia de esta sesión es implementación/prueba, no revisión independiente.
+
+## Histórico — review-01
+
 - **Initial base:** `06e45713a02c3f1d6829035c815de213809bf7dc`.
 - **Updated base:** `8f4844dc2b5048d9e8bbf3dd8d73721a175b1ce5` after concurrent #241/#242 and #182.
 - **Local-only candidate:** `82bb1dd4eecdc6e3111db765805bc9b17f599043`; never pushed or merged to main.
