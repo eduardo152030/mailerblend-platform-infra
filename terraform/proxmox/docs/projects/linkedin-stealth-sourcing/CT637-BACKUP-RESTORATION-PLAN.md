@@ -12,6 +12,13 @@
 - Corrección: padre dedicado root:100000 modo 2770 y umask 0007 solo para `vzdump`; hijo root:100000 0770, sin acceso para otros. El archivo final vuelve a 0600. Sin privileged, chmod 777, ACL global, cambios de storage ni reinicios.
 - `gate-b-userns-probe.sh` reproduce control 0700 denegado y setgid/grupo 0770 permitido antes de otro backup. Revisión independiente del HEAD final sigue separada.
 
+## Evidencia de recuperación y bloqueo de baseline — 03/12/2026
+
+- Probe PASS. Full backup `vzdump-lxc-637-2026_12_03-21_32_57.tar.zst`: 2.370.001.175 bytes, modo 0600, 5,0 GiB leídos en 1m43s; SHA/zstd/tar íntegros. Dump lógico 454.494 bytes, `pg_restore --list` PASS.
+- Copias GPG AES256 fuera del host PVE verificadas por descifrado/SHA: archive plaintext SHA256 `1685d4b48c3e0d268734f3c94ffd43092717934d5c6e44d1fc601c89fe992bc4`; dump `cac678ac8a51e35eba9b41e3048dec25e6cafe7a37155c7405f2d9907174ffaf`. Key privada 0600, sin valores en logs.
+- Restore aislado `phase3`, TCP off, no-owner/no-privileges: **60 passed, 0 failed, 0 skipped**, RTO medido **8 s**. Stable `sistenovo_qa` no fue target; plaintext/data desechables eliminados. Evidencia `/tmp/lss-gateb-restore-execution-r2.log`.
+- Baseline vivo NO PASS: seis-case runner alcanzó el caso optional-source pero no emitió POST; 30s timeout, campos nativos válidos, 0 filas sintéticas nuevas y sin request gateway. Se corrigieron relay `.71` y preview-user del runner, sin modificar stable. Falta diagnóstico exacto del request abortado/no emitido. Por preservación, no resize/deploy ni Gate B completo; Wave 3 independiente continúa.
+
 - Rama/worktree: `feat/ct637-gate-b`, `/home/jainer/work/mailerblend-platform-infra-ct637-gate-b`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.
 - Reutiliza `vzdump` en el destino PVE aprobado `/mnt/storage` y `scripts/secure-backup-copy.py` para ciphertext GPG AES256 fuera del host PVE. SSH usa configuración temporal estricta y known_hosts existente, nunca los defaults inseguros de `pve`.
 - Runner versionado `services/infra-sistenovo-qa/gate-b-backup.sh`: preflight de identidad/actividad, dump PostgreSQL, metadata sin entornos, full backup con límite I/O y checksums. Restore usa PostgreSQL 16 desechable `phase3` y nunca `sistenovo_qa` en ejecución.
