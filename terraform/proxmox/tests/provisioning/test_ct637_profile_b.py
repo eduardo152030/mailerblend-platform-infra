@@ -58,5 +58,12 @@ class CT637ProfileBTests(unittest.TestCase):
         self.assertIn('filesystem_after["uuid"] != filesystem_before["uuid"]', source)
 
 
+    def test_static_manifest_does_not_pin_pre_resource_start_times(self):
+        source = SCRIPT.read_text()
+        expected_block = source.split("expected = ", 1)[1].split("if actual != expected", 1)[0]
+        self.assertNotIn('row["started_at"]', expected_block)
+        self.assertIn('container_identity() != stable_before', source)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,15 @@
 # LSS Wave 2 — cualificación y preparación de QA en CT637
 
+## Ronda `execution-01` — Profile B autorizado
+
+- Rama/worktree: `ops/ct637-profile-b-activation`, `/home/jainer/work/mailerblend-platform-infra-ct637-activation`; base `1edb747d646493c6e66481a5c05e61c5dfd42a6b` incluye #259/#260.
+- Gate B PASS: backup íntegro, off-host GPG verificado, restore 8s/60 tests y baseline sintético 6/6. No producción.
+- State autoritativo único, referenciado sin copia: `/home/jainer/work/mailerblend-platform-infra-ct637-profile-b/terraform/proxmox/terraform.tfstate`. Plan obligatorio `-refresh=false`, 0 add/1 in-place/0 destroy, solo CPU/RAM/swap. Disco separado 15→30 GiB con receta #259, nunca shrink.
+- Revalidar host/QA/tasks/PID/containers antes y después; baseline repetido tras recursos y tras disco. LSS solo después de aislamiento.
+- Estado: plan alternativo interrumpido dejó archivo vacío; se restauró atómicamente desde copia preservada lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a` serial 325 y se adoptó backend local `path` soportado. Sin import ni apply desde estado vacío.
+- Apply Profile B: 0/1/0, 26s, CPU4/RAM6144/swap2048. Proxmox reinició CT637 (PID cambió); 10 contenedores stable se arrancaron con el mismo Compose `start`, sin build/pull/recreate. 11/11 y baseline 6/6 posterior PASS. Esto queda como interrupción observada; disco aún separado.
+- Receta disco: comparación histórica limitada a IDs/imágenes; StartedAt solo antes/después del resize para admitir el restart ya evidenciado sin aceptar recreación.
+
 ## Ronda `review-04` — filesystem growth verification
 
 - Rama/worktree: `fix/ct637-filesystem-growth`, `/home/jainer/work/mailerblend-platform-infra-ct637-fs-growth`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.

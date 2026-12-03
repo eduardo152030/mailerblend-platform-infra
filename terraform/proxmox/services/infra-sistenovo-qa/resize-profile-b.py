@@ -74,9 +74,12 @@ def main():
         pid = call("lxc-info", "-n", "637", "-pH").strip()
         stable_before = container_identity()
         preserved = json.loads(MANIFEST.read_text())["docker"]["containers"]
-        expected = {row["name"]: {"id": row["id"], "started_at": row["started_at"],
-                    "image": row["image_id"]} for row in preserved}
-        if stable_before != expected:
+        # Resource updates may restart the CT; immutable IDs/images preserve identity.
+        # StartedAt is still compared exactly before/after this disk operation below.
+        expected = {row["name"]: {"id": row["id"], "image": row["image_id"]} for row in preserved}
+        actual = {name: {"id": row["id"], "image": row["image"]}
+                  for name, row in stable_before.items()}
+        if actual != expected:
             raise ValueError("Stable QA differs from the reviewed preservation manifest")
         if args.execute and before == 15 * 2**30:
             subprocess.run(["pct", "resize", "637", "rootfs", "30G"], check=True, timeout=120)
