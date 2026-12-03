@@ -10,7 +10,9 @@ lifecycle separado, aprobación JWT/digest transaccional y ledger append-only ma
 9/9 tests PostgreSQL 16 sintéticos PASS; reconciliación 67/repeat/rollback/reapply
 PASS. Suite API 38 PASS/16 SKIP/2 FAIL preexistentes en base. Sin producción.
 Wave 1 CT620 (#230/#231) se entrega en PR independiente; #231 no se cierra antes
-de #218/#238/#235. Siguiente: revisión de ambos PR, sin merge ni despliegue.
+de #218/#238/#235. PRs: [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244)
+y [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
+Siguiente: revisión de ambos PR, sin merge ni despliegue.
 
 
 ## LinkedIn Stealth Sourcing — decisiones PO registradas; merge PO pendiente

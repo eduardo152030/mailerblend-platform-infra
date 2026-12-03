@@ -9,7 +9,8 @@ controles legítimos, concurrencia y rollback. Sin despliegue/migración product
 CT620 security local en rama independiente: enrichment token fail-closed, health
 mínimo, browser Compose default-off y policy checker; 7/7 tests PASS. Firewall es
 candidato no aplicado. #230/#231 y CRM issues quedan abiertos pendientes revisión,
-QA y aceptación. #216 OPEN; governance #243 OPEN. Producción sin cambios/BLOCKED.
+QA y aceptación. #216 OPEN; governance #243 OPEN. PRs #244/#245 en revisión local.
+Producción sin cambios/BLOCKED.
 
 
 ## LinkedIn Stealth Sourcing — target manual-only aprobado; release BLOCKED

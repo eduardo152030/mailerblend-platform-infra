@@ -50,5 +50,5 @@ actions/lifecycle; Ruff E9/F PASS; Markdown y Mermaid del state machine PASS.
 Ensayo PostgreSQL 16 socket-only: fixture 67 → 67 preservadas/reclasificadas,
 invitación legítima=1 y control unrelated=1 intactos; repetición=67, rollback
 restaurado=67 y reapply=67. Evidencia `/tmp/lss-wave1-test-artifacts/migration-reconciliation.json`.
-No producción ni datos personales usados. PR y revisión independiente pendientes;
-issues permanecen abiertos para QA/despliegue/aceptación.
+**PR:** [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244).
+Revisión independiente pendiente; issues abiertos para QA/despliegue/aceptación.
