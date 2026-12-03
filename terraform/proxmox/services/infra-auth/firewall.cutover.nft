@@ -1,0 +1,13 @@
+# Load after validating with nft -c. Keep the existing infra_auth table active.
+table inet infra_auth_cutover {
+  chain ingress {
+    type filter hook prerouting priority -151; policy accept;
+    iifname "eth0" ip daddr 192.168.1.75 tcp dport 18090 ip saddr != 192.168.1.71 counter drop
+  }
+  chain egress {
+    type filter hook forward priority -10; policy accept;
+    iifname "br-ia639-smtp" ct state established,related accept
+    iifname "br-ia639-smtp" oifname "eth0" ip daddr 192.168.1.65 tcp dport 587 accept
+    iifname "br-ia639-smtp" counter drop
+  }
+}

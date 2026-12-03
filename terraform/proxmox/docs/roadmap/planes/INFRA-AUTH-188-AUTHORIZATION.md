@@ -3,6 +3,12 @@
 **Propuesta pendiente de aprobación.** [Issue #188](https://github.com/eduardo152030/mailerblend-platform-infra/issues/188) ·
 [ADR](INFRA-AUTH-ADR-PROPOSAL.md) · [Compatibilidad #187](INFRA-AUTH-187-CONSUMER-VALIDATION.md).
 
+El [procedimiento y preflight](INFRA-AUTH-188-CUTOVER.md) concretan
+artefactos, fallos de preflight y propuestas de ventana/reversión. La
+solicitud es condicional a resolver direccionamiento, recuperación
+vigente, consumidores y sondeo privado. El criterio de detener solo
+GoTrue legado, en vez de todo CT618, requiere aceptación explícita.
+
 ## Datos que debe aprobar el propietario
 
 - Ventana de corte y de reversión en Europe/Madrid, responsables de CRM,

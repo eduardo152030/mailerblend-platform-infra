@@ -1,0 +1,92 @@
+# Fase 7 · Implementación y preflight de corte CRM #188
+
+[Issue #188](https://github.com/eduardo152030/mailerblend-platform-infra/issues/188) ·
+[Autorización](INFRA-AUTH-188-AUTHORIZATION.md) ·
+[Compatibilidad #187](INFRA-AUTH-187-CONSUMER-VALIDATION.md).
+
+Worktree `/tmp/infra-auth-cutover-188`, rama `ops/infra-auth-cutover-188`,
+base `97cb08c3f3f02ad4de852ef6e925108f0d82f608`. Estado **BLOCKED para el
+corte**. Evidencia de solo lectura y validación de candidato el 4 de diciembre de
+2026, Europe/Madrid.
+
+## Preflight verificado
+
+| Control | Evidencia y decisión |
+|---|---|
+| GoTrue, JWT y grants | Misma imagen en CT618/639. Comparación en memoria: clave e issuer de GoTrue legado coinciden con CRMAPI. El firmante satisface el mínimo del wrapper CT639. PostgreSQL 16.11, 27 tablas auth, todas de `crm_auth` en ambos CT. #187 comprobó cero SELECT sobre tablas auth y ausencia de USAGE del rol CRMAPI. La clave sintética permanece activa en CT639. |
+| CT109 | Vhost actual SHA256 `12d8d121dc7e7e6379c0b1fa8cc95da3e617d803bf15f560208744bde98807b1`. Cinco rutas exactas `token`, `recover`, `verify`, `user`, `logout` hacia `192.168.1.118:18090`. Renderizados y comparados el candidato destino y freeze sobre el vhost observado, sin instalar. |
+| CT639 | Lease observado `192.168.1.75/24`, PVE declara DHCP. Falta demostrar reserva persistente. GoTrue carece de puerto publicado. Candidato propone `18090` solo desde CT109 `192.168.1.71`, y SMTP saliente a CT632 `192.168.1.65:587`. Compose y sintaxis nft validados sin apply. Falta prueba de conectividad de esos flujos desde los contenedores y ACL antes de abrir tráfico. |
+| Consumidores | CRM UI y CRMAPI aceptados en #187. EVA web en CT622 está activo y su código valida `/auth/v1/user` del mismo origen CRM. Falta confirmar sesión sintética y aceptación del dueño de EVA. Blackbox consulta directamente `192.168.1.118:18090/health`. Antes del corte, validar y sustituir esa sonda por una medición funcional privada de CT639 sin publicar `/health`. Faltan confirmaciones de consumidores externos/no inventariados. |
+| SQL dinámico y tareas | Sin `pg_cron` en las dos BBDD. Dos rutinas dinámicas en `public`, `crm_set_contacto_nombre` y `crm_propagate_contacto_nombre_update`, sin texto auth/JWT; cero coincidencias cualificadas auth/JWT en rutinas public/crm. Diez timers por CT y cero coincidencias de destino en cron/unidades inspeccionados de CT618/639. Falta confirmación de cron externos, orquestadores y rutas de código indirectas del propietario. |
+| Aprovisionamiento | `crm-auth/bootstrap.py` invoca el endpoint administrativo directo de CT618. `crm-notifications/release.py` administra la configuración auth de CT618. Identificar propietario y suspender ambos flujos durante la ventana. Su desbloqueo requiere probar una ruta administrativa privada al destino autorizado, sin añadir rutas admin públicas. |
+| SMTP | #187 verificó CT632/587, STARTTLS, CA, credenciales y remitente. El overlay fija el mismo origen, issuer y ruta de recuperación; monta la CA aprobada y lee el secreto SMTP desde un fichero privado. Revalidar desde el contenedor candidato. Entrega externa NOT VERIFIED. Falta destinatario controlado o aceptación explícita del riesgo residual para #188. |
+| Recuperación | PVE encontró cero snapshots CT618, cero backups de CT618 en `local` y dos en `storage`, el más reciente del 20 de noviembre de 2026 a las 19:39 CET. No acreditan una imagen recuperable del estado congelado del corte. Falta identificar y verificar el medio existente aplicable a esa ventana y el procedimiento de recuperación sin perder mutaciones confirmadas. |
+| Impacto CT618 | Aloja CRMAPI, UI, notificaciones y PostgreSQL de negocio además de GoTrue. Se propone sustituir la parada total por detener y mantener parado exclusivamente `crm-auth-auth-1` durante las comprobaciones de independencia. Requiere aceptación explícita como modificación del criterio de #188. |
+
+## Procedimiento para la ventana aprobada
+
+Los siguientes pasos son para la ventana de #188. Cada fase requiere el
+SHA y plan aprobados, confirmación de las puertas anteriores, operadores
+identificados y SSH verificado. Evidencia agregada en GitHub. Dumps,
+configuraciones vivas y secretos permanecen privados.
+
+1. Preparar en un directorio privado los candidatos de CT109 mediante
+   `python3 scripts/infra-auth/cutover-188.py render-proxy ORIGINAL CANDIDATO --sha256 SHA`.
+   Generar el candidato de mantenimiento con `--freeze`. Confirmar que
+   solo cambian las cinco directivas de upstream o su respuesta 503.
+   Conservar el vhost original, su SHA y permisos en CT109. Cada instalación
+   usa archivo temporal en el mismo filesystem, reemplazo atómico,
+   `nginx -t` y recarga controlada. Si falla la validación, restaurar la
+   versión previa antes de cualquier recarga.
+2. En CT639 preparar los ficheros versionados del perfil de corte y los
+   drop-ins `systemd/cutover/`. El entorno privado `/etc/infra-auth/cutover.env`
+   referencia el directorio privado del firmante original y contraseña SMTP,
+   CA, remitente, usuario y host CT632. Comparar firmante y parámetros con
+   CT618 en memoria. Preservar el volumen de PostgreSQL, clave sintética y
+   entorno original. Cargar el drop-in de firewall primero, validar nft y
+   comprobar ACL antes de habilitar el perfil productivo. Preparar pero no
+   arrancar GoTrue destino todavía.
+3. Congelar el acceso público con el candidato 503. Drenar peticiones en
+   curso, suspender aprovisionadores/automaciones confirmados y verificar
+   ausencia de escritores alternativos. Desactivar reinicio automático de
+   ambos contenedores GoTrue y detener solo ambos GoTrue. Verificar que sus
+   estados son `exited no`, que no quedan conexiones `crm_auth` y que
+   CRMAPI, UI, notificaciones y PostgreSQL en CT618 siguen operativos.
+4. En PVE ejecutar `python3 cutover-188.py transfer forward --authorization AUTORIZACION --private-directory DIRECTORIO`.
+   El directorio privado reside bajo `/run` y debe tener capacidad verificada.
+   El manifiesto de ejecución contiene `issue: 188`, `direction: forward`,
+   `script_sha256`, `valid_from` y `valid_until` ISO con offset, y las
+   verificaciones humanas `freeze_verified: true`, `recovery_verified: true`.
+   Se genera únicamente a partir de la autorización registrada. La rutina
+   reutiliza `pg_dump -Fc -n auth` y `pg_restore --single-transaction` del
+   ensayo #186. Compara tablas completas mediante huellas calculadas en
+   PostgreSQL, secuencias, columnas, permisos, funciones y objetos del
+   catálogo. Los dos escritores deben seguir parados al terminar.
+5. Con el acceso público aún congelado, arrancar solo el destino con
+   el perfil de corte y comprobar salud, firmante, networking y CA desde
+   el contenedor. Instalar el candidato destino en CT109 y revalidar TLS,
+   login de prueba autorizado, sesión/refresh/logout y recuperación de
+   prueba permitida. Comprobar CRM UI, CRMAPI, EVA y alertas. Mantener el
+   GoTrue legado parado y los servicios de negocio CT618 disponibles.
+6. Propuesta de ventana **02:00–03:00 Europe/Madrid**, fecha a acordar
+   tras cerrar puertas. Operaciones PVE/CRM ejecuta; propietario ejerce
+   go/no-go. Interrupción estimada **5–10 minutos**, no medida en CT618.
+   Decisión de rollback **a más tardar a los 10 minutos** desde freeze,
+   antes ante cualquier error. Observar al menos **30 minutos** tras
+   reabrir, con salud, errores de autenticación, permisos, renovación,
+   alertas y recuperación. Obtener aceptación final del propietario.
+
+## Reversión con cero pérdida reconocida
+
+Antes de aceptar escrituras en destino, mantenerlo parado y verificar
+que el estado original de CT618 sigue autoritativo. Restaurar el vhost
+original, habilitar exclusivamente GoTrue legado y verificar contrato.
+
+Si el destino pudo aceptar una mutación, asumir que hay estado que
+reconciliar. Restaurar primero la barrera 503, detener el escritor
+destino, confirmar ausencia de clientes de escritura y ejecutar
+`transfer rollback` con autorización explícita para la dirección inversa.
+Revalidar el resultado antes de reactivar CT618 o restaurar el upstream
+original. Ante divergencia o error de restauración, mantener el freeze y
+escalar al propietario. No usar la copia histórica como sustituto del
+estado autoritativo ni devolver tráfico a una fuente desactualizada.
