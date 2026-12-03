@@ -1,3 +1,17 @@
+## CT633–635 · Rendimiento — preparación READY FOR REVIEW
+
+03/12/2026 (Europe/Madrid), Fase 7. Baseline autenticada sin escrituras:
+documento Outline mediano 873 ms/LCP 964 ms, API p50 70 ms y sin presión
+CPU/RAM/OOM/throttling; no se justifica escalar CT633. CT634 concentra la mejora:
+`app.min.js` 11,12 MB sin compresión; gzip local estimado 2,88 MB (−74,1%).
+Preparados gzip, sondas de duración, logs upstream sin query strings, recetas
+backup/HUP/rollback y orquestador SSH estricto. Ocho pruebas PASS. No hay apply,
+recargas, Terraform ni cambios de recursos. [Plan](planes/CT633-635-KNOWLEDGE-PERFORMANCE-PLAN.md)
+· [runbook](../runbooks/KNOWLEDGE-PLATFORM-PERFORMANCE.md) ·
+[evidencia](evidence/2026-12-03-knowledge-performance-baseline.json).
+Siguiente: revisar PR y autorizar o rechazar el piloto acotado CT634.
+
+
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
 03/12/2026. Reconciliación #167 ejecutada y validada. CloudFormation y el candidato CDK sintetizado coinciden con el ZIP productivo y el Gateway existente. Se conservaron las 32 identidades, los permisos, y prod dds51n. [Evidencia](planes/SISTENOVO-L4-RELEASE.md#reconciliación-cloudformation-167).

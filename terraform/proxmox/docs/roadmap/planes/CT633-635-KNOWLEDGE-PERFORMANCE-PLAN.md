@@ -1,0 +1,92 @@
+# CT633–635 — Rendimiento de la plataforma de conocimiento
+
+03/12/2026 Europe/Madrid. Ronda `implementation`, base
+`bcdef9085df0fe7abdce503210be0448d9e59df0`, rama
+`ops/knowledge-platform-performance`, worktree
+`../mailerblend-platform-infra-knowledge-performance`.
+Plan propuesto por el agente y aprobado por el propietario para preparación,
+medición e implementación local. **STOP: cualquier apply, recarga o cambio
+productivo requiere una autorización explícita adicional.**
+
+## Diagnóstico previo (solo lectura)
+
+- CT633: 2 CPU/3072 MiB, 2367 MiB disponibles, Outline ~208 MiB, disco 14%,
+  sin OOM ni throttling. HTML frío mediano 52 ms, `documents.info` 42 ms,
+  `collections.list` 27 ms, carga Chromium `/login` ~0,52 s. Assets Brotli,
+  immutable y HTTP/2. No se acredita falta de recursos ni lentitud backend.
+- CT634: 1 CPU/1536 MiB, 1211 MiB disponibles, Draw.io ~79 MiB de 1 GiB,
+  loopback 1,1 ms, carga Chromium ~0,42 s. `app.min.js` transfiere 11 116 483
+  bytes sin Content-Encoding ni Cache-Control; ETag/Last-Modified presentes.
+  Gzip nivel 3 local: 2 876 714 bytes, reducción estimada 74,1%.
+- CT635: 1 CPU/2048 MiB, PlantUML ~224 MiB de 1 GiB, sin OOM ni throttling.
+  Render SVG real mediano 26 ms; primera home 2,99 s, siguientes ~11 ms.
+- PVE: 21 GiB disponibles, CPU mayormente ociosa y cgroups sin presión I/O
+  relevante. Las lecturas PSI dentro de LXC no se atribuyeron a cada CT; se
+  usaron los cgroups del host para las conclusiones.
+
+Limitación: la queja de lentitud de CT633 no se reproduce en rutas públicas y
+REST. No se cambiarán recursos sin una traza autenticada que localice el
+componente lento. CT634 sí presenta exceso objetivo de transferencia estática.
+
+## Alcance
+
+1. Crear baseline reproducible para navegador/API/recursos, sin modificar
+   documentos ni credenciales y sin exposición de secretos.
+2. Añadir duración a las sondas versionadas y tiempos upstream a los access
+   logs Nginx existentes, sin query strings ni activación de logs nuevos.
+3. Preparar gzip para JavaScript/CSS/JSON/SVG en CT634, nivel conservador 3,
+   manteniendo TLS, ACL, ETag/Last-Modified y sin caché permanente para assets
+   no versionados.
+4. Validar localmente y dejar preparada una aplicación acotada e idempotente.
+
+Excluido en esta ronda: aumentos de CPU/RAM/disco, cambios de versión,
+firewall/ACL, permisos Outline, documentos, despliegues, recargas y apertura de
+logs nuevos. CT635 no recibe cambios de recursos/JVM sin evidencia contraria.
+
+## Criterios de aceptación y pruebas
+
+- Baseline autenticado y público con TTFB, DOM/load, recursos, bytes, API y
+  percentiles acotados; ningún contenido Outline modificado.
+- Sondas emiten `knowledge_app_probe_duration_seconds` y conservan las métricas
+  y escritura atómica actuales; pruebas unitarias PASS.
+- Nginx contiene tiempos request/upstream sin `$args`/`$query_string`.
+- Gzip solo CT634; sintaxis y contenido validados; transferencia objetivo
+  <=3,2 MiB cuando el cliente acepta gzip, comprobable tras despliegue.
+- Draw.io conserva guardado, segunda edición, recarga y reapertura tras el
+  despliegue autorizado; PlantUML y Outline permanecen funcionales.
+- Segunda aplicación sin cambios ni recargas innecesarias.
+- `git diff --check`, JSON, enlaces y suites acotadas PASS; evidencia y diff
+  diferencial sin secretos. PR abierto para revisión antes de producción.
+
+## Puertas condicionadas para una ronda posterior
+
+- CPU CT633 2→4 solo si presión/uso sostenido se correlaciona con latencia.
+- RAM CT633 3072→4096 solo con presión, swapping u OOM correlacionados.
+- PostgreSQL/Redis/CT109/JVM solo si la traza los identifica como origen.
+- Toda modificación LXC se hará por inventario y Terraform `-target` con
+  `-parallelism=1`, plan revisado, autorización y rollback a valores previos.
+
+## Resultado de preparación — READY FOR REVIEW
+
+Baseline autenticada ejecutada sin escrituras documentales: siete comprobaciones
+HTTP/API y nueve de navegador. Medianas: `/home` 306 ms, documento 873 ms,
+LCP del documento 964 ms y long tasks 218 ms; `documents.info` p50 70 ms y
+`collections.list` p50 22 ms. No aparece un cuello de botella CPU/RAM/backend
+que justifique escalar CT633. La muestra es pequeña y no es test de carga ni
+aceptación humana; las nuevas métricas permiten vigilancia posterior.
+
+Preparados: baseline reproducible y evidencia
+`docs/roadmap/evidence/2026-12-03-knowledge-performance-baseline.json`, sondas
+con duración, logs request/upstream sin query strings, gzip CT634, recetas con
+backup/HUP/rollback y orquestador SSH estricto. La estimación local del bundle
+queda registrada en el JSON. Runbook:
+`docs/runbooks/KNOWLEDGE-PLATFORM-PERFORMANCE.md`.
+
+Ocho pruebas unitarias PASS, incluida ejecución real de sonda en temporal;
+`bash -n` y sintaxis Python PASS. No hay Nginx/Docker local, por lo que
+`nginx -t` queda como guarda obligatoria antes de HUP y no se declara ejecutado.
+**No se aplicaron cambios en producción, recargas, Terraform ni recursos.**
+
+Siguiente: revisión del PR y decisión explícita sobre aplicar primero CT634;
+después medir el mismo baseline y solo entonces autorizar instrumentación
+restante. Cualquier regresión exige rollback y detiene el lote.

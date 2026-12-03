@@ -1,6 +1,6 @@
 # Plataforma interna de conocimiento y diagramas
 
-Ver la [guía de integración para agentes](KNOWLEDGE-PLATFORM-AI-INTEGRATION.md) y su [inicio rápido](knowledge-platform/QUICK-START.md).
+Ver la [guía de integración para agentes](KNOWLEDGE-PLATFORM-AI-INTEGRATION.md), su [inicio rápido](knowledge-platform/QUICK-START.md) y el [runbook de rendimiento](KNOWLEDGE-PLATFORM-PERFORMANCE.md).
 
 Consultar el [plan](../roadmap/planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md)
 y el [runbook de alta LXC](NEW-LXC-PROVISIONING.md) para aprovisionamiento, SSH,
