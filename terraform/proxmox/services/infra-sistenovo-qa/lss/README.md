@@ -35,11 +35,17 @@ secretos. La validación segura debe redactar valores o limitarse a nombres.
 exportar OCI y comparar digest/manifiesto/SBOM. El resultado se referencia como
 `LSS_MOCK_IMAGE`/`LSS_E2E_IMAGE`; no se usa `latest`.
 
-CRM API/UI, n8n y Signals Worker deben construirse desde fuentes revisadas con
-lockfiles y bases inmutables. El CRM Dockerfile actual aún usa `python:3.12-slim`
-y actualiza pip; n8n producción usa `latest`; el worker instala al arrancar y no
-tiene Dockerfile fuente en main. Estas deficiencias permanecen en #192 y no se
-declaran resueltas por este manifiesto.
+Esta rama dependiente #192 añade Dockerfile/lock con hashes para CRM API y
+Signals Worker, conserva las bases/lock de CRM UI y registra n8n/PostgreSQL/Redis
+en `upstream-artifacts.json`. El Compose del worker exige imagen inmutable y ya no
+instala al arrancar. La automatización browser legacy queda fuera de artefactos
+soportados. Las definiciones no prueban builds ni aceptación runtime.
+
+`scripts/verify-lss-reproducibility.py --source <HEAD> --output <directorio-privado>`
+realiza dos builds limpios con buildx y Syft cuando existen, compara OCI/SBOM y
+produce evidencia. En este host devuelve BLOCKED: faltan Docker/Syft. Para el
+manifiesto verificado se exigen `--reproducibility-evidence` y seis `--sbom`; sin
+ellos el manifiesto queda explícitamente limitado a referencias/checksums.
 
 ## Manifiesto
 

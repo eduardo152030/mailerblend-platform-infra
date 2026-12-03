@@ -22,13 +22,11 @@ services:
         condition: service_healthy
 
   signals-worker:
-    image: python:3.11-slim
+    image: ${SIGNALS_WORKER_IMAGE:?immutable reviewed signals worker digest required}
     restart: unless-stopped
     working_dir: /app
     ports:
       - "192.168.1.120:3001:3001"
-    volumes:
-      - ./signals:/app
     env_file: .env
     environment:
       ENRICHMENT_API_TOKEN: ${ENRICHMENT_API_TOKEN:?Set the protected enrichment service token}
@@ -38,14 +36,11 @@ services:
       interval: 10s
       timeout: 4s
       retries: 3
-    command: >
-      sh -c "pip install --no-cache-dir -r requirements.txt && 
-             python -u signals_worker.py"
     depends_on:
       - redis
 
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis@sha256:c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

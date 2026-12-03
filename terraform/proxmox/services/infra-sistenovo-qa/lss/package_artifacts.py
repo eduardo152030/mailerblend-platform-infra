@@ -39,6 +39,8 @@ def main():
     parser.add_argument("--workflow-export-version", required=True)
     parser.add_argument("--fixture-version", required=True)
     parser.add_argument("--source-date-epoch", required=True, type=int)
+    parser.add_argument("--sbom", action="append", default=[], help="component=non-secret CycloneDX JSON")
+    parser.add_argument("--reproducibility-evidence", type=Path)
     args = parser.parse_args()
     components = dict(args.component)
     if set(components) != REQUIRED_COMPONENTS or len(args.component) != len(components):
@@ -50,6 +52,36 @@ def main():
         content = path.read_bytes()
         inputs.append({"path": str(path), "sha256": hashlib.sha256(content).hexdigest(),
                        "size_bytes": len(content)})
+    verification_scope = "references and checksums only; not a reproduced image"
+    if args.sbom or args.reproducibility_evidence:
+        if not args.reproducibility_evidence or not args.sbom:
+            parser.error("verified manifests require both --reproducibility-evidence and every --sbom")
+        evidence = json.loads(args.reproducibility_evidence.read_text())
+        if evidence.get("status") != "REPRODUCED":
+            parser.error("reproducibility evidence status must be REPRODUCED")
+        sboms = {}
+        for value in args.sbom:
+            name, separator, filename = value.partition("=")
+            path = Path(filename)
+            if not separator or name not in REQUIRED_COMPONENTS or name in sboms or not path.is_file():
+                parser.error("invalid or duplicate component SBOM")
+            if json.loads(path.read_text()).get("bomFormat") != "CycloneDX":
+                parser.error("SBOM must be CycloneDX JSON: " + name)
+            sboms[name] = path
+        if set(sboms) != REQUIRED_COMPONENTS:
+            parser.error("exactly one SBOM for every component is required")
+        for name, item in components.items():
+            record = evidence.get("components", {}).get(name, {})
+            expected_status = "PINNED_UPSTREAM" if name == "n8n" else "REPRODUCED"
+            if record.get("status") != expected_status or record.get("image_digest") != item["image_digest"]:
+                parser.error("evidence/status/digest mismatch: " + name)
+            if name != "n8n" and record.get("source_commit") != item["source_commit"]:
+                parser.error("evidence source mismatch: " + name)
+            item["sbom_path"] = str(sboms[name])
+            item["sbom_sha256"] = hashlib.sha256(sboms[name].read_bytes()).hexdigest()
+            if record.get("normalized_sbom_sha256"):
+                item["normalized_sbom_sha256"] = record["normalized_sbom_sha256"]
+        verification_scope = "two clean OCI/SBOM builds for repository components; pinned upstream n8n; independent review still required"
     manifest = {
         "schema_version": "lss-qa-artifact-manifest-v1",
         "source_date_utc": datetime.fromtimestamp(
@@ -61,7 +93,7 @@ def main():
         "fixture_version": args.fixture_version,
         "components": components,
         "inputs": inputs,
-        "verification_scope": "references and checksums only; registry/image content requires independent verification",
+        "verification_scope": verification_scope,
     }
     serialized = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     manifest["manifest_payload_sha256"] = hashlib.sha256(serialized.encode()).hexdigest()
