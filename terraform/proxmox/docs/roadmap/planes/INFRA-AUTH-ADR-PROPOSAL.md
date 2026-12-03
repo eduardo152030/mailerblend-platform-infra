@@ -1,6 +1,7 @@
 # ADR propuesta · Extracción de GoTrue y su estado PostgreSQL
 
 3 de diciembre de 2026, Europe/Madrid. Fase 7. [Issue #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184), [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183).
+[PR #236](https://github.com/eduardo152030/mailerblend-platform-infra/pull/236).
 Ronda implementation, rama `docs/infra-auth-adr-184`, worktree
 `/tmp/infra-auth-adr-184`, base origin/main
 `f56f64bf01a38dcd7d12c61cdf55ef89dc8df7bc`. Antecedente [PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182),
