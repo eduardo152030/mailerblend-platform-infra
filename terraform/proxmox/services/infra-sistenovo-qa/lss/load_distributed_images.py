@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import tempfile
 
 COMPONENTS = ("crm-api", "crm-ui", "signals-worker", "mock", "e2e")
 
@@ -46,6 +47,8 @@ def main():
     if not args.execute or socket.gethostname() != "infra-sistenovo-qa":
         raise SystemExit("Refusing image load outside authorized CT637 --execute")
     root = args.manifest.parent.resolve()
+    if args.manifest.is_symlink() or not args.manifest.is_file():
+        raise ValueError("deployment manifest must be a non-symlink regular file")
     manifest = json.loads(args.manifest.read_text())
     if manifest.get("schema_version") != "lss-oci-distribution-v1" or manifest.get("platform") != "linux/amd64":
         raise ValueError("unsupported distribution manifest")
@@ -57,14 +60,20 @@ def main():
     spec.loader.exec_module(package)
     archives = []
     for name, record in manifest["components"].items():
-        path = root / record["docker_archive"]
-        if file_sha(path) != record["docker_archive_sha256"]:
-            raise ValueError("Docker archive checksum mismatch: " + name)
-        package.verify_docker_archive(path, record)
-        archives.append((name, path, record["docker_image_id"]))
+        path = root / record["oci_archive"]
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("OCI archive must be a non-symlink regular file")
+        if file_sha(path) != record["oci_archive_sha256"]:
+            raise ValueError("OCI archive checksum mismatch: " + name)
+        package.verify_oci(path, record)
+        archives.append((name, path, record))
     required = sum(path.stat().st_size for _, path, _ in archives) * 2 + 2**30
     if shutil.disk_usage(root).free < required:
         raise ValueError("insufficient CT637 space for verified image load")
+    memory = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+    available_kib = int(memory["MemAvailable"].strip().split()[0])
+    if available_kib < 1024 * 1024 or os.getloadavg()[0] > 8:
+        raise ValueError("CT637 memory/CPU pressure blocks image load")
     before = stable_identity()
     running = subprocess.check_output(["docker", "ps", "-q", "--filter",
                                        "label=com.docker.compose.project=sistenovo-crm-qa"], text=True).split()
@@ -74,20 +83,30 @@ def main():
                    check=True, stdout=subprocess.DEVNULL)
     if subprocess.check_output(["docker", "ps", "-aq", "--filter", "name=lss-"], text=True).split():
         raise ValueError("existing LSS containers require an explicit reviewed reconciliation")
-    for name, path, expected in archives:
+    loaded = {}
+    for name, path, record in archives:
+        before_images = set(subprocess.check_output(["docker", "image", "ls", "-q", "--no-trunc"], text=True).split())
         subprocess.run(["docker", "image", "load", "-i", str(path)], check=True, stdout=subprocess.DEVNULL)
-        actual = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", expected], text=True).strip()
-        if actual != expected:
-            raise ValueError("loaded image ID mismatch: " + name)
-        print(f"{name} {expected} LOADED")
+        new_images = set(subprocess.check_output(["docker", "image", "ls", "-q", "--no-trunc"], text=True).split()) - before_images
+        if len(new_images) != 1:
+            raise ValueError("OCI import must create exactly one new image: " + name)
+        actual = new_images.pop()
+        diff_ids = docker_json("image", "inspect", "--format", "{{json .RootFS.Layers}}", actual)
+        if diff_ids != record["docker_diff_ids"]:
+            raise ValueError("imported DiffIDs mismatch: " + name)
+        with tempfile.TemporaryDirectory(prefix="lss-load-verify-") as temporary:
+            saved = Path(temporary) / "image.tar"
+            subprocess.run(["docker", "image", "save", "--output", str(saved), actual], check=True,
+                           stdout=subprocess.DEVNULL)
+            package.verify_docker_archive(saved, record)
+        loaded[name] = {"docker_image_id": actual, "oci_archive_sha256": record["oci_archive_sha256"],
+                        "platform_manifest_digest": record["platform_manifest_digest"],
+                        "image_config_digest": record["image_config_digest"]}
+        print(f"{name} {actual} LOADED_AND_CONFIG_VERIFIED")
     upstream = json.loads((root / "upstream-artifacts.json").read_text())["artifacts"]
-    values = {f"LSS_{name.upper().replace('-', '_')}_IMAGE": identity
-              for name, _, identity in archives}
+    values = {f"LSS_{name.upper().replace('-', '_')}_IMAGE": row["docker_image_id"]
+              for name, row in loaded.items()}
     values.update({
-        "LSS_CRM_API_IMAGE": manifest["components"]["crm-api"]["docker_image_id"],
-        "LSS_CRM_UI_IMAGE": manifest["components"]["crm-ui"]["docker_image_id"],
-        "LSS_MOCK_IMAGE": manifest["components"]["mock"]["docker_image_id"],
-        "LSS_E2E_IMAGE": manifest["components"]["e2e"]["docker_image_id"],
         "LSS_POSTGRES_IMAGE": upstream["postgresql"]["image_reference"],
         "LSS_N8N_IMAGE": upstream["n8n"]["image_reference"],
         "LSS_REDIS_IMAGE": upstream["redis"]["image_reference"],
@@ -107,6 +126,12 @@ def main():
                                              "label=com.docker.compose.project=sistenovo-crm-qa"], text=True).split()
     if stable_identity() != before or len(after_running) != 10:
         raise ValueError("stable QA identity/availability changed during image load")
+    receipt = root / "image-load-receipt.json"
+    fd = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        json.dump({"result": "PASS", "source_commit": manifest["source_commit"],
+                   "components": loaded}, stream, indent=2, sort_keys=True)
+        stream.write("\n")
     print("All five custom and six upstream immutable references verified; stable QA preserved.")
 
 

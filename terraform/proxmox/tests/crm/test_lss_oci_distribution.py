@@ -56,7 +56,7 @@ class OCIDistributionTests(unittest.TestCase):
     def test_oci_and_docker_transport_preserve_config_and_layers(self):
         with tempfile.TemporaryDirectory() as directory:
             oci, docker, expected, identity = self.make_archives(Path(directory))
-            self.assertEqual(identity["docker_image_id"], "sha256:" + expected["builds"][0]["config_sha256"])
+            self.assertEqual(identity["image_config_digest"], expected["builds"][0]["config_sha256"])
             self.assertEqual(identity["platform"], "linux/amd64")
             self.assertNotIn("rootfs", identity)
 
@@ -84,7 +84,6 @@ class OCIDistributionTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("package-lss-oci-distribution.py", workflow)
         self.assertIn("*.oci.tar", workflow)
-        self.assertIn("*.docker.tar", workflow)
         self.assertIn("deployment-manifest.json", workflow)
         self.assertIn("retention-days: 30", workflow)
         self.assertIn("permissions:\n  contents: read", workflow)

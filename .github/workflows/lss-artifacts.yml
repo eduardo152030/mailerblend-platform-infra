@@ -81,7 +81,7 @@ jobs:
           python terraform/proxmox/scripts/verify-lss-reproducibility.py \
             --source "${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}" \
             --output /tmp/lss-reproducibility-evidence
-      - name: Package and verify exact deployable OCI/Docker payloads
+      - name: Package and verify exact deployable OCI payloads
         run: |
           python terraform/proxmox/scripts/package-lss-oci-distribution.py \
             --evidence /tmp/lss-reproducibility-evidence/evidence.json --execute
@@ -96,7 +96,6 @@ jobs:
             /tmp/lss-reproducibility-evidence/*.cdx.json
             /tmp/lss-reproducibility-evidence/*.normalized.json
             /tmp/lss-reproducibility-evidence/*.oci.tar
-            /tmp/lss-reproducibility-evidence/*.docker.tar
             /tmp/lss-reproducibility-evidence/deployment-manifest.json
           if-no-files-found: error
           retention-days: 30

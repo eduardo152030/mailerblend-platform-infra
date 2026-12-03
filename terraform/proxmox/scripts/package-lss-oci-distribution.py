@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 import tarfile
 
 COMPONENTS = ("crm-api", "crm-ui", "signals-worker", "mock", "e2e")
@@ -29,6 +28,10 @@ def blob(archive, digest):
 
 
 def verify_oci(path, expected):
+    if "builds" not in expected:
+        expected = {"image_digest": expected["platform_manifest_digest"],
+                    "builds": [{"config_sha256": expected["image_config_digest"],
+                                "layer_digests": [{"digest": value} for value in expected["oci_layer_digests"]]}]}
     with tarfile.open(path) as archive:
         index_bytes = archive.extractfile("index.json").read()
         index = json.loads(index_bytes)
@@ -57,7 +60,7 @@ def verify_oci(path, expected):
         if layer_digests != [row["digest"] for row in expected["builds"][0]["layer_digests"]]:
             raise ValueError("OCI layers differ from build evidence")
     return {"platform_manifest_digest": manifest_digest, "image_config_digest": config_digest,
-            "docker_image_id": "sha256:" + config_digest, "oci_layer_digests": layer_digests,
+            "oci_layer_digests": layer_digests,
             "docker_diff_ids": config["rootfs"]["diff_ids"], "platform": "linux/amd64",
             "oci_index_json_sha256": hashlib.sha256(index_bytes).hexdigest()}
 
@@ -77,18 +80,6 @@ def verify_docker_archive(path, identity):
             if "sha256:" + sha_stream(archive.extractfile(name)) != expected:
                 raise ValueError("Docker transport changed a layer DiffID")
     return True
-
-
-def convert_with_docker(oci, docker_archive, identity):
-    subprocess.run(["docker", "image", "load", "-i", str(oci)], check=True,
-                   stdout=subprocess.DEVNULL)
-    actual = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}",
-                                      identity["docker_image_id"]], text=True).strip()
-    if actual != identity["docker_image_id"]:
-        raise ValueError("loaded Docker image ID differs from OCI config")
-    subprocess.run(["docker", "image", "save", "--output", str(docker_archive),
-                    identity["docker_image_id"]], check=True, stdout=subprocess.DEVNULL)
-    verify_docker_archive(docker_archive, identity)
 
 
 def main():
@@ -111,16 +102,12 @@ def main():
             raise ValueError("component evidence/source mismatch: " + name)
         oci = args.evidence.parent / f"{name}-1.oci.tar"
         identity = verify_oci(oci, expected)
-        docker_archive = args.evidence.parent / f"{name}.docker.tar"
-        if not oci.is_file() or docker_archive.exists():
-            raise ValueError("missing source OCI or existing Docker output: " + name)
-        convert_with_docker(oci, docker_archive, identity)
-        records[name] = {**identity, "source_commit": source,
-                         "oci_archive": oci.name, "docker_archive": docker_archive.name,
+        if not oci.is_file():
+            raise ValueError("missing source OCI: " + name)
+        records[name] = {**identity, "source_commit": source, "oci_archive": oci.name,
                          "oci_archive_sha256": hashlib.sha256(oci.read_bytes()).hexdigest(),
-                         "docker_archive_sha256": hashlib.sha256(docker_archive.read_bytes()).hexdigest(),
-                         "docker_archive_bytes": docker_archive.stat().st_size,
-                         "transport_identity": "OCI manifest retained as source evidence; Docker transport verified by exact config bytes, image ID and ordered layer DiffIDs"}
+                         "oci_archive_bytes": oci.stat().st_size,
+                         "transport_identity": "Exact OCI manifest, config and layers; Docker image ID is observed and verified separately after import"}
     manifest = {"schema_version": "lss-oci-distribution-v1", "source_commit": source,
                 "platform": "linux/amd64", "components": records,
                 "retention_days": 30, "distribution": "private GitHub Actions artifacts"}
