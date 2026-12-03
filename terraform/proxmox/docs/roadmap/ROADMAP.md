@@ -16,6 +16,25 @@ aprobada. La ejecución productiva queda pendiente de autorización. Siguiente p
 del esquema auth y restauración en aislamiento.
 [PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
 
+## LinkedIn Stealth Sourcing — Wave 0 MERGED; Wave 1 revisión local
+
+03/12/2026. PR #237 fusionado con autorización PO y HEAD fijado `fb09967c`; merge
+`06e45713a02c3f1d6829035c815de213809bf7dc`, 25 archivos de auditoría en main.
+Root/Epics #173–#181 permanecen abiertos y producción BLOCKED. #216 sigue OPEN
+superseded pendiente PO; #238 conserva retirement. Gobernanza compartida: #243.
+
+Wave 1 CRM (#195/#196/#200/#201/#203): implementación local con una migración 28,
+lifecycle separado, aprobación JWT/digest transaccional y ledger append-only manual.
+13/13 tests PostgreSQL 16 sintéticos PASS; reconciliación 67/repeat/rollback/reapply
+PASS. Suite API 42 PASS/16 SKIP/2 FAIL preexistentes en base (#246). Sin producción.
+Revisión remedia rollback post-write y metadata ambigua; rollback posterior exige
+forward recovery. PR244 BLOCKED por quality gate/revisión independiente separada.
+Wave 1 CT620 (#230/#231) se entrega en PR independiente; #231 no se cierra antes
+de #218/#238/#235. PRs: [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244)
+y [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
+Siguiente: revisión de ambos PR, sin merge ni despliegue.
+
+
 ## LinkedIn Stealth Sourcing — decisiones PO registradas; merge PO pendiente
 
 03/12/2026. Ronda `review-01` desde `8cd7f555`: cinco ADR y flujo TO-BE de 17
