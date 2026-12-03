@@ -91,6 +91,8 @@ esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
 
 ## Propuestas / decisiones pendientes
 
+- [Infra-auth #184 · propuesta de separación de GoTrue y PostgreSQL](planes/INFRA-AUTH-ADR-PROPOSAL.md). Pendiente de aceptación y numeración definitiva.
+
 
 ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
 sin importe y compromisos recurrentes. Quedan como puertas de ejecución

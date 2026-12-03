@@ -1,3 +1,11 @@
+## Fase 7 · Infra-auth #184 — IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [ADR propuesta y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).
+Catálogo vivo sin dependencias SQL cruzadas detectadas en los controles
+ejecutados. La continuidad requiere ensayo aislado y aprobación del ADR.
+Autorización de solo lectura y documentación. Siguiente paso: #186,
+restauración aislada; aprovisionamiento permanente pendiente.
+
 ## CT101 — Migración de Docmost a Outline — DONE
 
 03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92

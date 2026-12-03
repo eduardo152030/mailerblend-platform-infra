@@ -1,5 +1,13 @@
 ## Sistenovo · Atribución y conversiones offline V1
 
+## Fase 7 · Infra-auth #184 — IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [ADR propuesta y hallazgos](../planes/INFRA-AUTH-ADR-PROPOSAL.md).
+Catálogo vivo sin dependencias SQL cruzadas detectadas en los controles
+ejecutados. La continuidad requiere ensayo aislado y aprobación del ADR.
+Autorización de solo lectura y documentación. Siguiente paso: #186,
+restauración aislada; aprovisionamiento permanente pendiente.
+
 02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
 borradores y gates. Fase 3 CRM IN PROGRESS, con candidato y evidencia
 aislada para revisión independiente. El lint global conserva fallos base.
