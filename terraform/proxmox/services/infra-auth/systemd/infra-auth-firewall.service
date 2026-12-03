@@ -1,6 +1,7 @@
 [Unit]
 Description=Scoped infra-auth ingress policy
-Before=infra-auth.service
+After=nftables.service
+Before=docker.service infra-auth.service
 
 [Service]
 Type=oneshot

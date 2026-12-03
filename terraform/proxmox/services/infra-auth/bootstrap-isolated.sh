@@ -38,6 +38,8 @@ sed -e "s/192[.]0[.]2[.]10/$management_ip/" -e "s/192[.]0[.]2[.]11/$scraper_ip/"
 
 unit_dir=/etc/systemd/system
 write_if_changed "$unit_dir/infra-auth-firewall.service" 0644 < systemd/infra-auth-firewall.service
+install -d -m 0755 "$unit_dir/docker.service.d"
+write_if_changed "$unit_dir/docker.service.d/infra-auth-firewall.conf" 0644 < systemd/docker-firewall.conf
 systemctl daemon-reload
 systemctl reload-or-restart infra-auth-firewall.service
 if [[ "$stage" = --firewall ]]; then

@@ -124,7 +124,10 @@ Historial de referencia: `576e2c71`, `fb6a2d02`, `ba99819f`,
    y ejecutarlo con `infra-auth` por SSH estricto. Comprobar Engine,
    containerd y Compose contra sus pines. Cargar solo la ACL de la app
    mediante `bootstrap-isolated.sh --firewall IP_ADMIN IP_CT610`.
-   Confirmar otra sesión SSH. Como en CT638, limitar 8085 antes de DNAT.
+   Confirmar otra sesión SSH. Como en CT638, limitar 8085 antes de DNAT y exigir la
+   unidad de firewall mediante el drop-in de Docker antes de publicar
+   cAdvisor. Verificar el orden efectivo y que un fallo en la carga
+   de la ACL impide arrancar Docker.
    Node 9100 admite el CT610 y la IP administrativa que usa el verificador.
 2. Generar en staging privado el bundle Docker estándar con
    `lxc_provisioning.render_monitoring`, desde el YAML real, y su
