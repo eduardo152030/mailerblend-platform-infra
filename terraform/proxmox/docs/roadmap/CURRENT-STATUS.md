@@ -1,3 +1,40 @@
+## LinkedIn Stealth Sourcing — target manual-only aprobado; release BLOCKED
+
+03/12/2026. Decisiones PO-01…05 registradas en cinco ADR. AS-IS sin cambios:
+CT620 conserva enrichment autorizado y linkedin-worker se retira en #238; n8n se
+limita a research/enrichment/qualification/drafts/reminders, sin LinkedIn browser,
+invitaciones, mensajes ni retries externos. Aprobación = AWAITING_MANUAL_ACTION;
+reporte humano = USER_REPORTED/UNVERIFIED. CT637 es candidato QA condicionado a
+#240, no autorización de provisión/reuso. Backup objetivo: diario, RPO24/RTO4,
+retención 30 días y restauración cronometrada.
+
+GitHub verificado: 51 issues abiertos, 50 activos más #216 SUPERSEDED pendiente;
+P0=10/P1=34/P2=7 (activos P2=6), padres/dependencias/comentarios sin errores y
+sin cierres/ciclos. [PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237)
+continúa como entrega documental. Siguiente: quality gates, revisión independiente
+y merge PO; no implementación, despliegue, activación ni outreach ejecutados.
+
+
+## LinkedIn Stealth Sourcing — auditoría y backlog DONE local; release BLOCKED
+
+03/12/2026 (Europe/Madrid). Snapshot auditado `c0a2f46d`; rama documental basada
+en `f56f64bf`. Tres CT y dependencias inventariados sin escrituras. Estado real:
+67 leads NEW/67 falsos intentos de invitación completada, cero timestamps de
+invitación y cero aprobaciones/conversaciones/outcomes; 11 workflows n8n inactivos
+y cero ejecuciones; workers saludables solo a nivel proceso. Scoring, clasificación,
+aprobación, autenticación de workers, presupuestos, recuperación, Cal.com y
+conversión a oportunidades conservan brechas verificadas.
+
+GitHub verificado: root #173; Epics #174–#181; 48 issues independientes con
+etiquetas, padres y `blocked_by` nativos (P0 10, P1 32, P2 6, P3 0). Se reutilizan
+#31/#65 sin cerrar historia. [Índice y grafo](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md).
+[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) ·
+[PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237).
+Siguiente: revisión del PR documental,
+decisiones PO #190/#225/#231 y revisión de implementación. No se autoriza ni
+declara despliegue, activación, outreach, merge o aceptación de producción.
+
+
 ## CT101 — Migración de Docmost a Outline — DONE
 
 03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92
