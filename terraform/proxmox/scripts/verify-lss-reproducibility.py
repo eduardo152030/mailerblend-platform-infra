@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tarfile
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_IMAGE = "docker.io/library/python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
@@ -28,7 +30,7 @@ def digest_bytes(path):
 
 
 def normalized_sbom(path):
-    """Exclude only document identity/time metadata, never package/vulnerability content."""
+    """Canonicalize document identity only; preserve packages, layers and dependencies."""
     data = copy.deepcopy(json.loads(path.read_text()))
     data.pop("serialNumber", None)
     data.pop("documentNamespace", None)
@@ -38,7 +40,63 @@ def normalized_sbom(path):
             data["metadata"]["creationInfo"].pop("created", None)
     if isinstance(data.get("creationInfo"), dict):
         data["creationInfo"].pop("created", None)
+
+    def stable_purl(value):
+        if not isinstance(value, str) or not value.startswith("pkg:"):
+            return value
+        parsed = urlsplit(value)
+        query = [(key, item) for key, item in parse_qsl(parsed.query) if key != "package-id"]
+        return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query), parsed.fragment))
+
+    def identity(component):
+        locations = sorted(prop.get("value") for prop in component.get("properties", [])
+                           if prop.get("name", "").endswith(":path"))
+        return json.dumps({"purl": stable_purl(component.get("purl")), "name": component.get("name"),
+                           "version": component.get("version"), "type": component.get("type"),
+                           "locations": locations}, sort_keys=True)
+
+    mapping = {}
+    for component in data.get("components", []):
+        old = component.get("bom-ref")
+        if old:
+            mapping[old] = "component-" + hashlib.sha256(identity(component).encode()).hexdigest()
+    root = data.get("metadata", {}).get("component")
+    if isinstance(root, dict):
+        if root.get("bom-ref"):
+            mapping[root["bom-ref"]] = "document-root"
+        root.pop("name", None)  # Syft embeds the round-specific input archive filename here.
+
+    def canonical(value):
+        if isinstance(value, dict):
+            return {key: canonical(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [canonical(item) for item in value]
+        if isinstance(value, str):
+            return mapping.get(value, stable_purl(value))
+        return value
+
+    data = canonical(data)
+    if data.get("components"):
+        data["components"].sort(key=lambda item: item.get("bom-ref", ""))
+    for dependency in data.get("dependencies", []):
+        if isinstance(dependency.get("dependsOn"), list):
+            dependency["dependsOn"].sort()
+    if data.get("dependencies"):
+        data["dependencies"].sort(key=lambda item: item.get("ref", ""))
     return json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+
+
+def oci_summary(path):
+    """Return content identity and safe metadata without exporting image environments."""
+    with tarfile.open(path) as archive:
+        index = json.load(archive.extractfile("index.json"))
+        manifest_digest = index["manifests"][0]["digest"]
+        manifest_name = "blobs/sha256/" + manifest_digest.split(":", 1)[1]
+        manifest = json.load(archive.extractfile(manifest_name))
+        config_bytes = archive.extractfile(manifest["config"]["digest"].replace("sha256:", "blobs/sha256/")).read()
+        config = json.loads(config_bytes)
+    return {"image_digest": manifest_digest, "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
+            "created": config.get("created"), "layer_digests": manifest.get("layers", [])}
 
 
 def execute(command, cwd, log, env=None):
@@ -54,7 +112,7 @@ def write_evidence(output, status, source, components, reason):
     evidence = {"schema_version": "lss-reproducibility-evidence-v1", "status": status,
                 "source_commit": source, "platform": "linux/amd64", "components": components,
                 "reason": reason,
-                "normalization": "OCI digest exact; SBOM excludes only document serial/namespace/creation time"}
+                "normalization": "OCI exact; SBOM canonicalizes document time/name and deterministically remaps random IDs; packages/layers/dependencies preserved"}
     output.mkdir(parents=True, exist_ok=True)
     path = output / "evidence.json"
     path.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
@@ -126,12 +184,10 @@ def main():
                     execute(command, ROOT, log, environment)
                     execute(["syft", f"oci-archive:{artifact}", "-o", f"cyclonedx-json={sbom}"],
                             ROOT, log, environment)
-                    listing = subprocess.run(["tar", "-xOf", str(artifact), "index.json"],
-                                             check=True, capture_output=True, text=True, timeout=60)
-                    image_digest = json.loads(listing.stdout)["manifests"][0]["digest"]
+                    summary = oci_summary(artifact)
                     normalized = output / f"{name}-{round_number}.normalized.json"
                     normalized.write_bytes(normalized_sbom(sbom))
-                    builds.append({"oci_tar_sha256": digest_bytes(artifact), "image_digest": image_digest,
+                    builds.append({"oci_tar_sha256": digest_bytes(artifact), **summary,
                                    "normalized_sbom_sha256": digest_bytes(normalized),
                                    "sbom_sha256": digest_bytes(sbom)})
                 reproduced = builds[0]["image_digest"] == builds[1]["image_digest"] and \
@@ -139,6 +195,9 @@ def main():
                 results[name] = {"status": "REPRODUCED" if reproduced else "NON_DETERMINISTIC_CONTENT",
                                  "source_commit": actual, "image_digest": builds[0]["image_digest"],
                                  "normalized_sbom_sha256": builds[0]["normalized_sbom_sha256"],
+                                 "config_equal": builds[0]["config_sha256"] == builds[1]["config_sha256"],
+                                 "created_equal": builds[0]["created"] == builds[1]["created"],
+                                 "layers_equal": builds[0]["layer_digests"] == builds[1]["layer_digests"],
                                  "builds": builds}
         for name, item in upstream["artifacts"].items():
             reference = item["image_reference"]

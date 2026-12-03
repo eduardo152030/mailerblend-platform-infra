@@ -1,8 +1,10 @@
+import hashlib
 import importlib.util
 import json
 import re
 import subprocess
 import tempfile
+import tarfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -80,6 +82,53 @@ class ArtifactDefinitionTests(unittest.TestCase):
         self.assertIn('str(clean / context / dockerfile)', text)
         self.assertNotIn('clean / "terraform/proxmox" / context', text)
         self.assertIn('f"{name}-source-{round_number}"', text)
+
+    def test_sbom_random_ids_and_archive_name_are_canonical_but_layers_are_not_hidden(self):
+        module = load(VERIFY, "lss_verify_ids_test")
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = []
+            for suffix in ("one", "two"):
+                path = Path(directory) / f"{suffix}.json"
+                path.write_text(json.dumps({
+                    "bomFormat": "CycloneDX", "metadata": {"component": {
+                        "bom-ref": "root-" + suffix, "name": "/tmp/round-" + suffix}},
+                    "components": [{"bom-ref": "component-" + suffix, "name": "pkg", "version": "1",
+                        "purl": "pkg:pypi/pkg@1?package-id=" + suffix,
+                        "properties": [{"name": "syft:location:0:path", "value": "/pkg"},
+                                       {"name": "syft:location:0:layerID", "value": "sha256:layer"}]}],
+                    "dependencies": [{"ref": "component-" + suffix, "dependsOn": []}],
+                }))
+                outputs.append(module.normalized_sbom(path))
+            self.assertEqual(outputs[0], outputs[1])
+            data = json.loads(outputs[0])
+            self.assertNotIn("name", data["metadata"]["component"])
+            self.assertIn("sha256:layer", outputs[0].decode())
+            second = Path(directory) / "two.json"
+            changed = json.loads(second.read_text())
+            changed["components"][0]["properties"][1]["value"] = "sha256:changed"
+            second.write_text(json.dumps(changed))
+            self.assertNotEqual(outputs[0], module.normalized_sbom(second))
+
+    def test_oci_summary_preserves_config_and_layer_identity(self):
+        module = load(VERIFY, "lss_verify_oci_test")
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "image.tar"
+            config = b'{"created":"1970-01-01T00:00:00Z"}'
+            config_digest = "sha256:" + hashlib.sha256(config).hexdigest()
+            manifest = json.dumps({"config": {"digest": config_digest}, "layers": [{"digest": "sha256:layer"}]}).encode()
+            manifest_digest = "sha256:" + hashlib.sha256(manifest).hexdigest()
+            index = json.dumps({"manifests": [{"digest": manifest_digest}]}).encode()
+            with tarfile.open(artifact, "w") as output:
+                for name, content in (("index.json", index),
+                        ("blobs/sha256/" + manifest_digest[7:], manifest),
+                        ("blobs/sha256/" + config_digest[7:], config)):
+                    info = tarfile.TarInfo(name)
+                    info.size = len(content)
+                    output.addfile(info, __import__("io").BytesIO(content))
+            summary = module.oci_summary(artifact)
+            self.assertEqual(summary["image_digest"], manifest_digest)
+            self.assertEqual(summary["created"], "1970-01-01T00:00:00Z")
+            self.assertEqual(summary["layer_digests"], [{"digest": "sha256:layer"}])
 
     def test_missing_engine_is_blocked_with_evidence(self):
         module = load(VERIFY, "lss_verify_blocked_test")
