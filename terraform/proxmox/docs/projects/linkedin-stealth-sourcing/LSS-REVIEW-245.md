@@ -1,4 +1,19 @@
-# PR #245 independent review — review-01
+# PR #245 review evidence and independent handoff
+
+## review-02 — current candidate handoff
+
+- **Base sincronizada:** `d9d5cf739b007c989cd090fc159ad36002756830`.
+- **Inicio de remediación:** `2e3a1f044816ee2a3912767fd743008c74d81d5f`.
+- **Implementación/remediación:** sesión Cline actual del 03/12/2026. No es revisión independiente.
+- **HEAD final y diff:** se registran en el cuerpo del PR; la sesión separada debe confirmarlos mediante API. Todo cambio posterior invalida los resultados siguientes.
+- **Cambios:** endpoints QA Places/PageSpeed, defaults productivos fijos, credencial QA dedicada, allowlist local, anti-redirect, mezcla producción/QA fail-closed y autenticación previa.
+- **Pruebas:** 11 tests +8 subtests PASS; Places/details/PageSpeed/web contra servidor HTTP loopback sintético; configuraciones ausentes/externas/inválidas y credenciales de producción en QA sin request; payload no controla URL; `py_compile`, bash -n y diff check PASS.
+- **Namespace aislado:** sintaxis/carga, INPUT/FORWARD, reapply idempotente, SSH/monitoring y rollback PASS. Log `/tmp/lss-245-provider-nft-r3.log`.
+- **Pendiente:** Docker DNAT/DOCKER-USER, Proxmox/LXC, IPv6 y CT637 runtime no ejecutados. No se llamaron providers reales ni se desplegó CT620.
+
+La revisión independiente anterior no cubre este nuevo HEAD. Se requiere sesión independiente nueva, verificación del diff base→HEAD y aceptación PO separada para cualquier despliegue.
+
+# Histórico — review-01
 
 **Original HEAD:** `658a087eddf6fa77ffb58777bc331906bb8a72dc`.
 **Base:** `06e45713a02c3f1d6829035c815de213809bf7dc`.

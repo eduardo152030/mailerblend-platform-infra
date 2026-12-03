@@ -11,28 +11,89 @@ import requests
 import hashlib
 import hmac
 import json
+import ipaddress
 from datetime import datetime
 from typing import Optional, Dict
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 load_dotenv()
 
 app = Flask(__name__)
 
-# API Keys
-GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_KEY", "")
-GOOGLE_PAGESPEED_API_KEY = os.getenv("PAGESPEED_KEY", "")
+PRODUCTION_PLACES_BASE_URL = "https://maps.googleapis.com/maps/api/place"
+PRODUCTION_PAGESPEED_URL = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
+QA_PROVIDER_ENV = ("LSS_QA_GOOGLE_PLACES_BASE_URL", "LSS_QA_PAGESPEED_URL")
+QA_PROVIDER_HOSTS = frozenset({"mock-providers", "localhost", "127.0.0.1", "::1"})
+
+# QA never inherits production credentials. The dedicated value is synthetic.
+if os.getenv("LSS_PROVIDER_MODE", "production") == "qa":
+    GOOGLE_PLACES_API_KEY = os.getenv("LSS_QA_PROVIDER_KEY", "")
+    GOOGLE_PAGESPEED_API_KEY = GOOGLE_PLACES_API_KEY
+else:
+    GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_KEY", "")
+    GOOGLE_PAGESPEED_API_KEY = os.getenv("PAGESPEED_KEY", "")
+
+
+def provider_url(provider, path=""):
+    """Return a fixed production URL or a strictly scoped local QA URL."""
+    if provider not in {"places", "pagespeed"}:
+        raise ValueError("unsupported provider")
+    mode = os.getenv("LSS_PROVIDER_MODE", "production")
+    if mode == "production":
+        if any(os.getenv(name) for name in QA_PROVIDER_ENV):
+            raise ValueError("QA endpoints are forbidden in production mode")
+        base = PRODUCTION_PLACES_BASE_URL if provider == "places" else PRODUCTION_PAGESPEED_URL
+    elif mode == "qa":
+        name = "LSS_QA_GOOGLE_PLACES_BASE_URL" if provider == "places" else "LSS_QA_PAGESPEED_URL"
+        base = os.getenv(name, "")
+        parsed = urlsplit(base)
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("invalid QA provider port") from exc
+        host = parsed.hostname
+        if (parsed.scheme != "http" or host not in QA_PROVIDER_HOSTS or
+                parsed.username is not None or parsed.password is not None or
+                parsed.query or parsed.fragment or port == 0 or ".." in parsed.path.split("/")):
+            raise ValueError("QA providers must use unauthenticated local HTTP endpoints")
+        try:
+            if host and ipaddress.ip_address(host).is_loopback is False:
+                raise ValueError("QA provider IP must be loopback")
+        except ValueError as exc:
+            if host not in {"mock-providers", "localhost"}:
+                raise ValueError("QA provider host is not allowed") from exc
+    else:
+        raise ValueError("unsupported provider mode")
+    return base.rstrip("/") + ("/" + path.lstrip("/") if path else "")
+
+
+def provider_configuration_error():
+    """Validate all trusted provider configuration without exposing its values."""
+    try:
+        if os.getenv("LSS_PROVIDER_MODE", "production") == "qa":
+            if not os.getenv("LSS_QA_PROVIDER_KEY"):
+                return "missing dedicated QA provider credential"
+            if os.getenv("GOOGLE_PLACES_KEY") or os.getenv("PAGESPEED_KEY"):
+                return "production credentials are forbidden in QA"
+        provider_url("places", "textsearch/json")
+        provider_url("pagespeed")
+    except ValueError:
+        return "invalid provider configuration"
+    return None
 
 
 @app.before_request
 def require_enrichment_identity():
-    """Fail closed before parsing input or calling a provider."""
+    """Authenticate before parsing input, validating providers or calling them."""
     if request.endpoint == "health":
         return None
     expected = os.getenv("ENRICHMENT_API_TOKEN", "")
     provided = request.headers.get("X-Enrichment-Token", "")
     if not expected or not provided or not hmac.compare_digest(provided, expected):
         return jsonify({"error": "unauthorized"}), 401
+    if provider_configuration_error():
+        return jsonify({"error": "provider configuration unavailable"}), 503
     return None
 
 
@@ -60,14 +121,14 @@ def search_place_by_company(company_name: str, location: str = "") -> Optional[D
     
     query = f"{company_name} {location}".strip()
     
-    url = "https://maps.googleapis.com/maps/api/place/textsearch/json"
+    url = provider_url("places", "textsearch/json")
     params = {
         "query": query,
         "key": GOOGLE_PLACES_API_KEY
     }
     
     try:
-        response = requests.get(url, params=params, timeout=10)
+        response = requests.get(url, params=params, timeout=10, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -87,7 +148,7 @@ def get_place_details(place_id: str) -> Optional[Dict]:
     if not GOOGLE_PLACES_API_KEY:
         return None
     
-    url = "https://maps.googleapis.com/maps/api/place/details/json"
+    url = provider_url("places", "details/json")
     params = {
         "place_id": place_id,
         "fields": "place_id,name,formatted_address,rating,user_ratings_total,types,website,formatted_phone_number,opening_hours,photos,business_status,price_level",
@@ -95,7 +156,7 @@ def get_place_details(place_id: str) -> Optional[Dict]:
     }
     
     try:
-        response = requests.get(url, params=params, timeout=10)
+        response = requests.get(url, params=params, timeout=10, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -197,7 +258,7 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
     if not GOOGLE_PAGESPEED_API_KEY:
         return None
     
-    api_url = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
+    api_url = provider_url("pagespeed")
     params = {
         "url": url,
         "key": GOOGLE_PAGESPEED_API_KEY,
@@ -206,7 +267,7 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
     }
     
     try:
-        response = requests.get(api_url, params=params, timeout=30)
+        response = requests.get(api_url, params=params, timeout=30, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -234,15 +295,34 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
 # WEB SCRAPING BÁSICO
 # ============================================================
 
+def qa_web_url(url):
+    """Prevent request-controlled SSRF outside local synthetic QA providers."""
+    parsed = urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("invalid QA web port") from exc
+    if (parsed.scheme != "http" or parsed.hostname not in QA_PROVIDER_HOSTS or
+            parsed.username is not None or parsed.password is not None or parsed.fragment or
+            port == 0 or ".." in parsed.path.split("/")):
+        raise ValueError("QA web signals require a local HTTP endpoint")
+    return url
+
+
 def get_web_signals(url: str) -> Optional[Dict]:
     """
     Scraping ligero: title, meta, CMS hints, stack hints.
     """
+    if os.getenv("LSS_PROVIDER_MODE", "production") == "qa":
+        try:
+            url = qa_web_url(url)
+        except ValueError:
+            return {"reachable": False, "error": "Provider enrichment unavailable"}
     try:
         headers = {
             "User-Agent": "Mozilla/5.0 (compatible; SignalsBot/1.0)"
         }
-        response = requests.get(url, headers=headers, timeout=10)
+        response = requests.get(url, headers=headers, timeout=10, allow_redirects=False)
         response.raise_for_status()
         
         html = response.text.lower()

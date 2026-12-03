@@ -32,6 +32,7 @@ services:
     env_file: .env
     environment:
       ENRICHMENT_API_TOKEN: ${ENRICHMENT_API_TOKEN:?Set the protected enrichment service token}
+      LSS_PROVIDER_MODE: ${LSS_PROVIDER_MODE:-production}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/health', timeout=3)"]
       interval: 10s

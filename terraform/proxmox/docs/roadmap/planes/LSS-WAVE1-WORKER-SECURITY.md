@@ -49,7 +49,14 @@ No hubo providers reales, producción, firewall live, QA persistente ni LinkedIn
 la aceptación system-wide depende de #218/#238/#235.
 **PR:** [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
 
-## Ronda `review-01` — revisión independiente
+## Ronda `review-02` — endpoint injection QA
+
+- **Inicio de remediación:** `2e3a1f044816ee2a3912767fd743008c74d81d5f`, tras sincronizar `origin/main` `d9d5cf739b007c989cd090fc159ad36002756830`.
+- **Sesión:** implementación/remediación Cline actual; la evidencia anterior queda histórica y no es revisión independiente del nuevo candidato.
+- **Alcance añadido:** endpoints Google Places/PageSpeed configurables solo en QA, credencial QA separada, defaults productivos explícitos, fail-closed tras autenticación y pruebas sintéticas sin red externa.
+- **Resultado local:** 11 tests +8 subtests PASS, incluidos mocks reales loopback y mezcla de credenciales/egress inválido sin request. Namespace nft aislado PASS en sintaxis, carga, forwarding, reapply y rollback (`/tmp/lss-245-provider-nft-r3.log`). Docker NAT/DOCKER-USER, Proxmox/LXC e IPv6 siguen NOT TESTED.
+
+## Ronda `review-01` — revisión independiente histórica
 
 - **SHA original revisado:** `658a087eddf6fa77ffb58777bc331906bb8a72dc`.
 - **Alcance:** auth/consumidores, contención manual-only, nftables real aislado,
