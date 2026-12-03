@@ -12,17 +12,17 @@ groups:
     labels: {severity: critical}
     annotations: {summary: "GoTrue o PostgreSQL de identidad no disponible"}
   - alert: InfraAuthBackupStale
-    expr: time() - infra_auth_backup_last_success_timestamp_seconds{service="infra-auth"} > 93600
+    expr: (time() - infra_auth_backup_last_success_timestamp_seconds{service="infra-auth"} > 93600) and on (job, instance, service) (infra_auth_external_backup_enabled{service="infra-auth"} == 1)
     for: 5m
     labels: {severity: critical}
     annotations: {summary: "No consta backup completo exitoso en 26 horas"}
   - alert: InfraAuthArchiveDelayed
-    expr: (infra_auth_archive_pending_segments{service="infra-auth"} > 0) and (time() - infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"} > 300)
+    expr: ((infra_auth_archive_pending_segments{service="infra-auth"} > 0) and (time() - infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"} > 300)) and on (job, instance, service) (infra_auth_external_backup_enabled{service="infra-auth"} == 1)
     for: 3m
     labels: {severity: critical}
     annotations: {summary: "WAL pendiente y sin evidencia reciente de archivado"}
   - alert: InfraAuthArchiveFailed
-    expr: increase(infra_auth_archive_failures_total{service="infra-auth"}[10m]) > 0
+    expr: (increase(infra_auth_archive_failures_total{service="infra-auth"}[10m]) > 0) and on (job, instance, service) (infra_auth_external_backup_enabled{service="infra-auth"} == 1)
     labels: {severity: warning}
     annotations: {summary: "PostgreSQL registró errores de archivado WAL"}
   - alert: InfraAuthDiskLow
@@ -41,6 +41,6 @@ groups:
     labels: {severity: critical}
     annotations: {summary: "Falló el login sintético de infra-auth"}
   - alert: InfraAuthBackupFailed
-    expr: infra_auth_backup_unit_failed{service="infra-auth"} == 1
+    expr: (infra_auth_backup_unit_failed{service="infra-auth"} == 1) and on (job, instance, service) (infra_auth_external_backup_enabled{service="infra-auth"} == 1)
     labels: {severity: critical}
     annotations: {summary: "Falló la unidad de backup externo de infra-auth"}

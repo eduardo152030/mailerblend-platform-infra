@@ -1,108 +1,82 @@
 # infra-auth · operación inicial aislada
 
-[Plan #185](../../docs/roadmap/planes/INFRA-AUTH-185-PROVISIONING-PLAN.md).
+[Alta CT639](../../docs/roadmap/planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
 GoTrue v2.197.0 y PostgreSQL 16.11 con volumen propio. Mailpit captura
-recuperación. Los tres servicios comparten una red Docker interna, sin
+recuperación. Los servicios comparten una red Docker interna, sin
 puertos publicados. El issuer sintético usa el mismo path, algoritmo,
-audiencia y TTL que CRM. CT109, CT632 y la firma productiva quedan fuera
-del entorno inicial. No hay DSN ni conexión a CT618.
+audiencia y TTL que CRM. CT109, CT632, la firma productiva y CT618
+quedan fuera del entorno inicial.
 
-## Preparación y activación
+## Activación y observación
 
-Seguir el [alta IaC](../../docs/runbooks/NEW-LXC-PROVISIONING.md). Antes
-de aplicar, verificar la concesión DHCP/MAC y los accesos, el margen de
-PVE, el repositorio externo y el plan privado de alcance único. El flag
-firewall de la NIC PVE no activa el firewall global. Aplicar reglas
-de acceso del CT y comprobarlas desde los clientes antes de habilitar
-exporters. Mantener sin escucha LAN a GoTrue, PostgreSQL y Mailpit.
-El despliegue no modifica CT109 ni destinos de monitorización ya activos.
+Usar el [runbook de alta](../../docs/runbooks/NEW-LXC-PROVISIONING.md) y
+aplicar únicamente el plan aceptado. Descubrir la concesión DHCP desde
+PVE, cotejar MAC, gateway y alcance, verificar que no hay conflicto y
+validar SSH estricto. CT639 conserva su volumen local al reiniciar
+Compose. Mantener `archive_mode=off` en la instancia inicial y los
+valores PostgreSQL normales de fsync, full_page_writes y synchronous_commit.
 
-En el CT aprobado, preparar Docker y nftables. El montaje NFS se
-prepara en PVE y se presenta al CT no privilegiado mediante un bind
-declarado y revisado. El host y export exactos, la ruta de montaje y
-el mapeo de UID deben confirmarse en otra ronda antes de añadir ese
-mount al inventario y repetir el plan. El plan de esta ronda solo
-crea la base del CT. Queda bloqueado el arranque permanente hasta
-validar origen, independencia física, transporte, ACL y permisos.
-La guarda exige coincidencia exacta de `findmnt` con
-`INFRA_AUTH_BACKUP_SOURCE`, ruta NFS explícita y MAC de CT639.
+En CT639 aprobado, preparar Docker, Python y nftables según el patrón
+LXC. Verificar los orígenes SSH y CT610 antes de cargar el ejemplo de
+nftables con los orígenes reales. Dejar puertos GoTrue/PostgreSQL/Mailpit
+sin publicar. Instalar el bundle existente de Node Exporter, CPU cgroup
+y cAdvisor solo bajo el alcance y las ACL aplicables. No tocar el
+firewall global PVE ni la configuración de CT109.
 
-Usar directorio root 0700. Los secretos de contraseña admin y la
-clave de backup son root:root y postgres:postgres respectivamente,
-0400. JWT sintético va a UID:GID 1000:1000, 0400. La contraseña del
-rol auth es 999:999, 0440, con GID adicional 999 solo en GoTrue.
-Usar hex aleatorio independiente y custodiar la clave de repo fuera
-del CT. Antes de ejecutar `./deploy.sh`, cargar las rutas privadas y
-comprobar la tabla nftables del servicio que limita el ingreso de
-eth0 a administración, DHCP y scrapes aprobados. Ejecutar dos veces
-y verificar que las identidades de contenedores permanecen.
+Preparar directorio root 0700 fuera de Git. Generar para la instancia
+aislada tres secretos sintéticos independientes en hex. Archivos
+`postgres_password` 0:0:0400, `auth_db_password` 999:999:0440,
+`jwt_secret` 1000:1000:0400. GID adicional 999 permite leer solo el
+password SQL compartido. Definir rutas en `/etc/infra-auth/runtime.env`
+según `.env.example`. Activar la unidad versionada `infra-auth.service`
+y el timer de métricas. Mantener desactivado el timer de backup externo.
+No habilitar restart automático de Compose; systemd verifica identidad,
+secretos y cadena nftables antes de iniciar el stack base.
 
-## Backup y restauración
+Verificar health, base dedicada, puertos y redes, login, refresh,
+revocación y Mailpit. Repetir después de un reinicio de servicios sin
+borrar el volumen y después de ejecutar Compose por segunda vez.
+`test-pitr.sh --isolated` reproduce la prueba en Docker Linux
+desechable con pruebas de durabilidad, sin tocar el CT permanente. El
+probe opcional usa un archivo 0400 `synthetic_probe.json` con email
+`@example.test` y contraseña sintética. Se registran duración de
+health/login, Postgres, conexiones y WAL sin emitir tokens ni filas.
+El scraper CT610 solo se habilita tras verificar su origen y la
+concesión. Probar alerta y resolución con la ruta autorizada.
 
-Programar `backup.sh` diariamente bajo systemd/cron con las rutas
-privadas y `flock`, y recoger su código de salida. pgBackRest conserva
-dos backups completos y sus WAL; dimensionar almacenamiento para ese
-horizonte. Postgres intenta cerrar el segmento cada 60 s cuando hay
-actividad. Medir entrega y continuidad desde el repositorio. Validar
-la edad del backup, el progreso de WAL bajo actividad y los errores.
-Una ventana sin escrituras puede carecer de nuevos segmentos.
-
-PITR se prueba en CI con `test-pitr.sh`, que destruye solo un volumen de
-laboratorio después del backup y replay a una marca de recuperación.
-Para un incidente real, congelar origen y mantener copias, elegir la
-marca o instante y un PostgreSQL 16.11 limpio, montar el repo cifrado
-y ejecutar `infra-auth-pgbackrest --type=name --target=<marca> --target-action=promote --archive-mode=off --recovery-option="restore_command=infra-auth-pgbackrest archive-get %f %p" restore`
-como postgres. Para recuperación por hora, usar `--type=time` y una
-hora con zona explícita. Usar un volumen vacío, sin rutas ni correo de
-producción. Verificar replay, UUID, login, límites de rol y RTO/RPO en
-ese entorno. El lab usa un repositorio ajeno al volumen activo en el
-runner y no acredita la latencia o la independencia física del NFS.
-
-## Observabilidad y reversión
-
-Cada minuto ejecutar `monitoring/collect.sh` por el propietario del
-directorio textfile de Node Exporter. Activar el fragmento de alertas
-solo tras verificar scraper, IP y ACL. Añadir CPU cgroup, RAM, swap y
-disco con el bundle existente y cAdvisor solo cuando los sockets y
-su ACL estén aprobados. Medir latencia y errores de login con
-identidades de ensayo; el chequeo interno mide disponibilidad y
-latencia de health. Validar el recorrido de alertas y paneles desde
-CT610, CT611 y el canal de notificación después de autorización.
-
-Si falla el alta de servicio, detener GoTrue y conservar PostgreSQL,
-el volumen y las copias. Restaurar configuración revisada y repetir
-checks internos. Detener o retirar el CT requiere una operación
-separada, con copia verificada y alcance explícito.
-
-Los timers versionados de backup y métricas se activan en el CT tras
-validar el montaje y la primera copia. `/etc/infra-auth/runtime.env`
-contiene las rutas privadas y el directorio textfile; no contiene
-contraseñas. Para el probe opcional, un archivo root 0400
-`synthetic_probe.json` en la carpeta privada contiene email
-`@example.test` y contraseña de una cuenta sintética exclusiva. Las
-reglas y tests Prometheus se conservan en este servicio hasta validar
-su activación y ruta de alertas. Revisar la raíz, WAL y backups antes
-de subir tráfico. No activar URLs de CT109 ni usar CT632 aquí.
-
-Instalar `infra-auth.service` junto a los timers y habilitarlo tras
-aprobar el montaje. No habilitar restart automático de Compose. Tras
-reinicio del CT, systemd exige el montaje y `deploy.sh` vuelve a
-verificar origen, MAC, firewall y secretos antes de iniciar PostgreSQL.
-Si se detiene el servicio, se preservan el volumen y el repositorio.
-
-| Flujo inicial | Política y finalidad |
+| Flujo | Política inicial |
 |---|---|
-| Administración → CT639 TCP 22 | Solo orígenes administrativos aprobados; clave SSH y consola de recuperación. |
-| CT610 → CT639 TCP 9100/8085 | Solo origen scraper aprobado. Instalar exporters y habilitar el acceso en una ronda verificada. |
-| DHCP de vmbr0, DNS y hora | Concesión por MAC y servicios de red existentes; comprobar leases/reservas y resolver antes de abrir tráfico. |
-| PVE → servidor de backup NFS | Solo export dedicado y red de almacenamiento autorizada; comprobar mapeo de UID, pruebas de pérdida y controles del servidor. |
-| GoTrue → PostgreSQL y Mailpit | Red interna Docker, sin rutas ni puertos en eth0. |
-| CT109 → GoTrue y GoTrue → CT632 | Cerrados en el candidato. Activación y comprobación con el titular en el alcance futuro. |
+| Administración → CT639 TCP 22 | Solo orígenes de administración aprobados. |
+| CT610 → CT639 TCP 9100/8085 | Solo scraper aprobado cuando se habiliten exporters. |
+| DHCP/DNS/hora | Usar mecanismos existentes; documentar concesión. |
+| GoTrue → PostgreSQL y Mailpit | Red interna Docker y destino local. |
+| CT109, CT632 y repositorio externo | Desactivados en el perfil inicial. |
 
-Grafana debe seleccionar `service="infra-auth"` tras el alta. Verificar
-CPU cgroup, RAM, swap y disco en Fleet/Details; para servicio, usar
-`infra_auth_health_up`, `infra_auth_synthetic_login_duration_seconds`,
-`infra_auth_postgres_connections` y la edad del último backup y WAL.
-El check de alerta en CI prueba retardo WAL y ausencia de falsa alarma
-para un scraper sano. La visibilidad y el recorrido real hasta
-notificación se verifican bajo autorización, con alerta y resolución.
+## Respaldo externo diferido · #250
+
+El [issue #250](https://github.com/eduardo152030/mailerblend-platform-infra/issues/250)
+conserva NFS, pgBackRest, WAL continuo externo y PITR operativo. La
+evidencia sintética del [run #248](https://github.com/eduardo152030/mailerblend-platform-infra/actions/runs/47126186623)
+se conserva. `compose.backup.yml` activa la configuración probada
+solo al seleccionarla explícitamente. En un laboratorio desechable,
+`test-pitr.sh --pitr` prueba el overlay, backup base, archivado cifrado
+y recuperación a una marca; la limpieza solo alcanza su proyecto
+sintético.
+
+Para activación real futura, confirmar el repositorio independiente,
+montaje NFSv4, UID, ACL, capacidad y clave cifrada custodiada fuera de
+PVE. Usar origen exacto `INFRA_AUTH_BACKUP_SOURCE`, ruta esperada
+`/mnt/infra-auth-backup`, clave 999:999:0400 y
+`INFRA_AUTH_EXTERNAL_BACKUP_ENABLED=1`. Requerir el montaje en la unidad
+systemd y ejecutar `deploy.sh --with-backup` con autorización separada.
+Solo entonces habilitar el timer de backup y alertas externas. Ante
+incidente, congelar origen y recuperar desde repo en un entorno
+desechable usando `infra-auth-pgbackrest` con destino de recuperación
+y `archive-mode=off`, nunca destruyendo el volumen permanente.
+
+Sin respaldo externo, la pérdida del volumen local implica pérdida
+de su estado. Los objetivos SLO 99,9 %, RTO 30 minutos y RPO operativo
+15 minutos siguen sin demostrarse. No activar tráfico real ni corte
+#188 hasta aprobar recuperación y reversión de identidad. Ante un fallo
+de la instancia aislada, detener el servicio nuevo y preservar volumen
+y evidencia. Eliminar el CT requiere autorización específica.

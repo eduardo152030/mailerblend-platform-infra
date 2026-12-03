@@ -35,15 +35,19 @@ fi
 before=$(date +%s%N)
 if compose exec -T auth wget -qO /dev/null -T 3 http://127.0.0.1:9999/health 2>/dev/null; then auth=1; fi
 latency=$(awk -v start="$before" -v end="$(date +%s%N)" 'BEGIN {print (end-start)/1000000000}')
-if backup=$(
-    compose exec -T -u postgres postgres infra-auth-pgbackrest --output=json info 2>/dev/null |
-    python3 -c 'import json,sys; print(max((b["timestamp"]["stop"] for s in json.load(sys.stdin) for b in s.get("backup", []) if not b.get("error")), default=0))'
-); then backup_last=$backup; fi
-if result=$(systemctl show infra-auth-backup.service --property=Result --value 2>/dev/null); then
-    case "$result" in success|'') ;; *) backup_failed=1;; esac
+backup_enabled=${INFRA_AUTH_EXTERNAL_BACKUP_ENABLED:-0}
+case "$backup_enabled" in 0|1) ;; *) exit 1 ;; esac
+if [ "$backup_enabled" = 1 ]; then
+    if backup=$(
+        compose exec -T -u postgres postgres infra-auth-pgbackrest --output=json info 2>/dev/null |
+        python3 -c 'import json,sys; print(max((b["timestamp"]["stop"] for s in json.load(sys.stdin) for b in s.get("backup", []) if not b.get("error")), default=0))'
+    ); then backup_last=$backup; fi
+    if result=$(systemctl show infra-auth-backup.service --property=Result --value 2>/dev/null); then
+        case "$result" in success|'') ;; *) backup_failed=1;; esac
+    fi
 fi
 printf '%s\n' \
- "infra_auth_postgres_up $pg" "infra_auth_health_up $auth" \
+ "infra_auth_external_backup_enabled $backup_enabled" "infra_auth_postgres_up $pg" "infra_auth_health_up $auth" \
  "infra_auth_health_duration_seconds $latency" "infra_auth_postgres_connections $connections" \
  "infra_auth_archive_failures_total $archive_failures" "infra_auth_archive_last_success_timestamp_seconds $archive_last" \
  "infra_auth_archive_pending_segments $archive_backlog" \

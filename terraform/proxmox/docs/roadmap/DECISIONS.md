@@ -22,6 +22,8 @@ anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
 
+- [ADR-INFRA-AUTH-001 · alcance inicial CT639](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). Alta aislada con volumen local aprobada; recuperación externa diferida a #250. El corte requiere aceptación separada.
+
 - [ADR-INFRA-AUTH-001 · extracción nativa de GoTrue](planes/INFRA-AUTH-ADR-PROPOSAL.md). Aprobada el 3 de diciembre de 2026 bajo #184. #186 autoriza exclusivamente el ensayo aislado; los riesgos de inventario se mantienen como puertas de #188.
 
 El 01/12/2026 el propietario aprobó ADR-01 a ADR-15 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.

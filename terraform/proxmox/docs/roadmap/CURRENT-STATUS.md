@@ -1759,3 +1759,10 @@ activación. [Plan #185](planes/INFRA-AUTH-185-PROVISIONING-PLAN.md).
 libres; falta un export externo fuera de PVE y confirmar DHCP/reserva.
 Sin bind, plan final ni apply. [Evidencia y secuencia](planes/INFRA-AUTH-185-DEPLOYMENT-READINESS.md).
 #187 sigue pendiente de la aceptación de #185.
+
+## Fase 7 · CT639 alta aislada #185 — IN PROGRESS
+
+#249 integrado. El propietario autorizó provisionar CT639 con DHCP y
+persistencia local tras aceptar el SHA revisado y el plan. Backup
+externo/PITR diferidos a #250; #188 conserva sus puertas.
+[Alcance y aceptación](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).

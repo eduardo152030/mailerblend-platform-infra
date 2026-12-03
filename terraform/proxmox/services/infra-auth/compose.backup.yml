@@ -1,0 +1,23 @@
+# Optional, disabled by default. Requires separately accepted external storage.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=infra-auth-pgbackrest archive-push "%p"
+      - -c
+      - archive_timeout=60s
+      - -c
+      - max_connections=50
+    secrets: [backup_cipher]
+    volumes:
+      - type: bind
+        source: ${INFRA_AUTH_BACKUP_REPO:?External repository path required}
+        target: /backup
+        bind:
+          create_host_path: false
+secrets:
+  backup_cipher:
+    file: ${INFRA_AUTH_SECRETS_DIR:?Secrets directory required}/backup_cipher

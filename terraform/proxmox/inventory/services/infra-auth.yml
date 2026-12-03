@@ -41,7 +41,7 @@ provisioning:
   dependencies:
   - Repositorio externo de backup cifrado pendiente de asignación
   domains: []
-  backup: 'PENDING VERIFICATION: pgBackRest externo y PITR'
+  backup: 'DEFERRED #250: pgBackRest externo y PITR operativos; perfil inicial con volumen local'
   known_issues:
   - Sin alta ni conexión a tráfico CRM; IP DHCP y exportadores pendientes de validación.
   ssh:
