@@ -1,3 +1,20 @@
+## CT633–635 · Rendimiento — piloto gzip CT634 DONE técnico
+
+03/12/2026 (Europe/Madrid), Fase 7. Baseline autenticada sin escrituras:
+documento Outline mediano 873 ms/LCP 964 ms, sin motivo para escalar CT633;
+CT635 render 26 ms. Recreación autorizada solo de `infra-diagrams-gateway-1`:
+`nginx -t`, salud y gzip PASS. Bundle externo 2,88 MB (−74,1%), segunda
+aplicación `Sin cambios Nginx`; Draw.io wall −38,7% y LCP −17,3% en tres
+muestras, no test de carga. `files.create` 200 y ambas figuras editables tras
+recarga. PlantUML `unchanged`, revisión 18, PNG/fuente válidos; línea SHA256
+restaurada tras edición nativa conservando el exterior. Draw.io y cAdvisor
+permanecen `Up 12 days`; no hay otros cambios, probes, recursos ni Terraform.
+[Plan](planes/CT633-635-KNOWLEDGE-PERFORMANCE-PLAN.md) ·
+[runbook](../runbooks/KNOWLEDGE-PLATFORM-PERFORMANCE.md) ·
+[evidencia](evidence/2026-12-03-knowledge-gzip-result.json).
+Siguiente: autorización separada para instrumentación CT633/probes.
+
+
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
 03/12/2026. Reconciliación #167 ejecutada y validada. CloudFormation y el candidato CDK sintetizado coinciden con el ZIP productivo y el Gateway existente. Se conservaron las 32 identidades, los permisos, y prod dds51n. [Evidencia](planes/SISTENOVO-L4-RELEASE.md#reconciliación-cloudformation-167).

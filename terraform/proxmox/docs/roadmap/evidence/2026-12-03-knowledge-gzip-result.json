@@ -1,0 +1,78 @@
+{
+  "timestamp": "2026-12-03T08:22:22+01:00",
+  "result": "PASS",
+  "scope": "recreate infra-diagrams-gateway-1 only",
+  "deployment": {
+    "nginx_syntax_test": "PASS",
+    "gateway_health": "PASS",
+    "gateway_status": "Up 11 minutes after authorized recreation",
+    "drawio_status": "Up 12 days",
+    "cadvisor_status": "Up 12 days (healthy)",
+    "second_apply": "Sin cambios Nginx",
+    "second_apply_gzip_verified": true,
+    "second_apply_compressed_bytes_ct109": 2876631
+  },
+  "gzip": {
+    "original_bytes": 11116483,
+    "external_compressed_bytes": 2876714,
+    "reduction_percent": 74.1,
+    "content_encoding": "gzip",
+    "vary": "Accept-Encoding",
+    "etag": true,
+    "last_modified": true
+  },
+  "browser_comparison": {
+    "samples_per_route": 3,
+    "not_a_load_test": true,
+    "drawio_wall_ms_before": 273.75,
+    "drawio_wall_ms_after": 167.94,
+    "drawio_wall_delta_percent": -38.7,
+    "drawio_lcp_ms_before": 508,
+    "drawio_lcp_ms_after": 420,
+    "drawio_lcp_delta_percent": -17.3,
+    "drawio_long_tasks_ms_before": 432,
+    "drawio_long_tasks_ms_after": 383,
+    "drawio_long_tasks_delta_percent": -11.3,
+    "outline_home_wall_delta_percent": -2.2,
+    "outline_document_wall_delta_percent": 1.4,
+    "outline_document_note": "variation within this small sample; no scaling decision"
+  },
+  "api_comparison": {
+    "documents_info_p50_before_ms": 75.83,
+    "documents_info_p50_after_ms": 37.71,
+    "documents_info_p95_before_ms": 100.04,
+    "documents_info_p95_after_ms": 103.05,
+    "drawio_bundle_p50_before_ms": 203.53,
+    "drawio_bundle_p50_after_ms": 195.45,
+    "drawio_bundle_encoding_after": "gzip"
+  },
+  "drawio_functional": {
+    "document_id": "14b33e83-3218-402a-bad1-4d298264e459",
+    "popup_origin": "https://infra-diagrams.mailerblend.com/",
+    "before_save": {
+      "rect": 1,
+      "ellipse": 1
+    },
+    "canvas_changed": true,
+    "files_create_status": 200,
+    "after_reopen": {
+      "rect": 1,
+      "ellipse": 1
+    },
+    "editable_after_reload": true
+  },
+  "plantuml_final": {
+    "publisher_result": "unchanged",
+    "document_revision": 18,
+    "png_valid": true,
+    "source_matches": true,
+    "native_diagrams_outside": 1,
+    "managed_block_repaired": true,
+    "outside_intact": true,
+    "note": "The native save removed the PlantUML SHA256 line; the canonical block was restored before the unchanged publication."
+  },
+  "content_writes": "synthetic-document-only",
+  "other_containers_or_cts_changed": false,
+  "resource_changes": false,
+  "terraform_apply": false
+}
