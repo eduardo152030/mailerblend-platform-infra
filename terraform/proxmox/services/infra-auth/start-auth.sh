@@ -7,4 +7,4 @@ GOTRUE_DB_DATABASE_URL="postgres://crm_auth:$password@postgres:5432/postgres?ssl
 GOTRUE_JWT_SECRET=$(cat /run/secrets/jwt_secret)
 test "${#GOTRUE_JWT_SECRET}" -ge 64
 export GOTRUE_DB_DATABASE_URL GOTRUE_JWT_SECRET
-exec /usr/local/bin/auth
+exec auth

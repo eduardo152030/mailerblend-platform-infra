@@ -17,18 +17,25 @@ de acceso del CT y comprobarlas desde los clientes antes de habilitar
 exporters. Mantener sin escucha LAN a GoTrue, PostgreSQL y Mailpit.
 El despliegue no modifica CT109 ni destinos de monitorización ya activos.
 
-En el CT aprobado, preparar Docker, montar el repositorio NFS dedicado
-y comprobar que su servidor y disco son independientes de PVE.
-Proteger transporte y ACL del montaje. Conceder escritura a UID postgres
-del contenedor para el directorio exclusivo. El cifrado de pgBackRest
-protege las copias fuera del CT. Configurar el directorio de secretos
-fuera de Git, modo 0700, con cuatro archivos 0400. Usar hex aleatorio
-independiente para cada secreto. PostgreSQL necesita leer los secretos
-de init y backup como UID 999. Mantener las claves en custodia
-recuperable fuera del CT; perder la clave impide restaurar. Exportar las
-dos rutas de `.env.example` y ejecutar `./deploy.sh`. Ejecutar de nuevo
-para verificar que no recrea servicios y probar login/refresh/recovery
-sintéticos con Mailpit.
+En el CT aprobado, preparar Docker y nftables. El montaje NFS se
+prepara en PVE y se presenta al CT no privilegiado mediante un bind
+declarado y revisado. El host y export exactos, la ruta de montaje y
+el mapeo de UID deben confirmarse en otra ronda antes de añadir ese
+mount al inventario y repetir el plan. El plan de esta ronda solo
+crea la base del CT. Queda bloqueado el arranque permanente hasta
+validar origen, independencia física, transporte, ACL y permisos.
+La guarda exige coincidencia exacta de `findmnt` con
+`INFRA_AUTH_BACKUP_SOURCE`, ruta NFS explícita y MAC de CT639.
+
+Usar directorio root 0700. Los secretos de contraseña admin y la
+clave de backup son root:root y postgres:postgres respectivamente,
+0400. JWT sintético va a UID:GID 1000:1000, 0400. La contraseña del
+rol auth es 999:999, 0440, con GID adicional 999 solo en GoTrue.
+Usar hex aleatorio independiente y custodiar la clave de repo fuera
+del CT. Antes de ejecutar `./deploy.sh`, cargar las rutas privadas y
+comprobar la tabla nftables del servicio que limita el ingreso de
+eth0 a administración, DHCP y scrapes aprobados. Ejecutar dos veces
+y verificar que las identidades de contenedores permanecen.
 
 ## Backup y restauración
 

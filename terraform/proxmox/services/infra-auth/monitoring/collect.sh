@@ -17,12 +17,14 @@ archive_backlog=0
 archive_failures=0
 archive_last=0
 backup_last=0
+wal_bytes=0
 if stats=$(compose exec -T -u postgres postgres psql -XAt -F ' ' -v ON_ERROR_STOP=1 -c "
   SELECT (SELECT count(*) FROM pg_stat_activity WHERE backend_type='client backend'),
          failed_count, COALESCE(extract(epoch FROM last_archived_time)::bigint,0),
-         (SELECT count(*) FROM pg_ls_dir('pg_wal/archive_status') AS file WHERE file LIKE '%.ready')
+         (SELECT count(*) FROM pg_ls_dir('pg_wal/archive_status') AS file WHERE file LIKE '%.ready'),
+         (SELECT COALESCE(sum(size),0) FROM pg_ls_waldir())
   FROM pg_stat_archiver" 2>/dev/null); then
-    read -r connections archive_failures archive_last archive_backlog <<< "$stats"
+    read -r connections archive_failures archive_last archive_backlog wal_bytes <<< "$stats"
     pg=1
 fi
 before=$(date +%s%N)
@@ -37,6 +39,6 @@ printf '%s\n' \
  "infra_auth_health_duration_seconds $latency" "infra_auth_postgres_connections $connections" \
  "infra_auth_archive_failures_total $archive_failures" "infra_auth_archive_last_success_timestamp_seconds $archive_last" \
  "infra_auth_archive_pending_segments $archive_backlog" \
- "infra_auth_backup_last_success_timestamp_seconds $backup_last" > "$tmp"
+ "infra_auth_pg_wal_bytes $wal_bytes" "infra_auth_backup_last_success_timestamp_seconds $backup_last" > "$tmp"
 chmod 0644 "$tmp"
 mv -f -- "$tmp" "$INFRA_AUTH_TEXTFILE_DIR/infra-auth.prom"

@@ -23,11 +23,12 @@ compose config --quiet
 compose build postgres
 # The Debian image runs PostgreSQL as postgres; the fixture repository is synthetic.
 compose run --rm --no-deps --user root --entrypoint chown postgres postgres:postgres /backup
-# Docker bind secrets preserve ownership. Restrict PostgreSQL-readable files.
-for f in auth_db_password backup_cipher; do
-    sudo chown 999:999 "$INFRA_AUTH_SECRETS_DIR/$f"
-done
-# GoTrue's wrapper reads the DB password; exercise the shipping container running as root.
+# Compose bind secrets preserve numeric owner/group and mode.
+sudo chown 999:999 "$INFRA_AUTH_SECRETS_DIR/auth_db_password" "$INFRA_AUTH_SECRETS_DIR/backup_cipher"
+sudo chmod 0440 "$INFRA_AUTH_SECRETS_DIR/auth_db_password"
+sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/backup_cipher" "$INFRA_AUTH_SECRETS_DIR/postgres_password"
+sudo chown 1000:1000 "$INFRA_AUTH_SECRETS_DIR/jwt_secret"
+sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/jwt_secret"
 started=$(date +%s%3N)
 compose up -d --wait
 printf 'readiness_ms=%s\n' "$(( $(date +%s%3N) - started ))"
@@ -86,7 +87,7 @@ test "$(pg -c 'SELECT count(*) FROM public.recovery_boundary')" = 2
 
 started=$(date +%s%3N)
 compose down --volumes
-test -d "$INFRA_AUTH_BACKUP_REPO/backup/infra-auth"
+sudo test -d "$INFRA_AUTH_BACKUP_REPO/backup/infra-auth"
 # Disposable database volume was lost; restore independently from the external fixture.
 compose run --rm --no-deps --user root --entrypoint sh postgres -ec '
   chown postgres:postgres "$PGDATA"

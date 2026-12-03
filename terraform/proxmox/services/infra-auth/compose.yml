@@ -39,6 +39,7 @@ services:
     entrypoint: ["/bin/sh", "/opt/infra-auth/start-auth.sh"]
     volumes:
       - ./start-auth.sh:/opt/infra-auth/start-auth.sh:ro
+    group_add: ["999"]
     secrets: [auth_db_password, jwt_secret]
     environment:
       API_EXTERNAL_URL: http://auth:9999/auth/v1

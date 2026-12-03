@@ -2,7 +2,7 @@ groups:
 - name: infra-auth
   rules:
   - alert: InfraAuthMonitoringMissing
-    expr: absent(up{job="node_exporter",service="infra-auth"} == 1) or absent(infra_auth_health_up{service="infra-auth"}) or time() - node_textfile_mtime_seconds{service="infra-auth",file=~".*/infra-auth[.]prom"} > 120
+    expr: absent(up{job="node",service="infra-auth"} == 1) or absent(infra_auth_health_up{service="infra-auth"}) or time() - node_textfile_mtime_seconds{service="infra-auth",file=~".*/infra-auth[.]prom"} > 120
     for: 3m
     labels: {severity: warning}
     annotations: {summary: "CT639 o sus métricas de identidad no disponibles"}
@@ -25,3 +25,13 @@ groups:
     expr: increase(infra_auth_archive_failures_total{service="infra-auth"}[10m]) > 0
     labels: {severity: warning}
     annotations: {summary: "PostgreSQL registró errores de archivado WAL"}
+  - alert: InfraAuthDiskLow
+    expr: node_filesystem_avail_bytes{service="infra-auth",mountpoint="/"} / node_filesystem_size_bytes{service="infra-auth",mountpoint="/"} < 0.20
+    for: 5m
+    labels: {severity: critical}
+    annotations: {summary: "Raíz de infra-auth por debajo del 20 % disponible"}
+  - alert: InfraAuthWALPressure
+    expr: infra_auth_pg_wal_bytes{service="infra-auth"} > 2147483648
+    for: 5m
+    labels: {severity: critical}
+    annotations: {summary: "pg_wal supera 2 GiB en la raíz compartida de 12 GiB"}
