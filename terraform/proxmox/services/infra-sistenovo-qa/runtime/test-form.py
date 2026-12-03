@@ -17,6 +17,9 @@ def main():
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--origin", required=True)
     parser.add_argument("--preview-user", default="qa")
+    parser.add_argument("--only-case", choices=[case[0] for case in [
+        ("email-personal",), ("telefono",), ("captcha",), ("consentimiento",),
+        ("mensaje-corto",), ("procedencia-opcional",)]])
     parser.add_argument("--resolve-ip", type=IPv4Address)
     args = parser.parse_args()
     origin = urlsplit(args.origin)
@@ -37,10 +40,15 @@ def main():
         args_chromium = [f"--host-resolver-rules=MAP {origin.hostname} {args.resolve_ip}"] if args.resolve_ip else []
         browser = pw.chromium.launch(args=args_chromium)
         for name, changed, value, feedback in checks:
+            if args.only_case and name != args.only_case:
+                continue
             trace = str(uuid4())
             page = browser.new_page(http_credentials={"username": args.preview_user, "password": password, "origin": args.origin})
+            post_paths = []
             def keep_writes_private(route):
                 request = route.request
+                if request.method == "POST":
+                    post_paths.append(urlsplit(request.url).path)
                 if request.method == "POST" and request.url != endpoint:
                     route.abort()
                 else:
@@ -75,13 +83,20 @@ def main():
                 expect(page.get_by_text(feedback, exact=True).first).to_be_visible()
                 assert not seen, (name, seen)
             else:
-                with page.expect_response(lambda response: response.url == endpoint and response.request.method == "POST") as pending:
-                    submit.click()
-                    page.wait_for_timeout(500)
-                    invalid = page.locator(":invalid").evaluate_all(
-                        "nodes => nodes.map(node => node.getAttribute('name')).filter(Boolean)")
-                    assert not invalid, {"native_validation_blocked": invalid}
-                response = pending.value
+                disabled = submit.is_disabled()
+                try:
+                    with page.expect_response(lambda response: response.url == endpoint and response.request.method == "POST") as pending:
+                        submit.click()
+                        page.wait_for_timeout(500)
+                        invalid = page.locator(":invalid").evaluate_all(
+                            "nodes => nodes.map(node => node.getAttribute('name')).filter(Boolean)")
+                        assert not invalid, {"native_validation_blocked": invalid}
+                    response = pending.value
+                except Exception as exc:
+                    alerts = page.locator("[role=alert], [aria-live=polite]").all_inner_texts()
+                    page.screenshot(path=str(args.evidence / f"{name}-failure.png"), full_page=True)
+                    raise AssertionError({"post_paths": post_paths, "submit_disabled": disabled,
+                                          "alerts": alerts}) from exc
                 assert response.ok and response.json().get("ok") is True
                 assert "Cómo nos conociste" not in response.request.post_data_json
                 expect(field("mensaje")).to_have_value("")
