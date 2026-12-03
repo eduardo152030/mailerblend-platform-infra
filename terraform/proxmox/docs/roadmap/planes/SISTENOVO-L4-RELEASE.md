@@ -508,9 +508,9 @@ configuración de Gateway coinciden con el respaldo. La Lambda
 revisión `5e895fa4-ac57-460d-ada2-6aa168000eb6`. El Gateway
 `exnixipxv8` conserva el despliegue `dds51n`. El template sintetizado
 desde `e2bd19787c0c77d874aa63f3b1fe375c527ad8d4` coincide con el
-desplegado y `cdk diff` reporta cero diferencias. No aplicar el CDK
-anterior de main. El candidato queda para revisión en
-[Lambda Draft #8](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/8).
+desplegado y `cdk diff` reporta cero diferencias. El CDK reconciliado se
+integró mediante [Lambda #8](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/8),
+main `faca39a95e01bc11a36794354c8b85ceab3ee35c`.
 
 El respaldo focalizado permanece en
 `/root/sistenovo-cfn167.MuqJMUlM` de `aws-workshop`. Si se requiere
@@ -526,3 +526,48 @@ drift. Smoke no mutante aprobado: OPTIONS 204 en las cuatro rutas,
 POST comercial inválido 400 y rutas de reconciliación apagadas 404.
 Readiness CRM 200. No se creó otro lead y el productor continúa
 pausado. Los Drafts Web #9, Lambda #7 y CRM #168 se mantuvieron.
+
+### Consentimiento de medición v2 · candidato para aprobación
+
+El mismo banner permite elegir analítica y medición publicitaria.
+`sistenovo_consent` versión 2 conserva ambas decisiones durante seis
+meses naturales y deja la versión 1 pendiente de una elección nueva.
+La casilla del formulario se conserva como decisión comercial
+independiente. El perfil productivo exige `sistenovo-consent-v2` en
+Web, Lambda y CRM. La personalización publicitaria queda denegada.
+Retirar la medición publicitaria mantiene la analítica si sigue
+autorizada y reutiliza la supresión por recibo.
+
+El aviso candidato conserva los datos publicados de Sistenovo
+(Barcelona, info@sistenovo.es) y los derechos que figuran en el aviso
+vigente. Distingue Google Analytics y Microsoft Clarity de Google Ads
+y Microsoft Advertising y explica el matching SHA-256 de Google y
+MSCLKID de Microsoft. Las referencias públicas de los proveedores se
+pudieron contrastar. Falta confirmar la denominación jurídica del
+responsable, la entidad contratante y el mecanismo de transferencia
+que corresponden a las cuentas de Sistenovo, además de verificar
+los controles por finalidad en GTM y sGTM antes de activar.
+[Transferencias de Google](https://business.safety.google/intl/es/adsdatatransfers/)
+· [Acuerdo de Microsoft Advertising](https://help.ads.microsoft.com/apex/index/3/en/60218).
+
+Los límites son seis meses para la decisión, hasta 90 días desde
+captura para atribución y hasta 90 días para identidad protegida
+mientras esté autorizada. El CSV cifrado queda disponible 15 minutos.
+Se conserva el plazo comercial existente. El productor y export manual
+siguen apagados. El export todavía requiere que su vista de elegibilidad
+distinga evidencia productiva v2 de evidencia de QA v1, además de los
+cuatro objetivos verificados. Ese requisito no condiciona la captura
+con consentimiento. La deuda de reconciliación AWS queda en
+[#167](https://github.com/eduardo152030/mailerblend-platform-infra/issues/167)
+con la protección de despliegue vigente.
+
+En el cierre técnico se comprobó que Lambda #7 conserva exactamente el
+CDK integrado por #8 y que CRM #168 conserva la evidencia de #170.
+El texto Web separa las bases comerciales de la analítica y la
+medición publicitaria. La verificación aislada cubre las señales
+emitidas para GTM, UET y Clarity. El cargador público responde, pero
+por sí solo no acredita la configuración por etiqueta y destino de
+los contenedores GTM y sGTM. Para aprobar la publicación faltan la
+identificación jurídica del responsable, las entidades destinatarias
+y las garantías de transferencia de las cuentas reales, además del
+acceso de lectura o export vigente de ambos contenedores.
