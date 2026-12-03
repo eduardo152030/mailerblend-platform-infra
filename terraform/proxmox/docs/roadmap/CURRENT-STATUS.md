@@ -1,3 +1,11 @@
+## Fase 7 · Infra-auth #184 — IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).
+Catálogo vivo sin dependencias SQL cruzadas detectadas en los controles
+ejecutados. La arquitectura está aprobada. La continuidad requiere el
+ensayo sintético autorizado tras el cierre de #184. Siguiente paso: #186,
+restauración aislada; aprovisionamiento permanente pendiente.
+
 ## Fase 7 · Auditoría crm-auth e infra-auth — diagnóstico DONE, implementación TODO
 
 3 de diciembre de 2026 (Europe/Madrid). Producción confirma GoTrue en CT618
