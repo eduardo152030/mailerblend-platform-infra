@@ -2,6 +2,9 @@
   "result": "PASS",
   "verified_on": "2026-12-03",
   "ct_id": 637,
+  "full_archive_verified": true,
+  "off_host_verified": true,
+  "restore_files_verified": true,
   "backup": {
     "archive": "vzdump-lxc-637-2026_12_03-21_32_57.tar.zst",
     "bytes": 2370001175,
