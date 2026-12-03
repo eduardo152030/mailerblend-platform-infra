@@ -5,6 +5,7 @@ Estado: IN PROGRESS. Implementación autorizada; revisión independiente y merge
 ## Trazabilidad
 
 - Issue: #246; Epic raíz: #173.
+- PR: https://github.com/eduardo152030/mailerblend-platform-infra/pull/253.
 - Rama: `fix/sistenovo-consent-v2-regression`.
 - Worktree: `/home/jainer/work/mailerblend-platform-infra-consent-v2-246`.
 - Base e inicio de ronda `implementation`: `d9d5cf739b007c989cd090fc159ad36002756830`.

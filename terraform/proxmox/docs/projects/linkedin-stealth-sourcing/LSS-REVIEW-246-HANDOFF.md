@@ -4,7 +4,7 @@ Estado: READY FOR SEPARATE INDEPENDENT REVIEW; no aprobado ni fusionado.
 
 ## Identidad que debe verificar el revisor
 
-Consultar PR e API de GitHub antes de revisar. El cuerpo del PR registra el HEAD final y la base exacta `d9d5cf739b007c989cd090fc159ad36002756830`. Cualquier commit o cambio de base posterior invalida esta evidencia y exige nueva ronda. Rama esperada: `fix/sistenovo-consent-v2-regression`.
+Consultar PR #253 (https://github.com/eduardo152030/mailerblend-platform-infra/pull/253) y la API de GitHub antes de revisar. El cuerpo del PR registra el HEAD final y la base exacta `d9d5cf739b007c989cd090fc159ad36002756830`. Cualquier commit o cambio de base posterior invalida esta evidencia y exige nueva ronda. Rama esperada: `fix/sistenovo-consent-v2-regression`.
 
 La sesión Cline de implementación/remediación del 03/12/2026 no puede emitir revisión independiente. No existe evidencia A/B ni aprobación independiente en este documento.
 
