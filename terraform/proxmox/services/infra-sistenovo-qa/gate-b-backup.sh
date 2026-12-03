@@ -32,11 +32,13 @@ pct exec 637 -- docker exec sistenovo-crm-qa-postgres-1 pg_dump -U postgres -d s
 printf 'postgresql_dump_finished_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$out/timestamps.txt"
 
 # Full runtime/config/image/volume recovery source. Snapshot mode does not stop CT637.
-install -d -m 0770 -o root -g 100000 "$out/vzdump-tmp"
-vzdump 637 --storage storage --mode snapshot --compress zstd --zstd 1 \
+install -d -m 2770 -o root -g 100000 "$out/vzdump-tmp"
+# VZDump.pm creates its child with plain mkdir. Inheriting 077 made that child
+# root:root 0700 and denied mapped root. Setgid + 0007 yields root:100000 0770.
+(umask 0007; exec vzdump 637 --storage storage --mode snapshot --compress zstd --zstd 1 \
   --bwlimit 51200 --ionice 7 --stdexcludes 0 --remove 0 \
   --tmpdir "$out/vzdump-tmp" --notification-mode legacy-sendmail \
-  --notification-policy never --prune-backups keep-all=1 > "$out/vzdump.log" 2>&1
+  --notification-policy never --prune-backups keep-all=1) > "$out/vzdump.log" 2>&1
 archive=$(python3 -c 'import re,sys; text=open(sys.argv[1]).read(); matches=re.findall(r"creating archive [\x27\"]([^\x27\"]+)",text); assert len(matches)==1; print(matches[0])' "$out/vzdump.log")
 case "$archive" in /mnt/storage/dump/vzdump-lxc-637-*.tar.zst) ;; *) exit 1;; esac
 [ -f "$archive" ] && [ ! -L "$archive" ]

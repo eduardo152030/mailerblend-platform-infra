@@ -6,6 +6,12 @@
 - Dumps lógicos nuevos y metadatos sin entornos existen en `/mnt/storage/ct637-gateb-*`; no constituyen Gate B. No ciphertext off-host, restauración ni RTO medidos. No se autoriza resize/deploy.
 - El PR del runner queda DRAFT hasta revisión y solución del permiso. No se cambió CT637 ni firewall/servicios.
 
+## Causa raíz y corrección acotada — 03/12/2026
+
+- `lxc-usernsexec` ejecuta tar como UID/GID internos 0, mapeados a 100000. `VZDump.pm:1048` ejecuta `mkdir` sin modo para `vzdumptmp...`; heredó `umask 077` del runner y creó root:root 0700. Los padres eran accesibles, pero ese hijo denegaba lectura/búsqueda al identity mapeado.
+- Corrección: padre dedicado root:100000 modo 2770 y umask 0007 solo para `vzdump`; hijo root:100000 0770, sin acceso para otros. El archivo final vuelve a 0600. Sin privileged, chmod 777, ACL global, cambios de storage ni reinicios.
+- `gate-b-userns-probe.sh` reproduce control 0700 denegado y setgid/grupo 0770 permitido antes de otro backup. Revisión independiente del HEAD final sigue separada.
+
 - Rama/worktree: `feat/ct637-gate-b`, `/home/jainer/work/mailerblend-platform-infra-ct637-gate-b`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.
 - Reutiliza `vzdump` en el destino PVE aprobado `/mnt/storage` y `scripts/secure-backup-copy.py` para ciphertext GPG AES256 fuera del host PVE. SSH usa configuración temporal estricta y known_hosts existente, nunca los defaults inseguros de `pve`.
 - Runner versionado `services/infra-sistenovo-qa/gate-b-backup.sh`: preflight de identidad/actividad, dump PostgreSQL, metadata sin entornos, full backup con límite I/O y checksums. Restore usa PostgreSQL 16 desechable `phase3` y nunca `sistenovo_qa` en ejecución.
