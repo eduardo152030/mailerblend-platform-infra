@@ -1751,3 +1751,14 @@ el contenido y Terraform dirigido devolvió cero cambios de recursos y
 outputs. Issue #185 cerrado. En #187 se ejecutaron pruebas sintéticas en
 CT639, CRMAPI, recuperación por Mailpit y sondas de Dex y Outline.
 [Resultados y criterios pendientes](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md).
+
+## Fase 7 · #187 validación de consumidores — IN PROGRESS
+
+4 de diciembre de 2026, Europe/Madrid. Pasaron el proxy candidato en
+CT639, recuperación Mailpit, STARTTLS autenticado y autorización del
+remitente en CT632, regresión Outline con sesión y documento, y el
+harness de ownership/roles de #186. Alerta funcional FIRING/RESOLVED
+observada hasta la integración Telegram. Entrega SMTP externa NOT VERIFIED.
+Pendientes confirmación humana de la alerta y aceptación de consumidores.
+[Resultados #187](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md) ·
+[Solicitud de autorización #188](planes/INFRA-AUTH-188-AUTHORIZATION.md).

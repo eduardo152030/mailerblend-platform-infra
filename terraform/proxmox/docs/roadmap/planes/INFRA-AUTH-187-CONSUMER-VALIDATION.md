@@ -9,17 +9,19 @@ Estado IN PROGRESS. Worktree `/tmp/infra-auth-consumers-187`, rama
 #185 y #186 cerrados. El límite de ejecución es CT639 y el laboratorio
 sintético. Las comprobaciones externas de Dex y Outline son de lectura.
 
-## Evidencia del 3 de diciembre de 2026, Europe/Madrid
+## Evidencia del 3 y 4 de diciembre de 2026, Europe/Madrid
 
 | Criterio | Resultado observado |
 |---|---|
-| GoTrue en CT639 | Login correcto e incorrecto, registro cerrado, JWT con audiencia y rol `authenticated`, issuer interno, continuidad del UUID y claims, rotación, revocación y rechazo natural del token caducado PASS. |
-| CRMAPI | El validador real aceptó los JWT firmados de CT639. Rechazó el token caducado y el issuer incorrecto (401) y la escritura de LinkedIn con rol viewer (403), conservando el permiso editor de formularios. Suite LinkedIn con PostgreSQL desechable local: 13 PASS, incluidos duplicados y concurrencia. |
-| Recuperación | Mailpit recibió el mensaje sintético. Se verificaron `/auth/v1/verify`, `/restablecer`, cambio de contraseña, rechazo de la anterior y login con la nueva. Un redirect a un origen ajeno volvió al sitio aislado permitido. El relay externo sigue pendiente: la red Compose de CT639 es interna y el perfil activo solo usa Mailpit. |
-| Superficie CRM | En el origen público existente, health, discovery y JWKS devolvieron 404 sobre TLS verificado. La prueba viva de las cinco rutas bajo el proxy candidato sigue pendiente. |
-| Dex y Outline | Discovery y JWKS de Dex devolvieron 200 por TLS y conservaron el issuer. Outline inició authorization code con cliente `outline-knowledge` y callback documentado. Blackbox existente devolvió `probe_success=1` para discovery y JWKS. Falta completar el intercambio, logout y comprobar propiedad con un sujeto sintético autorizado. |
-| Observabilidad | Fleet y Details reverificados con dos targets UP y cuatro contenedores. Se reutiliza evidencia #185 de entrega humana FIRING/RESOLVED. Simulación local de fallo de un target previo tras recarga: el activador estándar restauró los catálogos y retiró la regla del candidato. La prueba no cambia CT610. Falta observar una alerta ligada a una sonda del consumidor en el entorno de compatibilidad. |
-| Ownership y rol SQL | El UUID se conserva en CT639. El ownership persistido de cuentas del CRM y los grants del rol SQL de negocio requieren una prueba de integración con un conjunto sintético representativo. |
+| GoTrue en CT639 | Login correcto e incorrecto, registro cerrado, JWT con audiencia y rol `authenticated`, issuer interno, continuidad del UUID y claims, rotación, revocación y rechazo natural del token caducado PASS. El alta duplicada se rechazó y el login mantuvo el UUID original. |
+| CRMAPI, ownership y grants | El validador real aceptó los JWT de CT639 y rechazó caducidad e issuer incorrecto (401) y escritura fuera del rol (403). Los dos ciclos del harness #186 reutilizaron una base de negocio sintética separada y el router real de gastos. Verificaron UUID/propiedad, 200/401/403, rol de solo lectura y denegación de escritura. Suite LinkedIn local: 13 PASS. En CT618, una transacción de solo lectura con el rol real observó cero tablas de auth con SELECT, sin USAGE en auth y dos vistas públicas seleccionables. |
+| Proxy candidato | Nginx 1.22.1 temporal en loopback CT639, TLS verificado con CA efímera. Se probaron las cinco rutas y los métodos permitidos/rechazados, recuperación y regreso a `/restablecer`. Health, discovery y JWKS del origen CRM devolvieron 404. La configuración de CT109 quedó fuera del ensayo. |
+| Recuperación y SMTP | Mailpit recibió el mensaje sintético por su API interna. Se verificaron enlace, cambio de contraseña, rechazo de la anterior, login con la nueva y denegación de redirect ajeno. Desde CT639, CT632 aceptó TCP 587, STARTTLS con CA y hostname existentes, autenticación y MAIL FROM. El mapa Postfix autorizó la identidad configurada; la sesión se canceló antes de RCPT. Entrega externa **NOT VERIFIED**. #69 confirma una entrega histórica a Hotmail pero el registro consultado no identifica un destinatario reutilizable aprobado. |
+| Dex y Outline | Dex discovery y JWKS devolvieron 200 por TLS y conservaron el issuer; Blackbox 1 en ambos casos. El navegador completó OIDC como agente sintético no administrador, abrió el documento de prueba existente y su sesión conservó el mismo principal y acceso tras recargar. |
+| Observabilidad | Dos targets UP y Grafana Fleet y Details. La sonda real de Nginx en CT639 observó 1 → 0 → 1, con el proceso temporal detenido en la ventana de fallo. Prometheus → Alertmanager → Telegram registró un envío FIRING y uno RESOLVED, cero fallos. Regla y métrica temporales retiradas, targets anteriores preservados. La recepción humana de esta prueba está pendiente. También pasó el rollback simulado de una activación de monitorización. |
+
+[Dos ensayos aislados del harness #186](https://github.com/eduardo152030/mailerblend-platform-infra/actions/runs/47185340822) ·
+[Aceptación histórica de relay #69](https://github.com/eduardo152030/mailerblend-platform-infra/issues/69)
 
 ## Reproducción
 
@@ -35,7 +37,14 @@ proxies ni redirecciones. Elimina su cuenta temporal y publica solo resultados.
 Para el rollback aislado, ejecutar
 `python3 -m pytest -q tests/provisioning/test_consumer_monitoring_rollback.py`.
 
+El ensayo de proxy usa `consumer-proxy.py <nginx-extraído> <directorio-de-los-bloques-nginx>`
+dentro de CT639. `--probe-window` activa una prueba temporal que requiere
+coordinación con la regla acotada de CT610. Solo el proxy de ensayo se detiene.
+El proceso, el certificado efímero, la cuenta y la métrica se limpian al salir.
+
 ## Cierre
 
-Siguen pendientes las pruebas de integración de la matriz y la aceptación
-de los propietarios de consumidores. #188 requiere autorización explícita.
+Ejecución técnica registrada. Pendientes la aceptación de propietarios de
+consumidores y la confirmación humana de los avisos de la sonda. La entrega
+SMTP externa queda NOT VERIFIED por decisión de alcance del propietario.
+[Solicitud de autorización de #188](INFRA-AUTH-188-AUTHORIZATION.md).
