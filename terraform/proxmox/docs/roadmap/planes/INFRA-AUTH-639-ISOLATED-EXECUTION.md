@@ -179,11 +179,11 @@ Historial de referencia: `576e2c71`, `fb6a2d02`, `ba99819f`,
   enrutada a `telegram`. Contador de envíos +1 en FIRING y +1 en
   RESOLVED, contador de errores +0 en ambas transiciones. Regla
   temporal retirada y targets previamente UP preservados. Sin alertas
-  activas de CT639 tras la prueba. Recepción humana pendiente.
+  activas de CT639 tras la prueba. El propietario confirmó la recepción
+  de FIRING y RESOLVED.
 - Plan Terraform dirigido por TLS verificado después del despliegue:
   cero acciones de recursos. El output `services` detectó la IP DHCP.
   El plan separado de Notes modifica solo `description` de CT639.
   SHA256 `1bfd033fff05eb1980976e9f735aacba940b8a32c83422f3e0e866d50e86e662`.
-  Pendiente de aprobación y aplicación.
-- #185 sigue IN PROGRESS hasta confirmar recepción, integrar la evidencia
-  y verificar Notes en PVE. #187 se inicia después de la aceptación de #185.
+  El propietario autorizó aplicar este binario si conserva su hash y vigencia.
+- #185 sigue IN PROGRESS hasta integrar la evidencia y verificar Notes en PVE. #187 se inicia después de la aceptación de #185.
