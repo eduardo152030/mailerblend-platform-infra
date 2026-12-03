@@ -57,7 +57,7 @@ def main():
     if not args.execute or socket.gethostname() != "infra-sistenovo-qa":
         raise SystemExit("Refusing runtime secret creation outside authorized CT637 --execute")
     root = Path("/opt/lss-qa")
-    create(root, (root / "runtime-images.env").read_text())
+    create(root, (root / "distribution/runtime-images.env").read_text())
     print("Created separate private integrated/rehearsal env files; values withheld.")
 
 
