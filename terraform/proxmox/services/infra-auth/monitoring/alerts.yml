@@ -17,7 +17,7 @@ groups:
     labels: {severity: critical}
     annotations: {summary: "No consta backup completo exitoso en 26 horas"}
   - alert: InfraAuthArchiveDelayed
-    expr: (infra_auth_archive_pending_segments{service="infra-auth"} > 0) and (time() - infra_auth_archive_last_success_timestamp_seconds{service="infra-auth"} > 300)
+    expr: (infra_auth_archive_pending_segments{service="infra-auth"} > 0) and (time() - infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"} > 300)
     for: 3m
     labels: {severity: critical}
     annotations: {summary: "WAL pendiente y sin evidencia reciente de archivado"}
@@ -40,3 +40,7 @@ groups:
     for: 3m
     labels: {severity: critical}
     annotations: {summary: "Falló el login sintético de infra-auth"}
+  - alert: InfraAuthBackupFailed
+    expr: infra_auth_backup_unit_failed{service="infra-auth"} == 1
+    labels: {severity: critical}
+    annotations: {summary: "Falló la unidad de backup externo de infra-auth"}

@@ -28,10 +28,18 @@ def login(credentials):
     address = ipaddress.IPv4Address(attachment["IPAddress"])
     if not network["Internal"] or not address.is_private or container["HostConfig"]["PortBindings"]:
         raise ValueError("Expected private internal GoTrue")
-    request = Request(f"http://{address}:9999/token?grant_type=password",
+    base = f"http://{address}:9999"
+    request = Request(base + "/token?grant_type=password",
                       json.dumps(credentials).encode(), {"Content-Type": "application/json"})
-    with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=4) as response:
-        return response.status == 200 and bool(json.load(response).get("access_token"))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    with opener.open(request, timeout=4) as response:
+        token = json.load(response).get("access_token")
+        if response.status != 200 or not token:
+            return False
+    logout = Request(base + "/logout", b"{}", {"Content-Type": "application/json",
+                                               "Authorization": "Bearer " + token})
+    with opener.open(logout, timeout=4) as response:
+        return response.status == 204
 
 
 def main():

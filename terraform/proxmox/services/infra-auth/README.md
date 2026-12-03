@@ -51,7 +51,7 @@ PITR se prueba en CI con `test-pitr.sh`, que destruye solo un volumen de
 laboratorio después del backup y replay a una marca de recuperación.
 Para un incidente real, congelar origen y mantener copias, elegir la
 marca o instante y un PostgreSQL 16.11 limpio, montar el repo cifrado
-y ejecutar `infra-auth-pgbackrest --type=name --target=<marca> --target-action=promote --archive-mode=off restore`
+y ejecutar `infra-auth-pgbackrest --type=name --target=<marca> --target-action=promote --archive-mode=off --recovery-option="restore_command=infra-auth-pgbackrest archive-get %f %p" restore`
 como postgres. Para recuperación por hora, usar `--type=time` y una
 hora con zona explícita. Usar un volumen vacío, sin rutas ni correo de
 producción. Verificar replay, UUID, login, límites de rol y RTO/RPO en

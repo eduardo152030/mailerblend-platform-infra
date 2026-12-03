@@ -16,7 +16,7 @@ tests:
     exp_alerts: []
 - interval: 1m
   input_series:
-  - series: 'infra_auth_archive_last_success_timestamp_seconds{service="infra-auth"}'
+  - series: 'infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"}'
     values: '0x10'
   - series: 'infra_auth_archive_pending_segments{service="infra-auth"}'
     values: '2x10'

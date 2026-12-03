@@ -98,7 +98,8 @@ sudo test -d "$INFRA_AUTH_BACKUP_REPO/backup/infra-auth"
 compose run --rm --no-deps --user root --entrypoint sh postgres -ec '
   chown postgres:postgres "$PGDATA"
   chmod 700 "$PGDATA"
-  exec gosu postgres infra-auth-pgbackrest --type=name --target=infra_auth185_target --target-action=promote --archive-mode=off restore
+  exec gosu postgres infra-auth-pgbackrest --type=name --target=infra_auth185_target --target-action=promote --archive-mode=off \
+    --recovery-option="restore_command=infra-auth-pgbackrest archive-get %f %p" restore
 '
 printf 'restore_ms=%s\n' "$(( $(date +%s%3N) - started ))"
 # Disable archiving for the isolated recovered instance, including PostgreSQL CLI precedence.
@@ -107,7 +108,10 @@ services:
   postgres:
     command: ["postgres", "-c", "archive_mode=off"]
 YAML
-docker compose -p "$project" -f compose.yml -f "$temp/restore.yml" up -d --wait
+if ! docker compose -p "$project" -f compose.yml -f "$temp/restore.yml" up -d --wait; then
+    compose logs postgres 2>&1 | grep -Eo 'ERROR: \[[0-9]+\]|recovery ended before configured recovery target was reached|could not start WAL streaming|database files are incompatible with server' || true
+    exit 1
+fi
 test "$(pg -c 'SELECT pg_is_in_recovery()')" = f
 test "$(pg -c 'SELECT string_agg(id::text, '"','"' ORDER BY id) FROM public.recovery_boundary')" = 1
 auth_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q auth)")
