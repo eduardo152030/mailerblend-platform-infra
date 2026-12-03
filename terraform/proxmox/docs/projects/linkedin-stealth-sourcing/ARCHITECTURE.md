@@ -1,0 +1,99 @@
+# Architecture
+
+**Status:** VERIFIED source/live reconciliation on 2026-12-03; business flow is not accepted.
+**Baseline:** `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`.
+
+## Deployed component graph
+
+```mermaid
+flowchart LR
+  Operator[Human operator] -->|HTTPS + GoTrue JWT| Proxy[CT109 reverse proxy]
+  Proxy --> UI[CT618 React/Vite CRM UI]
+  Proxy --> API[CT618 FastAPI CRM API]
+  UI -->|same-origin authenticated API| API
+  API --> PG[(CT618 PostgreSQL 16)]
+  Auth[CT618 GoTrue] --> API
+  N8N[CT619 n8n 2.8.3] --> NPG[(CT619 PostgreSQL 16)]
+  N8N -->|CRM HTTP credentials, contract mismatch pending| API
+  N8N -->|HTTP LAN| LW[CT620 linkedin-worker]
+  N8N -->|HTTP LAN| SW[CT620 signals-worker]
+  LW --> Browser[Persistent Playwright session]
+  LW --> Evidence[Screenshots and HTML]
+  SW --> Places[Google Places]
+  SW --> PageSpeed[Google PageSpeed]
+  Redis[(CT620 Redis)] -. configured but unused by inspected workers .- LW
+  API --> Contacts[CRM contacts/opportunities]
+  Cal[Cal.com: missing] -. required integration .- API
+  Mon[CT610 Prometheus/Alertmanager] -->|health/exporters| API
+  Mon --> LW
+  Mon --> SW
+```
+
+## Intended business architecture
+
+```mermaid
+sequenceDiagram
+  participant N as n8n canonical workflow
+  participant W as Discovery/enrichment workers
+  participant C as CRM API/PostgreSQL
+  participant H as Human operator
+  participant P as Approved external provider
+  participant M as Cal.com/CRM conversion
+
+  N->>W: Side-effect-controlled discovery request
+  W-->>N: Synthetic/verified provider result + context
+  N->>C: Idempotent import {pack, query, segment}
+  C-->>H: Explainable score, research and draft proposal
+  H->>C: Approve exact action/content version
+  C-->>N: Signed/authenticated approval receipt
+  N->>W: Dispatch with action idempotency key + approval
+  W->>P: Separately authorized compliant action
+  P-->>W: Actual result/evidence
+  W-->>C: Verified or unknown outcome; never assumed success
+  C-->>H: Conversation and qualification queue
+  H->>M: Authorized meeting/opportunity conversion
+  M-->>C: Idempotent event/opportunity references
+```
+
+The second diagram is the **target contract**, not observed behavior. The live
+canonical workflow skips the human approval/receipt steps.
+
+## Responsibilities and trust boundaries
+
+| Component | Current responsibility | Boundary finding |
+|---|---|---|
+| CT618 API | Source-of-truth access and CRM mutations | GoTrue project roles are enforced when auth is enabled; anonymous live request returned 401. Service import has a separate token. |
+| CT618 UI | Human read-only LinkedIn screens | Dedicated components contain read calls only; write helpers remain in the shared API library. |
+| CT619 n8n | Scheduling/orchestration | All workflows inactive. Definitions/credentials are live-only; no Git exports. |
+| CT620 Node | Browser login/search/invite/check | No auth middleware or approval verification. Privileged external-action boundary is exposed to reachable LAN clients. |
+| CT620 Flask | Places/PageSpeed/web signals | No auth; external API cost and batch bounds need enforcement. |
+| PostgreSQL/Redis | Persistence | CRM constraints are real; Redis is not referenced by worker code and is not a durable job protocol. |
+| CT109/CT610 | Proxy/monitoring | Indirect dependencies. Public exposure of CT620 was not established. |
+
+## Product domains and identity
+
+Historical KB seed file `services/infra-composable-crm/database-schemas/11_linkedin_knowledge_base.sql`
+defines GUARDIAN (operational continuity), MOTOR (integration/efficiency and
+external CTO support) and FORTALEZA (critical infrastructure/security/virtual
+CTO), including ICPs, pains, prices, disqualifiers and search queries. These are
+**DOCUMENTED BUT NOT REVERIFIED** as current offerings. The current Product
+Owner mission does not itself approve those prices or templates.
+
+`Nucleo_tecnologico` remains in CRM authorization/expense constants while the
+active UI release is Sistenovo-branded. No evidence authorizes silently changing
+domains, templates or customer records. Issues #190 and #225 govern this decision.
+
+## Data domains
+
+Core lead/attempt/approval/conversation/outcome tables are supplemented by KB,
+query pool/history/generator configuration, segments, templates, activity, rate
+limits and cooldowns. `contacto_id` and `oportunidad_id` provide CRM links, but
+the current outcome write path does not create opportunities.
+
+## Reconciliation limits
+
+No external LinkedIn request was made, so browser selectors, session validity,
+actual invite delivery and acceptance are **UNKNOWN**. Health probes establish
+only process responses. No public network scan or destructive recovery test was
+performed; backup-job absence is verified, restoration capability remains
+**UNVERIFIED** until #193 completes.

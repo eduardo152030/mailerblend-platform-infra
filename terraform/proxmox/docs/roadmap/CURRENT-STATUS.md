@@ -1,3 +1,21 @@
+## LinkedIn Stealth Sourcing — auditoría y backlog DONE local; release BLOCKED
+
+03/12/2026 (Europe/Madrid). Snapshot auditado `c0a2f46d`; rama documental basada
+en `f56f64bf`. Tres CT y dependencias inventariados sin escrituras. Estado real:
+67 leads NEW/67 falsos intentos de invitación completada, cero timestamps de
+invitación y cero aprobaciones/conversaciones/outcomes; 11 workflows n8n inactivos
+y cero ejecuciones; workers saludables solo a nivel proceso. Scoring, clasificación,
+aprobación, autenticación de workers, presupuestos, recuperación, Cal.com y
+conversión a oportunidades conservan brechas verificadas.
+
+GitHub verificado: root #173; Epics #174–#181; 48 issues independientes con
+etiquetas, padres y `blocked_by` nativos (P0 10, P1 32, P2 6, P3 0). Se reutilizan
+#31/#65 sin cerrar historia. [Índice y grafo](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md).
+[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md). Siguiente: PR documental,
+decisiones PO #190/#225/#231 y revisión de implementación. No se autoriza ni
+declara despliegue, activación, outreach, merge o aceptación de producción.
+
+
 ## CT101 — Migración de Docmost a Outline — DONE
 
 03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92

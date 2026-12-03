@@ -1,3 +1,25 @@
+## LinkedIn Stealth Sourcing — auditoría DONE local; producción BLOCKED
+
+03/12/2026 (Europe/Madrid), seguimiento transversal de producto. Auditoría de solo
+lectura sobre snapshot `c0a2f46d`: CT618/619/620 reconciliados, 14 tablas CRM,
+11 workflows inactivos (7 archivados, 0 ejecuciones) y contratos de ambos workers.
+Se verifican 67 leads NEW con 67 intentos `INVITE/COMPLETED` y ninguna fecha de
+invitación; scoring fijo 50/60/70, dos leads sin pack y cero aprobaciones,
+conversaciones u outcomes. No se ejecutaron workflows, providers, migraciones,
+despliegues ni scripts históricos con escrituras.
+
+Root Epic [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173),
+ocho Epics funcionales #174–#181 y 48 issues (#190–#235 más #31/#65 reutilizados)
+tienen padres y dependencias nativas verificadas, sin ciclos: P0=10, P1=32, P2=6.
+[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) ·
+[auditoría](../projects/linkedin-stealth-sourcing/README.md) ·
+[backlog](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md) ·
+[matriz](../projects/linkedin-stealth-sourcing/PRODUCTION-ACCEPTANCE-MATRIX.md).
+Siguiente: revisión del PR documental y decisiones PO #190/#225/#231; cualquier
+implementación o activación requiere autorización separada. No hay porcentaje de
+completitud ni aceptación E2E/producción declarada.
+
+
 ## CT101 — Migración de Docmost a Outline — DONE
 
 03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92
