@@ -12,6 +12,7 @@ epoch=1796325730
 output=$root/runtime-images.env
 [ -d "$source" ] && [ -f "$evidence" ] && [ -f "$upstream" ]
 [ ! -e "$output" ]
+install -d -m 700 "$root/oci"
 umask 077
 for name in crm-api crm-ui signals-worker mock e2e; do
   case "$name" in
@@ -27,9 +28,11 @@ assert item['source_commit']=='d1df56e49c17dd455a4776efdc666d07cc65a32e'
 print('sha256:'+item['builds'][0]['config_sha256'])
 PY
 )
+  archive=$root/oci/$name.tar
+  [ ! -e "$archive" ]
   iid=$(mktemp /tmp/lss-image-id-XXXXXX)
   args=("$root/tools/buildx" build --no-cache --pull=false --platform linux/amd64
-        --provenance=false --output "type=docker,name=lss-local/$name:$revision,rewrite-timestamp=true"
+        --provenance=false --output "type=oci,dest=$archive,rewrite-timestamp=true"
         --build-arg "$arg=$revision" --iidfile "$iid"
         -f "$source/terraform/proxmox/$context/$file")
   if [ "$name" = crm-ui ]; then
@@ -41,7 +44,10 @@ PY
   args+=("$source/terraform/proxmox/$context")
   SOURCE_DATE_EPOCH=$epoch "${args[@]}"
   actual=$(cat "$iid"); rm -f "$iid"
-  [ "$actual" = "$expected" ] || { echo "$name image config mismatch" >&2; exit 1; }
+  [ "$actual" = "$expected" ] || { echo "$name OCI config mismatch" >&2; exit 1; }
+  docker image load -i "$archive"
+  loaded=$(docker image inspect --format '{{.Id}}' "$expected")
+  [ "$loaded" = "$expected" ]
   printf '%s %s VERIFIED\n' "$name" "$actual"
 done
 python3 - "$evidence" "$upstream" "$output" <<'PY'
