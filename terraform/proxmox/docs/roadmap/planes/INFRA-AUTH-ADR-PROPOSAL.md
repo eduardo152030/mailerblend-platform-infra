@@ -84,6 +84,47 @@ No reutilizar el rol administrativo CRM. Una sola autoridad de escritura,
 configuración y datos recuperables antes de cambiar rutas. SLO, RTO, RPO,
 custodia, ubicación y ventana quedan para aprobación del propietario.
 
+## Objetivos operativos propuestos · pendientes de aceptación
+
+| Objetivo | Propuesta y criterio de comprobación |
+|---|---|
+| Disponibilidad | 99,9 % mensual del flujo de autenticación observado desde el edge. Definir ventana, exclusiones y medición antes del corte. |
+| RTO operativo | 30 minutos hasta recuperar login, refresh y verificación de permisos tras un incidente. Medir desde declaración del incidente. |
+| RPO operativo | 15 minutos. Backup base cifrado externo y archivado continuo de WAL, o mecanismo equivalente. Alertar por retraso y falta de continuidad; probar restauración al punto objetivo y comprobar transacciones recuperadas. Un backup periódico sin WAL no acredita el objetivo. |
+| RPO de migración y reversión | Cero pérdida de mutaciones confirmadas. Sellar el estado final tras congelar escrituras, comprobar la copia antes de conmutar y devolver el estado autoritativo si hubo escrituras en destino. El RPO operativo no permite descartar el delta durante un corte planificado. |
+| Ubicación | GoTrue y PostgreSQL dedicado en el mismo CT como primera opción. Alta disponibilidad queda para otra decisión; el fallo del CT o su almacenamiento requiere recuperación. |
+
+El propietario debe aprobar backend y capacidad. Evaluar volumen
+persistente dedicado en local-lvm, condicionado al margen de datos y
+metadatos y a la compatibilidad con backups, o almacenamiento dedicado
+independiente con mayor separación de fallo y coste operativo. El
+almacenamiento externo cifrado de las copias debe tener una ruta de
+recuperación independiente del CT y del volumen primario. Probar pérdida
+del volumen activo y recuperación desde copia y WAL antes de acreditar
+RTO/RPO. Los objetivos anteriores son propuestas, sin mediciones de
+cumplimiento.
+
+## Entrada al ensayo y al corte
+
+El SQL dinámico y los consumidores nativos o externos sin propietario
+confirmado son incertidumbres fuera del barrido de catálogos. El ensayo
+sintético debe incluir el contrato CRMAPI y las pruebas de permisos con
+datos sintéticos. Estas incertidumbres no requieren conexión a producción
+para ensayar. Antes del corte, cerrar consumidores y rutas de provisión,
+revisar consultas indirectas y trabajos programados, y repetir el examen
+de dependencias sobre el esquema vigente. El requisito formal de #186
+sigue siendo la aceptación de #184.
+
+GitHub Actions está habilitado con permisos por defecto de lectura.
+CRM security checks usa ubuntu-latest y checkout fijado a SHA. El PR de
+ensayo puede reutilizar esa convención con un evento pull_request de
+rutas acotadas, permisos de lectura, timeout, concurrencia, contenedores
+fijados, evidencias redactadas y limpieza incondicional. Validar Docker
+y Compose en el runner; usar pg_dump y pg_restore de PostgreSQL 16 en
+contenedor. La cuota disponible no se pudo observar. La evidencia de
+ejecuciones CRM confirma el servicio de Actions, pero no acredita todavía
+el runner ni el workflow de #186.
+
 ## Experimento de restauración propuesto · #186
 
 1. Crear un laboratorio efímero con PostgreSQL 16, GoTrue fijado al
