@@ -31,7 +31,7 @@ Reversión: revertir solo la documentación. Done con ADR aprobada.
 [Issue #185](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185).
 
 Objetivo: CT y Compose reproducibles, según ADR e inventario, sin tráfico
-productivo. Depende de 1. Alcance: Terraform, red/firewall, GoTrue fijado por
+productivo. Depende de #184 y del PASS de #186. Alcance: Terraform, red/firewall, GoTrue fijado por
 digest, PostgreSQL, custodia, CA, SMTP y persistencia. Excluye corte, cambio de
 issuer y Dex. Rutas: inventory/services, módulos Terraform y services.
 Seguridad: accesos limitados, secretos privados, DB sin puerto público.
@@ -44,7 +44,7 @@ volúmenes. Done con checkout reproducible y entorno aislado validado.
 [Issue #186](https://github.com/eduardo152030/mailerblend-platform-infra/issues/186).
 
 Objetivo: recuperar estado completo y validar rollback con escrituras.
-Depende de 1 y 2. Alcance: backup cifrado externo, roles/DDL, dependencias,
+Depende del ADR aprobado en #184. El ensayo efímero precede al CT permanente #185. Alcance: backup cifrado externo, roles/DDL, dependencias,
 estado de sesión, credenciales y verificación de UUID; ensayo de delta y
 reversión. Excluye escrituras en CT618 y copia de secretos a Git.
 Rutas: crm-auth/rehearsal, recovery y plan. Seguridad: restauración aislada
