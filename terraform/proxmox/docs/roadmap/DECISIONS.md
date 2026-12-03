@@ -107,6 +107,8 @@ esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
 
 ## Propuestas / decisiones pendientes
 
+- [Revisión independiente y delegación de integración (#241)](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md). Pendiente de adopción conforme a la política vigente.
+
 
 ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
 sin importe y compromisos recurrentes. Quedan como puertas de ejecución
