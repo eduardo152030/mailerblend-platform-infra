@@ -22,7 +22,7 @@ pct exec 637 -- docker volume inspect --format '{{.Name}}' sistenovo-crm-qa_qa_p
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 out=/mnt/storage/ct637-gateb-$stamp
 [ ! -e "$out" ]
-install -d -m 0700 "$out"
+install -d -m 0750 -o root -g 100000 "$out"
 printf '%s\n' "$config" > "$out/pct-637.conf"
 pct exec 637 -- sh -c "docker ps -aq | xargs -r docker inspect --format '{{.Name}} {{.Id}} {{.Image}} {{.State.StartedAt}} {{.State.Status}}'" > "$out/containers.txt"
 pct exec 637 -- sh -c "docker images -q | sort -u | xargs -r docker image inspect --format '{{.Id}} {{json .RepoDigests}}'" > "$out/images.txt"
@@ -32,7 +32,7 @@ pct exec 637 -- docker exec sistenovo-crm-qa-postgres-1 pg_dump -U postgres -d s
 printf 'postgresql_dump_finished_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$out/timestamps.txt"
 
 # Full runtime/config/image/volume recovery source. Snapshot mode does not stop CT637.
-install -d -m 0700 "$out/vzdump-tmp"
+install -d -m 0770 -o root -g 100000 "$out/vzdump-tmp"
 vzdump 637 --storage storage --mode snapshot --compress zstd --zstd 1 \
   --bwlimit 51200 --ionice 7 --stdexcludes 0 --remove 0 \
   --tmpdir "$out/vzdump-tmp" --notification-mode legacy-sendmail \

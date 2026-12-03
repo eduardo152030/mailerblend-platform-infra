@@ -16,7 +16,7 @@ class CT637GateBTests(unittest.TestCase):
         text = BACKUP.read_text()
         for required in ("--execute", "pvenode task list --source active", "BEGIN READ ONLY",
                          "pg_dump", "--mode snapshot", "--bwlimit 51200", "--remove 0",
-                         "keep-all=1", "checksums.txt", 'install -d -m 0700 "$out/vzdump-tmp"'):
+                         "keep-all=1", "checksums.txt", 'install -d -m 0770 -o root -g 100000 "$out/vzdump-tmp"'):
             self.assertIn(required, text)
         for forbidden in (".env", "docker system prune", "pct stop", "pct destroy",
                           "DROP DATABASE", "rm -rf /", "StrictHostKeyChecking=no"):
