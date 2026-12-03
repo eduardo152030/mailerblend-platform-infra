@@ -58,3 +58,7 @@ la aceptación system-wide depende de #218/#238/#235.
   user+net desechable acepta sintaxis/carga (`CHECK_EXIT=0`, `LOAD_EXIT=0`).
   La cadena INPUT no prueba forwarding Docker; hace falta forward y tráfico real.
 - **Límite:** no firewall host/producción, no Docker instalado, no merge ni despliegue.
+- **Resultado:** remediación `2705f318`; FORWARD+idempotencia, workflow CI y rehearsal
+  real aislado PASS. Integración local `82bb1dd4`: 7 security +13 CRM PASS, nft PASS.
+  Docker NAT/Proxmox/IPv6 runtime sigue NOT TESTED. Veredicto BLOCKED — VALIDATION
+  ENVIRONMENT REQUIRED; regla 06 exige sesión independiente nueva y aceptación PO high-risk.

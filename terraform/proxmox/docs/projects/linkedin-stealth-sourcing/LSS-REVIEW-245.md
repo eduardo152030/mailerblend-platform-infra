@@ -38,3 +38,11 @@ Docker is unavailable on this host; textual/namespace tests cannot prove Docker 
 with appropriate CAP_NET_ADMIN to verify DNAT/DOCKER-USER, Proxmox firewall, LXC capabilities,
 IPv4/IPv6, reapplication and rollback. Then reconcile after #244, rerun CI/combined tests,
 and obtain independent review. No production or development-host firewall was applied.
+
+## Rule 06 governance addendum
+
+- Risk: HIGH (service authentication, firewall/network exposure, credential coordination).
+- Route: AI technical review/remediation in the same session; **not** model A/B independent review.
+- Final base synchronized to `8f4844dc2b5048d9e8bbf3dd8d73721a175b1ce5`; a new report on exact final SHA is mandatory.
+- Rollback owner/trigger: CT620 owner halts on denied legitimate traffic, allowed unauthorized traffic or secret exposure; restore approved prior network/service config without reopening anonymous enrichment or browser outreach.
+- Open integration blocks: Docker/Proxmox/IPv6 runtime environment, separate independent review, consumer token rollout plan and explicit owner acceptance of residual security risks.
