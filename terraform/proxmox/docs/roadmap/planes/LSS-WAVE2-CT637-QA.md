@@ -9,6 +9,8 @@
 - Estado: plan alternativo interrumpido dejó archivo vacío; se restauró atómicamente desde copia preservada lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a` serial 325 y se adoptó backend local `path` soportado. Sin import ni apply desde estado vacío.
 - Apply Profile B: 0/1/0, 26s, CPU4/RAM6144/swap2048. Proxmox reinició CT637 (PID cambió); 10 contenedores stable se arrancaron con el mismo Compose `start`, sin build/pull/recreate. 11/11 y baseline 6/6 posterior PASS. Esto queda como interrupción observada; disco aún separado.
 - Receta disco: comparación histórica limitada a IDs/imágenes; StartedAt solo antes/después del resize para admitir el restart ya evidenciado sin aceptar recreación.
+- Disco ejecutado: LV/ext4 15→30 GiB exactos, UUID/PID/11 IDs sin cambio; baseline posterior 6/6 y plan `-refresh=false` **No changes**. Recursos finales 4/6144/2048/30 GiB.
+- LSS activation BLOCKED antes de workloads: run 47184248824 publica evidencia/SBOM, no OCI payloads. Builds exactos CT637 no igualan config CI; con buildx CI v0.39.1 y builder docker-container aislado, último config `a72baaca6fe4ee222f5dd103bb3ec6b9994808b6b6b4160d936630d92dca6412` vs esperado `f4988914801f331ae34b20041ccb4f9f815ac2a6eed3d58eac040c2e227fbc66`. No se relaja verificación. Builder temporal retirado; artefactos fallidos conservados; cero LSS services. Se requiere distribución OCI verificada o runtime CI-equivalente revisado.
 
 ## Ronda `review-04` — filesystem growth verification
 
