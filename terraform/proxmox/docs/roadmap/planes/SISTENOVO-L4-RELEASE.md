@@ -484,6 +484,49 @@ Antes de autorizar un despliegue futuro, comparar el ZIP con el
 que el change set mantiene el stage, las rutas y los permisos
 efectivos. El código y la configuración productivos siguen intactos.
 
+### Reconciliación CloudFormation #167
+
+03/12/2026. CloudFormation calculaba reemplazos condicionales de
+permisos por `Fn::GetAtt` del ARN de Lambda al cambiar el ZIP. En modo
+consciente de drift llegó a interpretar referencias anidadas de Gateway
+como si apuntaran al ID de la API. Se resolvieron las referencias de
+rutas, integraciones y permisos contra las identidades y la política
+efectivas de esta pila.
+
+- Primera etapa `issue167-stage1-metadata`. `REVERT_DRIFT` registró
+  las referencias equivalentes con una sola modificación de metadatos,
+  sin cambiar `Code`.
+- Segunda etapa `issue167-stage2-code`. Change set estándar con un
+  único cambio `Lambda.Code`, `Replacement=False`. Se desactivó el
+  rollback automático al ZIP obsoleto.
+
+`NucleoLeadsBackendStack` terminó `UPDATE_COMPLETE`. Las 32 identidades
+lógicas y físicas, la política de Lambda, el stage `prod` y la
+configuración de Gateway coinciden con el respaldo. La Lambda
+`nucleo-leads-submit` conserva
+`CodeSha256=U1/7tyA/EyZLuozzZRxDhQ42j7WlboO7XKoylZJI9Ag=` y tiene
+revisión `5e895fa4-ac57-460d-ada2-6aa168000eb6`. El Gateway
+`exnixipxv8` conserva el despliegue `dds51n`. El template sintetizado
+desde `e2bd19787c0c77d874aa63f3b1fe375c527ad8d4` coincide con el
+desplegado y `cdk diff` reporta cero diferencias. No aplicar el CDK
+anterior de main. El candidato queda para revisión en
+[Lambda Draft #8](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/8).
+
+El respaldo focalizado permanece en
+`/root/sistenovo-cfn167.MuqJMUlM` de `aws-workshop`. Si se requiere
+revertir una actualización posterior, preparar un change set específico
+a partir del template de referencia y el ZIP verificado, con las mismas
+guardas de reemplazo. El detector de drift no acredita el contenido del
+ZIP porque `Code.S3Bucket` y `Code.S3Key` son de solo escritura para esa
+comparación. Se contrastó el hash del ZIP con `CodeSha256`
+independientemente.
+
+Drift posterior `DETECTION_COMPLETE / IN_SYNC`, cero recursos con
+drift. Smoke no mutante aprobado: OPTIONS 204 en las cuatro rutas,
+POST comercial inválido 400 y rutas de reconciliación apagadas 404.
+Readiness CRM 200. No se creó otro lead y el productor continúa
+pausado. Los Drafts Web #9, Lambda #7 y CRM #168 se mantuvieron.
+
 ### Consentimiento de medición v2 · candidato para aprobación
 
 El mismo banner permite elegir analítica y medición publicitaria.
