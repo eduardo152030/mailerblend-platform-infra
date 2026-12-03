@@ -5,24 +5,15 @@ services:
     command:
       - postgres
       - -c
-      - archive_mode=on
-      - -c
-      - archive_command=infra-auth-pgbackrest archive-push "%p"
-      - -c
-      - archive_timeout=60s
+      - archive_mode=off
       - -c
       - max_connections=50
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
-    secrets: [postgres_password, auth_db_password, backup_cipher]
+    secrets: [postgres_password, auth_db_password]
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - type: bind
-        source: ${INFRA_AUTH_BACKUP_REPO:?External repository path required}
-        target: /backup
-        bind:
-          create_host_path: false
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 5s
@@ -80,5 +71,3 @@ secrets:
     file: ${INFRA_AUTH_SECRETS_DIR:?Secrets directory required}/auth_db_password
   jwt_secret:
     file: ${INFRA_AUTH_SECRETS_DIR:?Secrets directory required}/jwt_secret
-  backup_cipher:
-    file: ${INFRA_AUTH_SECRETS_DIR:?Secrets directory required}/backup_cipher

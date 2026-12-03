@@ -2,19 +2,39 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
+case "${1:---pitr}" in
+    --isolated) profile=isolated ;;
+    --pitr) profile=pitr ;;
+    *) exit 2 ;;
+esac
 temp="$(mktemp -d)"
-project="infraauth185-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
-export INFRA_AUTH_BACKUP_REPO="$temp/repository" INFRA_AUTH_SECRETS_DIR="$temp/secrets"
-mkdir "$INFRA_AUTH_BACKUP_REPO" "$INFRA_AUTH_SECRETS_DIR"
-for f in postgres_password auth_db_password jwt_secret backup_cipher; do
+project="infraauth185-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$profile"
+export INFRA_AUTH_SECRETS_DIR="$temp/secrets"
+mkdir "$INFRA_AUTH_SECRETS_DIR"
+compose_files=(-f compose.yml)
+if [[ "$profile" = pitr ]]; then
+    export INFRA_AUTH_BACKUP_REPO="$temp/repository"
+    mkdir "$INFRA_AUTH_BACKUP_REPO"
+    openssl rand -hex 32 > "$INFRA_AUTH_SECRETS_DIR/backup_cipher"
+    compose_files+=(-f compose.backup.yml)
+else
+    unset INFRA_AUTH_BACKUP_REPO INFRA_AUTH_BACKUP_SOURCE INFRA_AUTH_EXTERNAL_BACKUP_ENABLED
+fi
+for f in postgres_password auth_db_password jwt_secret; do
     openssl rand -hex 32 > "$INFRA_AUTH_SECRETS_DIR/$f"
 done
-compose() { docker compose -p "$project" "$@"; }
+compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
+foreign() { docker compose -p "$project-foreign" -f compose.yml "$@"; }
 cleanup() {
     compose down --volumes --remove-orphans
-    test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
-    test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
-    test -z "$(docker network ls -q --filter "label=com.docker.compose.project=$project")"
+    if [[ "$profile" = isolated ]]; then
+        foreign down --volumes --remove-orphans
+    fi
+    for name in "$project" "$project-foreign"; do
+        test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$name")"
+        test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$name")"
+        test -z "$(docker network ls -q --filter "label=com.docker.compose.project=$name")"
+    done
     sudo rm -rf -- "$temp"
     echo 'cleanup=PASS'
 }
@@ -22,11 +42,15 @@ trap cleanup EXIT
 compose config --quiet
 compose build postgres
 # The Debian image runs PostgreSQL as postgres; the fixture repository is synthetic.
-compose run --rm --no-deps --user root --entrypoint chown postgres postgres:postgres /backup
+if [[ "$profile" = pitr ]]; then
+    compose run --rm --no-deps --user root --entrypoint chown postgres postgres:postgres /backup
+    sudo chown 999:999 "$INFRA_AUTH_SECRETS_DIR/backup_cipher"
+    sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/backup_cipher"
+fi
 # Compose bind secrets preserve numeric owner/group and mode.
-sudo chown 999:999 "$INFRA_AUTH_SECRETS_DIR/auth_db_password" "$INFRA_AUTH_SECRETS_DIR/backup_cipher"
+sudo chown 999:999 "$INFRA_AUTH_SECRETS_DIR/auth_db_password"
 sudo chmod 0440 "$INFRA_AUTH_SECRETS_DIR/auth_db_password"
-sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/backup_cipher" "$INFRA_AUTH_SECRETS_DIR/postgres_password"
+sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/postgres_password"
 cp "$INFRA_AUTH_SECRETS_DIR/jwt_secret" "$temp/runner-jwt"
 sudo chown 1000:1000 "$INFRA_AUTH_SECRETS_DIR/jwt_secret"
 sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/jwt_secret"
@@ -66,8 +90,57 @@ assert status in {200,201}, status
 status,session=request(base,"/token?grant_type=password",{"email":email,"password":password})
 assert status==200 and session["expires_in"]==120
 assert request("http://"+sys.argv[2]+":8025","/api/v1/messages")[0]==200
+status,renewed=request(base,"/token?grant_type=refresh_token",{"refresh_token":session["refresh_token"]})
+assert status==200 and renewed["refresh_token"]!=session["refresh_token"]
+assert request(base,"/logout",{},renewed["access_token"])[0]==204
+assert request(base,"/token?grant_type=refresh_token",{"refresh_token":renewed["refresh_token"]})[0] in {400,401,403}
+assert request(base,"/recover",{"email":email})[0]==200
+for _ in range(10):
+    _,inbox=request("http://"+sys.argv[2]+":8025","/api/v1/messages")
+    if any(any(a["Address"]==email for a in m["To"]) for m in inbox["messages"]):
+        break
+    import time
+    time.sleep(1)
+else:
+    raise AssertionError("Synthetic recovery missing from Mailpit")
+print("synthetic_auth=PASS login refresh revocation local_recovery")
 Path(sys.argv[4]).write_text(json.dumps({"email":email,"password":password,"id":data["id"]}))
 PY
+if [[ "$profile" = isolated ]]; then
+    foreign up -d --wait postgres
+    foreign_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(foreign ps -q postgres)")
+    local_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q postgres)")
+    image=$(docker inspect --format '{{.Image}}' "$(compose ps -q postgres)")
+    probe=(docker run --rm --network "container:$(compose ps -q auth)" --entrypoint pg_isready "$image" -t 2 -h)
+    "${probe[@]}" "$local_ip"
+    probe_status=0
+    "${probe[@]}" "$foreign_ip" || probe_status=$?
+    test "$probe_status" = 2
+    echo 'auth_db_path=PASS local reachable; foreign synthetic DB unreachable'
+    test "$(pg -c 'SHOW archive_mode')" = off
+    test "$(pg -c 'SHOW fsync')" = on
+    test "$(pg -c 'SHOW full_page_writes')" = on
+    test "$(pg -c 'SHOW synchronous_commit')" = on
+    test -z "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/backup"}}{{.Destination}}{{end}}{{end}}' "$(compose ps -q postgres)")"
+    compose stop auth postgres
+    compose up -d --wait
+    auth_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q auth)")
+    python3 - "$auth_ip" "$temp/identity" "$smoke" <<'PYTEST'
+import json,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[3])
+from smoke import request
+user=json.loads(Path(sys.argv[2]).read_text())
+status,session=request("http://"+sys.argv[1]+":9999","/token?grant_type=password",
+                       {"email":user["email"],"password":user["password"]})
+assert status==200 and session["user"]["id"]==user["id"]
+print("isolated_local_persistence=PASS archive_mode_off_default_durability")
+PYTEST
+    mail_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q mailpit)")
+    printf 'CRM_REHEARSAL_JWT_SECRET=%s\n' "$(cat "$temp/runner-jwt")" |
+        python3 "$smoke/recovery.py" "$auth_ip" "$mail_ip"
+    exit 0
+fi
 br stanza-create
 br check
 started=$(date +%s%3N)
@@ -108,7 +181,7 @@ services:
   postgres:
     command: ["postgres", "-c", "archive_mode=off"]
 YAML
-if ! docker compose -p "$project" -f compose.yml -f "$temp/restore.yml" up -d --wait; then
+if ! docker compose -p "$project" "${compose_files[@]}" -f "$temp/restore.yml" up -d --wait; then
     compose logs postgres 2>&1 | grep -Eo 'ERROR: \[[0-9]+\]|recovery ended before configured recovery target was reached|could not start WAL streaming|database files are incompatible with server' || true
     exit 1
 fi

@@ -1,5 +1,12 @@
 # Fase 7 · Aprovisionamiento aislado de infra-auth (#185)
 
+**Decisión posterior del propietario, 3 de diciembre de 2026.**
+El alta aislada de CT639 usa persistencia local y DHCP. NFS/S3,
+backup externo y PITR operativo se difieren a #250. La evidencia
+de preparación anterior sigue disponible. El RTO/RPO operativo
+queda sin verificar y el corte #188 requiere estrategia de recuperación
+y rollback aprobada. [Alcance de ejecución vigente](INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
 [PR #248](https://github.com/eduardo152030/mailerblend-platform-infra/pull/248) · [Issue #185](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185).
 Rama `feat/infra-auth-185`, worktree `/tmp/infra-auth-185`. SHA inicial
 `d04a98b3304b53396c7d0416f9458f921d12565b`. [ADR-INFRA-AUTH-001](INFRA-AUTH-ADR-PROPOSAL.md).

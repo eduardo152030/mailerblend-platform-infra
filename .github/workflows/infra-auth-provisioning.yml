@@ -19,11 +19,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Validate Docker and PITR
+      - name: Validate Docker and both service profiles
         run: |
           docker version
           docker compose version
-          bash test-pitr.sh
+          bash test-pitr.sh --isolated
+          bash test-pitr.sh --pitr
       - name: Validate Prometheus rules
         run: |
           docker run --rm --network none --entrypoint /bin/promtool \

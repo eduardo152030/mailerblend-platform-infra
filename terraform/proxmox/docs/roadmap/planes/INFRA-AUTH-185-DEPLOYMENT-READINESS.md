@@ -1,5 +1,12 @@
 # Fase 7 · Condiciones de despliegue de infra-auth CT639 (#185)
 
+**Decisión posterior del propietario, 3 de diciembre de 2026.**
+El alta aislada de CT639 usa persistencia local y DHCP. NFS/S3,
+backup externo y PITR operativo se difieren a #250. La evidencia
+de preparación anterior sigue disponible. El RTO/RPO operativo
+queda sin verificar y el corte #188 requiere estrategia de recuperación
+y rollback aprobada. [Alcance de ejecución vigente](INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
 3 de diciembre de 2026, Europe/Madrid. [Issue #185](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185) ·
 [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) ·
 [Preparación integrada #248](https://github.com/eduardo152030/mailerblend-platform-infra/pull/248).

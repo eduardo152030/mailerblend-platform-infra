@@ -16,6 +16,8 @@ tests:
     exp_alerts: []
 - interval: 1m
   input_series:
+  - series: 'infra_auth_external_backup_enabled{service="infra-auth"}'
+    values: '1x10'
   - series: 'infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"}'
     values: '0x10'
   - series: 'infra_auth_archive_pending_segments{service="infra-auth"}'
@@ -26,3 +28,15 @@ tests:
     exp_alerts:
     - exp_labels: {service: infra-auth, severity: critical}
       exp_annotations: {summary: "WAL pendiente y sin evidencia reciente de archivado"}
+- interval: 1m
+  input_series:
+  - series: 'infra_auth_external_backup_enabled{service="infra-auth"}'
+    values: '0x10'
+  - series: 'infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"}'
+    values: '0x10'
+  - series: 'infra_auth_archive_pending_segments{service="infra-auth"}'
+    values: '2x10'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: InfraAuthArchiveDelayed
+    exp_alerts: []
