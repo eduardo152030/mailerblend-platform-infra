@@ -2,6 +2,12 @@ define management = { 192.0.2.10 }
 define monitoring = { 192.0.2.11 }
 
 table inet infra_auth {
+  chain ingress {
+    type filter hook prerouting priority -150; policy accept;
+    # Restrict Docker-published cAdvisor before DNAT, as in CT638.
+    iifname "eth0" meta nfproto ipv6 tcp dport 8085 counter drop
+    iifname "eth0" ip saddr != $monitoring tcp dport 8085 counter drop
+  }
   chain input {
     type filter hook input priority filter; policy accept;
     iifname != "eth0" accept
@@ -9,6 +15,7 @@ table inet infra_auth {
     ct state established,related accept
     udp sport 67 udp dport 68 accept
     ip saddr $management tcp dport 22 accept
+    ip saddr $management tcp dport 9100 accept
     ip saddr $monitoring tcp dport { 9100, 8085 } accept
     counter drop
   }

@@ -78,3 +78,73 @@ Con la IP observada declarada, el plan dirigido posterior verificó
 cero acciones. La ficha generada sigue basada en su captura histórica;
 la evidencia de creación vigente está en este plan. Sin apply de
 reconciliación ni ejecución del bootstrap ampliado.
+
+## Reconciliación con el alta estándar · revisión #255
+
+Fuentes: [runbook de alta](../../runbooks/NEW-LXC-PROVISIONING.md),
+[declarante de ejemplo](../../../examples/new-lxc/docker-service.yml),
+[alta](../../../scripts/new-lxc.py), [render](../../../scripts/lxc_provisioning.py),
+[Notes](../../../scripts/generate-lxc-inventory.py), [SSH](../../../scripts/bootstrap-new-lxc-ssh.py),
+[instalador Docker](../../../scripts/knowledge-platform/install-docker.sh),
+[recuperación AppArmor](../../../scripts/knowledge-platform/apparmor-exception.py)
+y [verificador](../../../scripts/verify-new-lxc.py).
+Comparados los inventarios de CT633/634/635 y CT638. El flujo Knowledge
+documenta las altas Debian, Docker y recuperación condicionada. CT638
+es la referencia reciente: [run](../../../services/infra-sistenovo-edge/provision/run.sh),
+[prepare](../../../services/infra-sistenovo-edge/provision/prepare.sh),
+[start](../../../services/infra-sistenovo-edge/provision/start.sh) y
+[activación de monitorización](CT638-MONITORING-PLAN.md).
+Historial de referencia: `576e2c71`, `fb6a2d02`, `ba99819f`,
+`7eb37044` y `ab51ed11`.
+
+| Control | Estado | Evidencia previa a la activación |
+|---|---|---|
+| Declaración | PASS | YAML del módulo común, VMID/MAC/DHCP y lease observado. |
+| Template | PASS | Plan #251 usa template Debian 12, lectura del CT confirma 12.12. |
+| Terraform | PASS | Apply #251 de un create. Plan posterior con lease versionado: cero acciones. |
+| SSH bootstrap | PASS | Recibo del bootstrap del módulo, llave obtenida por PVE y nueva conexión estricta al lease. |
+| Prerrequisitos Docker | PASS | Lectura CT639: Debian 12, cgroup2fs, cpu.stat legible, nft, Python y OpenSSL disponibles. |
+| Instalación Docker | MISSING | Docker ausente. Compartido con las altas de referencia. Se añade solo el hostname al instalador. |
+| Nesting y keyctl | PASS | `pct config 639` confirma `keyctl=1,nesting=1`, no privilegiado. |
+| AppArmor recovery | NOT APPLICABLE | Sin intento de arranque Docker ni error runc que califique. |
+| Aplicación | MISSING | Unidad inactiva, GoTrue/PG sin desplegar. |
+| Node Exporter | MISSING | Unidad inactiva y sin escucha 9100. |
+| CPU cgroup | MISSING | Fuente disponible, timer inactivo y ninguna muestra acreditada. |
+| cAdvisor | MISSING | Docker ausente y sin escucha 8085. |
+| Prometheus | MISSING | Sin target CT639 en los catálogos versionados consultados. Falta prueba de scrape real. |
+| Blackbox HTTP | NOT APPLICABLE | Health GoTrue es interno al bridge; este alcance carece de endpoint HTTP host. Usar health y textfile de Node. |
+| Grafana Fleet y Details | MISSING | Sin recibo de scrape ni comprobación de datasource para CT639. |
+| Alerting | MISSING | Sin activación, umbrales ni entrega real verificados. |
+| Inventario y Notes operativos | DEVIATION | La captura generada conserva la etiqueta histórica de no desplegado. Actualizar con recibo tras verificar. |
+| Idempotencia de despliegue | MISSING | Sin segunda ejecución en el CT. La prueba CI es sintética. |
+
+### Orden autorizado para la siguiente ejecución
+
+1. Confirmar lease y SHA. Transferir el instalador compartido versionado
+   y ejecutarlo con `infra-auth` por SSH estricto. Comprobar Engine,
+   containerd y Compose contra sus pines. Cargar solo la ACL de la app
+   mediante `bootstrap-isolated.sh --firewall IP_ADMIN IP_CT610`.
+   Confirmar otra sesión SSH. Como en CT638, limitar 8085 antes de DNAT.
+   Node 9100 admite el CT610 y la IP administrativa que usa el verificador.
+2. Generar en staging privado el bundle Docker estándar con
+   `lxc_provisioning.render_monitoring`, desde el YAML real, y su
+   manifiesto de hashes. Transferir solo ese bundle. Ejecutar su
+   `install-monitoring.py --confirm-new-ct 639 --approve-containerd-socket`
+   únicamente con permiso para `/var/run/docker.sock` y
+   `/run/containerd/containerd.sock`, ambos ro. El instalador conserva
+   el Node Exporter nativo, CPU cgroup y cAdvisor del template común.
+3. Ejecutar `bootstrap-isolated.sh --start IP_ADMIN IP_CT610`. Usar
+   recuperación AppArmor compartida solo ante el runc documentado y
+   después de validar sus guardas. Si ya hay cargas Docker en
+   ejecución, detener el avance y evaluar las condiciones del runbook.
+   Verificar auth sintética, persistencia, aislamiento y segunda aplicación.
+4. Ejecutar `verify-new-lxc.py --cadvisor-via-prom` con el bundle
+   y recibo. Usar candidatos de activación aditivos en jobs existentes,
+   con respaldo y rollback de su configuración, promtool y permiso de
+   recarga. Seguir `activate-lxc-monitoring.py` y
+   `verify-lxc-grafana.py --ct 639 --service infra-auth --docker --probes 0`.
+   Verificar filesystem, RAM, métricas por contenedor, Fleet, Details,
+   alerta y resolución. No editar dashboards ni targets de otros CT.
+5. Con el recibo y la aceptación, refrescar Notes con el flujo común
+   y plan dirigido, con cambio de descripción únicamente si procede.
+   Cerrar #185 tras salud, estabilidad y convergencia. Continuar #187.
