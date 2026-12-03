@@ -249,37 +249,62 @@ def crm_matrix(session, subject, business):
     return all(outcomes) and denied_write.status_code == 403
 
 
-def recovery(stack, email, password):
-    redirect = "http://auth:9999/restablecer"
-    status, _ = request(stack.auth, "/recover?" + urlencode({"redirect_to": redirect}), {"email": email})
+def recovery_link(stack, email, redirect):
+    query = urlencode({"redirect_to": redirect})
+    status, _ = request(stack.auth, "/recover?" + query, {"email": email})
     if status != 200:
-        return False
-    for _ in range(20):
+        raise RuntimeError(f"Synthetic recovery HTTP {status}")
+    for _ in range(15):
         _, inbox = request(stack.mail, "/api/v1/messages")
         for message in inbox["messages"]:
             if any(addr["Address"] == email for addr in message["To"]):
                 _, body = request(stack.mail, "/api/v1/message/" + message["ID"])
                 link = re.search(r'href="(http[^"]+)"', body["HTML"])
                 if not link:
-                    return False
+                    raise RuntimeError("Missing recovery link in local SMTP capture")
                 verify = urlsplit(link[1].replace("&amp;", "&"))
                 if verify.netloc != "auth:9999" or verify.path != "/auth/v1/verify":
-                    return False
-                url = stack.auth + "/verify?" + verify.query
-                opener = build_opener(CaptureRedirect()).open
-                status, _, headers = send(url, opener=opener)
-                if status not in {302, 303}:
-                    return False
-                target = urlsplit(headers["Location"])
-                tokens = parse_qs(target.fragment)
-                if target.path != "/restablecer" or tokens.get("type") != ["recovery"]:
-                    return False
-                status, _, _ = send(stack.auth + "/user", "PUT", {"password": password},
-                                    tokens["access_token"][0])
-                _, _, reused = send(url, opener=opener)
-                return status == 200 and "access_token" not in reused.get("Location", "")
-        time.sleep(1)
-    return False
+                    raise RuntimeError("Unexpected origin in local SMTP capture")
+                return stack.auth + "/verify?" + verify.query
+        time.sleep(0.5)
+    raise RuntimeError("Local SMTP capture deadline")
+
+
+def verify_recovery(url):
+    status, _, headers = send(url, opener=build_opener(CaptureRedirect()).open)
+    location = urlsplit(headers.get("Location", ""))
+    return status, location, parse_qs(location.fragment)
+
+
+def recovery(stack, email, password):
+    url = recovery_link(stack, email, "http://auth:9999/restablecer")
+    status, location, tokens = verify_recovery(url)
+    if status not in {302, 303} or location.netloc != "auth:9999" or location.path != "/restablecer":
+        return False
+    if tokens.get("type") != ["recovery"] or not tokens.get("access_token"):
+        return False
+    updated, _, _ = send(stack.auth + "/user", "PUT", {"password": password},
+                          tokens["access_token"][0])
+    _, _, reused = verify_recovery(url)
+    return updated == 200 and not reused.get("access_token")
+
+
+def check_recovery_boundaries(stack, password, metadata, key):
+    expired_email, redirect_email = "expired@example.test", "redirect@example.test"
+    for email in (expired_email, redirect_email):
+        create(stack, email, password, metadata, key)
+    expired = recovery_link(stack, expired_email, "http://auth:9999/restablecer")
+    redirected = recovery_link(stack, redirect_email, "https://denied.example.test/callback")
+    status, location, tokens = verify_recovery(redirected)
+    check("unauthorized_recovery_redirect_rejected", status in {302, 303}
+          and location.netloc == "auth:9999" and tokens.get("type") == ["recovery"])
+    # The synthetic OTP TTL is 20 seconds; use the real GoTrue expiration path.
+    time.sleep(21)
+    status, location, tokens = verify_recovery(expired)
+    check("expired_recovery_rejected", status in {302, 303}
+          and location.netloc == "auth:9999" and
+          (tokens.get("error_code") == ["otp_expired"] or tokens.get("error") == ["access_denied"])
+          and not tokens.get("access_token"))
 
 
 def sample_resources(stack):
@@ -362,6 +387,12 @@ def exercise(source, destination, business, archive, key):
     metadata = {"expense_roles": ["viewer:Mailerblend"]}
     subject = create(source, email, password, metadata, key)
     business.add_expense(subject)
+    blocked_email = "blocked@example.test"
+    blocked_subject = create(source, blocked_email, password, metadata, key)
+    status, _, _ = send(source.auth + "/admin/users/" + blocked_subject, "PUT",
+                        {"ban_duration": "1h"}, admin_token(key.encode()))
+    check("restricted_account_rejected_at_source", status == 200
+          and login(source, blocked_email, password)[0] in REJECTED)
     dead = login(source, email, password)[1]
     check("revoke_source_session", request(source.auth, "/logout", {}, dead["access_token"])[0] == 204)
     status, session = login(source, email, password)
@@ -401,6 +432,7 @@ def exercise(source, destination, business, archive, key):
     status, rotated = refresh(destination, session["refresh_token"])
     check("independent_refresh_rotation", status == 200 and rotated["refresh_token"] != session["refresh_token"])
     check("revocation_survives_restore", refresh(destination, dead["refresh_token"])[0] in REJECTED)
+    check("restricted_account_still_rejected", login(destination, blocked_email, password)[0] in REJECTED)
     status, fresh = login(destination, email, password)
     check("destination_login_uuid_jwt_crm", status == 200 and fresh["user"]["id"] == subject
           and crm_matrix(fresh, subject, business))
@@ -441,6 +473,7 @@ def exercise(source, destination, business, archive, key):
     check("rollback_continues_acknowledged_refresh", refresh(source, last["refresh_token"])[0] == 200)
     RESULT["metrics"]["rollback_with_writes_s"] = round(time.monotonic() - start, 3)
     RESULT["metrics"]["acknowledged_state_loss"] = 0
+    check_recovery_boundaries(source, password, metadata, key)
 
 
 def main():

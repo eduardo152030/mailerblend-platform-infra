@@ -20,7 +20,8 @@ instalan las dependencias de CRMAPI con Python 3.12 y ejecutan
 `PYTHONPATH=../../../api`. Usar únicamente Docker Linux desechable y
 sin acceso a producción. Cada ciclo crea redes internas independientes
 para origen, destino y negocio. El runner accede al puente de cada
-proyecto sin publicar puertos. GoTrue conserva el issuer sintético
+proyecto sin publicar puertos. El OTP sintético dura 20 s para comprobar
+expiración real. GoTrue conserva el issuer sintético
 entre origen y destino, y usa Mailpit en su propia red.
 
 El dump lógico de `auth` corre con el cliente interno PG16. El rol
