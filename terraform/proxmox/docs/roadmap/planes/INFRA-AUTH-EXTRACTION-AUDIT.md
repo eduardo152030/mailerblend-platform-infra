@@ -221,6 +221,15 @@ evidencia y backups hasta aceptación formal.
 | Operación | Reinicio controlado mantiene estado; restauración limpia recupera identidad, claves y sesiones esperadas; alertas verificadas; segundo plan sin cambios, segunda aplicación sin recreación. |
 | Desacoplamiento | Con CT618 detenido en ventana aprobada, el proveedor independiente sigue emitiendo/renovando tokens mediante un cliente o sonda fuera de CT618; Outline sigue autenticando. Al recuperar CT618, CRM vuelve a usar sus cuentas existentes. Prueba de caída de nodo solo si el SLO la exige. |
 
+## Revisión documental
+
+Los siete diagramas se renderizaron como PNG con PlantUML de CT635 y se
+inspeccionaron visualmente el 3 de diciembre de 2026. Los circuitos de
+GoTrue y Dex aparecen separados. El objetivo, la migración y el rollback
+se rotulan como propuestos. Las automatizaciones externas están indicadas
+como no verificadas. GitHub no reportó checks para este PR. La aprobación
+y la integración siguen pendientes del propietario.
+
 ## Pendientes que condicionan el diseño y la ejecución
 
 Necesarios: inventario de usuarios e identidades por recuentos, grants y
