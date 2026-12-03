@@ -39,6 +39,13 @@ CRM API source-complete con lockfile hashes y base Python inmutable; validar CRM
 
 Inicio `5422fa810ceb668cc83e4bfc250ac33feae5a3e9`. Los tests de GitHub pasaron, pero el step whitespace falló porque el checkout no tenía `origin/feat/lss-wave2-ct637-qa`. Se habilita fetch-depth 0 y fetch explícito de `github.base_ref` a `FETCH_HEAD`. La evidencia del HEAD anterior queda histórica; revisar el nuevo HEAD y ambos eventos CI.
 
+## Ronda `review-02` — stacked rebase y builds GitHub
+
+- Base main tras #252: `9e587283b23dc1d658cf0988240abe87ac222ba4`; inicio `7c03fc0da316b89bc8e9f11c1997b97dcb9747c4`.
+- Conflictos Compose resueltos conservando #245 (bind/auth/provider/health) y #254 (imagen/lock/no startup install).
+- Revalidación local: 22 artifact/QA tests +11 worker tests+8 subtests PASS.
+- Se añade job GitHub Ubuntu Docker/buildx con Syft verificado por checksum, dos clean builds OCI y SBOM de bases upstream. El resultado real se registrará desde CI; ningún PASS se asume antes de observarlo.
+
 ## Límite actual
 
 Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.

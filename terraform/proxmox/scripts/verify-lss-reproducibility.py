@@ -94,6 +94,9 @@ def main():
     log.touch(mode=0o600)
     results = {}
     try:
+        upstream = json.loads((ROOT / "services/infra-sistenovo-qa/lss/upstream-artifacts.json").read_text())
+        for item in upstream["artifacts"].values():
+            execute(["docker", "image", "pull", item["image_reference"]], ROOT, log)
         with tempfile.TemporaryDirectory(prefix="lss-reproducibility-", dir="/tmp") as temporary:
             for name, (context, dockerfile, revision_arg) in COMPONENTS.items():
                 builds = []
@@ -137,11 +140,20 @@ def main():
                                  "source_commit": actual, "image_digest": builds[0]["image_digest"],
                                  "normalized_sbom_sha256": builds[0]["normalized_sbom_sha256"],
                                  "builds": builds}
-        upstream = json.loads((ROOT / "services/infra-sistenovo-qa/lss/upstream-artifacts.json").read_text())
         for name, item in upstream["artifacts"].items():
-            results[name] = {"status": "PINNED_UPSTREAM",
-                             "image_digest": item["image_reference"].rsplit("@", 1)[1],
-                             "source_commit": item.get("source_commit")}
+            reference = item["image_reference"]
+            artifact = output / f"{name}-upstream.docker.tar"
+            sbom = output / f"{name}-upstream.cdx.json"
+            execute(["docker", "image", "save", reference, "--output", str(artifact)], ROOT, log)
+            execute(["syft", f"docker-archive:{artifact}", "-o", f"cyclonedx-json={sbom}"],
+                    ROOT, log, dict(os.environ, SYFT_CHECK_FOR_APP_UPDATE="0"))
+            normalized = output / f"{name}-upstream.normalized.json"
+            normalized.write_bytes(normalized_sbom(sbom))
+            results[name] = {"status": "PINNED_UPSTREAM", "sbom_verified": True,
+                             "image_digest": reference.rsplit("@", 1)[1],
+                             "source_commit": item.get("source_commit"),
+                             "sbom_sha256": digest_bytes(sbom),
+                             "normalized_sbom_sha256": digest_bytes(normalized)}
         complete = all(results[name]["status"] == "REPRODUCED" for name in COMPONENTS)
         write_evidence(output, "REPRODUCED" if complete else "NON_DETERMINISTIC_CONTENT",
                        actual, results, "two clean OCI builds compared")

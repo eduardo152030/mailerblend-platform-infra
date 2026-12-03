@@ -5,7 +5,7 @@ Estado: READY FOR SEPARATE REVIEW OF DEFINITIONS; **#192 NO COMPLETADO**.
 - Rama: `feat/lss-reproducible-artifacts`.
 - Base inicial: PR #252 `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`; base actual revalidada `4e9bb954a09e06228d3912147dab7d23e5f98b55`. Si vuelve a avanzar, esta evidencia queda invalidada.
 - Implementación: sesión Cline del 03/12/2026; no es revisión independiente.
-- HEAD final/base efectiva y diff: comprobar en el cuerpo del PR y API antes de revisar. La ronda CI posterior a `5422fa81…` requiere evidencia nueva; no reutilizar aquel HEAD como final.
+- HEAD final/base efectiva y diff: comprobar en el cuerpo del PR y API antes de revisar. Las rondas CI/stacked rebase posteriores invalidan HEADs anteriores. La ronda actual añade builds OCI/SBOM reales en GitHub Actions; revisar el job y artifacts, no solo los contratos.
 
 ## Qué revisar
 
