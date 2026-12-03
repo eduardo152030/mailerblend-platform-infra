@@ -40,8 +40,15 @@ de IP y recuperación real siguen como puertas de #188.
 Terraform 1.14.3 / bpg 0.94.0, estado local copiado y TLS seguro
 configurado. Plan real acotado: una creación de CT639, cero updates y
 cero deletes, sin bind. SHA256
-`598b0f225753769cfa0e8e0f150fb7d3e010f70e9bff2d428bff60219280b941`.
+`ad35b44f6a906c2b1cc33c3806e98c929450d76f70fe2498f7c8362098146e8c`.
 Binario, variables y estado fuera de Git, en staging privado.
 PVE confirmó VMID libre, cero colisiones de MAC, plantilla Debian 12,
 22.465 MiB disponibles, 9.581 MiB libres de swap, thin pool al 68,94 %
 de datos y 2,82 % de metadatos. Revalidar justo antes del apply.
+
+Plan final usa el flujo de sesión efímera del runbook para la guarda
+keyctl de PVE 8.3 y el estado de operación, con API autenticada
+comprobada y sin credenciales persistidas en Git. Antes de aplicar,
+verificar nuevamente el hash, SHA, estado y VMID, renovar la sesión
+efímera y usar el mismo binario con TLS verificado. El wrapper legado
+que genera y aplica otro plan en un paso queda fuera de esta aceptación.

@@ -24,11 +24,17 @@ for f in postgres_password auth_db_password jwt_secret; do
     openssl rand -hex 32 > "$INFRA_AUTH_SECRETS_DIR/$f"
 done
 compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
+foreign() { docker compose -p "$project-foreign" -f compose.yml "$@"; }
 cleanup() {
     compose down --volumes --remove-orphans
-    test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
-    test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
-    test -z "$(docker network ls -q --filter "label=com.docker.compose.project=$project")"
+    if [[ "$profile" = isolated ]]; then
+        foreign down --volumes --remove-orphans
+    fi
+    for name in "$project" "$project-foreign"; do
+        test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$name")"
+        test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$name")"
+        test -z "$(docker network ls -q --filter "label=com.docker.compose.project=$name")"
+    done
     sudo rm -rf -- "$temp"
     echo 'cleanup=PASS'
 }
@@ -101,6 +107,16 @@ print("synthetic_auth=PASS login refresh revocation local_recovery")
 Path(sys.argv[4]).write_text(json.dumps({"email":email,"password":password,"id":data["id"]}))
 PY
 if [[ "$profile" = isolated ]]; then
+    foreign up -d --wait postgres
+    foreign_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(foreign ps -q postgres)")
+    local_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q postgres)")
+    image=$(docker inspect --format '{{.Image}}' "$(compose ps -q postgres)")
+    probe=(docker run --rm --network "container:$(compose ps -q auth)" --entrypoint pg_isready "$image" -t 2 -h)
+    "${probe[@]}" "$local_ip"
+    probe_status=0
+    "${probe[@]}" "$foreign_ip" || probe_status=$?
+    test "$probe_status" = 2
+    echo 'auth_db_path=PASS local reachable; foreign synthetic DB unreachable'
     test "$(pg -c 'SHOW archive_mode')" = off
     test "$(pg -c 'SHOW fsync')" = on
     test "$(pg -c 'SHOW full_page_writes')" = on
@@ -120,6 +136,9 @@ status,session=request("http://"+sys.argv[1]+":9999","/token?grant_type=password
 assert status==200 and session["user"]["id"]==user["id"]
 print("isolated_local_persistence=PASS archive_mode_off_default_durability")
 PYTEST
+    mail_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q mailpit)")
+    printf 'CRM_REHEARSAL_JWT_SECRET=%s\n' "$(cat "$temp/runner-jwt")" |
+        python3 "$smoke/recovery.py" "$auth_ip" "$mail_ip"
     exit 0
 fi
 br stanza-create
