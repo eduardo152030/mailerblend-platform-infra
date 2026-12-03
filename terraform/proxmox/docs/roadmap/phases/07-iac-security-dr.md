@@ -1448,3 +1448,10 @@ con 76 comprobaciones PASS, revisión reforzada y aceptación. #247 integrado. #
 propuesto; plan Terraform acotado con una creación, sin apply. El
 repositorio externo NFS, su bind revisado y las ACL son guardas de
 activación. [Plan #185](../planes/INFRA-AUTH-185-PROVISIONING-PLAN.md).
+
+## Fase 7 · infra-auth #185 — despliegue BLOCKED
+
+#248 integrado en `8b7daf46`. Preflight confirma VMID y MAC de CT639
+libres; falta un export externo fuera de PVE y confirmar DHCP/reserva.
+Sin bind, plan final ni apply. [Evidencia y secuencia](../planes/INFRA-AUTH-185-DEPLOYMENT-READINESS.md).
+#187 sigue pendiente de la aceptación de #185.
