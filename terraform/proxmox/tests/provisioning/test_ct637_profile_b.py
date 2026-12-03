@@ -41,5 +41,22 @@ class CT637ProfileBTests(unittest.TestCase):
         self.assertNotIn("rootfs\", \"15G\"", text)
 
 
+    def test_filesystem_size_and_uuid_are_verified(self):
+        output = "Filesystem UUID: test-uuid\nFilesystem features: has_journal resize_inode\nBlock count: 3932160\nBlock size: 4096\n"
+        with patch.object(module, "call", return_value=output) as call:
+            identity = module.filesystem_identity()
+        self.assertEqual(identity, {"bytes": 15 * 2**30, "uuid": "test-uuid"})
+        call.assert_called_once_with("dumpe2fs", "-h", "/dev/pve/vm-637-disk-0")
+        with patch.object(module, "call", return_value=output.replace("resize_inode", "extents")):
+            with self.assertRaisesRegex(ValueError, "online growth"):
+                module.filesystem_identity()
+
+    def test_lv_filesystem_mismatch_fails_closed(self):
+        source = SCRIPT.read_text()
+        self.assertIn('filesystem_before["bytes"] != before', source)
+        self.assertIn('filesystem_after["bytes"] != after', source)
+        self.assertIn('filesystem_after["uuid"] != filesystem_before["uuid"]', source)
+
+
 if __name__ == "__main__":
     unittest.main()
