@@ -24,6 +24,15 @@ No se autoriza ni se ejecuta `terraform apply`, resize, alta de otro LXC,
 cambio de firewall o Prometheus en vivo, migración, reinicio, despliegue,
 activación de workflows, actividad LinkedIn ni merge.
 
+## Ronda `review-02` — consolidación y preservación
+
+- Inicio: `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`; base main `d9d5cf739b007c989cd090fc159ad36002756830`.
+- Implementación/remediación: sesión Cline actual; no revisión independiente.
+- Añadidos: manifiesto sanitizado de preservación, capacidad PVE, Profile B IaC, evidencia de plan, lifecycle guardado/lock, mocks compatibles #245, backup/restore, baseline Sistenovo, matriz de dependencias y handoffs.
+- Plan real: `1 add/0 change/0 destroy` por ausencia de state file; **Gate C BLOCKED**, no apply/import. Se exige adopción revisada y plan `0 add/1 change/0 destroy`.
+- Validación local: 16 tests PASS, compile/syntax/JSON/YAML/diff/secret checks. Docker/firewall CT637, backup/restore y regresión funcional viva no ejecutados.
+- Dependencias nuevas: #253 para #246; PR parcial de #192 depende de esta rama. Los HEAD finales se registran en cada PR; todo cambio posterior invalida evidencia.
+
 ## Criterios de aceptación de esta preparación
 
 - [x] Comparar inventario Git y estado observado con fecha y evidencia sanitizada.

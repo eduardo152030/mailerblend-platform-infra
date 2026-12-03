@@ -60,6 +60,7 @@ denegación antes de leer cualquier respuesta.
 
 CT637 tiene `DOCKER-USER` vacío e `ip6 filter FORWARD policy accept`; no existe
 una tabla LSS. El archivo `services/infra-sistenovo-qa/lss/isolation.nft` es un
-candidato no aplicado. PR #245 contiene URLs absolutas de Google, por lo que los
-mocks no pueden sustituirlas sin un cambio revisado. No se ejecutarán pruebas
-válidas contra Google para completar artificialmente la matriz.
+candidato no aplicado. La ronda actual de PR #245 implementa endpoints QA locales
+con credencial dedicada y 11 tests+8 subtests PASS, pero requiere revisión e
+integración por SHA antes del runtime. No se ejecutarán pruebas válidas contra
+Google para completar artificialmente la matriz.

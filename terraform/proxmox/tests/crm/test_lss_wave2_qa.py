@@ -63,6 +63,16 @@ class CandidateContractTests(unittest.TestCase):
                 self.assertNotIn(address, text)
         self.assertNotIn("flush ruleset", (LSS / "isolation.nft").read_text())
 
+    def test_worker_uses_only_dedicated_synthetic_provider_configuration(self):
+        worker = load_yaml("compose.yml")["services"]["signals-worker"]["environment"]
+        self.assertEqual(worker["LSS_PROVIDER_MODE"], "qa")
+        self.assertEqual(worker["LSS_QA_GOOGLE_PLACES_BASE_URL"],
+                         "http://mock-providers:8080/v1/google-places")
+        self.assertEqual(worker["LSS_QA_PAGESPEED_URL"], "http://mock-providers:8080/v1/pagespeed")
+        self.assertIn("LSS_QA_PROVIDER_KEY", worker)
+        self.assertNotIn("GOOGLE_PLACES_KEY", worker)
+        self.assertNotIn("PAGESPEED_KEY", worker)
+
     def test_rehearsal_is_separate_and_internal(self):
         data = load_yaml("compose.rehearsal.yml")
         self.assertEqual(data["name"], "lss-migration-rehearsal")
@@ -81,8 +91,16 @@ class CandidateContractTests(unittest.TestCase):
         for name in ("LSS-QA-ARCHITECTURE.md", "CT637-QA-QUALIFICATION.md",
                      "CT637-CAPACITY-ASSESSMENT.md", "QA-ISOLATION-MATRIX.md",
                      "QA-DEPLOYMENT-RUNBOOK.md", "QA-ROLLBACK-RUNBOOK.md",
-                     "WAVE1-QA-ACCEPTANCE.md"):
+                     "QA-LIFECYCLE-RUNBOOK.md", "CT637-BACKUP-RESTORATION-PLAN.md",
+                     "SISTENOVO-QA-REGRESSION-BASELINE.md", "LSS-WAVE1-WAVE2-DEPENDENCY-MATRIX.md",
+                     "LSS-INDEPENDENT-REVIEW-HANDOFFS.md", "WAVE1-QA-ACCEPTANCE.md"):
             self.assertTrue((DOCS / name).is_file(), name)
+        preservation = json.loads((DOCS / "CT637-PRESERVATION-MANIFEST.json").read_text())
+        self.assertEqual(preservation["static_preservation_checks"]["protected_volume"],
+                         "sistenovo-crm-qa_qa_postgres")
+        self.assertEqual(len(preservation["docker"]["containers"]), 11)
+        self.assertEqual(json.loads((DOCS / "CT637-TERRAFORM-PLAN-EVIDENCE.json").read_text())["gate_result"].split(":")[0],
+                         "BLOCKED")
         qualification = (DOCS / "CT637-QA-QUALIFICATION.md").read_text()
         self.assertIn("CT637 QUALIFIED SUBJECT TO RESOURCE EXPANSION", qualification)
 
@@ -90,6 +108,81 @@ class CandidateContractTests(unittest.TestCase):
         result = subprocess.run(["sh", "-n", str(LSS / "initialize-crm.sh")],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class LifecycleContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("lss_lifecycle", LSS / "lifecycle.py")
+        cls.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.module)
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.env = Path(self.temporary.name) / "qa.env"
+        self.env.write_text("SYNTHETIC_ONLY=1\n")
+        self.env.chmod(0o600)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def invoke(self, action="down", project="lss-integrated-qa", compose="compose.yml", extra=()):
+        command = ["python3", str(LSS / "lifecycle.py"), action, "--project", project,
+                   "--compose-file", str(LSS / compose), "--project-dir", str(LSS),
+                   "--env-file", str(self.env), "--dry-run", *extra]
+        return subprocess.run(command, capture_output=True, text=True)
+
+    def test_integrated_up_is_scoped_and_preserves_data(self):
+        result = self.invoke("up")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        descriptor, rendered = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(descriptor["contract"]["project"], "lss-integrated-qa")
+        self.assertIn("e2e-runner", descriptor["contract"]["services"])
+        self.assertIn("lss-integrated-backend", descriptor["contract"]["networks"])
+        self.assertIn("lss_crm_postgres", descriptor["contract"]["volumes"])
+        command = rendered["command"]
+        self.assertEqual(command[:3], ["docker", "compose", "--project-name"])
+        self.assertIn("--no-build", command)
+        self.assertNotIn("--volumes", command)
+        for forbidden in ("prune", "system", "--all", "docker.sock"):
+            self.assertNotIn(forbidden, command)
+
+    def test_protected_projects_paths_and_integrated_data_deletion_fail(self):
+        protected = self.invoke(project="sistenovo-crm-qa")
+        self.assertNotEqual(protected.returncode, 0)
+        self.assertIn("protected or unknown", protected.stderr)
+        wrong_path = subprocess.run([
+            "python3", str(LSS / "lifecycle.py"), "down", "--project", "lss-integrated-qa",
+            "--compose-file", str(LSS / "compose.yml"), "--project-dir", self.temporary.name,
+            "--env-file", str(self.env), "--dry-run"], capture_output=True, text=True)
+        self.assertNotEqual(wrong_path.returncode, 0)
+        deletion = self.invoke(extra=("--delete-data",))
+        self.assertNotEqual(deletion.returncode, 0)
+        self.assertIn("data deletion requires", deletion.stderr)
+
+    def test_rehearsal_volume_deletion_requires_exact_identity(self):
+        denied = self.invoke(project="lss-migration-rehearsal", compose="compose.rehearsal.yml",
+                             extra=("--delete-data",))
+        self.assertNotEqual(denied.returncode, 0)
+        approved = self.invoke(project="lss-migration-rehearsal", compose="compose.rehearsal.yml",
+                               extra=("--delete-data", "--approve-disposable-data",
+                                      "lss-migration-rehearsal:lss_rehearsal_pg"))
+        self.assertEqual(approved.returncode, 0, approved.stderr)
+        command = json.loads(approved.stdout.splitlines()[1])["command"]
+        self.assertEqual(command[-2:], ["down", "--volumes"])
+        self.assertIn("lss-migration-rehearsal", command)
+        self.assertNotIn("sistenovo-crm-qa_qa_postgres", command)
+
+    def test_static_contracts_match_compose_and_heavy_lock_is_exclusive(self):
+        for project, contract in self.module.CONTRACTS.items():
+            data = load_yaml(contract["file"])
+            self.assertEqual(set(contract["services"]), set(data["services"]))
+            actual_volumes = {value["name"] for value in data["volumes"].values()}
+            self.assertEqual(set(contract["volumes"]), actual_volumes)
+        with self.module.exclusive_heavy_workload(True):
+            with self.assertRaises(ValueError):
+                with self.module.exclusive_heavy_workload(True):
+                    pass
 
 
 class MockProviderTests(unittest.TestCase):
@@ -123,7 +216,8 @@ class MockProviderTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(body["leads"][0]["pack"], pack)
             self.assertEqual(body["leads"][0]["verification"], "UNVERIFIED")
-        for path in ("/v1/google-places/textsearch", "/v1/pagespeed", "/v1/calcom/availability"):
+        for path in ("/v1/google-places/textsearch", "/v1/google-places/textsearch/json",
+                     "/v1/google-places/details/json", "/v1/pagespeed", "/v1/calcom/availability"):
             self.assertEqual(self.get(path)[0], 200)
 
     def test_linkedin_is_denied_and_journaled(self):

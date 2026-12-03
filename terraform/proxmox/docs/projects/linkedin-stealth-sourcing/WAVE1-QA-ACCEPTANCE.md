@@ -34,7 +34,7 @@ fixes de atribución en #244. Registrar recuento ejecutado/fallido/skip y SHA.
 |---|---|---|
 | WRK-01 | Token ausente en request | 401 antes de parseo/provider/DB |
 | WRK-02 | Token inválido o expected vacío | 401 fail-closed, timing safe, cero side effects |
-| WRK-03 | Token válido + mocks | Respuesta sintética; **BLOCKED** hasta endpoints inyectables |
+| WRK-03 | Token válido + mocks | Respuesta sintética; implementación local en #245 PASS, pendiente revisión/integración/runtime |
 | WRK-04 | Error provider | Mensaje sanitizado, sin secretos/URLs con key/stack sensible |
 | WRK-05 | Aislamiento | NET-05…20; Docker DNAT/DOCKER-USER, LXC, IPv4/IPv6 y rollback |
 | WRK-06 | Cero LinkedIn | Journal estático/dinámico: cero login/search/invite/message/browser/retry |
@@ -67,6 +67,12 @@ CAP_NET_ADMIN o en CT637 solo tras autorización y backup. No usar CT620 product
 6. Publicar artefactos por ID con commit, imagen, entorno, fecha y logs redacted.
 7. Revisión independiente de cada SHA/base y aceptación PO del riesgo residual.
 
-**Bloqueos actuales:** #192 incompleto; worker sin endpoint injection; firewall
-LSS no aplicado/probado; backup diario/off-host ausente; Profile B no aprobado;
-#246 abierto; suites/E2E no ejecutados en CT637. No declarar QA aceptada.
+**Evidencia local 03/12/2026:** main `d9d5cf…` 45 passed/2 failed/0 skipped; #244
+`c69b5af…` 58 passed/2 failed/0 skipped; temporal #244+#246 60 passed/0 skipped;
+#246 solo 47 passed/0 skipped. PostgreSQL 16.16 desechable, 16 casos ejecutados.
+PR #253 queda pendiente de revisión. Esto no prueba CT637.
+
+**Bloqueos actuales:** #192 incompleto (builds/SBOM reales); endpoint candidate #245
+pendiente de revisión/integración; firewall LSS no aplicado/probado; backup
+diario/off-host ausente; Profile B sin plan update-only ni aprobación; #253 sin
+revisión independiente; suites/E2E no ejecutados en CT637. No declarar QA aceptada.

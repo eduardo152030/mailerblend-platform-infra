@@ -38,13 +38,22 @@ def payload(path, query):
             "pack": pack, "website": "https://" + website,
             "source": "SYNTHETIC", "verification": "UNVERIFIED"
         }]}
-    if path == "/v1/google-places/textsearch":
+    if path in ("/v1/google-places/textsearch", "/v1/google-places/textsearch/json"):
         record("google_places")
         return 200, {"status": "OK", "results": [{
             "place_id": "synthetic-place-001", "name": "Clinica Sintetica Uno",
             "rating": 4.8, "user_ratings_total": 42, "photos": [{}, {}, {}],
             "business_status": "OPERATIONAL", "website": "https://clinica-uno.lss-qa.test"
         }]}
+    if path == "/v1/google-places/details/json":
+        record("google_places")
+        return 200, {"status": "OK", "result": {
+            "place_id": "synthetic-place-001", "name": "Clinica Sintetica Uno",
+            "rating": 4.8, "user_ratings_total": 42, "photos": [{}, {}, {}],
+            "types": ["synthetic"], "formatted_address": "Synthetic QA address",
+            "formatted_phone_number": "+34000000000", "business_status": "OPERATIONAL",
+            "website": "https://clinica-uno.lss-qa.test"
+        }}
     if path == "/v1/pagespeed":
         record("pagespeed")
         return 200, {"lighthouseResult": {

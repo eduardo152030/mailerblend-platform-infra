@@ -165,8 +165,10 @@ services:
     tmpfs: ["/tmp:size=32m,mode=1777"]
     environment:
       ENRICHMENT_API_TOKEN: ${LSS_ENRICHMENT_API_TOKEN:?synthetic worker token required}
-      GOOGLE_PLACES_KEY: synthetic-not-a-provider-key
-      PAGESPEED_KEY: synthetic-not-a-provider-key
+      LSS_PROVIDER_MODE: qa
+      LSS_QA_PROVIDER_KEY: ${LSS_QA_PROVIDER_KEY:?dedicated synthetic provider key required}
+      LSS_QA_GOOGLE_PLACES_BASE_URL: http://mock-providers:8080/v1/google-places
+      LSS_QA_PAGESPEED_URL: http://mock-providers:8080/v1/pagespeed
       REDIS_URL: redis://redis:6379/0
     depends_on:
       redis: {condition: service_healthy}

@@ -8,14 +8,16 @@ disponible es de 48 puntos horarios: máximo 0,0823 cores, ~567 MiB RAM y ~12 Mi
 swap. Backups manuales locales existen, pero no schedule/off-host/restore actual.
 
 **CT637 QUALIFIED SUBJECT TO RESOURCE EXPANSION.** Profile B 4 vCPU/6 GiB/2 GiB
-swap/30 GiB es la recomendación mínima, no un cambio aprobado. También faltan
-pruebas reales de aislamiento IPv4/IPv6/DOCKER-USER, artefactos #192, inyección de
-endpoints mock en el worker de #245, backup/restore y aceptación Wave 1/Sistenovo.
+swap/30 GiB es la recomendación mínima, no un cambio aprobado. Faltan aislamiento
+IPv4/IPv6/DOCKER-USER, builds/SBOM #192, backup/restore y aceptación Wave 1/Sistenovo.
+#245 ya tiene endpoint candidate con mocks locales, pendiente de revisión/integración.
 
-La rama `feat/lss-wave2-ct637-qa` prepara proyectos Compose separados, mocks,
-manifiesto de provenance, observabilidad y runbooks; 11 tests locales PASS, sin
-Docker Engine local. No se ejecutó apply, resize, despliegue, migración, reinicio,
-cambio de CT109/CT610 ni actividad externa. #192/#240 abiertos;
+La rama `feat/lss-wave2-ct637-qa` añade preservación, lifecycle guardado, mocks,
+observabilidad y runbooks; 16 tests locales PASS, sin Docker Engine local. El plan
+Profile B es 1 add por ausencia de state: **Gate C BLOCKED**, prohibido aplicar.
+#253 resuelve la fixture #246 localmente; integración temporal #244+#246: 60 passed,
+0 skipped. No se ejecutó apply, resize, despliegue, migración, reinicio, cambio de
+CT109/CT610 ni actividad externa. #192/#240 abiertos;
 [PR #252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252)
 publicado para revisión, sin merge ni despliegue.
 [Plan](planes/LSS-WAVE2-CT637-QA.md) ·

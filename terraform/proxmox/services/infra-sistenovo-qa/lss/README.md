@@ -12,6 +12,8 @@ validados con Docker Engine. No forman parte del proyecto `sistenovo-crm-qa`.
   completa #232/#235 ni las pruebas Wave 1.
 - `package_artifacts.py`: manifiesto determinista fuente→tag/digest y checksums.
 - `isolation.nft`: candidato que no hace flush global ni toca reglas estables.
+- `lifecycle.py`: wrapper con identidad explícita, protección Sistenovo, volúmenes
+  conservados, borrado rehearsal con acknowledgment y lock E2E/rehearsal.
 - `router.conf`, `monitoring/`: ingress loopback y fragmentos no instalados.
 
 ## Validación local
@@ -54,7 +56,8 @@ pasado. Esa reconciliación es una puerta independiente.
 
 ## Bloqueos operativos
 
-El worker de #245 conserva URLs Google absolutas; no puede consumir estos mocks
-sin endpoint injection revisada. No levantar una prueba válida contra providers
-reales. Firewall, Profile B, backups, engine Compose, workflows y regresión en
-CT637 requieren autorización y evidencia posteriores.
+La remediación candidate de #245 añade endpoint injection QA y este Compose usa
+solo mocks/credencial sintética dedicada. Debe integrarse/revisarse por SHA antes
+de ejecutar el worker; no levantar una prueba válida contra providers reales.
+Firewall, Profile B, backups, engine Compose, workflows y regresión en CT637
+requieren autorización y evidencia posteriores.

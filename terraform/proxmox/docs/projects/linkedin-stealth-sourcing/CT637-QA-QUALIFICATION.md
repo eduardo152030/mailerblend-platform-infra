@@ -98,3 +98,13 @@ prueba de RPO 24 h/RTO 4 h/30 días.
    IPv6, producción, DNS, SMTP y egress, sin confiar solo en redes `internal`.
 5. Ejecutar matriz Wave 1, regresiones Sistenovo, recuperación y observabilidad.
 6. Revisión independiente del SHA/base y aceptación PO; despliegue aparte.
+
+## Preservación consolidada
+
+`CT637-PRESERVATION-MANIFEST.json` fija IDs/digests/revisiones, proyectos, redes,
+volumen/mounts, recursos, puertos, firewall ownership, base/migraciones, rutas
+DNS/TLS, targets y contrato de regresión. Las pruebas funcionales que escriben
+fixtures no se ejecutaron bajo solo lectura. `CT637-BACKUP-RESTORATION-PLAN.md`,
+`SISTENOVO-QA-REGRESSION-BASELINE.md` y `QA-LIFECYCLE-RUNBOOK.md` son obligatorios
+antes de Gates B/D/E. Gate C está bloqueado: el plan actual sería create por
+ausencia de state y no puede aplicarse.

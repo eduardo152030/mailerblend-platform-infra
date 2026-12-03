@@ -23,7 +23,7 @@ limitación de #244: rollback completo rechazado; recuperación forward-only.
 
 1. Confirmar proyecto `lss-integrated-qa` y nombres `lss_*`; cualquier referencia a
    `sistenovo-crm-qa` o `sistenovo-crm-qa_qa_postgres` es HALT.
-2. Detener y retirar solo contenedores LSS mediante el lifecycle versionado.
+2. Detener y retirar solo contenedores LSS mediante `lifecycle.py` y los comandos exactos de [QA-LIFECYCLE-RUNBOOK.md](QA-LIFECYCLE-RUNBOOK.md); volúmenes conservados por defecto.
    Conservar volúmenes por defecto para diagnóstico y posible forward fix.
 3. Retirar router/reglas/tabla `lss_qa_isolation` y targets exclusivamente LSS con
    el cambio autorizado correspondiente. No restaurar un firewall completo antiguo

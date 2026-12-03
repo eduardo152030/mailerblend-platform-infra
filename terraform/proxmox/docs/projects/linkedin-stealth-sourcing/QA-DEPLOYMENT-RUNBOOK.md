@@ -56,9 +56,19 @@ El `.env` no se copia a evidencias ni se imprime con `docker compose config`.
 8. Ejecutar segunda provisión sin cambios: no debe recrear volúmenes, borrar datos,
    duplicar reglas ni reiniciar Sistenovo.
 
-Los comandos concretos deben ejecutarse mediante el instalador versionado que se
-genere para la ventana aprobada; no se autorizan comandos SSH imperativos en CT637.
-`compose.yml` no es por sí mismo un instalador ni ha sido validado con engine.
+Los comandos concretos usan exclusivamente `services/infra-sistenovo-qa/lss/lifecycle.py`
+y el [runbook de lifecycle](QA-LIFECYCLE-RUNBOOK.md), que fija proyecto, archivo,
+directorio, env, servicios/redes/volúmenes y lock de cargas pesadas. No se autorizan
+comandos SSH imperativos en CT637. `compose.yml` no es por sí mismo un instalador
+ni ha sido validado con engine.
+
+## Gates A–E
+
+A exige HEAD/base/CI/revisión y artefactos reproducidos; B manifiesto + baseline
+funcional + backup/off-host/restore; C capacidad + plan update-only + PO/ventana;
+D despliegue aditivo con aislamiento efectivo; E rehearsal, suites, E2E, regresión,
+observabilidad, recursos y cleanup LSS. El plan actual es 1 add por ausencia de
+state, por lo que C está BLOCKED. Ningún gate se marca PASS por documentación.
 
 ## 5. Perfiles y limpieza
 

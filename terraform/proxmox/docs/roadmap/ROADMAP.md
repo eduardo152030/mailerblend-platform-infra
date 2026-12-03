@@ -9,11 +9,13 @@ EXPANSION**, con Profile B 4 vCPU/6 GiB/2 GiB swap/30 GiB como mínimo propuesto
 No hay resize ni despliegue autorizado o ejecutado.
 
 La preparación separa Sistenovo estable, candidatos LSS y rehearsal desechable;
-añade mocks sintéticos, manifiesto de artefactos, red/firewall candidato,
-observabilidad, rollback y matriz Wave 1. Once pruebas locales PASS. Docker
-Engine, firewall efectivo, backup/restore actual, endpoints mock del worker y
-aceptación CT637 siguen abiertos. #192/#240 permanecen abiertos. Producción y
-ramas #244/#245 intactas. [Plan](planes/LSS-WAVE2-CT637-QA.md) ·
+añade manifiesto de preservación, lifecycle con negative tests, mocks, red/firewall,
+observabilidad, backup/regresión y rollback. Dieciséis pruebas locales PASS. Docker
+Engine, firewall efectivo, backup/restore y aceptación CT637 siguen abiertos. #245
+ya contiene endpoint candidate local; #253 reconcilia #246 y la integración temporal
+#244+#246 logra 60 passed/0 skipped. El plan Profile B actual es 1 add por ausencia
+de state y está bloqueado; no apply. #192/#240 permanecen abiertos. Producción y
+CT637 running intactos. [Plan](planes/LSS-WAVE2-CT637-QA.md) ·
 [cualificación](../projects/linkedin-stealth-sourcing/CT637-QA-QUALIFICATION.md).
 [PR #252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252)
 abierto para preparación. Siguiente: revisión independiente y autorizaciones separadas.

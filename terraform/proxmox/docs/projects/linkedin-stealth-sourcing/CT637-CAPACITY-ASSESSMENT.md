@@ -59,6 +59,16 @@ on-demand, y una sola carga pesada activa. Profile A no se declara suficiente po
 la ausencia de prueba de carga y por el margen de disco. Profile C queda como
 escalado condicionado a saturación medida después de B.
 
+## Capacidad PVE y plan Terraform — 03/12/2026
+
+Lectura estricta de solo lectura: nodo `pve` con 4 cores físicos, 33.533.042.688 bytes RAM totales y 14.597.083.136 usados en la muestra; `local-lvm` 429.589.004.288 bytes totales, 296.244.577.357 usados y 133.344.426.931 disponibles. Thin pool `data` 68,96%, metadata 2,82%. Hay 31 LXC activos, 60 vCPU configurados y 119.244.062.720 bytes RAM configurada: existe sobreasignación significativa; capacidad puntual no garantiza admisión sostenida.
+
+Profile B añade 1 vCPU, 3 GiB RAM, 1 GiB swap y 15 GiB virtuales. El espacio thin disponible es suficiente en la muestra, pero hay que revalidar memoria disponible, CPU steal/latencia, otros workloads y espacio real antes de la ventana. La imagen candidata y el workspace de backup se estiman en 3–6 GiB, no medidos por builds ausentes. E2E/rehearsal siguen serializados.
+
+`inventory/services/infra-sistenovo-qa.yml` declara Profile B como propuesta. `terraform validate` y freshness PASS. El plan dirigido terminó 0, pero **1 add / 0 change / 0 destroy** porque no hay state file: no es apto para CT637 existente y no debe aplicarse. Hash del plan privado `d10e98bd26fba4a4d1a3f44a24c13f1fb392cc6f87d62455c044c50ea2545fef`. Detalles en `CT637-TERRAFORM-PLAN-EVIDENCE.json`.
+
+**Gate C BLOCKED.** Requiere adopción de estado revisada y un plan posterior exclusivamente `0 add / 1 change / 0 destroy`, sin recreate ni replacement. La ventana es obligatoria hasta demostrar el comportamiento update/hotplug exacto. El crecimiento 15→30 GiB no se revierte con un downgrade; no prometer shrink ni usarlo como rollback.
+
 ## Criterios de admisión y HALT
 
 - Mantener ≥1 GiB disponible sin contar swap durante E2E; HALT si `memory.events`
