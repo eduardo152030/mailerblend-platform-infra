@@ -97,14 +97,13 @@ gh pr view <número-o-rama> --json state,reviewDecision,isDraft,mergeStateStatus
 gh pr checks <número-o-rama> --required
 ```
 
-- **Abierto o en borrador**. Conserva el estado pendiente hasta tener una
-  aprobación válida para el cambio actual.
-- **Cambios solicitados**. Revisa el feedback, registra las correcciones en la
-  referencia de la tarea y actualiza la misma rama y PR según el alcance.
-- **Aprobado**. Cline entrega el enlace y se detiene. El propietario decide
-  la aprobación y la integración desde GitHub.
-- **Integrado**. Registra el cierre con el PR y el commit de integración.
-  Si se solicita actualizar `main`, inspecciona primero su estado, preserva
+- **Abierto o en borrador**. Reúne revisión independiente, verificaciones y
+  autorización de integración según la [regla 06](06-task-commit-closeout.md).
+- **Cambios solicitados o revisión bloqueada**. Atiende los hallazgos y
+  vuelve a revisar el SHA resultante antes de integrar.
+- **Elegible**. El propietario o su agente autorizado integra el SHA
+  revisado sujeto a todos los controles de GitHub aplicables.
+- **Integrado**. Registra el cierre con el PR y el commit de integración. Si se solicita actualizar `main`, inspecciona primero su estado, preserva
   cambios ajenos y verifica el resultado contra `origin/main`.
 
 Conserva el worktree mientras haya cambios pendientes o trabajo por retomar.

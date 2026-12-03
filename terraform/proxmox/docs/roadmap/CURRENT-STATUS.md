@@ -1,3 +1,13 @@
+## Fase 7 · Auditoría crm-auth e infra-auth — diagnóstico DONE, implementación TODO
+
+3 de diciembre de 2026 (Europe/Madrid). Producción confirma GoTrue en CT618
+con PostgreSQL local y Dex independiente para Outline en CT633. El
+[diagnóstico](planes/INFRA-AUTH-EXTRACTION-AUDIT.md) recoge evidencia de solo lectura,
+dependencias y riesgos de continuidad. La dirección arquitectónica está
+aprobada. La ejecución productiva queda pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
+del esquema auth y restauración en aislamiento.
+[PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
+
 ## LinkedIn Stealth Sourcing — Wave 1 listo para revisión local
 
 03/12/2026. Wave 0 DONE: main `06e45713a02c3f1d6829035c815de213809bf7dc`.
@@ -1731,3 +1741,7 @@ La corrección de checkout #120 y el diseño R2 #121 están en revisión.
 30/11/2026, R2 implementado en cuatro PR separadas para revisión. Compose de QA
 probado aislado en CT103, CI de #118 recuperado. Pendiente ruta TLS QA y
 ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+## Fase 7 · Gobernanza de revisión · IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
