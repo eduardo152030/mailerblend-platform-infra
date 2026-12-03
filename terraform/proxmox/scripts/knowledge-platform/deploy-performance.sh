@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-action="${1:?Expected gateway, rollback, probe or rollback-probe}"
+action="${1:?Expected gateway, recreate, rollback, probe or rollback-probe}"
 target="${2:?Expected infra-knowledge, infra-diagrams or infra-modeling}"
 case "$target" in
   infra-knowledge) ct=633 ;;
@@ -27,12 +27,37 @@ copy_in() {
   "${ssh[@]}" "pct push $ct '$remote/$relative/$name' '$ct_stage/$relative/$name'"
 }
 
+verify_gzip() {
+  [[ "$target" == infra-diagrams ]] || return 0
+  "${ssh[@]}" "pct exec 109 -- python3 -c 'import subprocess,sys
+p=subprocess.run([\"curl\",\"-fsS\",\"--raw\",\"--max-time\",\"30\",\"--cacert\",\"/etc/nginx/knowledge-platform/ct634-ca.pem\",\"--resolve\",\"drawio.internal:18444:192.168.1.63\",\"-H\",\"Accept-Encoding: gzip\",\"-D\",\"-\",\"https://drawio.internal:18444/js/app.min.js\"],capture_output=True)
+if p.returncode: sys.exit(p.returncode)
+head,body=p.stdout.split(b\"\\r\\n\\r\\n\",1)
+ok=b\"content-encoding: gzip\" in head.lower() and len(body)<=3200000
+print(\"gzip_verified\",ok,\"bytes\",len(body))
+sys.exit(0 if ok else 1)'"
+}
+
 case "$action" in
   gateway)
     [[ "$ct" != 635 ]]
     copy_in "$root/scripts/knowledge-platform/apply-nginx-performance.sh" .
     copy_in "$root/services/$target/edge/nginx.conf" .
     "${ssh[@]}" "pct exec $ct -- bash '$ct_stage/apply-nginx-performance.sh' apply '$ct_stage'"
+    if ! verify_gzip; then
+      "${ssh[@]}" "pct exec $ct -- bash '$ct_stage/apply-nginx-performance.sh' rollback '$ct_stage'"
+      exit 1
+    fi
+    ;;
+  recreate)
+    [[ "$ct" == 634 ]]
+    copy_in "$root/scripts/knowledge-platform/apply-nginx-performance.sh" .
+    copy_in "$root/services/$target/edge/nginx.conf" .
+    "${ssh[@]}" "pct exec $ct -- bash '$ct_stage/apply-nginx-performance.sh' recreate '$ct_stage'"
+    if ! verify_gzip; then
+      "${ssh[@]}" "pct exec $ct -- bash '$ct_stage/apply-nginx-performance.sh' rollback '$ct_stage'"
+      exit 1
+    fi
     ;;
   rollback)
     [[ "$ct" != 635 ]]

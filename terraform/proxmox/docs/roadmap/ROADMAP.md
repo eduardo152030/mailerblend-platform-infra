@@ -1,15 +1,16 @@
-## CT633–635 · Rendimiento — preparación READY FOR REVIEW
+## CT633–635 · Rendimiento — piloto CT634 ROLLED BACK
 
 03/12/2026 (Europe/Madrid), Fase 7. Baseline autenticada sin escrituras:
-documento Outline mediano 873 ms/LCP 964 ms, API p50 70 ms y sin presión
-CPU/RAM/OOM/throttling; no se justifica escalar CT633. CT634 concentra la mejora:
-`app.min.js` 11,12 MB sin compresión; gzip local estimado 2,88 MB (−74,1%).
-Preparados gzip, sondas de duración, logs upstream sin query strings, recetas
-backup/HUP/rollback y orquestador SSH estricto. Ocho pruebas PASS. No hay apply,
-recargas, Terraform ni cambios de recursos. [Plan](planes/CT633-635-KNOWLEDGE-PERFORMANCE-PLAN.md)
-· [runbook](../runbooks/KNOWLEDGE-PLATFORM-PERFORMANCE.md) ·
+documento Outline mediano 873 ms/LCP 964 ms, sin motivo para escalar CT633;
+CT635 render 26 ms. Piloto gzip CT634: dos HUP con `nginx -t` y salud PASS,
+pero bind mount de archivo único conservó el inode antiguo y no activó gzip.
+Rollback verificado: configuración original, gateway `Up 12 days` y bundle
+11,12 MB sin encoding; no hay cambio activo ni recreación. Receta corregida
+con copia que conserva inode, verificación gzip CT109 y rollback automático.
+Nueve pruebas PASS. [Plan](planes/CT633-635-KNOWLEDGE-PERFORMANCE-PLAN.md) ·
+[runbook](../runbooks/KNOWLEDGE-PLATFORM-PERFORMANCE.md) ·
 [evidencia](evidence/2026-12-03-knowledge-performance-baseline.json).
-Siguiente: revisar PR y autorizar o rechazar el piloto acotado CT634.
+Siguiente: autorización expresa para recrear solo `infra-diagrams-gateway-1`.
 
 
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente

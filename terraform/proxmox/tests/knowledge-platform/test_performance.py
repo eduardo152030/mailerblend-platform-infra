@@ -105,6 +105,9 @@ class PerformanceBaselineTests(unittest.TestCase):
         self.assertIn("pct push", content)
         self.assertIn("probe-backup", content)
         self.assertIn("rollback-probe", content)
+        self.assertIn("if ! verify_gzip", content)
+        self.assertIn("recreate", content)
+        self.assertIn("content-encoding: gzip", content)
         for forbidden in ("StrictHostKeyChecking=no", "UserKnownHostsFile=/dev/null",
                           "pct shell", "docker exec", "rm -rf"):
             self.assertNotIn(forbidden, content)

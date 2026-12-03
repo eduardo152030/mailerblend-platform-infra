@@ -106,3 +106,17 @@ Criterios: `nginx -t` antes de HUP, backup y rollback automático, salud Draw.io
 Content-Encoding gzip y cuerpo comprimido <=3,2 MiB, baseline posterior,
 reapertura editable, segunda receta `Sin cambios Nginx`. Probes, CT633, CT635,
 Terraform y cambios de recursos permanecen fuera de ejecución.
+
+### Resultado review-01 — ROLLED BACK / BLOCKED
+
+Dos aplicaciones pasaron `nginx -t`, HUP y salud, pero no activaron gzip. La
+causa es el bind mount de archivo único: el primer `install` reemplazó el inode
+y los workers conservaron el antiguo; copiar después no reconcilia ese montaje.
+Se ejecutó rollback: `CONFIG_ORIGINAL_OK`, gateway `Up 12 days`, sin recreación,
+`app.min.js` 11 116 483 bytes y sin Content-Encoding. La home usa gzip global
+de CT109 y no se confundió con el objetivo del piloto.
+
+La receta quedó corregida para preservar inodes y verificar gzip desde CT109
+con rollback automático. Nueve pruebas y `bash -n` PASS. Queda preparado, pero
+**no ejecutado**, el modo `recreate` exclusivo de `infra-diagrams-gateway-1`.
+Siguiente gate: autorización expresa de esa recreación y verificación posterior.

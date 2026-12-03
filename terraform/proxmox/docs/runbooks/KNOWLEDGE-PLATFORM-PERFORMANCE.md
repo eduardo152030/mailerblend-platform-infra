@@ -79,6 +79,25 @@ nuevo ni registra query strings. CT635 no recibe cambios Nginx ni de recursos.
 6. Registrar evidencia y cualquier regresión. No aumentar CPU/RAM sin la
    correlación exigida por el plan.
 
+## Incidencia de bind mount y recreación autorizada
+
+En el primer piloto, `install` reemplazó el inode del archivo montado como archivo
+único. Los HUP recargaron el inode antiguo y no activaron gzip pese a que el
+archivo del host y `nginx -t` eran correctos. El rollback dejó la configuración
+original y el gateway sano, sin recrearlo.
+
+La receta ahora conserva inodes al copiar, verifica gzip directamente desde
+CT109 y ejecuta rollback si el encoding o tamaño no son los esperados. Si el
+montaje ya quedó desprendido, **no reintentar `apply`**: se requiere una
+autorización explícita para recrear únicamente `infra-diagrams-gateway-1`:
+
+```bash
+scripts/knowledge-platform/deploy-performance.sh recreate infra-diagrams
+```
+
+`recreate` fuerza solo ese contenedor, conserva backup, valida antes, comprueba
+salud y vuelve a exigir gzip real. No se ejecuta durante la preparación.
+
 ## Rollback
 
 Ante regresión o fallo de salud, detener el lote y ejecutar solo el objetivo:

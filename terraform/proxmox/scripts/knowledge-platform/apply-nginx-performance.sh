@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-mode="${1:?Expected apply or rollback}"
+mode="${1:?Expected apply, recreate or rollback}"
 staged="${2:?Private staging directory required}"
 case "$(hostname)" in
   infra-knowledge|infra-diagrams) project="$(hostname)" ;;
@@ -59,6 +59,23 @@ case "$mode" in
     health
     trap - ERR
     printf '%s\n' 'Nginx actualizado y salud verificada'
+    ;;
+  recreate)
+    [[ -f "$candidate" && -f "$backup" ]]
+    cp "$candidate" "$current"
+    chmod 644 "$current"
+    restore_recreate() {
+      cp "$backup" "$current"
+      chmod 644 "$current"
+      validate && "${compose[@]}" up -d --no-deps gateway && reload && health || true
+    }
+    trap restore_recreate ERR
+    validate
+    "${compose[@]}" up -d --no-deps --force-recreate gateway
+    sleep 1
+    health
+    trap - ERR
+    printf '%s\n' 'Gateway recreado y salud verificada'
     ;;
   rollback)
     [[ -f "$backup" ]]
