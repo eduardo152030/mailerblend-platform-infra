@@ -11,7 +11,9 @@ conversión a oportunidades conservan brechas verificadas.
 GitHub verificado: root #173; Epics #174–#181; 48 issues independientes con
 etiquetas, padres y `blocked_by` nativos (P0 10, P1 32, P2 6, P3 0). Se reutilizan
 #31/#65 sin cerrar historia. [Índice y grafo](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md).
-[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md). Siguiente: PR documental,
+[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) ·
+[PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237).
+Siguiente: revisión del PR documental,
 decisiones PO #190/#225/#231 y revisión de implementación. No se autoriza ni
 declara despliegue, activación, outreach, merge o aceptación de producción.
 

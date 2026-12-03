@@ -1,6 +1,7 @@
 # GitHub delivery backlog
 
 **Verified live:** 2026-12-03. Root: [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173).
+**Audit PR:** [#237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237).
 **Authority:** GitHub issues and native relationships; this file is an index, not a competing backlog.
 
 ## Functional Epics

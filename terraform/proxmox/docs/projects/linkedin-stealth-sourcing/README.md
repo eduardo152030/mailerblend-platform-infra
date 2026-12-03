@@ -3,6 +3,7 @@
 **Verification date:** 2026-12-03 (Europe/Madrid)
 **Repository baseline:** `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`
 **Root Epic:** [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173)
+**Audit PR:** [#237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237)
 **Status:** audit complete; implementation and production acceptance pending.
 
 ## Mission and scope

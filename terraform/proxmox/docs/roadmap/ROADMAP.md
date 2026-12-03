@@ -15,6 +15,7 @@ tienen padres y dependencias nativas verificadas, sin ciclos: P0=10, P1=32, P2=6
 [auditoría](../projects/linkedin-stealth-sourcing/README.md) ·
 [backlog](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md) ·
 [matriz](../projects/linkedin-stealth-sourcing/PRODUCTION-ACCEPTANCE-MATRIX.md).
+[PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237) en revisión.
 Siguiente: revisión del PR documental y decisiones PO #190/#225/#231; cualquier
 implementación o activación requiere autorización separada. No hay porcentaje de
 completitud ni aceptación E2E/producción declarada.
