@@ -46,6 +46,10 @@ Inicio `5422fa810ceb668cc83e4bfc250ac33feae5a3e9`. Los tests de GitHub pasaron, 
 - Revalidación local: 22 artifact/QA tests +11 worker tests+8 subtests PASS.
 - Se añade job GitHub Ubuntu Docker/buildx con Syft verificado por checksum, dos clean builds OCI y SBOM de bases upstream. El resultado real se registrará desde CI; ningún PASS se asume antes de observarlo.
 
+## Ronda `review-03` — checksum installer fix
+
+Inicio `db68f066dcc1a99db531d31b84344f2807a7b994`. El primer job real no llegó a builds: el archivo local se llamaba `syft.tar.gz` y sha256sum buscaba correctamente el nombre oficial. Se conserva checksum y se usa el nombre oficial para descarga/check/extract. Revisar el nuevo run antes de cualquier PASS.
+
 ## Límite actual
 
 Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.
