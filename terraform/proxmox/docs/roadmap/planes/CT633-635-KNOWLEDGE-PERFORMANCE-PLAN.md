@@ -133,3 +133,23 @@ Ejecutar `deploy-performance.sh recreate infra-diagrams`, que fuerza solo ese
 contenedor, valida antes, conserva backup, comprueba salud y exige gzip directo
 CT109→CT634 con rollback automático. Después verificar encoding/tamaño,
 baseline, edición nativa y `apply` idempotente `Sin cambios Nginx`.
+
+### Resultado review-02 — DONE técnico CT634
+
+Recreación exclusiva de `infra-diagrams-gateway-1`: `nginx -t`, salud y gzip
+CT109 PASS (2 876 631 bytes). Cliente externo: `Content-Encoding: gzip`,
+`Vary: Accept-Encoding`, 2 876 714 bytes (−74,1%), ETag/Last-Modified intactos.
+Segunda aplicación: `Sin cambios Nginx` y gzip nuevamente verificado. Draw.io y
+cAdvisor permanecen `Up 12 days`; solo el gateway fue recreado.
+
+Baseline antes/después (3 muestras, no test de carga): Draw.io wall 273,75→167,94
+ms (−38,7%), LCP 508→420 ms (−17,3%), long tasks 432→383 ms (−11,3%). Outline
+home −2,2% y documento +1,4%, variación pequeña sin decisión de escalado.
+Funcionalidad nativa: movimiento sintético, `files.create` 200 y rectángulo más
+elipse editables tras recarga. PlantUML terminó `unchanged`, revisión 18, PNG y
+fuente válidos. La edición nativa eliminó la línea `PlantUML SHA256`; se
+restauró el bloque canónico conservando el exterior y el diagrama antes de la
+verificación final. Evidencia: `docs/roadmap/evidence/2026-12-03-knowledge-gzip-result.json`.
+
+No se activaron probes, logs CT633, recursos ni Terraform. Instrumentación
+restante requiere autorización separada.

@@ -98,6 +98,19 @@ scripts/knowledge-platform/deploy-performance.sh recreate infra-diagrams
 `recreate` fuerza solo ese contenedor, conserva backup, valida antes, comprueba
 salud y vuelve a exigir gzip real. No se ejecuta durante la preparación.
 
+### Resultado del piloto — 03/12/2026
+
+La recreación autorizada terminó PASS: gzip externo 2 876 714 bytes (−74,1%),
+segunda aplicación `Sin cambios Nginx`, Draw.io wall −38,7% y LCP −17,3% en una
+muestra de tres iteraciones, no un test de carga. Movimiento sintético con
+`files.create` 200 y ambas figuras editables tras recarga. Evidencia:
+`docs/roadmap/evidence/2026-12-03-knowledge-gzip-result.json`.
+
+La edición nativa eliminó `PlantUML SHA256` del bloque gestionado. Se restauró
+el bloque canónico conservando el exterior; la publicación final fue
+`unchanged`, revisión 18, con PNG y fuente válidos. Después de cualquier edición
+nativa, comprobar siempre el bloque PlantUML antes de declarar coexistencia.
+
 ## Rollback
 
 Ante regresión o fallo de salud, detener el lote y ejecutar solo el objetivo:
