@@ -1,3 +1,19 @@
+## LinkedIn Stealth Sourcing · decisiones PO aprobadas el 03/12/2026
+
+Quedan registradas PO-DECISION-01…05 y ADR-LSS-001…005 en PR #237: Sistenovo es
+la identidad activa y preserva provenance Nucleotecnológico; se conservan
+GUARDIAN/MOTOR/FORTALEZA sin convertir precios/SLA/claims históricos en oferta
+actual; toda outreach LinkedIn es manual (AI investiga/prepara, humano ejecuta);
+backup diario con RPO 24 h, RTO 4 h y retención 30 días; QA aislado sintético,
+revisión independiente, aceptación PO y despliegue separado verificado.
+
+Son principios aprobados, no implementación ni aceptación de producción. La
+información comercial detallada ausente se consolida en `PRODUCT-REQUIREMENTS.md`;
+#216 queda SUPERSEDED pendiente de disposición PO. Ver
+[plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) y
+[ADRs](../projects/linkedin-stealth-sourcing/adr/LSS-ADR-001-SISTENOVO-IDENTITY.md).
+
+
 # Registro de decisiones
 
 Registro: 2026-11-02, Europe/Madrid. “Aprobada” refleja instrucciones del propietario
@@ -90,6 +106,8 @@ Se mantiene prohibido restaurar o activar archivado WAL en CT637 bajo
 esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
 
 ## Propuestas / decisiones pendientes
+
+- [Revisión independiente y delegación de integración (#241)](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md). Pendiente de adopción conforme a la política vigente.
 
 
 ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
