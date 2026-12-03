@@ -20,7 +20,13 @@ WITH candidates AS (
     JOIN linkedin_leads l ON l.id = a.linkedin_lead_id
     WHERE a.attempt_type = 'INVITE' AND a.result = 'COMPLETED'
       AND l.status = 'NEW' AND l.invite_sent_at IS NULL
+      AND jsonb_typeof(a.metadata) = 'object'
       AND a.metadata ? 'initial_score' AND a.metadata ? 'auto_classified'
+      AND COALESCE(a.metadata->>'imported_by', 'api') = 'api'
+      AND NOT EXISTS (
+          SELECT 1 FROM jsonb_object_keys(a.metadata) AS key
+          WHERE key NOT IN ('imported_by', 'auto_classified', 'initial_score')
+      )
       AND COALESCE(a.metadata->>'legacy_import_reconciled', 'false') <> 'true'
       AND NOT EXISTS (SELECT 1 FROM linkedin_import_attempt_reconciliations r WHERE r.attempt_id = a.id)
 ), preserved AS (
@@ -29,7 +35,7 @@ WITH candidates AS (
         original_metadata, original_attempted_at, reason
     )
     SELECT id, linkedin_lead_id, attempt_type, result, metadata, attempted_at,
-           'Legacy ordinary-import signature; no invitation timestamp or provider evidence'
+           'Legacy import signature only; no timestamp/provider proof; historical outreach remains UNVERIFIED'
     FROM candidates ON CONFLICT (attempt_id) DO NOTHING RETURNING attempt_id
 )
 UPDATE linkedin_attempts a
@@ -37,7 +43,9 @@ SET attempt_type = 'RESEARCH', result = 'COMPLETED',
     metadata = a.metadata || jsonb_build_object(
         'legacy_import_reconciled', true,
         'reclassified_from', 'INVITE/COMPLETED',
-        'evidence_source', 'SYSTEM_MIGRATION')
+        'evidence_source', 'SYSTEM_MIGRATION',
+        'verification_status', 'UNVERIFIED',
+        'reconciliation_confidence', 'LEGACY_IMPORT_SIGNATURE_ONLY')
 FROM preserved p WHERE a.id = p.attempt_id;
 
 ALTER TABLE linkedin_approvals ADD COLUMN IF NOT EXISTS action_type varchar(20) NOT NULL DEFAULT 'INVITE';

@@ -52,6 +52,14 @@ async def create_approval(
         if lead["status"] == "ARCHIVED":
             raise HTTPException(409, "Archived lead cannot receive a new draft")
         await conn.execute("INSERT INTO linkedin_lead_lifecycle(linkedin_lead_id) VALUES($1) ON CONFLICT DO NOTHING", data.linkedin_lead_id)
+        lifecycle = await conn.fetchrow(
+            "SELECT relationship_status FROM linkedin_lead_lifecycle WHERE linkedin_lead_id=$1 FOR UPDATE",
+            data.linkedin_lead_id,
+        )
+        if data.action_type == "MESSAGE" and lifecycle["relationship_status"] not in {"ACCEPTED", "REPLIED"}:
+            raise HTTPException(409, "Message drafts require an accepted relationship")
+        if data.action_type == "INVITE" and lifecycle["relationship_status"] != "NONE":
+            raise HTTPException(409, "Invitation drafts require an unconnected relationship")
         new_id = await conn.fetchval(
             """INSERT INTO linkedin_approvals (
                 linkedin_lead_id,draft_message,ai_rationale,action_type,action_state,

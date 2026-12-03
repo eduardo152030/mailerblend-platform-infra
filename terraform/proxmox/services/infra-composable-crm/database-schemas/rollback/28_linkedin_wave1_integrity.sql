@@ -1,6 +1,23 @@
 -- Rollback for an isolated Wave 1 migration rehearsal.
 BEGIN;
 
+-- Full rollback is safe only before any new application activity. After writes,
+-- use forward recovery; never discard legitimate ledger/lifecycle history.
+DO $$
+BEGIN
+    IF (to_regclass('linkedin_action_events') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM linkedin_action_events))
+       OR (to_regclass('linkedin_lead_lifecycle') IS NOT NULL
+        AND EXISTS (SELECT 1 FROM linkedin_lead_lifecycle WHERE version > 1
+                    OR manual_action_status <> 'NOT_READY'
+                    OR relationship_status <> 'NONE'
+                    OR qualification_status <> 'UNQUALIFIED'
+                    OR meeting_status <> 'NONE'
+                    OR opportunity_status <> 'NONE')) THEN
+        RAISE EXCEPTION 'Rollback blocked after post-migration activity; use forward recovery';
+    END IF;
+END $$;
+
 UPDATE linkedin_attempts a
 SET attempt_type = r.original_attempt_type,
     result = r.original_result,

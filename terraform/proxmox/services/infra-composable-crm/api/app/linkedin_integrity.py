@@ -54,7 +54,7 @@ async def record_event(conn, *, lead_id: UUID, actor_id: UUID, event_type: str,
         raise HTTPException(400, "A user report cannot be independently verified")
     if source == "AUTHORIZED_PROVIDER" and verification_status != "VERIFIED":
         raise HTTPException(400, "Provider events require authorized verified evidence")
-    if source not in {"AUTHORIZED_PROVIDER", "SYSTEM_MIGRATION"} and verification_status == "VERIFIED":
+    if source != "AUTHORIZED_PROVIDER" and verification_status == "VERIFIED":
         raise HTTPException(400, "Verification requires an authorized evidence source")
     return await conn.fetchrow(
         """INSERT INTO linkedin_action_events (
@@ -86,6 +86,14 @@ async def transition_lifecycle(conn, *, lead_id: UUID, dimension: str, new_state
         raise HTTPException(409, "Stale lifecycle version")
     if new_state not in transitions[row[column]]:
         raise HTTPException(409, f"Invalid {dimension} transition {row[column]} -> {new_state}")
+    if dimension == "qualification" and new_state == "QUALIFIED" and row["relationship_status"] != "REPLIED":
+        raise HTTPException(409, "Qualification requires a replied relationship")
+    if dimension == "meeting" and new_state == "BOOKED" and row["qualification_status"] != "QUALIFIED":
+        raise HTTPException(409, "Meeting booking requires qualification")
+    if dimension == "opportunity" and new_state == "CONVERTED" and (
+        row["qualification_status"] != "QUALIFIED" or row["meeting_status"] != "BOOKED"
+    ):
+        raise HTTPException(409, "Conversion requires qualification and a booked meeting")
     return await conn.fetchrow(
         f"""UPDATE linkedin_lead_lifecycle SET {column}=$2, version=version+1, updated_at=NOW()
             WHERE linkedin_lead_id=$1 RETURNING *""", lead_id, new_state)

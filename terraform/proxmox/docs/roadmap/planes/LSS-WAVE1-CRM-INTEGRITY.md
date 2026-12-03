@@ -52,3 +52,14 @@ invitación legítima=1 y control unrelated=1 intactos; repetición=67, rollback
 restaurado=67 y reapply=67. Evidencia `/tmp/lss-wave1-test-artifacts/migration-reconciliation.json`.
 **PR:** [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244).
 Revisión independiente pendiente; issues abiertos para QA/despliegue/aceptación.
+
+## Ronda `review-01` — revisión independiente
+
+- **SHA original revisado:** `e80946db3bbf94cb868a17a1354485076772b6a5`.
+- **Alcance:** auditoría completa, remediación de rollback/ambigüedad/lifecycle,
+  regresiones baseline/skips e integración temporal con PR #245.
+- **Hallazgos iniciales:** rollback sin guarda ante escrituras nuevas; selección de
+  metadata ambigua demasiado amplia; faltan invariantes cross-dimension y carreras
+  approve/reject. Suite completa sigue roja por dos tests consent-v1 preexistentes;
+  16 skips son integración PostgreSQL sin `PHASE3_PG_SOCKET`.
+- **Límite:** no merge, producción ni corrección de atribución fuera de alcance.

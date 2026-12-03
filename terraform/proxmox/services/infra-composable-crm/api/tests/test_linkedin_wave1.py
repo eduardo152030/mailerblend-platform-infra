@@ -209,7 +209,15 @@ async def test_historical_67_reconciliation_is_repeatable_and_reversible(conn):
         legitimate, json.dumps(original_metadata))
     unrelated = await conn.fetchval("INSERT INTO linkedin_leads(linkedin_url,full_name) VALUES('https://example.test/unrelated','Unrelated control') RETURNING id")
     await conn.execute("INSERT INTO linkedin_attempts(linkedin_lead_id,attempt_type,result,metadata) VALUES($1,'INVITE','COMPLETED','{}')", unrelated)
-    before = {"legacy_candidates": await conn.fetchval("SELECT count(*) FROM linkedin_attempts a JOIN linkedin_leads l ON l.id=a.linkedin_lead_id WHERE a.attempt_type='INVITE' AND a.result='COMPLETED' AND l.invite_sent_at IS NULL AND a.metadata ? 'initial_score'")}
+    ambiguous = await conn.fetchval("INSERT INTO linkedin_leads(linkedin_url,full_name) VALUES('https://example.test/ambiguous','Ambiguous control') RETURNING id")
+    await conn.execute(
+        "INSERT INTO linkedin_attempts(linkedin_lead_id,attempt_type,result,metadata) VALUES($1,'INVITE','COMPLETED',$2::jsonb)",
+        ambiguous, json.dumps({**original_metadata, "provider_event_id": "synthetic-evidence"}))
+    corrected = await conn.fetchval("INSERT INTO linkedin_leads(linkedin_url,full_name) VALUES('https://example.test/corrected','Already corrected') RETURNING id")
+    await conn.execute(
+        "INSERT INTO linkedin_attempts(linkedin_lead_id,attempt_type,result,metadata) VALUES($1,'RESEARCH','COMPLETED',$2::jsonb)",
+        corrected, json.dumps(original_metadata))
+    before = {"legacy_candidates": await conn.fetchval("SELECT count(*) FROM linkedin_attempts a JOIN linkedin_leads l ON l.id=a.linkedin_lead_id WHERE a.attempt_type='INVITE' AND a.result='COMPLETED' AND l.invite_sent_at IS NULL AND a.metadata ? 'initial_score' AND NOT a.metadata ? 'provider_event_id'")}
     assert before["legacy_candidates"] == 67
     await conn.execute(MIGRATION.read_text())
     after = {
@@ -217,8 +225,11 @@ async def test_historical_67_reconciliation_is_repeatable_and_reversible(conn):
         "research_attempts": await conn.fetchval("SELECT count(*) FROM linkedin_attempts WHERE attempt_type='RESEARCH'"),
         "legitimate_invites": await conn.fetchval("SELECT count(*) FROM linkedin_attempts WHERE linkedin_lead_id=$1 AND attempt_type='INVITE' AND result='COMPLETED'", legitimate),
         "unrelated_invites": await conn.fetchval("SELECT count(*) FROM linkedin_attempts WHERE linkedin_lead_id=$1 AND attempt_type='INVITE'", unrelated),
+        "ambiguous_invites": await conn.fetchval("SELECT count(*) FROM linkedin_attempts WHERE linkedin_lead_id=$1 AND attempt_type='INVITE'", ambiguous),
+        "already_corrected": await conn.fetchval("SELECT count(*) FROM linkedin_attempts WHERE linkedin_lead_id=$1 AND attempt_type='RESEARCH'", corrected),
     }
-    assert after == {"reconciled": 67, "research_attempts": 67, "legitimate_invites": 1, "unrelated_invites": 1}
+    assert after == {"reconciled": 67, "research_attempts": 68, "legitimate_invites": 1,
+                     "unrelated_invites": 1, "ambiguous_invites": 1, "already_corrected": 1}
     preserved = await conn.fetchval("SELECT count(*) FROM linkedin_import_attempt_reconciliations WHERE original_attempt_type='INVITE' AND original_result='COMPLETED' AND original_metadata->>'initial_score'='50'")
     assert preserved == 67
     with pytest.raises(asyncpg.PostgresError):
@@ -226,7 +237,7 @@ async def test_historical_67_reconciliation_is_repeatable_and_reversible(conn):
     await conn.execute(MIGRATION.read_text())
     assert await conn.fetchval("SELECT count(*) FROM linkedin_import_attempt_reconciliations") == 67
     await conn.execute(ROLLBACK.read_text())
-    restored = await conn.fetchval("SELECT count(*) FROM linkedin_attempts a JOIN linkedin_leads l ON l.id=a.linkedin_lead_id WHERE l.invite_sent_at IS NULL AND a.attempt_type='INVITE' AND a.result='COMPLETED' AND a.metadata ? 'initial_score'")
+    restored = await conn.fetchval("SELECT count(*) FROM linkedin_attempts a JOIN linkedin_leads l ON l.id=a.linkedin_lead_id WHERE l.invite_sent_at IS NULL AND a.attempt_type='INVITE' AND a.result='COMPLETED' AND a.metadata ? 'initial_score' AND NOT a.metadata ? 'provider_event_id'")
     assert restored == 67
     assert await conn.fetchval("SELECT count(*) FROM linkedin_attempts WHERE linkedin_lead_id=$1 AND attempt_type='INVITE'", legitimate) == 1
     assert not await conn.fetchval("SELECT to_regclass('linkedin_action_events') IS NOT NULL")
@@ -256,3 +267,78 @@ async def test_concurrent_manual_reports_have_one_ledger_effect(conn, cluster):
     assert not any(isinstance(x, Exception) for x in results), results
     assert len({x["id"] for x in results}) == 1
     assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'", created["id"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_cross_dimension_guards_and_lifecycle_replay(conn):
+    await prepare(conn); access = editor(); lead_id = await lead(conn)
+    with pytest.raises(HTTPException) as message:
+        await create_approval(ApprovalRequest(linkedin_lead_id=lead_id, draft_message="Message", action_type="MESSAGE"), conn, access)
+    assert message.value.status_code == 409
+    request = TransitionRequest(dimension="relationship", new_state="ACCEPTED", expected_version=1, idempotency_key="replay-relationship-1")
+    first = await transition(lead_id, request, conn, access)
+    replay = await transition(lead_id, request, conn, access)
+    assert first["version"] == replay["version"] == 2
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE idempotency_key='replay-relationship-1'") == 1
+    with pytest.raises(HTTPException):
+        await transition(lead_id, TransitionRequest(dimension="qualification", new_state="QUALIFIED", expected_version=2, idempotency_key="premature-qualification-1"), conn, access)
+    await transition(lead_id, TransitionRequest(dimension="relationship", new_state="REPLIED", expected_version=2, idempotency_key="relationship-replied-1"), conn, access)
+    with pytest.raises(HTTPException):
+        await create_approval(ApprovalRequest(linkedin_lead_id=lead_id, draft_message="Duplicate invite"), conn, access)
+    qualified = await transition(lead_id, TransitionRequest(dimension="qualification", new_state="QUALIFIED", expected_version=3, idempotency_key="qualified-after-reply-1"), conn, access)
+    assert qualified["qualification_status"] == "QUALIFIED"
+    other = await lead(conn)
+    with pytest.raises(HTTPException):
+        await transition_lifecycle(conn, lead_id=other, dimension="meeting", new_state="BOOKED", authority="AUTHORIZED_PROVIDER")
+    with pytest.raises(HTTPException):
+        await transition_lifecycle(conn, lead_id=other, dimension="opportunity", new_state="CONVERTED", authority="SYSTEM")
+
+
+@pytest.mark.asyncio
+async def test_approve_reject_race_has_one_decision(conn, cluster):
+    await prepare(conn); access = editor(); lead_id = await lead(conn)
+    created = await approval(conn, access, lead_id)
+    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    decision = ApprovalDecision(expected_draft_digest=created["draft_digest"])
+    async def call(fn, connection):
+        try:
+            return await fn(created["id"], decision, connection, access)
+        except HTTPException as exc:
+            return exc
+    try:
+        results = await asyncio.gather(call(approve_draft, conn), call(reject_draft, second))
+    finally:
+        await second.close()
+    assert sum(isinstance(x, HTTPException) and x.status_code == 409 for x in results) == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_conversations") == 0
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE approval_id=$1 AND event_type IN ('APPROVED','REJECTED')", created["id"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_rollback_refuses_to_discard_new_activity(conn):
+    await prepare(conn); access = editor(); lead_id = await lead(conn)
+    created = await approval(conn, access, lead_id)
+    with pytest.raises(asyncpg.PostgresError, match="forward recovery"):
+        await conn.execute(ROLLBACK.read_text())
+    await conn.execute("ROLLBACK")
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE approval_id=$1", created["id"]) == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_lead_lifecycle WHERE linkedin_lead_id=$1", lead_id) == 1
+
+
+@pytest.mark.asyncio
+async def test_interrupted_and_unexpected_schema_migrations_are_atomic(conn):
+    await conn.execute(BASE.read_text())
+    lead_id = await conn.fetchval("INSERT INTO linkedin_leads(linkedin_url,full_name) VALUES('https://example.test/interruption','Interrupted') RETURNING id")
+    await conn.execute("INSERT INTO linkedin_attempts(linkedin_lead_id,attempt_type,result,metadata) VALUES($1,'INVITE','COMPLETED','{\"initial_score\":50,\"auto_classified\":true}')", lead_id)
+    interrupted = MIGRATION.read_text().rsplit("COMMIT;", 1)[0] + "SELECT 1/0;\nCOMMIT;"
+    with pytest.raises(asyncpg.PostgresError):
+        await conn.execute(interrupted)
+    await conn.execute("ROLLBACK")
+    assert await conn.fetchval("SELECT attempt_type FROM linkedin_attempts WHERE linkedin_lead_id=$1", lead_id) == "INVITE"
+    assert not await conn.fetchval("SELECT to_regclass('linkedin_import_attempt_reconciliations') IS NOT NULL")
+    await conn.execute("DROP TABLE linkedin_approvals")
+    with pytest.raises(asyncpg.PostgresError):
+        await conn.execute(MIGRATION.read_text())
+    await conn.execute("ROLLBACK")
+    assert await conn.fetchval("SELECT attempt_type FROM linkedin_attempts WHERE linkedin_lead_id=$1", lead_id) == "INVITE"
+    assert not await conn.fetchval("SELECT to_regclass('linkedin_import_attempt_reconciliations') IS NOT NULL")

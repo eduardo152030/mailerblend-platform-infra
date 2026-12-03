@@ -38,4 +38,18 @@ synthetic data only; it terminates PostgreSQL afterward. Current-run pre/post ev
 written to `/tmp/lss-wave1-test-artifacts/migration-reconciliation.json`.
 
 Expected fixture evidence: before=67 candidates; after=67 preserved/reclassified;
-legitimate=1 and unrelated=1 unchanged; repeat=67; rollback restored=67; reapply=67.
+legitimate=1, unrelated=1, ambiguous=1 and already-corrected=1 unchanged;
+repeat=67; rollback restored=67; reapply=67.
+
+## Independent review restrictions
+
+Eligibility now requires an exact legacy metadata object shape: only `imported_by`
+(optional/api), `auto_classified` and `initial_score`. Extra evidence keys, unknown
+sources, non-object metadata and already-corrected rows remain untouched. Reclassified
+history is explicitly UNVERIFIED/LEGACY_IMPORT_SIGNATURE_ONLY, not proof that outreach
+never occurred.
+
+Full rollback is allowed only before new application activity. Any ledger event or
+non-default/versioned lifecycle row blocks rollback; use forward recovery thereafter.
+The guard was tested with new approvals and preserves all activity. Injected failure
+before COMMIT and unexpected missing schema both roll back without partial reclassification.

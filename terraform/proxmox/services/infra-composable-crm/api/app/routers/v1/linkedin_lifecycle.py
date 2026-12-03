@@ -39,6 +39,14 @@ async def get_lifecycle(lead_id: UUID, conn: Connection = Depends(get_db)):
 async def transition(lead_id: UUID, data: TransitionRequest,
                      conn: Connection = Depends(get_db),
                      access: CRMAccess = Depends(require_linkedin_editor)):
+    existing = await conn.fetchrow(
+        "SELECT payload->>'dimension' AS dimension FROM linkedin_action_events WHERE actor_id=$1 AND idempotency_key=$2",
+        access.subject, data.idempotency_key)
+    if existing:
+        if existing["dimension"] != data.dimension:
+            raise HTTPException(409, "Idempotency key belongs to another lifecycle dimension")
+        current = await conn.fetchrow("SELECT * FROM linkedin_lead_lifecycle WHERE linkedin_lead_id=$1", lead_id)
+        return dict(current)
     async with conn.transaction():
         row = await transition_lifecycle(
             conn, lead_id=lead_id, dimension=data.dimension, new_state=data.new_state,

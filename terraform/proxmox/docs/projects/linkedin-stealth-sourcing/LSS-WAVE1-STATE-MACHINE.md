@@ -40,3 +40,10 @@ flowchart LR
 Every public human transition requires `expected_version`. Invalid/stale transitions return 409;
 wrong authority returns 403. Direct `LeadPatch.status` and conversation `SENT` writes are rejected.
 The later #207/#208/#228/#229 issues retain their UI/provider/conversion acceptance scope.
+
+## Review invariants
+
+MESSAGE drafts require ACCEPTED/REPLIED; INVITE drafts require NONE. QUALIFIED requires
+REPLIED, BOOKED requires QUALIFIED, and CONVERTED requires QUALIFIED+BOOKED. Lifecycle
+idempotency replays return current state without new events. Approve/reject races yield
+one decision. Only AUTHORIZED_PROVIDER evidence can produce externally verified state.
