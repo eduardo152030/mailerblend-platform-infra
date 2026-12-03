@@ -15,7 +15,8 @@ Engine, firewall efectivo, backup/restore actual, endpoints mock del worker y
 aceptación CT637 siguen abiertos. #192/#240 permanecen abiertos. Producción y
 ramas #244/#245 intactas. [Plan](planes/LSS-WAVE2-CT637-QA.md) ·
 [cualificación](../projects/linkedin-stealth-sourcing/CT637-QA-QUALIFICATION.md).
-Siguiente: PR de preparación, revisión independiente y autorizaciones separadas.
+[PR #252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252)
+abierto para preparación. Siguiente: revisión independiente y autorizaciones separadas.
 
 
 ## Fase 7 · Infra-auth #184 — IN PROGRESS

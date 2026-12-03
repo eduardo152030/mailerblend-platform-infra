@@ -15,7 +15,9 @@ endpoints mock en el worker de #245, backup/restore y aceptación Wave 1/Sisteno
 La rama `feat/lss-wave2-ct637-qa` prepara proyectos Compose separados, mocks,
 manifiesto de provenance, observabilidad y runbooks; 11 tests locales PASS, sin
 Docker Engine local. No se ejecutó apply, resize, despliegue, migración, reinicio,
-cambio de CT109/CT610 ni actividad externa. #192/#240 abiertos; PR pendiente.
+cambio de CT109/CT610 ni actividad externa. #192/#240 abiertos;
+[PR #252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252)
+publicado para revisión, sin merge ni despliegue.
 [Plan](planes/LSS-WAVE2-CT637-QA.md) ·
 [arquitectura](../projects/linkedin-stealth-sourcing/LSS-QA-ARCHITECTURE.md).
 

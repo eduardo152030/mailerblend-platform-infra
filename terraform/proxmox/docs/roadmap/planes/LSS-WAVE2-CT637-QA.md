@@ -1,14 +1,15 @@
 # LSS Wave 2 — cualificación y preparación de QA en CT637
 
 - **Versión:** V1 propuesta, 03/12/2026 (Europe/Madrid).
-- **Estado:** IN PROGRESS; preparación local, no despliegue.
+- **Estado:** preparación publicada para revisión independiente; no despliegue.
 - **Issues:** #240 (principal), #192; relación con #193, #194, #232 y #235.
 - **Rama:** `feat/lss-wave2-ct637-qa`.
 - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-lss-wave2-qa`.
 - **SHA de inicio:** `d04a98b3304b53396c7d0416f9458f921d12565b`.
 - **Base sincronizada antes del commit:** `d9d5cf739b007c989cd090fc159ad36002756830`;
   las entradas concurrentes de ROADMAP/CURRENT-STATUS se conservaron.
-- **PR:** pendiente de publicación.
+- **PR:** [#252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252), abierto y no fusionado.
+- **Ronda/artefacto:** `implementation`, `reasoning-content/Diff/12-03-2026_15-47-39_diff_lss-wave2-ct637-qa_implementation.diff`.
 
 ## Alcance
 
@@ -33,7 +34,7 @@ activación de workflows, actividad LinkedIn ni merge.
   navegador/automatización LinkedIn.
 - [x] Preparar mocks locales, smoke E2E y matriz de aislamiento positiva/negativa.
 - [x] Ejecutar 11 pruebas estáticas/unitarias, `py_compile`, `sh -n` y `git diff --check`.
-- [ ] Publicar PR no fusionado y actualizar #192/#240 con evidencia y bloqueos.
+- [x] Publicar PR no fusionado; la evidencia de cierre se añade a #192/#240 sin cerrarlos.
 - [ ] Obtener revisión independiente; la preparación no equivale a cualificación.
 
 ## Criterios que siguen abiertos para #240
