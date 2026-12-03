@@ -77,6 +77,10 @@ def main():
             else:
                 with page.expect_response(lambda response: response.url == endpoint and response.request.method == "POST") as pending:
                     submit.click()
+                    page.wait_for_timeout(500)
+                    invalid = page.locator(":invalid").evaluate_all(
+                        "nodes => nodes.map(node => node.getAttribute('name')).filter(Boolean)")
+                    assert not invalid, {"native_validation_blocked": invalid}
                 response = pending.value
                 assert response.ok and response.json().get("ok") is True
                 assert "Cómo nos conociste" not in response.request.post_data_json
