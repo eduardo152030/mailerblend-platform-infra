@@ -14,9 +14,11 @@ output=$root/runtime-images.env
 [ ! -e "$output" ]
 install -d -m 700 "$root/oci-container"
 builder=$root/tools/buildx-v0.39.1
-"$builder" create --name lssqa-build --driver docker-container \
-  --driver-opt image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
-  --use --bootstrap
+if ! "$builder" inspect lssqa-build >/dev/null 2>&1; then
+  "$builder" create --name lssqa-build --driver docker-container \
+    --driver-opt image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+    --bootstrap
+fi
 umask 077
 for name in crm-api crm-ui signals-worker mock e2e; do
   case "$name" in
@@ -35,7 +37,7 @@ PY
   archive=$root/oci-container/$name.tar
   [ ! -e "$archive" ]
   iid=$(mktemp /tmp/lss-image-id-XXXXXX)
-  args=("$root/tools/buildx-v0.39.1" build --no-cache --pull=false --platform linux/amd64
+  args=("$root/tools/buildx-v0.39.1" build --builder lssqa-build --no-cache --pull=false --platform linux/amd64
         --provenance=false --output "type=oci,dest=$archive,rewrite-timestamp=true"
         --build-arg "$arg=$revision" --iidfile "$iid"
         -f "$source/terraform/proxmox/$context/$file")
