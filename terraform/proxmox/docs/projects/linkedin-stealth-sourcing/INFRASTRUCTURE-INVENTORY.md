@@ -1,5 +1,11 @@
 # Infrastructure inventory
 
+> **PO reconciliation:** live inventory remains AS-IS. Target CT620 is authorized
+> company enrichment only; linkedin-worker is disabled/retired through #230/#231/#238,
+> not hardened for prohibited outreach. Backup objectives are daily, RPO 24h,
+> RTO 4h and retention 30 days (ADR-004). CT637 is a conditional QA candidate
+> requiring #240 isolation/capacity/credential qualification (ADR-005).
+
 **Observed:** 2026-12-03T09:37Z through strict `ssh pve` and read-only `pct exec`.
 **Git baseline:** `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`.
 

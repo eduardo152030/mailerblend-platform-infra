@@ -1,5 +1,11 @@
 # Architecture
 
+> **AS-IS vs TO-BE:** the deployed component graph and audit findings are AS-IS
+> observations. The former approval-gated automatic-invite sequence is superseded.
+> The binding TO-BE is [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md): authorized
+> research/enrichment, explainable qualification, drafts, human copy/manual action,
+> user-reported activity and internal reminders only.
+
 **Status:** VERIFIED source/live reconciliation on 2026-12-03; business flow is not accepted.
 **Baseline:** `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`.
 
@@ -29,7 +35,40 @@ flowchart LR
   Mon --> SW
 ```
 
-## Intended business architecture
+## Approved TO-BE business architecture
+
+```mermaid
+sequenceDiagram
+  participant S as Authorized source / manual import
+  participant C as CRM API + PostgreSQL
+  participant W as CT620 authorized enrichment
+  participant N as n8n internal orchestration
+  participant H as Human operator
+  participant L as LinkedIn (human browser, outside app)
+  participant M as Cal.com / CRM opportunity
+
+  S->>C: Normalize + idempotent import with provenance
+  C-->>N: Durable lead ID, RESEARCH_REQUIRED
+  N->>W: Bounded authorized enrichment job
+  W-->>C: Evidence + source/freshness, partial failure recoverable
+  C->>C: Versioned pack classification + explainable score
+  N->>C: AI draft + rationale, no delivery action
+  C-->>H: Review evidence and edit draft
+  H->>C: Approve exact content → AWAITING_MANUAL_ACTION
+  C-->>H: Copy approved text + profile link
+  H->>L: Manual invitation/message, application makes no call
+  H->>C: Report action USER_REPORTED / UNVERIFIED
+  H->>C: Record reply and qualification with provenance
+  H->>M: Schedule meeting / create qualified opportunity
+  M-->>C: Verified Cal.com event and actual opportunity/outcome
+```
+
+CT620 `linkedin-worker` is not required in this architecture. n8n can schedule
+research/enrichment/draft jobs and internal reminders, never external LinkedIn
+outreach. Initial persistence precedes enrichment for recoverability; see
+[PRODUCT-REQUIREMENTS.md](PRODUCT-REQUIREMENTS.md).
+
+## Historical proposed architecture (superseded)
 
 ```mermaid
 sequenceDiagram
@@ -49,7 +88,7 @@ sequenceDiagram
   N->>W: Dispatch with action idempotency key + approval
   W->>P: Separately authorized compliant action
   P-->>W: Actual result/evidence
-  W-->>C: Verified or unknown outcome; never assumed success
+  W-->>C: Verified or unknown outcome, never assumed success
   C-->>H: Conversation and qualification queue
   H->>M: Authorized meeting/opportunity conversion
   M-->>C: Idempotent event/opportunity references

@@ -1,5 +1,12 @@
 # API and end-to-end contract matrix
 
+> **Historical contracts vs approved target:** worker routes and business calls
+> below are AS-IS observations. PO-DECISION-03 prohibits their use for automated
+> LinkedIn research/outreach. Target contracts are defined in
+> [PRODUCT-REQUIREMENTS.md](PRODUCT-REQUIREMENTS.md): durable import before
+> enrichment, draft approval → AWAITING_MANUAL_ACTION, human copy/profile action,
+> then USER_REPORTED/UNVERIFIED activity. No automatic dispatch or outreach retry.
+
 **Verification:** Git/running CRM OpenAPI and deployed worker source, 2026-12-03. Business endpoints were not invoked; deployed does not mean working.
 
 ## Worker routes (VERIFIED deployed source)

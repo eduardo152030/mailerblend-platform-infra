@@ -1,3 +1,21 @@
+## LinkedIn Stealth Sourcing — decisiones PO registradas; merge PO pendiente
+
+03/12/2026. Ronda `review-01` desde `8cd7f555`: cinco ADR y flujo TO-BE de 17
+etapas reemplazan la propuesta de envío automático. Sistenovo activo, packs
+retenidos, outreach LinkedIn exclusivamente manual, RPO24/RTO4/30 días/diario y
+QA aislado con despliegue separado. Los hallazgos AS-IS y 67 falsos attempts se
+conservan sin cambios de producción.
+
+Backlog verificado tras actualizar bodies/comentarios/dependencias: 48 originales
+(10 KEEP, 37 UPDATE, #216 SUPERSEDED pendiente PO) + #238/#239/#240 nuevos. Hay
+51 abiertos (P0 10, P1 34, P2 7) y 50 activos requeridos (P2 6); #221 baja a P2
+para cuotas API/recordatorios humanos. Sin ciclos ni issues cerrados.
+[Reconciliación](../projects/linkedin-stealth-sourcing/BACKLOG-RECONCILIATION.md) ·
+[Waves](../projects/linkedin-stealth-sourcing/IMPLEMENTATION-WAVES.md).
+Siguiente: revisión independiente/quality gates y aprobación PO de merge #237;
+Wave 1 requiere instrucción de implementación separada.
+
+
 ## LinkedIn Stealth Sourcing — auditoría DONE local; producción BLOCKED
 
 03/12/2026 (Europe/Madrid), seguimiento transversal de producto. Auditoría de solo

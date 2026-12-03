@@ -1,5 +1,10 @@
 # Implementation roadmap
 
+> **Superseded implementation sequence:** the dependency-driven target roadmap is
+> [IMPLEMENTATION-WAVES.md](IMPLEMENTATION-WAVES.md), based on ADR-001…005.
+> Everything below is the historical audit roadmap; any automatic-dispatch language
+> is no longer approved. GitHub issue bodies/dependencies and the new waves govern.
+
 **Authoritative backlog:** root Epic #173 and [GITHUB-BACKLOG.md](GITHUB-BACKLOG.md).
 This sequence minimizes data/external-action risk; it does not authorize implementation or deployment.
 

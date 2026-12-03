@@ -1,5 +1,12 @@
 # Database and CRM data-integrity audit
 
+> **PO reconciliation:** all schemas, counts and defects below remain AS-IS. The
+> approved target separates draft, manual action, relationship, qualification,
+> meeting and commercial-outcome dimensions with append-only provenance events;
+> it does not blindly add all conceptual states to the legacy lead enum. Manual
+> reports are USER_REPORTED/UNVERIFIED and approval never proves delivery.
+> See [ADR-002](adr/LSS-ADR-002-PACKS-QUALIFICATION.md) and [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md).
+
 **Evidence:** current Git/running-image source and read-only CT618 PostgreSQL metadata/aggregates, 2026-12-03.
 **No records were created, updated or deleted.**
 

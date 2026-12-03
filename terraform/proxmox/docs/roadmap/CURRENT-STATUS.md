@@ -1,3 +1,20 @@
+## LinkedIn Stealth Sourcing — target manual-only aprobado; release BLOCKED
+
+03/12/2026. Decisiones PO-01…05 registradas en cinco ADR. AS-IS sin cambios:
+CT620 conserva enrichment autorizado y linkedin-worker se retira en #238; n8n se
+limita a research/enrichment/qualification/drafts/reminders, sin LinkedIn browser,
+invitaciones, mensajes ni retries externos. Aprobación = AWAITING_MANUAL_ACTION;
+reporte humano = USER_REPORTED/UNVERIFIED. CT637 es candidato QA condicionado a
+#240, no autorización de provisión/reuso. Backup objetivo: diario, RPO24/RTO4,
+retención 30 días y restauración cronometrada.
+
+GitHub verificado: 51 issues abiertos, 50 activos más #216 SUPERSEDED pendiente;
+P0=10/P1=34/P2=7 (activos P2=6), padres/dependencias/comentarios sin errores y
+sin cierres/ciclos. [PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237)
+continúa como entrega documental. Siguiente: quality gates, revisión independiente
+y merge PO; no implementación, despliegue, activación ni outreach ejecutados.
+
+
 ## LinkedIn Stealth Sourcing — auditoría y backlog DONE local; release BLOCKED
 
 03/12/2026 (Europe/Madrid). Snapshot auditado `c0a2f46d`; rama documental basada

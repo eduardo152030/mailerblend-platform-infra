@@ -1,5 +1,11 @@
 # Synthetic E2E test strategy
 
+> **PO-DECISION-03/05 override:** target E2E uses synthetic leads and mocks, with
+> zero automated LinkedIn research/outreach calls. Approval leads to manual copy
+> and USER_REPORTED/UNVERIFIED activity, never dispatch. Earlier provider-action
+> scenarios below are historical and superseded where noted. CT637 reuse requires
+> #240 qualification; this plan provisions nothing.
+
 **Status:** PLAN ONLY. No scenario here was executed by the audit. Providers must
 be mocked and production endpoints/credentials unreachable. Tracking: #213, #223, #232, #235.
 
@@ -37,15 +43,15 @@ Publish commit, environment, workflow/API versions, seed hash and artifact hash.
 | IMPORT-03 | Crash after lead write | Rollback/recovery, no orphan/false attempt |
 | AUTH-01 | Anonymous/viewer/editor/service/revoked identities | Only intended operations; bad token fails |
 | READ-01 | KB preview/navigation | Zero database mutations/reservations |
-| APPR-01 | Pending/rejected/approved exact content | JWT actor/one decision; no SENT before verified dispatch |
-| APPR-02 | Edit/stale/double/replay | Invalidation/conflict; no duplicate dispatch |
-| ACTION-01 | Approved dispatch and verified result | One key/provider call/verified ledger result |
-| ACTION-02 | Direct worker call without approval | Rejected before browser/provider invocation |
-| ACTION-03 | Timeout after provider effect | UNKNOWN/RECONCILE; no blind retry/success |
-| LIMIT-01 | Concurrent packs at caps | Atomic cap never exceeded; no provider call on rejection |
+| APPR-01 | Pending/rejected/approved exact content | JWT actor/one decision; approval enters AWAITING_MANUAL_ACTION, never SENT |
+| APPR-02 | Edit/stale/double/replay | Invalidation/conflict; no duplicate action/report |
+| ACTION-01 | Human copies approved text and submits a manual report | Zero provider call; one USER_REPORTED/UNVERIFIED event linked to approval |
+| ACTION-02 | Direct/prohibited browser or LinkedIn route call | Route absent/rejected before any provider interaction |
+| ACTION-03 | Manual-report timeout/retry/correction | Idempotent append-only report; no automated outreach retry or verification promotion |
+| LIMIT-01 | Concurrent authorized enrichment/API requests at quota | Atomic provider quota never exceeded; no invitation-send budget exists |
 | COOL-01 | Active/expired cooldown/failed reservation | Correct gate/state/audit reason |
 | N8N-01 | 400/401/429/500/malformed responses | Correct retry/backoff/error/DLQ |
-| N8N-02 | Crash around import/invite/result writes | Idempotent resume; no duplicate lead/action/stats |
+| N8N-02 | Crash around import/enrichment/manual-report writes | Idempotent resume; no duplicate lead/action/stats or provider outreach |
 | ENRICH-01 | Empty/partial/quota/timeout | Bounded partial result, no fabricated signals/cost loop |
 | QUEUE-01 | Restart/duplicate delivery/stale lease | Durable state and safe reconciliation |
 | UI-01 | Import/edit/archive/conflicts | Roles, history preservation and useful errors |

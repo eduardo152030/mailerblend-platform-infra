@@ -1,5 +1,11 @@
 # Security and operational risks
 
+> **Approved control, not implemented evidence:** PO-DECISION-03 prohibits all
+> automatic LinkedIn outreach, unauthorized browser research, anti-detection and
+> external-outreach retries. AS-IS risks below remain open until #230/#231/#238
+> and dependent gates pass. CT620 retains authorized enrichment only; n8n retains
+> internal research/draft/reminder orchestration. See ADR-003.
+
 **Assessment date:** 2026-12-03. Severity reflects production readiness, not a
 claim that exploitation occurred. No secret values or personal lead rows were read.
 
@@ -24,7 +30,7 @@ claim that exploitation occurred. No secret values or personal lead rows were re
 CRM bearer authentication and project roles are implemented and an anonymous
 request returned 401. This is positive evidence, not complete authorization
 acceptance. Viewer/editor/admin and service-token negative cases still require
-#235. Service tokens must never substitute for a human approval.
+  #235. Service tokens must never substitute for a human approval.
 
 CT620 exposure is verified at container/LAN bind level. No public scanner, firewall
 change or external request was used, so Internet reachability is **UNKNOWN**.
@@ -54,7 +60,7 @@ not compliance mechanisms and must not be used to evade platform controls.
 ## Operational halt conditions
 
 Keep all n8n workflows and external dispatch disabled until at minimum #195,
-#196, #201, #203, #220, #221, #230, #231 and #235 pass. Halt on any unexpected
+  #196, #201, #203, #220, #221, #230, #231 and #235 pass. Halt on any unexpected
 provider call, approval bypass, duplicate action, unexplained ledger drift,
 secret/session exposure, budget overrun or failed backup/rollback gate.
 

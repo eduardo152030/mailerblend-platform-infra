@@ -1,14 +1,21 @@
 # Executive status
 
+> **Approved target (2026-12-03):** Sistenovo; GUARDIAN/MOTOR/FORTALEZA retained;
+> AI research and drafts with humans performing all LinkedIn outreach manually;
+> backup RPO 24h/RTO 4h/30 days/daily; isolated QA and separately authorized release.
+> The defects below remain AS-IS until implementation evidence closes them.
+> See [ADRs](adr/LSS-ADR-001-SISTENOVO-IDENTITY.md) and [Product Requirements](PRODUCT-REQUIREMENTS.md).
+
 **Date:** 2026-12-03
 **Root Epic:** [#173 — LinkedIn Stealth Sourcing Production Readiness](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173)
 **Conclusion:** **AUDIT COMPLETE — GITHUB BACKLOG VERIFIED — NOT PRODUCTION-READY.**
 
 ## Product reconstruction
 
-The current owner mission is an internal B2B research/qualification platform that
-creates relevant, traceable commercial conversations under explicit human
-authorization. Historical SQL defines three offerings: GUARDIAN (operational
+The approved Sistenovo product uses AI-assisted research, explainable scoring and
+contextual drafts while humans review, approve and execute every LinkedIn outreach
+manually. It is not an autonomous bot. The original mission and autonomous workflow
+proposals remain historical context. Historical SQL defines three offerings: GUARDIAN (operational
 continuity), MOTOR (systems integration/automation/efficiency) and FORTALEZA
 (critical infrastructure/security/virtual CTO). Their target customers are
 professional-service and IT-dependent businesses, with decision-maker queries,
@@ -18,6 +25,14 @@ not approved current Sistenovo offers.
 Sistenovo is the active CRM identity; Nucleotecnológico survives in constants,
 domains and historical material. No silent business/data migration is authorized.
 Owner decisions are tracked in #190, #225 and #231.
+
+## Approved Product Owner decisions
+
+1. [ADR-001](adr/LSS-ADR-001-SISTENOVO-IDENTITY.md): Sistenovo active; preserve Nucleotecnológico provenance.
+2. [ADR-002](adr/LSS-ADR-002-PACKS-QUALIFICATION.md): retain GUARDIAN/MOTOR/FORTALEZA; evidence-based configurable qualification; historical commercial claims remain unapproved.
+3. [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md): AI research/drafts and human manual LinkedIn outreach only.
+4. [ADR-004](adr/LSS-ADR-004-BACKUP-RECOVERY.md): daily protected backup, RPO 24h, RTO 4h, retention 30 days and timed restore.
+5. [ADR-005](adr/LSS-ADR-005-QA-RELEASE.md): isolated synthetic QA, independent review, PO acceptance and separate deployment verification.
 
 ## Verified topology and production findings
 
@@ -58,25 +73,28 @@ archived and the execution table is empty. Both worker health endpoints returned
 
 ## Backlog and execution
 
-Eight functional Epics (#174–#181) and 48 implementation/acceptance issues are
-native children of root #173. This includes reused #31 and #65; no historical
-issue was closed. New issues are #190–#235. Priorities: **P0 10, P1 32, P2 6,
-P3 0**. Native blocked-by relationships match the acyclic graph in
-[GITHUB-BACKLOG.md](GITHUB-BACKLOG.md).
+Eight functional Epics remain native children of #173. Reconciliation reviewed all
+48 original issues: **10 unchanged, 37 updated and #216 superseded-pending-PO-review**.
+New #238 retires browser automation, #239 adds versioned Sistenovo configuration
+and #240 qualifies isolated QA. No issue was closed.
 
-Recommended order: containment/decisions → ledger/contracts → reliable workers
-and qualification → human UI and canonical n8n in parallel → Cal.com/opportunity
-conversion → synthetic E2E/security/recovery → separately authorized release.
-See [IMPLEMENTATION-ROADMAP.md](IMPLEMENTATION-ROADMAP.md) and
-[PRODUCTION-ACCEPTANCE-MATRIX.md](PRODUCTION-ACCEPTANCE-MATRIX.md).
+There are **51 open issues total**: P0=10, P1=34, P2=7, P3=0. Excluding superseded
+  #216, **50 active required issues** have P0=10, P1=34, P2=6. #221 moved P0→P2 and
+now covers authorized API quotas/human reminders, not autonomous invitation budgets.
+Native dependencies match the acyclic graph in [GITHUB-BACKLOG.md](GITHUB-BACKLOG.md).
 
-## Blockers and owner decisions
+The dependency-driven sequence is [IMPLEMENTATION-WAVES.md](IMPLEMENTATION-WAVES.md):
+Wave 1 containment/integrity → Wave 2 reproducibility/recovery/early QA → Wave 3
+commercial/research backend → Wave 4 human workspace/n8n → Wave 5 conversion →
+Wave 6 isolated acceptance. Production deployment remains separate.
 
-P0 correctness/security issues block activation. Product Owner must approve the
-current identity, packs/ICPs/pricing/templates, permitted providers and whether
-any compliant API/manual alternative replaces stealth browser behavior. Backup
-RPO/RTO and final UAT also require owner acceptance.
+## Remaining blockers and PO input
 
-No completion percentage is asserted. The audit implemented no fixes, deployed
-nothing, activated nothing, sent no outreach and merged no PR. The next phase
-requires selecting issues and authorizing implementation separately.
+P0/P1 implementation and all production evidence gates remain open. Remaining PO
+input is limited to current detailed pack offerings/prices/SLAs/ICP rules (#225),
+  #216 supersession disposition, and future acceptance/deployment decisions. The five
+architectural principles are already approved and must not be requested again.
+
+No completion percentage is asserted. This round changed documentation and GitHub
+metadata only: no fixes, production migration, deployment, activation or outreach.
+Next is PO merge approval of PR #237, then separately authorized Wave 1 implementation.

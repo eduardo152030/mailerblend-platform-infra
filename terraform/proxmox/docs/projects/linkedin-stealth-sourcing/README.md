@@ -1,5 +1,11 @@
 # LinkedIn Stealth Sourcing — audit
 
+> **PO reconciliation 2026-12-03:** the approved product is a Sistenovo AI-assisted
+> research and commercial decision-support system with **human-controlled manual
+> outreach**. AS-IS findings below remain historical evidence, not target design.
+> See [Product Requirements](PRODUCT-REQUIREMENTS.md) and
+> [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md).
+
 **Verification date:** 2026-12-03 (Europe/Madrid)
 **Repository baseline:** `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`
 **Root Epic:** [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173)
@@ -8,12 +14,15 @@
 
 ## Mission and scope
 
-LinkedIn Stealth Sourcing is intended to research companies and decision-makers,
-propose pack-specific commercial interactions, require human authorization and
-turn qualified conversations into meetings and CRM opportunities. Its governing
-rule is **AI researches and proposes; humans authorize commercial actions**. The
-Product Owner supplied this mission for the current project; older SQL seeds are
-historical requirements, not proof of present commercial approval.
+The approved mission is:
+
+> LinkedIn Stealth Sourcing helps Sistenovo identify, research, qualify and convert relevant B2B commercial opportunities through AI-assisted intelligence, explainable scoring, contextual message preparation and human-controlled outreach.
+
+The operating principle is **AI researches and proposes. Humans review, approve
+and execute commercial outreach.** The original research/qualification mission is
+historical context; automatic LinkedIn invitations/messages and unauthorized
+browser research are explicitly outside the target. Detailed requirements are in
+[PRODUCT-REQUIREMENTS.md](PRODUCT-REQUIREMENTS.md).
 
 This read-only audit covered CT618/619/620, indirect dependencies, CRM/API/UI,
 14 live LinkedIn tables, 11 live n8n workflows and both CT620 workers. No login,
@@ -60,6 +69,8 @@ separate states. A health response is not business acceptance.
 
 ## Documents
 
+- [Product requirements and 17-stage target flow](PRODUCT-REQUIREMENTS.md)
+- [Five ADRs](adr/README.md), [issue reconciliation](BACKLOG-RECONCILIATION.md), [implementation waves](IMPLEMENTATION-WAVES.md), [independent PR review](PR237-INDEPENDENT-REVIEW.md)
 - [Architecture](ARCHITECTURE.md) and [infrastructure inventory](INFRASTRUCTURE-INVENTORY.md)
 - [Workflow audit](WORKFLOW-AUDIT.md), [API contracts](API-CONTRACT-MATRIX.md), [database audit](DATABASE-AUDIT.md)
 - [Security and risks](SECURITY-AND-RISKS.md), [gap analysis](GAP-ANALYSIS.md)

@@ -1,5 +1,11 @@
 # Agent handoff
 
+> **Read first:** approved target = Sistenovo + retained pack codes + AI research/
+> drafts + human manual outreach + RPO24/RTO4/30-day daily backups + isolated QA.
+> Five ADRs and PRODUCT-REQUIREMENTS.md supersede every automatic-dispatch proposal.
+> GitHub reconciliation includes #238/#239/#240; #216 is superseded-pending-PO-review.
+> No decision closes an implementation issue or authorizes deployment.
+
 **Audit baseline:** `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`
 **Branch/worktree:** `docs/linkedin-stealth-sourcing-audit` at
 `/home/jainer/work/mailerblend-platform-infra-linkedin-stealth-audit`
@@ -66,7 +72,10 @@ package installation, file creation and Terraform apply remain prohibited.
 
 ## GitHub continuation
 
-- Functional Epics: #174–#181; implementation issues: #190–#235 plus reused #31/#65.
+- Functional Epics: #174–#181; original implementation issues #190–#235 plus
+  reused #31/#65; new #238 browser retirement, #239 commercial config and #240 QA.
+- Reconciliation: 10 unchanged, 37 updated, #216 superseded-pending-PO-review;
+  51 open total and 50 active required. #221 is now P2, not an invitation-budget P0.
 - Native root/Epic and Epic/issue relationships were created through
   `/issues/{number}/sub_issues`; verify before relying on them.
 - Dependencies are explicit `Depends on #…` references in bodies and in

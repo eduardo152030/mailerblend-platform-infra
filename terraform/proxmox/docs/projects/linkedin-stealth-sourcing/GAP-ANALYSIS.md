@@ -1,5 +1,11 @@
 # Gap analysis
 
+> **Reconciled 2026-12-03:** original findings remain valid AS-IS, but target
+> remediations follow five ADRs and manual-only outreach. See
+> [BACKLOG-RECONCILIATION.md](BACKLOG-RECONCILIATION.md) for every issue,
+> including new #238/#239/#240 and proposed supersession #216. Counts and graph
+> in [GITHUB-BACKLOG.md](GITHUB-BACKLOG.md) supersede earlier totals.
+
 **Basis:** verified findings on 2026-12-03. Dependencies and full acceptance criteria are authoritative in GitHub.
 
 | Missing capability / defect | Component / severity | Dependencies | Suggested remediation and acceptance summary | Issue |

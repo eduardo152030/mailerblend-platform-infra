@@ -1,5 +1,11 @@
 # n8n workflow audit
 
+> **Target boundary approved 2026-12-03:** no n8n execution may perform LinkedIn
+> browser interaction, invitations or messages. Historical nodes below remain AS-IS
+> defects. Replace—not merely gate—the canonical workflow per [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md)
+> and #218/#220; retain only authorized research, enrichment, qualification,
+> persistence, drafts, manual-report processing and human follow-up reminders.
+
 **Live evidence:** CT619 PostgreSQL `BEGIN TRANSACTION READ ONLY`, 2026-12-03.
 **Result:** 11 workflows, 0 active, 7 archived, 0 execution rows. No workflow was run.
 
