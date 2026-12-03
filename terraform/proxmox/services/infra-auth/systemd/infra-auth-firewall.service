@@ -6,3 +6,4 @@ Before=infra-auth.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/opt/infra-auth/load-firewall.sh
+ExecReload=/opt/infra-auth/load-firewall.sh

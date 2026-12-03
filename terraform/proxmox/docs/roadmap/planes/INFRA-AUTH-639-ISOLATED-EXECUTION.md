@@ -73,3 +73,8 @@ El instalador existente se amplía de forma acotada para aceptar
 infra-auth. El bootstrap de servicio versionado prepara secretos
 sintéticos, ACL nft, unidades y Compose. La ejecución queda pendiente
 de revisar y aceptar el SHA de esta nueva automatización.
+
+Con la IP observada declarada, el plan dirigido posterior verificó
+cero acciones. La ficha generada sigue basada en su captura histórica;
+la evidencia de creación vigente está en este plan. Sin apply de
+reconciliación ni ejecución del bootstrap ampliado.

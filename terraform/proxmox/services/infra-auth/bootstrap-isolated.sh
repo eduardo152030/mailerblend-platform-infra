@@ -11,6 +11,10 @@ management_ip=$1
 scraper_ip=$2
 docker_installer=$3
 test -f "$docker_installer"
+# This must run over the verified SSH session that the new ACL will preserve.
+read -r connected_ip _ <<< "${SSH_CONNECTION:?Run via verified SSH}"
+test "$management_ip" = "$connected_ip"
+for command in nft openssl python3; do command -v "$command" >/dev/null; done
 python3 - "$management_ip" "$scraper_ip" <<'PY'
 from ipaddress import IPv4Address
 import sys
@@ -60,6 +64,7 @@ for unit in infra-auth.service infra-auth-firewall.service infra-auth-metrics.se
     write_if_changed "$unit_dir/$unit" 0644 < "systemd/$unit"
 done
 systemctl daemon-reload
+systemctl reload-or-restart infra-auth-firewall.service
 systemctl enable --now infra-auth.service infra-auth-metrics.timer
 # Apply changed versioned service files without forcing recreation.
 env INFRA_AUTH_SECRETS_DIR=/etc/infra-auth/secrets ./deploy.sh
