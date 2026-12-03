@@ -13,7 +13,7 @@ corte**. Evidencia de solo lectura y validación de candidato el 4 de diciembre 
 
 | Control | Evidencia y decisión |
 |---|---|
-| GoTrue, JWT y grants | Misma imagen en CT618/639. Comparación en memoria: clave e issuer de GoTrue legado coinciden con CRMAPI. El firmante satisface el mínimo del wrapper CT639. PostgreSQL 16.11, 27 tablas auth, todas de `crm_auth` en ambos CT. #187 comprobó cero SELECT sobre tablas auth y ausencia de USAGE del rol CRMAPI. La clave sintética permanece activa en CT639. |
+| GoTrue, JWT y grants | Misma imagen en CT618/639. Comparación en memoria: clave e issuer de GoTrue legado coinciden con CRMAPI. El firmante satisface el mínimo del wrapper CT639. PostgreSQL 16.11, 27 tablas auth, todas de `crm_auth` en ambos CT. Los atributos del rol coinciden y no tiene membresías en ninguno. #187 comprobó cero SELECT sobre tablas auth y ausencia de USAGE del rol CRMAPI. La clave sintética permanece activa en CT639. |
 | CT109 | Vhost actual SHA256 `12d8d121dc7e7e6379c0b1fa8cc95da3e617d803bf15f560208744bde98807b1`. Cinco rutas exactas `token`, `recover`, `verify`, `user`, `logout` hacia `192.168.1.118:18090`. Renderizados y comparados el candidato destino y freeze sobre el vhost observado, sin instalar. |
 | CT639 | Lease observado `192.168.1.75/24`, PVE declara DHCP. Falta demostrar reserva persistente. GoTrue carece de puerto publicado. Candidato propone `18090` solo desde CT109 `192.168.1.71`, y SMTP saliente a CT632 `192.168.1.65:587`. Compose y sintaxis nft validados sin apply. Falta prueba de conectividad de esos flujos desde los contenedores y ACL antes de abrir tráfico. |
 | Consumidores | CRM UI y CRMAPI aceptados en #187. EVA web en CT622 está activo y su código valida `/auth/v1/user` del mismo origen CRM. Falta confirmar sesión sintética y aceptación del dueño de EVA. Blackbox consulta directamente `192.168.1.118:18090/health`. Antes del corte, validar y sustituir esa sonda por una medición funcional privada de CT639 sin publicar `/health`. Faltan confirmaciones de consumidores externos/no inventariados. |
@@ -60,7 +60,8 @@ configuraciones vivas y secretos permanecen privados.
    no pueden reabrir la admisión y que
    CRMAPI, UI, notificaciones y PostgreSQL en CT618 siguen operativos.
 4. En PVE ejecutar `python3 cutover-188.py transfer forward --authorization AUTORIZACION --private-directory DIRECTORIO`.
-   El directorio privado reside bajo `/run` y debe tener capacidad verificada.
+   El directorio privado reside bajo `/run`. PVE mostró 3,35 GB libres y la
+   huella de tablas auth de CT618 era de 1,72 MB. Revalidar antes de congelar.
    El manifiesto de ejecución contiene `issue: 188`, `direction: forward`,
    `script_sha256`, `valid_from` y `valid_until` ISO con offset, y las
    verificaciones humanas `freeze_verified: true`, `recovery_verified: true`.
@@ -76,9 +77,9 @@ configuraciones vivas y secretos permanecen privados.
    No repetir a ciegas. Se probó la misma función de transferencia y sus
    sentencias PostgreSQL 16 contra dos bases sintéticas: alta, secuencia,
    mutación de revocación y reconciliación inversa preservadas.
-5. Con el acceso público aún congelado, arrancar solo el destino con
-   el perfil de corte. Reabrir LOGIN solo en destino, retirar su sentinel
-   y comprobar salud, firmante, networking y CA desde
+5. Con el acceso público aún congelado, verificar NOLOGIN en CT618.
+   Reabrir LOGIN solo en CT639, retirar su sentinel y arrancar únicamente
+   el destino con el perfil de corte. Comprobar salud, firmante, networking y CA desde
    el contenedor. Instalar el candidato destino en CT109 y revalidar TLS,
    login de prueba autorizado, sesión/refresh/logout y recuperación de
    prueba permitida. Comprobar CRM UI, CRMAPI, EVA y alertas. Mantener el

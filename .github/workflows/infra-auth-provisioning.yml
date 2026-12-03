@@ -28,11 +28,11 @@ jobs:
           CRM_SMTP_USER: synthetic
           CRM_SMTP_FROM: synthetic@example.test
         run: |
-          if ! test -x /usr/lib/postgresql/16/bin/initdb; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-16
-          fi
-          CUTOVER_PG16_BIN=/usr/lib/postgresql/16/bin python3 ../../tests/provisioning/test_infra_auth_cutover.py
+          docker run --rm --entrypoint /bin/sh \
+            -v "$PWD/../..:/module:ro" -w /module \
+            postgres:16.11-trixie@sha256:468e1f126ca5af849799cda06ac9b03d8090aae9fa5163408b3e8da44fad0702 \
+            -ec 'apt-get update -qq && apt-get install -y --no-install-recommends python3 >/dev/null;
+                  gosu postgres env CUTOVER_PG16_BIN=/usr/lib/postgresql/16/bin python3 tests/provisioning/test_infra_auth_cutover.py'
           sh -n start-auth-cutover.sh
           sh -n load-cutover-firewall.sh
           docker compose -f compose.yml -f compose.cutover.yml config --quiet
