@@ -4,7 +4,7 @@
 [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) ·
 [Auditoría y matriz](INFRA-AUTH-EXTRACTION-AUDIT.md)
 
-Estado IN PROGRESS. Worktree `/tmp/infra-auth-consumers-187`, rama
+Estado IN PROGRESS. Aceptación técnica y de propietarios registrada, pendiente de integrar el PR de evidencia. Worktree `/tmp/infra-auth-consumers-187`, rama
 `test/infra-auth-consumers-187`, base `dad5a41aae87404c34d14560cf24fb2dc63d36b0`.
 #185 y #186 cerrados. El límite de ejecución es CT639 y el laboratorio
 sintético. Las comprobaciones externas de Dex y Outline son de lectura.
@@ -18,7 +18,7 @@ sintético. Las comprobaciones externas de Dex y Outline son de lectura.
 | Proxy candidato | Nginx 1.22.1 temporal en loopback CT639, TLS verificado con CA efímera. Se probaron las cinco rutas y los métodos permitidos/rechazados, recuperación y regreso a `/restablecer`. Health, discovery y JWKS del origen CRM devolvieron 404. La configuración de CT109 quedó fuera del ensayo. |
 | Recuperación y SMTP | Mailpit recibió el mensaje sintético por su API interna. Se verificaron enlace, cambio de contraseña, rechazo de la anterior, login con la nueva y denegación de redirect ajeno. Desde CT639, CT632 aceptó TCP 587, STARTTLS con CA y hostname existentes, autenticación y MAIL FROM. El mapa Postfix autorizó la identidad configurada; la sesión se canceló antes de RCPT. Entrega externa **NOT VERIFIED**. #69 confirma una entrega histórica a Hotmail pero el registro consultado no identifica un destinatario reutilizable aprobado. |
 | Dex y Outline | Dex discovery y JWKS devolvieron 200 por TLS y conservaron el issuer; Blackbox 1 en ambos casos. El navegador completó OIDC como agente sintético no administrador, abrió el documento de prueba existente y su sesión conservó el mismo principal y acceso tras recargar. |
-| Observabilidad | Dos targets UP y Grafana Fleet y Details. La sonda real de Nginx en CT639 observó 1 → 0 → 1, con el proceso temporal detenido en la ventana de fallo. Prometheus → Alertmanager → Telegram registró un envío FIRING y uno RESOLVED, cero fallos. Regla y métrica temporales retiradas, targets anteriores preservados. La recepción humana de esta prueba está pendiente. También pasó el rollback simulado de una activación de monitorización. |
+| Observabilidad | Dos targets UP y Grafana Fleet y Details. La sonda real de Nginx en CT639 observó 1 → 0 → 1, con el proceso temporal detenido en la ventana de fallo. Prometheus → Alertmanager → Telegram registró un envío FIRING y uno RESOLVED, cero fallos. Regla y métrica temporales retiradas, targets anteriores preservados. El propietario confirmó la recepción humana de ambos avisos. También pasó el rollback simulado de una activación de monitorización. |
 
 [Dos ensayos aislados del harness #186](https://github.com/eduardo152030/mailerblend-platform-infra/actions/runs/47185340822) ·
 [Aceptación histórica de relay #69](https://github.com/eduardo152030/mailerblend-platform-infra/issues/69)
@@ -44,7 +44,8 @@ El proceso, el certificado efímero, la cuenta y la métrica se limpian al salir
 
 ## Cierre
 
-Ejecución técnica registrada. Pendientes la aceptación de propietarios de
-consumidores y la confirmación humana de los avisos de la sonda. La entrega
-SMTP externa queda NOT VERIFIED por decisión de alcance del propietario.
+El propietario aceptó los consumidores CRM y Outline y confirmó ambos
+avisos de la sonda funcional de #187. La entrega SMTP externa queda
+NOT VERIFIED por decisión de alcance del propietario. El cierre se prepara
+con la integración del PR #258 tras revisar el SHA vigente.
 [Solicitud de autorización de #188](INFRA-AUTH-188-AUTHORIZATION.md).

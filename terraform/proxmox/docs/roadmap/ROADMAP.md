@@ -1758,7 +1758,7 @@ CT639, CRMAPI, recuperación por Mailpit y sondas de Dex y Outline.
 CT639, recuperación Mailpit, STARTTLS autenticado y autorización del
 remitente en CT632, regresión Outline con sesión y documento, y el
 harness de ownership/roles de #186. Alerta funcional FIRING/RESOLVED
-observada hasta la integración Telegram. Entrega SMTP externa NOT VERIFIED.
-Pendientes confirmación humana de la alerta y aceptación de consumidores.
+confirmada en Telegram por el propietario, que aceptó CRM y Outline.
+Entrega SMTP externa NOT VERIFIED. Pendiente integrar el PR de evidencia.
 [Resultados #187](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md) ·
 [Solicitud de autorización #188](planes/INFRA-AUTH-188-AUTHORIZATION.md).
