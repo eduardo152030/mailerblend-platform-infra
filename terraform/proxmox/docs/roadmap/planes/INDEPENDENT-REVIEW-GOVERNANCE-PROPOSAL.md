@@ -17,6 +17,8 @@ operativa; la [plantilla de revisión](../../runbooks/INDEPENDENT-REVIEW-TEMPLAT
 normaliza la evidencia. La autorización del propietario y el veredicto son
 actos distintos.
 
+[PR #242](https://github.com/eduardo152030/mailerblend-platform-infra/pull/242).
+
 ## Evidencia y adopción
 
 En GitHub, la API de protección clásica respondió «Branch not protected»
@@ -34,5 +36,7 @@ Criterios: revisión verificable del SHA, coherencia entre AGENTS y las
 reglas 03/06, plantilla aplicable, clasificación de riesgo, límites de
 producción, controles GitHub intactos y verificación de origin/main.
 Reversión: revertir la enmienda por un PR conforme a la política vigente
-en ese momento. Tras adoptar, revisar #182 en una sesión independiente.
+en ese momento. Verificar la adopción y su SHA en origin/main, registrar
+el resultado en #241 y solo entonces desbloquear la revisión de #182
+en una sesión independiente.
 #236 y #186 conservan sus dependencias de integración y aceptación.

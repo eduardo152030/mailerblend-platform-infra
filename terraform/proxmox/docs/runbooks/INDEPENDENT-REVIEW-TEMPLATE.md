@@ -28,6 +28,8 @@ técnica asistida por IA. Ver [regla 06](../../.clinerules/06-task-commit-closeo
 - Riesgos de regresión:
 - Controles de calidad y evidencia:
 - Bloqueos pendientes:
+- Riesgo alto, si aplica: escenarios de fallo y abuso, límites de autorización,
+  evidencias de aceptación y reversión con responsable y disparadores.
 
 ## Hallazgos
 

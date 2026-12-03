@@ -78,6 +78,18 @@ Aplica el nivel más alto pertinente. Cambios documentales que alteran
 controles se evalúan por el efecto de la política. Se mantienen los
 controles específicos de proyectos, servicios e IaC.
 
+Para riesgo alto, el informe debe verificar el impacto y los límites de
+autorización, revisar los escenarios de fallo y abuso relevantes, enlazar
+evidencia de los criterios de aceptación y comprobar que la reversión
+tiene disparadores, responsable y medios de recuperación aprobados.
+Si un control no aplica, justifícalo en el informe. Para cambios de
+gobernanza, verifica también la política de adopción de la rama base
+y el efecto sobre los controles y permisos. Registra una aceptación
+explícita del propietario para integrar el SHA de riesgo alto tras la
+revisión reforzada, con los riesgos residuales y condiciones. La
+delegación genérica no cubre esa aceptación. El propietario puede
+exigir revisión nativa para el caso concreto.
+
 ### Integración autorizada
 
 1. Comprueba referencia de tarea, informe APPROVED y SHA vigente, hallazgos
