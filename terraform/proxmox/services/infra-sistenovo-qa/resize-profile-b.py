@@ -31,6 +31,16 @@ def container_identity():
             "image": row["Image"]} for row in rows}
 
 
+def filesystem_identity():
+    """Return ext4 byte size and UUID without modifying the filesystem."""
+    fields = dict(line.split(":", 1) for line in call(
+        "dumpe2fs", "-h", "/dev/pve/vm-637-disk-0").splitlines() if ":" in line)
+    if "resize_inode" not in fields.get("Filesystem features", "").split():
+        raise ValueError("Filesystem does not support online growth")
+    return {"bytes": int(fields["Block count"]) * int(fields["Block size"]),
+            "uuid": fields["Filesystem UUID"].strip()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true")
@@ -56,6 +66,9 @@ def main():
         if float(thin[0]) >= 80 or float(thin[1]) >= 10:
             raise ValueError("Thin-pool safety threshold exceeded")
         before = int(call("blockdev", "--getsize64", "/dev/pve/vm-637-disk-0"))
+        filesystem_before = filesystem_identity()
+        if filesystem_before["bytes"] != before:
+            raise ValueError("Existing LV/filesystem mismatch; stop and never shrink")
         if before not in (15 * 2**30, 30 * 2**30):
             raise ValueError("Unexpected disk size; refusing shrink or non-Profile-B growth")
         pid = call("lxc-info", "-n", "637", "-pH").strip()
@@ -70,10 +83,15 @@ def main():
         after = int(call("blockdev", "--getsize64", "/dev/pve/vm-637-disk-0"))
         if after != 30 * 2**30 if args.execute else after != before:
             raise ValueError("Unexpected disk transition; preserve LV and never shrink")
+        filesystem_after = filesystem_identity()
+        if filesystem_after["bytes"] != after or filesystem_after["uuid"] != filesystem_before["uuid"]:
+            raise ValueError("Partial filesystem growth or UUID change; preserve LV and never shrink")
         if call("lxc-info", "-n", "637", "-pH").strip() != pid or container_identity() != stable_before:
             raise ValueError("CT restart or stable container identity change detected")
         print(json.dumps({"result": "PASS", "changed": before != after,
-                          "before_bytes": before, "after_bytes": after, "ct_pid_unchanged": True,
+                          "before_bytes": before, "after_bytes": after,
+                          "filesystem_bytes": filesystem_after["bytes"],
+                          "filesystem_uuid_unchanged": True, "ct_pid_unchanged": True,
                           "stable_containers_unchanged": True, "execute": args.execute}))
 
 

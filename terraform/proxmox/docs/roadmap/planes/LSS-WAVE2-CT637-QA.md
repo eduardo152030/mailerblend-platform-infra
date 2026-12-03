@@ -1,5 +1,11 @@
 # LSS Wave 2 — cualificación y preparación de QA en CT637
 
+## Ronda `review-04` — filesystem growth verification
+
+- Rama/worktree: `fix/ct637-filesystem-growth`, `/home/jainer/work/mailerblend-platform-infra-ct637-fs-growth`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.
+- Evidencia real: ext4, UUID `563025ee-e8d3-47e9-999c-e69aebc1b82d`, 3.932.160 bloques×4096=15 GiB, feature `resize_inode`; LV y FS coinciden antes del cambio.
+- Alcance: exigir igualdad LV/FS antes y después, UUID estable y 30 GiB tras crecimiento; fallo parcial preserva LV y nunca shrink. Tests focused y PR propio. Revisión independiente separada antes de merge; no resize en esta ronda.
+
 ## Ronda `review-03` — state reconciliation y Profile B
 
 - Issues #191/#240; rama `fix/ct637-profile-b-state`; worktree `/home/jainer/work/mailerblend-platform-infra-ct637-profile-b`.
