@@ -40,18 +40,60 @@
    indica rama, ruta del worktree, plan o issue, SHA, estado de los checks
    y datos del artefacto diferencial.
    Si falta el PR o el diff, el SHA no coincide o existe un bloqueo de entrega,
-   indica **entrega pendiente** con la causa. Cline termina su intervención
-   al entregar el PR para revisión. El propietario decide cuándo aprobarlo
-   y fusionarlo.
+   indica **entrega pendiente** con la causa. Si la integración está
+   autorizada, aplica el procedimiento siguiente. Conserva el PR sin
+   integrar mientras falten requisitos.
 
-## Revisión independiente
+## Revisión independiente e integración
 
-1. Abre el PR y su plan o issue. Identifica el commit revisado y comprueba
-   que la rama y la base coinciden con la tarea.
-2. Contrasta el diff real con el alcance y comprueba las pruebas o evidencias
-   de cada criterio. Verifica los enlaces entre la referencia de la tarea
-   y su PR.
-3. Registra los criterios satisfechos y los cambios o evidencias pendientes.
-   El propietario emite su aprobación desde GitHub.
-4. Deja la integración sujeta a las condiciones de la
-   [regla 03](03-git-workflow.md).
+### Mecanismos
+
+- **A · Revisión nativa.** Una identidad GitHub autorizada e independiente
+  de la implementación inspecciona el cambio y registra su revisión por
+  el mecanismo nativo. Vincula el informe y el SHA examinados al PR.
+- **B · Revisión técnica asistida por IA.** Una sesión separada que no haya
+  implementado el cambio inspecciona directamente el diff completo, el
+  issue, el historial y las pruebas. La sesión produce su propio informe.
+  Regístralo como comentario de revisión técnica IA en el PR. Su veredicto
+  es evidencia técnica y carece del carácter de un APPROVE nativo humano.
+  Si falta una sesión realmente independiente, la revisión queda BLOCKED.
+
+Utiliza la [plantilla de informe](../docs/runbooks/INDEPENDENT-REVIEW-TEMPLATE.md)
+en ambos mecanismos. El veredicto se vincula al SHA exacto y registra
+la base examinada. Cualquier cambio de contenido invalida el resultado
+anterior. Si cambia la base, vuelve a comprobar el diff y solicita nueva
+revisión cuando cambie el contenido revisado o su contexto de validación.
+Hallazgos CRITICAL o HIGH abiertos impiden integrar. Los demás requieren
+resolución o aceptación explícita registrada con seguimiento.
+
+### Riesgo y controles
+
+| Riesgo | Ejemplos | Controles adicionales |
+|---|---|---|
+| Bajo | Documentación, diagramas, notas no ejecutables, seguimiento | Alcance, enlaces, evidencias, secretos y calidad documental. |
+| Estándar | Código, tests, CI/CD, configuración no productiva y laboratorios sintéticos | Pruebas automatizadas relevantes, seguridad y reversión. |
+| Alto | Identidad, autorización, secretos, migraciones, Terraform productivo, firewall, DNS, proxy, backups productivos, operaciones destructivas o cambios de gobernanza | Revisión reforzada, evaluación de riesgo, criterios verificables y reversión aprobada. |
+
+Aplica el nivel más alto pertinente. Cambios documentales que alteran
+controles se evalúan por el efecto de la política. Se mantienen los
+controles específicos de proyectos, servicios e IaC.
+
+### Integración autorizada
+
+1. Comprueba referencia de tarea, informe APPROVED y SHA vigente, hallazgos
+   resueltos, checks exigibles y reglas efectivas de GitHub para la base.
+   Si GitHub exige revisión nativa o un check, el modelo B no lo sustituye.
+   Registra ausencia de checks como tal. Queda prohibido el bypass de
+   administración o debilitar protecciones para integrar.
+2. Registra la autorización del propietario para el PR o la delegación
+   previa, explícita y acotada. Identifica alcance, condiciones y límites.
+   El agente autorizado puede integrar dentro de ese alcance. La fusión
+   no autoriza aplicar IaC, desplegar, migrar, rotar secretos ni destruir
+   recursos: cada ejecución productiva requiere permiso específico.
+3. Usa un método habilitado sin bypass, ligado al SHA revisado. Comprueba
+   después el estado MERGED, el SHA de integración y su presencia en
+   origin/main sincronizado. Registra el resultado en el plan o issue.
+4. Si falta revisión independiente, autorización, seguridad, pruebas
+   obligatorias o permisos efectivos, registra el bloqueo concreto. Una
+   reforma de esta regla se revisa y adopta con la versión vigente en la
+   rama base; su texto propuesto no habilita su propia integración.

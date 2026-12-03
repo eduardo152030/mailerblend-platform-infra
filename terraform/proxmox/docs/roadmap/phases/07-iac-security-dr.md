@@ -1412,3 +1412,7 @@ Continúan auditoría de API y controles del repositorio.
 30/11/2026 Europe/Madrid. Plan maestro IN PROGRESS. La conciliación local del adaptador activo pasó las pruebas de contrato.
 Pendientes: validación en QA y CDK diff.
 [Plan maestro](../planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+## Fase 7 · Gobernanza de revisión · IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](../planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.

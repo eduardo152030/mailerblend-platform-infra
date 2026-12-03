@@ -1679,3 +1679,7 @@ La corrección de checkout #120 y el diseño R2 #121 están en revisión.
 30/11/2026, R2 implementado en cuatro PR separadas para revisión. Compose de QA
 probado aislado en CT103, CI de #118 recuperado. Pendiente ruta TLS QA y
 ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+## Fase 7 · Gobernanza de revisión · IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
