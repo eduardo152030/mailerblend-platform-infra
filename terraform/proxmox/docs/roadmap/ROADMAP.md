@@ -1741,3 +1741,13 @@ recepción de las notificaciones Telegram FIRING y RESOLVED.
 Plan de Notes aprobado por el propietario para aplicar solo la descripción
 de CT639, sujeto a verificación del hash y vigencia. #187 se ejecuta tras cerrar #185.
 [Evidencia del alta](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
+## Fase 7 · #185 DONE · #187 IN PROGRESS
+
+3 de diciembre de 2026, Europe/Madrid. PR #257 integrado en
+`dad5a41aae87404c34d14560cf24fb2dc63d36b0`. Recepción Telegram confirmada.
+Plan exacto de Notes aplicado con un cambio de descripción. PVE confirmó
+el contenido y Terraform dirigido devolvió cero cambios de recursos y
+outputs. Issue #185 cerrado. En #187 se ejecutaron pruebas sintéticas en
+CT639, CRMAPI, recuperación por Mailpit y sondas de Dex y Outline.
+[Resultados y criterios pendientes](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md).

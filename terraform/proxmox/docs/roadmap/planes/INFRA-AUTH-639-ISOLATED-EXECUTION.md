@@ -187,3 +187,12 @@ Historial de referencia: `576e2c71`, `fb6a2d02`, `ba99819f`,
   SHA256 `1bfd033fff05eb1980976e9f735aacba940b8a32c83422f3e0e866d50e86e662`.
   El propietario autorizó aplicar este binario si conserva su hash y vigencia.
 - #185 sigue IN PROGRESS hasta integrar la evidencia y verificar Notes en PVE. #187 se inicia después de la aceptación de #185.
+
+## Cierre de #185 · 3 de diciembre de 2026, Europe/Madrid
+
+PR #257 integrado en `dad5a41aae87404c34d14560cf24fb2dc63d36b0`.
+El binario aprobado y revalidado aplicó cero altas, un cambio de
+descripción de CT639 y cero bajas. La lectura de PVE coincidió con el
+plan. El plan dirigido posterior arrojó cero cambios de recursos y de
+outputs. [#185 cerrado](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185).
+[Validación de consumidores #187](INFRA-AUTH-187-CONSUMER-VALIDATION.md) iniciada.
