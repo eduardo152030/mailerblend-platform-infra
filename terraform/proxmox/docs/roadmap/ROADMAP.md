@@ -1,3 +1,12 @@
+## CT101 — Migración de Docmost a Outline — IN PROGRESS
+
+03/12/2026 (Europe/Madrid). Publicación y lectura verificadas en diez
+colecciones privadas, 92 páginas, 27 relaciones de jerarquía, seis PNG con
+SHA-256 idéntico, 281 bloques de código y 51 tablas. Tres reconstrucciones
+PlantUML y una Draw.io verificadas. CT101 consultado en solo lectura.
+Siguiente paso: revisión editorial integral y aceptación del propietario.
+[Plan y evidencia](planes/CT101-DOCMOST-OUTLINE-MIGRATION.md).
+
 ## CT633–635 · Rendimiento — piloto gzip CT634 DONE técnico
 
 03/12/2026 (Europe/Madrid), Fase 7. Baseline autenticada sin escrituras:
