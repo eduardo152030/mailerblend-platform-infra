@@ -1,0 +1,46 @@
+groups:
+- name: infra-auth
+  rules:
+  - alert: InfraAuthMonitoringMissing
+    expr: absent(up{job="node",service="infra-auth"} == 1) or absent(infra_auth_health_up{service="infra-auth"}) or time() - node_textfile_mtime_seconds{service="infra-auth",file=~".*/infra-auth[.]prom"} > 120
+    for: 3m
+    labels: {severity: warning}
+    annotations: {summary: "CT639 o sus métricas de identidad no disponibles"}
+  - alert: InfraAuthServiceDown
+    expr: infra_auth_health_up{service="infra-auth"} == 0 or infra_auth_postgres_up{service="infra-auth"} == 0
+    for: 2m
+    labels: {severity: critical}
+    annotations: {summary: "GoTrue o PostgreSQL de identidad no disponible"}
+  - alert: InfraAuthBackupStale
+    expr: time() - infra_auth_backup_last_success_timestamp_seconds{service="infra-auth"} > 93600
+    for: 5m
+    labels: {severity: critical}
+    annotations: {summary: "No consta backup completo exitoso en 26 horas"}
+  - alert: InfraAuthArchiveDelayed
+    expr: (infra_auth_archive_pending_segments{service="infra-auth"} > 0) and (time() - infra_auth_archive_oldest_ready_timestamp_seconds{service="infra-auth"} > 300)
+    for: 3m
+    labels: {severity: critical}
+    annotations: {summary: "WAL pendiente y sin evidencia reciente de archivado"}
+  - alert: InfraAuthArchiveFailed
+    expr: increase(infra_auth_archive_failures_total{service="infra-auth"}[10m]) > 0
+    labels: {severity: warning}
+    annotations: {summary: "PostgreSQL registró errores de archivado WAL"}
+  - alert: InfraAuthDiskLow
+    expr: node_filesystem_avail_bytes{service="infra-auth",mountpoint="/"} / node_filesystem_size_bytes{service="infra-auth",mountpoint="/"} < 0.20
+    for: 5m
+    labels: {severity: critical}
+    annotations: {summary: "Raíz de infra-auth por debajo del 20 % disponible"}
+  - alert: InfraAuthWALPressure
+    expr: infra_auth_pg_wal_bytes{service="infra-auth"} > 2147483648
+    for: 5m
+    labels: {severity: critical}
+    annotations: {summary: "pg_wal supera 2 GiB en la raíz compartida de 12 GiB"}
+  - alert: InfraAuthSyntheticLoginFailed
+    expr: infra_auth_synthetic_login_success{service="infra-auth"} == 0
+    for: 3m
+    labels: {severity: critical}
+    annotations: {summary: "Falló el login sintético de infra-auth"}
+  - alert: InfraAuthBackupFailed
+    expr: infra_auth_backup_unit_failed{service="infra-auth"} == 1
+    labels: {severity: critical}
+    annotations: {summary: "Falló la unidad de backup externo de infra-auth"}
