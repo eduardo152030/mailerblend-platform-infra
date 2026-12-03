@@ -278,6 +278,7 @@ class ManifestTests(unittest.TestCase):
         data = load_yaml("compose.yml")
         self.assertEqual(data["services"]["crm-ui"]["healthcheck"]["test"][-1],
                          "http://127.0.0.1:8080/healthz")
+        self.assertIn("/home/node/.cache:size=32m,mode=0700", data["services"]["n8n"]["tmpfs"])
 
 
 if __name__ == "__main__":
