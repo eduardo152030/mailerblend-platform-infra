@@ -281,11 +281,11 @@ async def test_cross_dimension_guards_and_lifecycle_replay(conn):
     assert first["version"] == replay["version"] == 2
     assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE idempotency_key='replay-relationship-1'") == 1
     with pytest.raises(HTTPException):
-        await transition(lead_id, TransitionRequest(dimension="qualification", new_state="QUALIFIED", expected_version=2, idempotency_key="premature-qualification-1"), conn, access)
-    await transition(lead_id, TransitionRequest(dimension="relationship", new_state="REPLIED", expected_version=2, idempotency_key="relationship-replied-1"), conn, access)
+        await transition(lead_id, TransitionRequest(dimension="qualification", new_state="QUALIFIED", expected_version=2, idempotency_key="synthetic-a"), conn, access)
+    await transition(lead_id, TransitionRequest(dimension="relationship", new_state="REPLIED", expected_version=2, idempotency_key="synthetic-b"), conn, access)
     with pytest.raises(HTTPException):
         await create_approval(ApprovalRequest(linkedin_lead_id=lead_id, draft_message="Duplicate invite"), conn, access)
-    qualified = await transition(lead_id, TransitionRequest(dimension="qualification", new_state="QUALIFIED", expected_version=3, idempotency_key="qualified-after-reply-1"), conn, access)
+    qualified = await transition(lead_id, TransitionRequest(dimension="qualification", new_state="QUALIFIED", expected_version=3, idempotency_key="synthetic-c"), conn, access)
     assert qualified["qualification_status"] == "QUALIFIED"
     other = await lead(conn)
     with pytest.raises(HTTPException):
