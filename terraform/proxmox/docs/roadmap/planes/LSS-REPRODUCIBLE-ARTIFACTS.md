@@ -1,0 +1,39 @@
+# LSS reproducible artifacts — #192
+
+Estado: IN PROGRESS; preparación dependiente, sin despliegue ni cierre automático.
+
+## Trazabilidad
+
+- Issue: #192; Epic #175; root #173.
+- Rama: `feat/lss-reproducible-artifacts`.
+- Worktree: `/home/jainer/work/mailerblend-platform-infra-lss-artifacts-192`.
+- Base nativa inicial: PR #252, `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`. Si #252 avanza, actualizar esta base y revalidar.
+- Ronda `implementation` inicio: `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`.
+- Sesión de implementación: Cline actual; requiere sesión independiente separada.
+
+## Alcance
+
+CRM API source-complete con lockfile hashes y base Python inmutable; validar CRM UI lock/bases existentes; Dockerfile/lockfile para Signals Worker sin instalación al arranque; referencias inmutables para n8n 2.8.3, PostgreSQL 16 y Redis; packaging local de mocks/E2E; manifest con fuente, inputs, checksums, digest, SBOM, migración, workflow y fixture; script de dos builds/verificación cuando exista un engine soportado.
+
+#217 conserva la propiedad de exports sanitizados de workflows y #218 la orquestación humana. #245 conserva endpoint injection y seguridad del worker. No se importa automatización browser ni se cierra #192 sin todas sus dependencias y evidencia runtime.
+
+## Criterios verificables
+
+- Ningún Dockerfile/Compose soportado usa `latest`, base mutable o instalación de dependencias al arranque.
+- CRM API/UI, worker, mock y E2E tienen contexto y lockfile de fuentes suficientes.
+- El registro de artefactos incluye referencias digest y versiones de schema; SBOM requerida en build real.
+- La herramienta rechaza manifiestos sin digest/SBOM y distingue `DEFINITION_READY` de `REPRODUCED`.
+- Dos clean builds comparan OCI digest, SBOM y contenido cuando el entorno tenga Docker/Podman/buildah compatible. Sin engine se reporta BLOCKED, no PASS.
+- Tests estáticos/unitarios, lock validation, diff check, PR e handoff independiente.
+
+## Resultado local — 03/12/2026
+
+- 6 tests nuevos PASS; lockfiles CRM/worker con hashes y regeneración byte-idéntica.
+- CRM lock SHA-256 `2d1afdee2571d41549d7ed47a395dcc6fa91fba386d11b44b4bc00c05de20844`; worker `9774559dc1179c56cbc12135d4f3d9aca31558d9ef817195bfeaf0bed65e3e2e`.
+- Registry público: n8n `2.8.3` digest `sha256:53004142b0e93de1e9e31943e601ed9bd4b24ca82a307864ccadf1820b627e5e`, source `89e17ea540e980bdd3e5f75ab8d30241c9c317ee`; PostgreSQL `f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`; Redis `c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275`.
+- `verify-lss-reproducibility.py`: **BLOCKED exit 2**, faltan Docker/Syft. Evidencia `/tmp/lss-192-blocked-evidence/evidence.json`. No se produjo OCI/SBOM real.
+- Workflow CI añadido para contratos; checks de GitHub se reportan solo tras observarlos en el HEAD publicado.
+
+## Límite actual
+
+Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.
