@@ -274,5 +274,11 @@ class ManifestTests(unittest.TestCase):
             self.assertIn("immutable non-latest", result.stderr)
 
 
+    def test_crm_ui_healthcheck_uses_actual_listener(self):
+        data = load_yaml("compose.yml")
+        self.assertEqual(data["services"]["crm-ui"]["healthcheck"]["test"][-1],
+                         "http://127.0.0.1:8080/healthz")
+
+
 if __name__ == "__main__":
     unittest.main()
