@@ -80,3 +80,10 @@ de su estado. Los objetivos SLO 99,9 %, RTO 30 minutos y RPO operativo
 #188 hasta aprobar recuperación y reversión de identidad. Ante un fallo
 de la instancia aislada, detener el servicio nuevo y preservar volumen
 y evidencia. Eliminar el CT requiere autorización específica.
+
+Para el primer arranque, seguir el [procedimiento de CT639](../../docs/roadmap/planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+El instalador compartido prepara Docker. El bootstrap de esta carpeta
+solo aplica la ACL de infra-auth, sus secretos sintéticos y sus unidades.
+Se ejecuta por fases `--firewall` antes de publicar cAdvisor y
+`--start` después del install-monitoring estándar. Ambos comandos
+reciben las IPv4 verificadas de administración y CT610.

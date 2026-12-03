@@ -1,7 +1,7 @@
 [Unit]
 Description=Isolated infra-auth stack with local PostgreSQL storage
-Requires=docker.service
-After=docker.service network-online.target nftables.service
+Requires=docker.service infra-auth-firewall.service
+After=docker.service network-online.target infra-auth-firewall.service
 Wants=network-online.target
 
 [Service]
