@@ -1,6 +1,10 @@
 # CT637 — plan de backup y restauración previa a LSS
 
-## Ejecución autorizada 03/12/2026
+## Ejecución autorizada 03/12/2026 — BLOCKED
+
+- Tres intentos `vzdump` no produjeron archivo completo. Primero faltó `--tmpdir`; después el tar del namespace no pudo abrir el workspace, incluso con grupo mapeado 100000. Proxmox retiró snapshots temporales. Se detuvieron reintentos; artefactos/logs fallidos conservados.
+- Dumps lógicos nuevos y metadatos sin entornos existen en `/mnt/storage/ct637-gateb-*`; no constituyen Gate B. No ciphertext off-host, restauración ni RTO medidos. No se autoriza resize/deploy.
+- El PR del runner queda DRAFT hasta revisión y solución del permiso. No se cambió CT637 ni firewall/servicios.
 
 - Rama/worktree: `feat/ct637-gate-b`, `/home/jainer/work/mailerblend-platform-infra-ct637-gate-b`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.
 - Reutiliza `vzdump` en el destino PVE aprobado `/mnt/storage` y `scripts/secure-backup-copy.py` para ciphertext GPG AES256 fuera del host PVE. SSH usa configuración temporal estricta y known_hosts existente, nunca los defaults inseguros de `pve`.
