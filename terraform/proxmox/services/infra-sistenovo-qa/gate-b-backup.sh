@@ -32,6 +32,7 @@ pct exec 637 -- docker exec sistenovo-crm-qa-postgres-1 pg_dump -U postgres -d s
 printf 'postgresql_dump_finished_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$out/timestamps.txt"
 
 # Full runtime/config/image/volume recovery source. Snapshot mode does not stop CT637.
+install -d -m 0700 "$out/vzdump-tmp"
 vzdump 637 --storage storage --mode snapshot --compress zstd --zstd 1 \
   --bwlimit 51200 --ionice 7 --stdexcludes 0 --remove 0 \
   --tmpdir "$out/vzdump-tmp" --notification-mode legacy-sendmail \
