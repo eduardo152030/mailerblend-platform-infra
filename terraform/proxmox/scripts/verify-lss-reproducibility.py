@@ -101,9 +101,9 @@ def main():
             for name, (context, dockerfile, revision_arg) in COMPONENTS.items():
                 builds = []
                 for round_number in (1, 2):
-                    clean = Path(temporary) / f"source-{round_number}"
+                    clean = Path(temporary) / f"{name}-source-{round_number}"
                     clean.mkdir()
-                    archive = Path(temporary) / f"source-{round_number}.tar"
+                    archive = Path(temporary) / f"{name}-source-{round_number}.tar"
                     with archive.open("wb") as stream:
                         subprocess.run(["git", "archive", "--format=tar", actual], cwd=ROOT,
                                        stdout=stream, check=True, timeout=120)

@@ -78,6 +78,7 @@ class ArtifactDefinitionTests(unittest.TestCase):
         text = VERIFY.read_text()
         self.assertIn('str(clean / context / dockerfile)', text)
         self.assertNotIn('clean / "terraform/proxmox" / context', text)
+        self.assertIn('f"{name}-source-{round_number}"', text)
 
     def test_missing_engine_is_blocked_with_evidence(self):
         module = load(VERIFY, "lss_verify_blocked_test")

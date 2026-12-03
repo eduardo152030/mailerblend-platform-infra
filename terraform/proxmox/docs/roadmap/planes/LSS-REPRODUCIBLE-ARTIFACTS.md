@@ -54,6 +54,10 @@ Inicio `db68f066dcc1a99db531d31b84344f2807a7b994`. El primer job real no llegó 
 
 Inicio `3dcb79cd37a393d84920d5b9bd42f10015482f13`. El primer build real demostró que `git archive` ya produce rutas relativas al módulo. Se elimina el prefijo duplicado `terraform/proxmox` y se añade test. Evidencia CI anterior: run 47177000808, contexto inexistente; no fue fallo de dependencias ni red.
 
+## Ronda `review-05` — unique clean directories
+
+Inicio `f65b5fc6fee33fb9a4d825e471f6c7e02ad5f6c2`. Tras corregir el contexto, el segundo componente reutilizaba `source-1` ya existente. Cada componente/ronda usa ahora un directorio y tar único, con test de regresión. Run anterior 47177752716; no se afirma comparación completa.
+
 ## Límite actual
 
 Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.
