@@ -1,0 +1,45 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "services/infra-sistenovo-qa/resize-profile-b.py"
+spec = importlib.util.spec_from_file_location("ct637_profile_b", SCRIPT)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class CT637ProfileBTests(unittest.TestCase):
+    def test_backup_receipt_is_mandatory_and_complete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "receipt.json"
+            path.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "Gate B"):
+                module.receipt_valid(path)
+            path.write_text(json.dumps({"result": "PASS", "ct_id": 637,
+                "full_archive_verified": True, "restore_files_verified": True, "off_host_verified": True}))
+            self.assertEqual(module.receipt_valid(path)["ct_id"], 637)
+
+    def test_execute_requires_exact_no_shrink_ack_before_any_live_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "receipt.json"
+            path.write_text(json.dumps({"result": "PASS", "ct_id": 637,
+                "full_archive_verified": True, "restore_files_verified": True, "off_host_verified": True}))
+            argv = [str(SCRIPT), "--execute", "--backup-receipt", str(path)]
+            with patch("sys.argv", argv), patch.object(module, "call") as call:
+                with self.assertRaisesRegex(ValueError, "acknowledgment"):
+                    module.main()
+                call.assert_not_called()
+
+    def test_resize_is_guarded_by_execute_and_preservation(self):
+        text = SCRIPT.read_text()
+        self.assertIn('if args.execute and before == 15 * 2**30:', text)
+        self.assertIn('"Stable QA differs from the reviewed preservation manifest"', text)
+        self.assertNotIn("rootfs\", \"15G\"", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

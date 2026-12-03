@@ -9,14 +9,17 @@
   "validate": "PASS",
   "inventory_freshness": "PASS",
   "plan_exit": 0,
-  "plan_sha256": "d10e98bd26fba4a4d1a3f44a24c13f1fb392cc6f87d62455c044c50ea2545fef",
-  "plan_summary": {"add": 1, "change": 0, "destroy": 0},
+  "initial_create_plan_sha256": "d10e98bd26fba4a4d1a3f44a24c13f1fb392cc6f87d62455c044c50ea2545fef",
+  "plan_sha256": "7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da",
+  "plan_summary": {"add": 0, "change": 1, "destroy": 0},
+  "plan_action": "update in-place; CPU 3→4, RAM 3072→6144 MiB, swap 1024→2048 MiB; tags unchanged",
   "planned_resource": {"vmid": 637, "hostname": "infra-sistenovo-qa", "vcpu": 4, "memory_mib": 6144, "swap_mib": 2048, "disk_gb": 30, "storage": "local-lvm"},
-  "state_observation": "No state file was found; CT637 is not represented in the selected Terraform state.",
-  "gate_result": "BLOCKED: an add plan for an existing VMID is forbidden. Do not apply. Prepare a separately reviewed import/state-adoption procedure and require a subsequent update-only plan with 1 change, 0 add, 0 destroy.",
+  "state_observation": "Authoritative original-checkout local state, lineage cd02930a-27db-2a1c-0843-b7caa4a20f7a, initially serial 321 and already containing CT637. Two plans advanced it to serial 325 by persisting refresh/check metadata; CT637 CPU/RAM/disk remained 3/3072/15. No import/apply or live mutation. Future read-only plans must use -refresh=false and preserve the original file.",
+  "state_side_effect": "OBSERVED: local serial/metadata changed during plan; no manual rollback attempted. Backup comparison reported metadata/check_results changes, not CT resource changes.",
+  "gate_result": "PREPARED FOR INDEPENDENT REVIEW: 0 add/1 in-place change/0 destroy. Apply/resize remains unauthorized.",
   "inputs": "Existing ignored private terraform.tfvars plus a generated CT637 public-key bootstrap descriptor to satisfy the existing SSH precondition. No private key or guest SSH operation was used.",
   "runtime_validation": "NOT EXECUTED; this create plan cannot prove update/restart behavior.",
   "maintenance": "Require a monitored maintenance window. CPU/RAM/swap/disk online behavior must be verified on the adopted update plan; no zero-downtime claim.",
-  "disk_rollback": "15-to-30 GiB growth is not safely reversible through a Terraform downgrade. Restore/recovery requires #193; never shrink the active volume.",
-  "plan_files": "Private /tmp/lss-ct637-profile-b.tfplan and .tfplan.txt; not committed."
+  "disk_rollback": "The disk block remains ignored by Terraform. 15-to-30 GiB growth uses the separate guarded services/infra-sistenovo-qa/resize-profile-b.py after Gate B and explicit authorization. No shrink/downgrade rollback.",
+  "plan_files": "Private /tmp/lss-ct637-profile-b-reconciled.tfplan and .txt; not committed. Initial create plan was rejected."
 }

@@ -14,7 +14,9 @@ IPv4/IPv6/DOCKER-USER, builds/SBOM #192, backup/restore y aceptación Wave 1/Sis
 
 La rama `feat/lss-wave2-ct637-qa` añade preservación, lifecycle guardado, mocks,
 observabilidad y runbooks; 16 tests locales PASS, sin Docker Engine local. El plan
-Profile B es 1 add por ausencia de state: **Gate C BLOCKED**, prohibido aplicar.
+Profile B tiene plan reconciliado 0 add/1 in-place change/0 destroy con el state
+autoritativo y tags preservados; apply/resize siguen no autorizados. Disco usa receta
+guardada separada, nunca shrink.
 #253 resuelve la fixture #246 localmente; integración temporal #244+#246: 60 passed,
 0 skipped. No se ejecutó apply, resize, despliegue, migración, reinicio, cambio de
 CT109/CT610 ni actividad externa. #192/#240 abiertos;
