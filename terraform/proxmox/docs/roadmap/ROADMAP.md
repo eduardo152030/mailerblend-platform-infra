@@ -1,3 +1,10 @@
+## CT637 — Topología Sistenovo QA publicada en Outline
+
+03/12/2026 (Europe/Madrid), Fase 7. Documento en Sistenovo con Draw.io
+reabierto tras recarga, PNG y fuente PlantUML verificados. Incluye la
+referencia protegida de Basic Auth del runner Chromium. Siguiente paso:
+revisión del propietario. [Plan y evidencia](planes/CT637-KNOWLEDGE-TOPOLOGY-PLAN.md).
+
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
 03/12/2026. Reconciliación #167 ejecutada y validada. CloudFormation y el candidato CDK sintetizado coinciden con el ZIP productivo y el Gateway existente. Se conservaron las 32 identidades, los permisos, y prod dds51n. [Evidencia](planes/SISTENOVO-L4-RELEASE.md#reconciliación-cloudformation-167).
