@@ -286,6 +286,7 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("DOCKER-USER", isolation)
         self.assertIn("trap restore EXIT", isolation)
         self.assertNotIn("flush table", isolation)
+        self.assertEqual(data["services"]["result-exporter"]["healthcheck"]["timeout"], "5s")
 
 
 if __name__ == "__main__":
