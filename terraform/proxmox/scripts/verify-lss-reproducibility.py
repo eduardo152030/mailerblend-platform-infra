@@ -119,8 +119,8 @@ def main():
                                     "--build-arg", "CRM_UI_RUNTIME_AUTH=0"]
                     if name in {"mock", "e2e"}:
                         command += ["--build-arg", f"PYTHON_IMAGE={PYTHON_IMAGE}"]
-                    command += ["--file", str(clean / "terraform/proxmox" / context / dockerfile),
-                                str(clean / "terraform/proxmox" / context)]
+                    command += ["--file", str(clean / context / dockerfile),
+                                str(clean / context)]
                     environment = dict(os.environ, SOURCE_DATE_EPOCH=source_epoch,
                                        DOCKER_BUILDKIT="1", SYFT_CHECK_FOR_APP_UPDATE="0")
                     execute(command, ROOT, log, environment)

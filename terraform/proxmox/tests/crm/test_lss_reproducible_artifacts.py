@@ -74,6 +74,11 @@ class ArtifactDefinitionTests(unittest.TestCase):
             self.assertNotIn("timestamp", normalized["metadata"])
             self.assertEqual(normalized["components"], [{"name": "synthetic", "version": "1"}])
 
+    def test_clean_archive_context_is_module_relative(self):
+        text = VERIFY.read_text()
+        self.assertIn('str(clean / context / dockerfile)', text)
+        self.assertNotIn('clean / "terraform/proxmox" / context', text)
+
     def test_missing_engine_is_blocked_with_evidence(self):
         module = load(VERIFY, "lss_verify_blocked_test")
         with tempfile.TemporaryDirectory() as directory, patch.object(module.shutil, "which", return_value=None):
