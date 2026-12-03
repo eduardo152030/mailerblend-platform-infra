@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+PGBACKREST_REPO1_CIPHER_PASS=$(cat /run/secrets/backup_cipher)
+test "${#PGBACKREST_REPO1_CIPHER_PASS}" -ge 32
+export PGBACKREST_REPO1_CIPHER_PASS
+exec pgbackrest --stanza=infra-auth "$@"
