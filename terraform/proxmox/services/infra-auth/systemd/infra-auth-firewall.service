@@ -1,0 +1,8 @@
+[Unit]
+Description=Scoped infra-auth ingress policy
+Before=infra-auth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/infra-auth/load-firewall.sh

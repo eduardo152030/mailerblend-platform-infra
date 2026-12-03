@@ -80,3 +80,12 @@ de su estado. Los objetivos SLO 99,9 %, RTO 30 minutos y RPO operativo
 #188 hasta aprobar recuperación y reversión de identidad. Ante un fallo
 de la instancia aislada, detener el servicio nuevo y preservar volumen
 y evidencia. Eliminar el CT requiere autorización específica.
+
+Para el primer arranque, transferir esta carpeta versionada a
+`/opt/infra-auth` y el instalador versionado de Docker al CT639 por
+SSH estricto. Ejecutar `bootstrap-isolated.sh` con las direcciones
+IPv4 verificadas de administración y CT610 y la ruta del instalador.
+Instalar por separado el bundle nativo de métricas del template LXC.
+Verificar la IP de administración antes de cargar nftables. Para
+cambiar ACL después del alta, validar de nuevo su alcance y recargar
+la unidad de firewall.

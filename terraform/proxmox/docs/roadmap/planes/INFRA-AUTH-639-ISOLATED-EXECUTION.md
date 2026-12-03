@@ -56,3 +56,20 @@ que genera y aplica otro plan en un paso queda fuera de esta aceptación.
 
 Base reconciliada: `9e587283b23dc1d658cf0988240abe87ac222ba4`.
 El plan anterior se sustituye por el de esta ronda.
+
+## Resultado de alta y convergencia · 3 de diciembre de 2026
+
+#251 integrado en `4742a407a00efd70004a44d1dc5dc1f82a302dfc`. El
+plan aceptado añadió CT639 exclusivamente. PVE verificó Debian 12,
+2 vCPU/2048 MiB RAM/512 MiB swap/12 GiB local-lvm, modo no privilegiado,
+MAC aprobada y DHCP `192.168.1.75/24`. El bootstrap versionado verificó
+la llave SSH del propietario mediante identidad obtenida desde la
+consola PVE confiable. La concesión es observada, no reservada.
+
+El segundo plan inicial solo quitaría la etiqueta automática de IP
+de PVE. Se registra la IP observada en el inventario manteniendo DHCP
+para converger sin apply correctivo. El Debian nuevo carece de Docker.
+El instalador existente se amplía de forma acotada para aceptar
+infra-auth. El bootstrap de servicio versionado prepara secretos
+sintéticos, ACL nft, unidades y Compose. La ejecución queda pendiente
+de revisar y aceptar el SHA de esta nueva automatización.

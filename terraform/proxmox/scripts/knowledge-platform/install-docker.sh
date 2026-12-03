@@ -3,7 +3,7 @@ set -euo pipefail
 
 hostname_expected="${1:?Expected hostname required}"
 case "$hostname_expected" in
-  infra-knowledge|infra-diagrams|infra-modeling|infra-eva-ui|infra-sistenovo-qa|infra-sistenovo-edge) ;;
+  infra-knowledge|infra-diagrams|infra-modeling|infra-eva-ui|infra-sistenovo-qa|infra-sistenovo-edge|infra-auth) ;;
   *) exit 2 ;;
 esac
 [[ "$(hostname)" == "$hostname_expected" ]]

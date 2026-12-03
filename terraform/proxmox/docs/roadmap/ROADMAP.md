@@ -1726,3 +1726,8 @@ Sin bind, plan final ni apply. [Evidencia y secuencia](planes/INFRA-AUTH-185-DEP
 persistencia local tras aceptar el SHA revisado y el plan. Backup
 externo/PITR diferidos a #250; #188 conserva sus puertas.
 [Alcance y aceptación](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
+## Fase 7 · CT639 creado, servicio pendiente · IN PROGRESS
+
+Apply de #185: un CT añadido; SSH y DHCP verificados. El runtime
+aislado y la aceptación en vivo siguen pendientes. [Evidencia](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). #187 aún no abierto a ejecución.

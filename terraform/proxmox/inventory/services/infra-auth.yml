@@ -1,6 +1,7 @@
 service:
   name: infra-auth
   vmid: 639
+  ip: 192.168.1.75/24
 resources:
   cpu: 2
   memory: 2048
