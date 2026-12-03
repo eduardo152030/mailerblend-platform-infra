@@ -1,5 +1,7 @@
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
+03/12/2026. Reconciliación #167 ejecutada y validada. CloudFormation y el candidato CDK sintetizado coinciden con el ZIP productivo y el Gateway existente. Se conservaron las 32 identidades, los permisos, y prod dds51n. [Evidencia](planes/SISTENOVO-L4-RELEASE.md#reconciliación-cloudformation-167).
+
 03/12/2026. Captación comercial productiva verificada con POST real y replay idempotente. Gateway prod incorpora bootstrap, receipt y withdraw; Lambda mantiene esas operaciones apagadas. La activación de atribución espera la aprobación del aviso y una nueva decisión aplicable. CSV manual espera además los cuatro objetivos publicitarios. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
 
 ## Sistenovo · Atribución y conversiones offline V1
