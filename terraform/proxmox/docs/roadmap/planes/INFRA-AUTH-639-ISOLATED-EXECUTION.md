@@ -37,11 +37,12 @@ de IP y recuperación real siguen como puertas de #188.
 
 ## Plan y preflight de esta ronda
 
-Terraform 1.14.3 / bpg 0.94.0, estado local copiado y TLS seguro
-configurado. Plan real acotado: una creación de CT639, cero updates y
+Terraform 1.14.3 / bpg 0.94.0, estado de operación leído sin apply
+y TLS verificado. Plan real acotado: una creación de CT639, cero updates y
 cero deletes, sin bind. SHA256
 `ad35b44f6a906c2b1cc33c3806e98c929450d76f70fe2498f7c8362098146e8c`.
-Binario, variables y estado fuera de Git, en staging privado.
+Binario y variables en staging privado fuera de Git. Estado de
+operación sin cambios.
 PVE confirmó VMID libre, cero colisiones de MAC, plantilla Debian 12,
 22.465 MiB disponibles, 9.581 MiB libres de swap, thin pool al 68,94 %
 de datos y 2,82 % de metadatos. Revalidar justo antes del apply.
