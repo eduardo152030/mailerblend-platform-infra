@@ -16,6 +16,7 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--origin", required=True)
+    parser.add_argument("--preview-user", default="qa")
     parser.add_argument("--resolve-ip", type=IPv4Address)
     args = parser.parse_args()
     origin = urlsplit(args.origin)
@@ -37,7 +38,7 @@ def main():
         browser = pw.chromium.launch(args=args_chromium)
         for name, changed, value, feedback in checks:
             trace = str(uuid4())
-            page = browser.new_page(http_credentials={"username": "qa", "password": password, "origin": args.origin})
+            page = browser.new_page(http_credentials={"username": args.preview_user, "password": password, "origin": args.origin})
             def keep_writes_private(route):
                 request = route.request
                 if request.method == "POST" and request.url != endpoint:
