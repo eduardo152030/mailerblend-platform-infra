@@ -1,27 +1,31 @@
 from __future__ import annotations
 
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from asyncpg import Connection
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.core.crm_access import CRMAccess, require_linkedin_editor
 from app.db import get_db
+from app.linkedin_integrity import content_digest, record_event, transition_lifecycle
 
 router = APIRouter(prefix="/v1/linkedin-sourcing/approvals", tags=["linkedin-sourcing-approvals"])
 
 
 class ApprovalRequest(BaseModel):
-    linkedin_lead_id: str | None = None
-    draft_message: str | None = None
-    ai_rationale: str | None = None
+    linkedin_lead_id: UUID
+    draft_message: str = Field(min_length=1, max_length=4000)
+    ai_rationale: str | None = Field(default=None, max_length=4000)
+    action_type: Literal["INVITE", "MESSAGE"] = "INVITE"
 
 
 class ApprovalDecision(BaseModel):
+    expected_draft_digest: str = Field(pattern="^[0-9a-f]{64}$")
     angle: str | None = None
-    approved_by: str | None = None
-    final_message: str | None = None
+    approved_by: str | None = None  # Legacy input only; never trusted.
+    final_message: str | None = Field(default=None, max_length=4000)
     human_note: str | None = None
     pain_assessment: str | None = None
 
@@ -38,64 +42,30 @@ def _clamp_limit(limit: int) -> int:
 async def create_approval(
     data: ApprovalRequest,
     conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
 ) -> Dict[str, Any]:
-    """
-    Crear una approval para mensaje generado por IA.
-    
-    Payload:
-    {
-        "linkedin_lead_id": "uuid",
-        "draft_message": "Mensaje generado por IA",
-        "ai_rationale": "Explicación de por qué este mensaje"
-    }
-    """
-    payload = data.model_dump(exclude_unset=True)
-    linkedin_lead_id = payload.get("linkedin_lead_id")
-    draft_message = payload.get("draft_message")
-    
-    if not linkedin_lead_id or not draft_message:
-        raise HTTPException(
-            status_code=400,
-            detail="linkedin_lead_id and draft_message are required"
+    """Create a reviewable draft; proposal is not approval or delivery."""
+    async with conn.transaction():
+        lead = await conn.fetchrow("SELECT id,status FROM linkedin_leads WHERE id=$1", data.linkedin_lead_id)
+        if not lead:
+            raise HTTPException(404, "Lead not found")
+        if lead["status"] == "ARCHIVED":
+            raise HTTPException(409, "Archived lead cannot receive a new draft")
+        await conn.execute("INSERT INTO linkedin_lead_lifecycle(linkedin_lead_id) VALUES($1) ON CONFLICT DO NOTHING", data.linkedin_lead_id)
+        new_id = await conn.fetchval(
+            """INSERT INTO linkedin_approvals (
+                linkedin_lead_id,draft_message,ai_rationale,action_type,action_state,
+                draft_version,draft_digest,created_at
+            ) VALUES($1,$2,$3,$4,'PENDING_REVIEW',1,$5,NOW()) RETURNING id""",
+            data.linkedin_lead_id, data.draft_message, data.ai_rationale,
+            data.action_type, content_digest(data.draft_message),
         )
-    
-    # Verificar que el lead existe y está en estado apropiado
-    lead = await conn.fetchrow(
-        "SELECT id, status FROM linkedin_leads WHERE id = $1",
-        UUID(linkedin_lead_id)
-    )
-    if not lead:
-        raise HTTPException(status_code=404, detail="Lead not found")
-    
-    if lead["status"] != "ACCEPTED":
-        raise HTTPException(
-            status_code=400,
-            detail=f"Lead must be ACCEPTED. Current: {lead['status']}"
+        await record_event(
+            conn, lead_id=data.linkedin_lead_id, actor_id=access.subject, event_type="PROPOSED",
+            source="HUMAN", verification_status="NOT_APPLICABLE", approval_id=new_id,
+            idempotency_key=f"approval:{new_id}:proposed:v1", payload={"action_type": data.action_type},
         )
-    
-    # Crear approval
-    new_id = await conn.fetchval(
-        """
-        INSERT INTO linkedin_approvals (
-            linkedin_lead_id,
-            draft_message,
-            ai_rationale,
-            created_at
-        ) VALUES (
-            $1, $2, $3, NOW()
-        ) RETURNING id
-        """,
-        UUID(linkedin_lead_id),
-        draft_message,
-        payload.get("ai_rationale")
-    )
-    
-    row = await conn.fetchrow(
-        "SELECT * FROM linkedin_approvals WHERE id = $1",
-        new_id
-    )
-    
-    return dict(row)
+        return dict(await conn.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1", new_id))
 
 
 @router.get("")
@@ -177,95 +147,38 @@ async def approve_draft(
     approval_id: UUID,
     data: ApprovalDecision,
     conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
 ) -> Dict[str, Any]:
-    """
-    Aprobar un draft.
-    
-    Payload:
-    {
-        "final_message": "Mensaje aprobado/editado (opcional)",
-        "angle": "Bueno|Regular|Incorrecto",
-        "pain_assessment": "Real|Superficial|Inventado",
-        "human_note": "Nota del humano"
-    }
-    
-    Side effects:
-    - Marca approved=TRUE
-    - Cambia status del lead a IN_CONVERSATION
-    - Crea mensaje en linkedin_conversations
-    """
-    payload = data.model_dump(exclude_unset=True)
-    approval = await conn.fetchrow(
-        "SELECT * FROM linkedin_approvals WHERE id = $1",
-        approval_id
-    )
-    if not approval:
-        raise HTTPException(status_code=404, detail="Approval not found")
-    
-    if approval["approved"] is not None:
-        raise HTTPException(
-            status_code=400,
-            detail="Approval already processed"
+    """Atomically approve exact content for a later human manual action."""
+    async with conn.transaction():
+        approval = await conn.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1 FOR UPDATE", approval_id)
+        if not approval:
+            raise HTTPException(404, "Approval not found")
+        if approval["approved"] is not None:
+            raise HTTPException(409, "Approval already processed")
+        if approval["draft_digest"] != data.expected_draft_digest:
+            raise HTTPException(409, "Stale draft content")
+        final_message = data.final_message if data.final_message is not None else approval["draft_message"]
+        if not final_message.strip():
+            raise HTTPException(400, "Final message cannot be empty")
+        await conn.execute(
+            """UPDATE linkedin_approvals SET approved=TRUE, final_message=$1,
+                final_digest=$2, angle=$3, pain_assessment=$4, human_note=$5,
+                approved_at=NOW(), approved_by=$6, approved_by_uuid=$7,
+                action_state='AWAITING_MANUAL_ACTION' WHERE id=$8""",
+            final_message, content_digest(final_message), data.angle, data.pain_assessment,
+            data.human_note, str(access.subject), access.subject, approval_id,
         )
-    
-    final_message = payload.get("final_message") or approval["draft_message"]
-    
-    # Actualizar approval
-    await conn.execute(
-        """
-        UPDATE linkedin_approvals
-        SET
-            approved = TRUE,
-            final_message = $1,
-            angle = $2,
-            pain_assessment = $3,
-            human_note = $4,
-            approved_at = NOW(),
-            approved_by = $5
-        WHERE id = $6
-        """,
-        final_message,
-        payload.get("angle"),
-        payload.get("pain_assessment"),
-        payload.get("human_note"),
-        payload.get("approved_by", "api"),
-        approval_id
-    )
-    
-    # Actualizar status del lead (mantener en ACCEPTED, no cambiar a IN_CONVERSATION)
-    await conn.execute(
-        """
-        UPDATE linkedin_leads
-        SET updated_at = NOW()
-        WHERE id = $1
-        """,
-        approval["linkedin_lead_id"]
-    )
-    
-    # Crear mensaje en conversations
-    await conn.execute(
-        """
-        INSERT INTO linkedin_conversations (
-            linkedin_lead_id,
-            message_text,
-            direction,
-            sent_by,
-            sent_at
-        ) VALUES (
-            $1, $2, 'SENT', $3, NOW()
-        )
-        """,
-        approval["linkedin_lead_id"],
-        final_message,
-        payload.get("approved_by", "api")
-    )
-    
-    # Retornar approval actualizada
-    updated = await conn.fetchrow(
-        "SELECT * FROM linkedin_approvals WHERE id = $1",
-        approval_id
-    )
-    return dict(updated)
+        await transition_lifecycle(conn, lead_id=approval["linkedin_lead_id"], dimension="manual_action",
+                                   new_state="AWAITING_MANUAL_ACTION", authority="SYSTEM")
+        await record_event(conn, lead_id=approval["linkedin_lead_id"], actor_id=access.subject,
+            event_type="APPROVED", source="HUMAN", verification_status="NOT_APPLICABLE",
+            approval_id=approval_id, idempotency_key=f"approval:{approval_id}:approved",
+            payload={"final_digest": content_digest(final_message)})
+        await record_event(conn, lead_id=approval["linkedin_lead_id"], actor_id=access.subject,
+            event_type="AWAITING_MANUAL_ACTION", source="HUMAN", verification_status="NOT_APPLICABLE",
+            approval_id=approval_id, idempotency_key=f"approval:{approval_id}:awaiting-manual")
+        return dict(await conn.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1", approval_id))
 
 
 @router.post("/{approval_id}/reject")
@@ -273,58 +186,29 @@ async def reject_draft(
     approval_id: UUID,
     data: ApprovalDecision,
     conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
 ) -> Dict[str, Any]:
-    """
-    Rechazar un draft.
-    
-    Payload:
-    {
-        "angle": "Bueno|Regular|Incorrecto",
-        "pain_assessment": "Real|Superficial|Inventado",
-        "human_note": "Nota del humano (por qué se rechazó)"
-    }
-    
-    NO cambia el status del lead.
-    """
-    payload = data.model_dump(exclude_unset=True)
-    approval = await conn.fetchrow(
-        "SELECT * FROM linkedin_approvals WHERE id = $1",
-        approval_id
-    )
-    if not approval:
-        raise HTTPException(status_code=404, detail="Approval not found")
-    
-    if approval["approved"] is not None:
-        raise HTTPException(
-            status_code=400,
-            detail="Approval already processed"
+    """Reject exact content without delivery or manual-action transition."""
+    async with conn.transaction():
+        approval = await conn.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1 FOR UPDATE", approval_id)
+        if not approval:
+            raise HTTPException(404, "Approval not found")
+        if approval["approved"] is not None:
+            raise HTTPException(409, "Approval already processed")
+        if approval["draft_digest"] != data.expected_draft_digest:
+            raise HTTPException(409, "Stale draft content")
+        final_digest = content_digest(data.final_message) if data.final_message else None
+        await conn.execute(
+            """UPDATE linkedin_approvals SET approved=FALSE, final_digest=$1,
+                angle=$2, pain_assessment=$3, human_note=$4, approved_at=NOW(),
+                approved_by=$5, approved_by_uuid=$6, action_state='REJECTED' WHERE id=$7""",
+            final_digest, data.angle, data.pain_assessment, data.human_note,
+            str(access.subject), access.subject, approval_id,
         )
-    
-    # Actualizar approval
-    await conn.execute(
-        """
-        UPDATE linkedin_approvals
-        SET
-            approved = FALSE,
-            angle = $1,
-            pain_assessment = $2,
-            human_note = $3,
-            approved_at = NOW(),
-            approved_by = $4
-        WHERE id = $5
-        """,
-        payload.get("angle"),
-        payload.get("pain_assessment"),
-        payload.get("human_note"),
-        payload.get("approved_by", "api"),
-        approval_id
-    )
-    
-    updated = await conn.fetchrow(
-        "SELECT * FROM linkedin_approvals WHERE id = $1",
-        approval_id
-    )
-    return dict(updated)
+        await record_event(conn, lead_id=approval["linkedin_lead_id"], actor_id=access.subject,
+            event_type="REJECTED", source="HUMAN", verification_status="NOT_APPLICABLE",
+            approval_id=approval_id, idempotency_key=f"approval:{approval_id}:rejected")
+        return dict(await conn.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1", approval_id))
 
 
 @router.get("/stats/feedback")
@@ -336,7 +220,6 @@ async def get_approval_feedback_stats(
     Estadísticas de feedback de approvals.
     Útil para mejorar la generación de drafts de la IA.
     """
-    from datetime import timedelta
     
     
     # Total approvals

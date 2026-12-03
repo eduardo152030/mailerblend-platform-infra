@@ -1,0 +1,54 @@
+# LSS Wave 1 — CRM integrity (#195/#196/#200/#201/#203)
+
+- **Estado:** IN PROGRESS; implementación local, sin despliegue.
+- **Rama/worktree:** `feat/lss-wave1-crm-integrity`, `/home/jainer/work/mailerblend-platform-infra-lss-wave1-crm`.
+- **Base y SHA inicial `implementation`:** `06e45713a02c3f1d6829035c815de213809bf7dc`.
+- **Wave 0:** PR #237 MERGED; merge commit `06e45713a02c3f1d6829035c815de213809bf7dc`; 25 archivos de auditoría verificados en `origin/main`.
+- **Epic:** #176; root #173.
+
+## Alcance y orden
+
+Grupo estrechamente acoplado para evitar migraciones contradictorias. Orden de
+implementación: #195 (importación/reconciliación), #196+#200 (separar aprobación,
+acción manual y lifecycle), #201 (actor JWT/contenido/atomicidad), #203 (ledger).
+Una sola migración `28_linkedin_wave1_integrity.sql` y rollback asociado.
+
+Se preserva `linkedin_leads.status` para compatibilidad, pero sus transiciones se
+separan de draft/aprobación, acción manual, relación, cualificación, meeting y
+oportunidad. No se cambian scoring, packs, precios ni identidades. No se crean
+rutas de outreach ni verificación de provider. USER_REPORTED siempre queda
+UNVERIFIED. No se ejecuta nada contra producción.
+
+## Criterios y pruebas
+
+- Import no inserta INVITE/COMPLETED; fixture histórica de 67 y invite legítimo.
+- Reconciliación conserva valores originales, es repetible, genera pre/post y rollback.
+- Aprobar/rechazar no crea conversación SENT ni outreach; digest y actor JWT.
+- Aprobación usa row lock/transacción, espera digest actual y evita dobles efectos.
+- Lifecycle separado con autoridad/transiciones documentadas y versión optimista.
+- Ledger append-only con actor, lead, tipo, tiempos, fuente, approval, correlación,
+  idempotencia y verificación; correcciones por nuevos eventos.
+- Tests anon/viewer/cross-project/forged actor, concurrencia, stale content,
+  duplicados, invalid transitions, import y migration forward/repeat/rollback.
+- Tests unitarios y PostgreSQL desechable/socket-only con datos sintéticos;
+  proveedores externos mockados y red externa no requerida.
+
+## PR y aceptación
+
+Un PR para el grupo CRM por compartir esquema/transacciones. Referencias #195,
+  #196, #200, #201, #203 y #176, sin keywords de cierre: faltan revisión
+independiente, QA y despliegue/aceptación separados. Incluir comandos, conteos,
+artefactos y diff. Segunda migración idempotente y rollback probados.
+
+## Resultado
+
+Implementación local completa para revisión. Python 3.12: 9/9 pruebas Wave 1 PASS;
+suite API 38 PASS/16 SKIP/2 FAIL, cuyos dos fallos de atribución se reproducen en
+la base limpia `06e45713` y no son introducidos. OpenAPI importa 92 rutas con
+actions/lifecycle; Ruff E9/F PASS; Markdown y Mermaid del state machine PASS.
+
+Ensayo PostgreSQL 16 socket-only: fixture 67 → 67 preservadas/reclasificadas,
+invitación legítima=1 y control unrelated=1 intactos; repetición=67, rollback
+restaurado=67 y reapply=67. Evidencia `/tmp/lss-wave1-test-artifacts/migration-reconciliation.json`.
+No producción ni datos personales usados. PR y revisión independiente pendientes;
+issues permanecen abiertos para QA/despliegue/aceptación.
