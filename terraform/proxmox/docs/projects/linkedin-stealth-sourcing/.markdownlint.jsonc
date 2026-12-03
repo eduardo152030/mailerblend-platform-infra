@@ -1,0 +1,5 @@
+{
+  // Audit tables and GitHub URLs are intentionally compact; all substantive rules remain enabled.
+  "MD013": false,
+  "MD060": false
+}

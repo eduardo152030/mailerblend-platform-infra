@@ -1,19 +1,17 @@
-# ADR propuesta · Extracción de GoTrue y su estado PostgreSQL
+# ADR-INFRA-AUTH-001 · Extracción de GoTrue y su estado PostgreSQL
 
 3 de diciembre de 2026, Europe/Madrid. Fase 7. [Issue #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184), [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183).
 [PR #236](https://github.com/eduardo152030/mailerblend-platform-infra/pull/236).
 Ronda implementation, rama `docs/infra-auth-adr-184`, worktree
 `/tmp/infra-auth-adr-184`, base origin/main
 `f56f64bf01a38dcd7d12c61cdf55ef89dc8df7bc`. Antecedente [PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182),
-pendiente de integración por el propietario. Esta propuesta remite al
-PR de auditoría y no incorpora sus commits. Numeración definitiva cuando
-el propietario acepte la decisión, según el registro de propuestas.
+integrado en `8f4844dc2b5048d9e8bbf3dd8d73721a175b1ce5`. El propietario
+aprobó esta decisión y sus objetivos el 3 de diciembre de 2026.
 
-## Decisión propuesta
+## Decisión aprobada
 
 Extraer GoTrue v2.197.0 y PostgreSQL 16 de identidad a infra-auth, conservando
-CRMAPI, las tablas de negocio y sus permisos en CT618. **Elegir provisionalmente
-la extracción nativa.** La inspección encontró cero dependencias SQL
+CRMAPI, las tablas de negocio y sus permisos en CT618. **Adoptar la extracción nativa.** La inspección encontró cero dependencias SQL
 cruzadas en los controles ejecutados. GoTrue y CRMAPI usan la misma base
 `postgres`, pero el rol de CRMAPI carece de USAGE sobre auth y de SELECT
 sobre sus 27 tablas. Esto demuestra separación de permisos en el camino
@@ -81,12 +79,12 @@ identidad custodia el secreto de firma, acceso de DB y recuperación.
 Separar gestión, accesos al proxy, tráfico de sonda y salida SMTP. DB sin
 publicación externa; TLS verificado donde cruce host y ACL por origen.
 No reutilizar el rol administrativo CRM. Una sola autoridad de escritura,
-configuración y datos recuperables antes de cambiar rutas. SLO, RTO, RPO,
-custodia, ubicación y ventana quedan para aprobación del propietario.
+configuración y datos recuperables antes de cambiar rutas. La custodia y la
+ventana productiva requieren autorización operativa específica.
 
-## Objetivos operativos propuestos · pendientes de aceptación
+## Objetivos operativos aprobados
 
-| Objetivo | Propuesta y criterio de comprobación |
+| Objetivo | Objetivo y criterio de comprobación |
 |---|---|
 | Disponibilidad | 99,9 % mensual del flujo de autenticación observado desde el edge. Definir ventana, exclusiones y medición antes del corte. |
 | RTO operativo | 30 minutos hasta recuperar login, refresh y verificación de permisos tras un incidente. Medir desde declaración del incidente. |
@@ -94,15 +92,14 @@ custodia, ubicación y ventana quedan para aprobación del propietario.
 | RPO de migración y reversión | Cero pérdida de mutaciones confirmadas. Sellar el estado final tras congelar escrituras, comprobar la copia antes de conmutar y devolver el estado autoritativo si hubo escrituras en destino. El RPO operativo no permite descartar el delta durante un corte planificado. |
 | Ubicación | GoTrue y PostgreSQL dedicado en el mismo CT como primera opción. Alta disponibilidad queda para otra decisión; el fallo del CT o su almacenamiento requiere recuperación. |
 
-El propietario debe aprobar backend y capacidad. Evaluar volumen
-persistente dedicado en local-lvm, condicionado al margen de datos y
+El backend primario preferido aprobado es un volumen persistente dedicado
+en local-lvm, condicionado al margen de datos y
 metadatos y a la compatibilidad con backups, o almacenamiento dedicado
 independiente con mayor separación de fallo y coste operativo. El
 almacenamiento externo cifrado de las copias debe tener una ruta de
 recuperación independiente del CT y del volumen primario. Probar pérdida
 del volumen activo y recuperación desde copia y WAL antes de acreditar
-RTO/RPO. Los objetivos anteriores son propuestas, sin mediciones de
-cumplimiento.
+RTO/RPO. Los objetivos aprobados carecen todavía de mediciones de cumplimiento.
 
 ## Entrada al ensayo y al corte
 
@@ -110,10 +107,11 @@ El SQL dinámico y los consumidores nativos o externos sin propietario
 confirmado son incertidumbres fuera del barrido de catálogos. El ensayo
 sintético debe incluir el contrato CRMAPI y las pruebas de permisos con
 datos sintéticos. Estas incertidumbres no requieren conexión a producción
-para ensayar. Antes del corte, cerrar consumidores y rutas de provisión,
+para ensayar. Como condición obligatoria del corte #188, cerrar consumidores y rutas de provisión,
 revisar consultas indirectas y trabajos programados, y repetir el examen
-de dependencias sobre el esquema vigente. El requisito formal de #186
-sigue siendo la aceptación de #184.
+de dependencias sobre el esquema vigente. El propietario autorizó
+expresamente diferir esas comprobaciones para el ensayo aislado, que
+queda condicionado a cerrar #184.
 
 GitHub Actions está habilitado con permisos por defecto de lectura.
 CRM security checks usa ubuntu-latest y checkout fijado a SHA. El PR de
@@ -178,7 +176,7 @@ crecimiento, cuotas y reservas PVE/DNS/DHCP. La muestra de capacidad no
 autoriza ni justifica aún reservar VMID o dirección. Picos de host,
 consumo por servicio y volumen de login permanecen sin medir.
 
-**Siguiente paso:** aprobar el ADR e iniciar #186 con laboratorio
-efímero. Mantener #185 para aprovisionamiento permanente tras evidencia
-de restore. #184 sigue abierto hasta aprobar ADR y cerrar consumidores y
-objetivos de recuperación. No se autorizó ningún cambio de producción.
+**Siguiente paso:** completar la revisión e integración de #236, cerrar #184
+e iniciar #186 con laboratorio efímero. Mantener #185 condicionado a un
+PASS del ensayo. Los consumidores pendientes y rutas de provisión quedan
+como puertas de #188. No se autorizó ningún cambio de producción.

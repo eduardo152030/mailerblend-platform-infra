@@ -1,3 +1,19 @@
+## LinkedIn Stealth Sourcing · decisiones PO aprobadas el 03/12/2026
+
+Quedan registradas PO-DECISION-01…05 y ADR-LSS-001…005 en PR #237: Sistenovo es
+la identidad activa y preserva provenance Nucleotecnológico; se conservan
+GUARDIAN/MOTOR/FORTALEZA sin convertir precios/SLA/claims históricos en oferta
+actual; toda outreach LinkedIn es manual (AI investiga/prepara, humano ejecuta);
+backup diario con RPO 24 h, RTO 4 h y retención 30 días; QA aislado sintético,
+revisión independiente, aceptación PO y despliegue separado verificado.
+
+Son principios aprobados, no implementación ni aceptación de producción. La
+información comercial detallada ausente se consolida en `PRODUCT-REQUIREMENTS.md`;
+#216 queda SUPERSEDED pendiente de disposición PO. Ver
+[plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) y
+[ADRs](../projects/linkedin-stealth-sourcing/adr/LSS-ADR-001-SISTENOVO-IDENTITY.md).
+
+
 # Registro de decisiones
 
 Registro: 2026-11-02, Europe/Madrid. “Aprobada” refleja instrucciones del propietario
@@ -5,6 +21,8 @@ o mecanismos ya utilizados; “propuesta” no autoriza producción. Las aprobac
 anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
+
+- [ADR-INFRA-AUTH-001 · extracción nativa de GoTrue](planes/INFRA-AUTH-ADR-PROPOSAL.md). Aprobada el 3 de diciembre de 2026 bajo #184. #186 autoriza exclusivamente el ensayo aislado; los riesgos de inventario se mantienen como puertas de #188.
 
 El 01/12/2026 el propietario aprobó ADR-01 a ADR-15 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
 
@@ -91,7 +109,8 @@ esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
 
 ## Propuestas / decisiones pendientes
 
-- [Infra-auth #184 · propuesta de separación de GoTrue y PostgreSQL](planes/INFRA-AUTH-ADR-PROPOSAL.md). Pendiente de aceptación y numeración definitiva.
+
+- [Revisión independiente y delegación de integración (#241)](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md). Pendiente de adopción conforme a la política vigente.
 
 
 ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified

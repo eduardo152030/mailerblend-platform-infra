@@ -1,10 +1,61 @@
 ## Fase 7 · Infra-auth #184 — IN PROGRESS
 
-3 de diciembre de 2026 (Europe/Madrid). [ADR propuesta y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).
+3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).
 Catálogo vivo sin dependencias SQL cruzadas detectadas en los controles
-ejecutados. La continuidad requiere ensayo aislado y aprobación del ADR.
-Autorización de solo lectura y documentación. Siguiente paso: #186,
+ejecutados. La arquitectura está aprobada. La continuidad requiere el
+ensayo sintético autorizado tras el cierre de #184. Siguiente paso: #186,
 restauración aislada; aprovisionamiento permanente pendiente.
+
+## Fase 7 · Auditoría crm-auth e infra-auth — diagnóstico DONE, implementación TODO
+
+3 de diciembre de 2026 (Europe/Madrid). Producción confirma GoTrue en CT618
+con PostgreSQL local y Dex independiente para Outline en CT633. El
+[diagnóstico](planes/INFRA-AUTH-EXTRACTION-AUDIT.md) recoge evidencia de solo lectura,
+dependencias y riesgos de continuidad. La dirección arquitectónica está
+aprobada. La ejecución productiva queda pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
+del esquema auth y restauración en aislamiento.
+[PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
+
+## LinkedIn Stealth Sourcing — decisiones PO registradas; merge PO pendiente
+
+03/12/2026. Ronda `review-01` desde `8cd7f555`: cinco ADR y flujo TO-BE de 17
+etapas reemplazan la propuesta de envío automático. Sistenovo activo, packs
+retenidos, outreach LinkedIn exclusivamente manual, RPO24/RTO4/30 días/diario y
+QA aislado con despliegue separado. Los hallazgos AS-IS y 67 falsos attempts se
+conservan sin cambios de producción.
+
+Backlog verificado tras actualizar bodies/comentarios/dependencias: 48 originales
+(10 KEEP, 37 UPDATE, #216 SUPERSEDED pendiente PO) + #238/#239/#240 nuevos. Hay
+51 abiertos (P0 10, P1 34, P2 7) y 50 activos requeridos (P2 6); #221 baja a P2
+para cuotas API/recordatorios humanos. Sin ciclos ni issues cerrados.
+[Reconciliación](../projects/linkedin-stealth-sourcing/BACKLOG-RECONCILIATION.md) ·
+[Waves](../projects/linkedin-stealth-sourcing/IMPLEMENTATION-WAVES.md).
+Siguiente: revisión independiente/quality gates y aprobación PO de merge #237;
+Wave 1 requiere instrucción de implementación separada.
+
+
+## LinkedIn Stealth Sourcing — auditoría DONE local; producción BLOCKED
+
+03/12/2026 (Europe/Madrid), seguimiento transversal de producto. Auditoría de solo
+lectura sobre snapshot `c0a2f46d`: CT618/619/620 reconciliados, 14 tablas CRM,
+11 workflows inactivos (7 archivados, 0 ejecuciones) y contratos de ambos workers.
+Se verifican 67 leads NEW con 67 intentos `INVITE/COMPLETED` y ninguna fecha de
+invitación; scoring fijo 50/60/70, dos leads sin pack y cero aprobaciones,
+conversaciones u outcomes. No se ejecutaron workflows, providers, migraciones,
+despliegues ni scripts históricos con escrituras.
+
+Root Epic [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173),
+ocho Epics funcionales #174–#181 y 48 issues (#190–#235 más #31/#65 reutilizados)
+tienen padres y dependencias nativas verificadas, sin ciclos: P0=10, P1=32, P2=6.
+[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) ·
+[auditoría](../projects/linkedin-stealth-sourcing/README.md) ·
+[backlog](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md) ·
+[matriz](../projects/linkedin-stealth-sourcing/PRODUCTION-ACCEPTANCE-MATRIX.md).
+[PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237) en revisión.
+Siguiente: revisión del PR documental y decisiones PO #190/#225/#231; cualquier
+implementación o activación requiere autorización separada. No hay porcentaje de
+completitud ni aceptación E2E/producción declarada.
+
 
 ## CT101 — Migración de Docmost a Outline — DONE
 
@@ -1601,3 +1652,7 @@ La corrección de checkout #120 y el diseño R2 #121 están en revisión.
 30/11/2026, R2 implementado en cuatro PR separadas para revisión. Compose de QA
 probado aislado en CT103, CI de #118 recuperado. Pendiente ruta TLS QA y
 ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+## Fase 7 · Gobernanza de revisión · IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
