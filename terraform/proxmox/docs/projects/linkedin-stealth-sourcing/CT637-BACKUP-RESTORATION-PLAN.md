@@ -1,5 +1,12 @@
 # CT637 — plan de backup y restauración previa a LSS
 
+## Ejecución autorizada 03/12/2026
+
+- Rama/worktree: `feat/ct637-gate-b`, `/home/jainer/work/mailerblend-platform-infra-ct637-gate-b`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.
+- Reutiliza `vzdump` en el destino PVE aprobado `/mnt/storage` y `scripts/secure-backup-copy.py` para ciphertext GPG AES256 fuera del host PVE. SSH usa configuración temporal estricta y known_hosts existente, nunca los defaults inseguros de `pve`.
+- Runner versionado `services/infra-sistenovo-qa/gate-b-backup.sh`: preflight de identidad/actividad, dump PostgreSQL, metadata sin entornos, full backup con límite I/O y checksums. Restore usa PostgreSQL 16 desechable `phase3` y nunca `sistenovo_qa` en ejecución.
+- Implementación/prueba y ejecución QA no constituyen revisión independiente; PR y revisión separada siguen siendo obligatorios para integrar cambios.
+
 Estado: **BLOCKED / NO EJECUTADO**. Coordina #193 y Gate B; no programa jobs ni restaura datos. Los objetivos aprobados son RPO 24 h, RTO 4 h, retención 30 días y frecuencia mínima diaria. No prueban cumplimiento de producción.
 
 ## Evidencia actual
