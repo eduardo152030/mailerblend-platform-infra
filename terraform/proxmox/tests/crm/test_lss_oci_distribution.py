@@ -60,6 +60,20 @@ class OCIDistributionTests(unittest.TestCase):
             self.assertEqual(identity["platform"], "linux/amd64")
             self.assertNotIn("rootfs", identity)
 
+    def test_docker29_compressed_blob_layout_is_verified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, _, _, identity = self.make_archives(Path(directory))
+            layer = b"synthetic-layer"
+            path = Path(directory) / "compressed.docker.tar"
+            layer_name = "blobs/sha256/" + digest(layer)
+            with tarfile.open(Path(directory) / "synthetic.docker.tar") as original:
+                config_bytes = original.extractfile("config.json").read()
+            with tarfile.open(path, "w") as archive:
+                add_bytes(archive, "config.json", config_bytes)
+                add_bytes(archive, layer_name, layer)
+                add_bytes(archive, "manifest.json", json.dumps([{"Config": "config.json", "Layers": [layer_name]}]).encode())
+            self.assertTrue(module.verify_docker_archive(path, identity))
+
     def test_tampered_config_or_layer_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             oci, docker, expected, identity = self.make_archives(Path(directory))

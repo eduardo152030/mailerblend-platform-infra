@@ -74,10 +74,15 @@ def verify_docker_archive(path, identity):
         config_bytes = archive.extractfile(manifest["Config"]).read()
         if hashlib.sha256(config_bytes).hexdigest() != identity["image_config_digest"]:
             raise ValueError("Docker transport changed image config")
-        for name, expected in zip(manifest["Layers"], identity["docker_diff_ids"]):
-            if len(manifest["Layers"]) != len(identity["docker_diff_ids"]):
-                raise ValueError("Docker layer count mismatch")
-            if "sha256:" + sha_stream(archive.extractfile(name)) != expected:
+        if len(manifest["Layers"]) != len(identity["docker_diff_ids"]):
+            raise ValueError("Docker layer count mismatch")
+        compressed = identity.get("oci_layer_digests", [])
+        for index, name in enumerate(manifest["Layers"]):
+            actual = "sha256:" + sha_stream(archive.extractfile(name))
+            if name.startswith("blobs/sha256/") and compressed:
+                if actual != compressed[index]:
+                    raise ValueError("Docker transport changed an OCI compressed layer")
+            elif actual != identity["docker_diff_ids"][index]:
                 raise ValueError("Docker transport changed a layer DiffID")
     return True
 
