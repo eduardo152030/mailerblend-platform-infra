@@ -25,8 +25,10 @@ def receipt_valid(path):
 
 
 def container_identity():
-    rows = json.loads(call("pct", "exec", "637", "--", "docker", "inspect", *json.loads(
-        call("pct", "exec", "637", "--", "docker", "ps", "-aq"))))
+    ids = call("pct", "exec", "637", "--", "docker", "ps", "-aq").split()
+    if len(ids) != 11:
+        raise ValueError("Expected exactly 11 preserved CT637 containers")
+    rows = json.loads(call("pct", "exec", "637", "--", "docker", "inspect", *ids))
     return {row["Name"].lstrip("/"): {"id": row["Id"], "started_at": row["State"]["StartedAt"],
             "image": row["Image"]} for row in rows}
 

@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -63,6 +64,19 @@ class CT637ProfileBTests(unittest.TestCase):
         expected_block = source.split("expected = ", 1)[1].split("if actual != expected", 1)[0]
         self.assertNotIn('row["started_at"]', expected_block)
         self.assertIn('container_identity() != stable_before', source)
+
+
+    def test_container_identity_parses_docker_id_lines(self):
+        ids = [f"id{i}" for i in range(11)]
+        rows = [{"Name": f"/c{i}", "Id": f"id{i}",
+                 "State": {"StartedAt": "synthetic"}, "Image": f"image{i}"} for i in range(11)]
+        with patch.object(module, "call", side_effect=["\n".join(ids), json.dumps(rows)]):
+            result = module.container_identity()
+        self.assertEqual(len(result), 11)
+        self.assertEqual(result["c0"], {"id": "id0", "started_at": "synthetic", "image": "image0"})
+        with patch.object(module, "call", return_value="one\ntwo"):
+            with self.assertRaisesRegex(ValueError, "exactly 11"):
+                module.container_identity()
 
 
 if __name__ == "__main__":
