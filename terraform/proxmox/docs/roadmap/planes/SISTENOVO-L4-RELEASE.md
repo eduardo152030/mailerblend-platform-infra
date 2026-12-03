@@ -508,9 +508,9 @@ configuración de Gateway coinciden con el respaldo. La Lambda
 revisión `5e895fa4-ac57-460d-ada2-6aa168000eb6`. El Gateway
 `exnixipxv8` conserva el despliegue `dds51n`. El template sintetizado
 desde `e2bd19787c0c77d874aa63f3b1fe375c527ad8d4` coincide con el
-desplegado y `cdk diff` reporta cero diferencias. No aplicar el CDK
-anterior de main. El candidato queda para revisión en
-[Lambda Draft #8](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/8).
+desplegado y `cdk diff` reporta cero diferencias. El CDK reconciliado se
+integró mediante [Lambda #8](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/8),
+main `faca39a95e01bc11a36794354c8b85ceab3ee35c`.
 
 El respaldo focalizado permanece en
 `/root/sistenovo-cfn167.MuqJMUlM` de `aws-workshop`. Si se requiere
@@ -560,3 +560,14 @@ cuatro objetivos verificados. Ese requisito no condiciona la captura
 con consentimiento. La deuda de reconciliación AWS queda en
 [#167](https://github.com/eduardo152030/mailerblend-platform-infra/issues/167)
 con la protección de despliegue vigente.
+
+En el cierre técnico se comprobó que Lambda #7 conserva exactamente el
+CDK integrado por #8 y que CRM #168 conserva la evidencia de #170.
+El texto Web separa las bases comerciales de la analítica y la
+medición publicitaria. La verificación aislada cubre las señales
+emitidas para GTM, UET y Clarity. El cargador público responde, pero
+por sí solo no acredita la configuración por etiqueta y destino de
+los contenedores GTM y sGTM. Para aprobar la publicación faltan la
+identificación jurídica del responsable, las entidades destinatarias
+y las garantías de transferencia de las cuentas reales, además del
+acceso de lectura o export vigente de ambos contenedores.
