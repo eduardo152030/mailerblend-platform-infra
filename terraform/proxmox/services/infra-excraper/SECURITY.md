@@ -7,4 +7,10 @@
 - Signals binds specifically to `192.168.1.120:3001`; candidate `security/enrichment.nft` allows CT619 and loopback only. The firewall file has not been installed or applied.
 - `scripts/check-lss-manual-only.py <workflow.json>...` fails on browser login/search/invite/check/messaging and anti-detection patterns in versioned n8n definitions.
 
-Deployment and rollback require separate authorization. Rollback must not restore public unauthenticated enrichment or autonomous LinkedIn outreach. #218/#238/#235 and #231 system-wide acceptance remain open.
+Deployment and rollback require separate authorization. Historical CT619 Lead Enrichment is the identified consumer; its credential/header configuration must be coordinated before enabling token enforcement. No direct CT618 enrichment consumer was found. n8n remains inactive. Rollback must not restore public unauthenticated enrichment or autonomous LinkedIn outreach. #218/#238/#235 and #231 system-wide acceptance remain open.
+
+## Independent review runtime evidence
+
+A guarded disposable user/network/mount namespace rehearsal (`tests/crm/rehearse_lss_nft.sh`) passed actual nft syntax/load, byte-stable reapplication, allowed and denied INPUT/FORWARD traffic, established responses, SSH/monitoring preservation, browser-port denial and rollback. INPUT alone is insufficient for published containers; the candidate now includes FORWARD. Evidence: `/tmp/lss-nft-runtime-evidence.log`.
+
+Actual Docker DNAT/DOCKER-USER interaction and IPv6 runtime were not tested because this host has no Docker. Compose publishes IPv4 only. The firewall gate remains BLOCKED pending a Docker-capable isolated VM/LXC test with Proxmox firewall/LXC capabilities and Docker forwarding/NAT observed; never use CT620 for that rehearsal.

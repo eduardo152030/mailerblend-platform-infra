@@ -48,3 +48,13 @@ No hubo providers reales, producción, firewall live, QA persistente ni LinkedIn
   #230 requiere revisión y despliegue/verificación separados. #231 queda abierto:
 la aceptación system-wide depende de #218/#238/#235.
 **PR:** [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
+
+## Ronda `review-01` — revisión independiente
+
+- **SHA original revisado:** `658a087eddf6fa77ffb58777bc331906bb8a72dc`.
+- **Alcance:** auth/consumidores, contención manual-only, nftables real aislado,
+  forward/Docker path, idempotencia/rollback e integración temporal con PR #244.
+- **Evidencia inicial:** host sin CAP_NET_ADMIN (`nft -c` 1 sin salida); namespace
+  user+net desechable acepta sintaxis/carga (`CHECK_EXIT=0`, `LOAD_EXIT=0`).
+  La cadena INPUT no prueba forwarding Docker; hace falta forward y tráfico real.
+- **Límite:** no firewall host/producción, no Docker instalado, no merge ni despliegue.

@@ -76,6 +76,8 @@ class WorkerSecurityTest(TestCase):
         self.assertIn("ENRICHMENT_API_TOKEN", signals["environment"])
         firewall = (ROOT / "services/infra-excraper/security/enrichment.nft").read_text()
         self.assertIn("ip saddr 192.168.1.119 tcp dport 3001 accept", firewall)
+        self.assertIn("flush table inet lss_enrichment", firewall)
+        self.assertIn("type filter hook forward", firewall)
         self.assertIn("tcp dport 3000 drop", firewall)
 
     def test_workflow_policy_rejects_browser_and_outreach(self):
