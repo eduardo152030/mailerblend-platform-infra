@@ -3,14 +3,23 @@ import base64
 import ipaddress
 import json
 import secrets
+import socket
+import subprocess
 import sys
 import time
+from urllib.request import build_opener, ProxyHandler
 from uuid import UUID
 
 from fastapi import HTTPException
 from crm_access import require_linkedin_editor, validate_gotrue_token
-from recovery import admin_token, send
-from smoke import request
+from recovery import admin_token, CaptureRedirect, send
+
+
+DIRECT = build_opener(ProxyHandler({}), CaptureRedirect()).open
+
+
+def request(url, *args, **kwargs):
+    return send(url, *args, opener=DIRECT, **kwargs)
 
 
 def claims(session):
@@ -19,9 +28,16 @@ def claims(session):
 
 
 def main():
-    host = ipaddress.ip_address(sys.argv[1])
-    if not host.is_private:
-        raise ValueError("Expected the isolated service address")
+    if socket.gethostname() != "infra-auth" or len(sys.argv) != 1:
+        raise ValueError("Run without arguments inside the verified CT639 guest")
+    address = subprocess.check_output([
+        "docker", "inspect", "--format",
+        '{{with index .NetworkSettings.Networks "infra-auth_default"}}{{.IPAddress}}{{end}}',
+        "infra-auth-auth-1",
+    ], text=True).strip()
+    host = ipaddress.IPv4Address(address)
+    if not host.is_private or host.is_loopback:
+        raise ValueError("Expected the private infra-auth Docker address")
     base = f"http://{host}:9999"
     key = sys.stdin.buffer.read().strip()
     admin = admin_token(key)
@@ -29,13 +45,13 @@ def main():
     password = secrets.token_urlsafe(32)
     grants = {"project_roles": {"form_entries": "editor", "linkedin_sourcing": "viewer"}}
     account = {"email": email, "password": password, "email_confirm": True, "app_metadata": grants}
-    status, created, _ = send(base + "/admin/users", "POST", account, admin)
+    status, created, _ = request(base + "/admin/users", "POST", account, admin)
     assert status in (200, 201), status
     user_id = str(UUID(created["id"]))
     try:
         verify(base, account, user_id, grants, key.decode())
     finally:
-        status, _, _ = send(base + "/admin/users/" + user_id, "DELETE", token=admin_token(key))
+        status, _, _ = request(base + "/admin/users/" + user_id, "DELETE", token=admin_token(key))
         assert status in (200, 204), status
 
 
@@ -51,16 +67,16 @@ def expect_http_error(status, operation, *args, **kwargs):
 def verify(base, account, user_id, grants, key):
     email, password = account["email"], account["password"]
     login = base + "/token?grant_type=password"
-    assert send(login, "POST", {"email": email, "password": password + "x"})[0] == 400
-    assert send(base + "/signup", "POST", {"email": "signup." + email, "password": password})[0] in (400, 403, 422)
-    status, session, _ = send(login, "POST", {"email": email, "password": password})
+    assert request(login, "POST", {"email": email, "password": password + "x"})[0] == 400
+    assert request(base + "/signup", "POST", {"email": "signup." + email, "password": password})[0] in (400, 403, 422)
+    status, session, _ = request(login, "POST", {"email": email, "password": password})
     assert status == 200 and session["expires_in"] == 120
     original = claims(session)
     assert original["sub"] == user_id
     assert original["iss"] == "http://auth:9999/auth/v1"
     assert original["aud"] == original["role"] == "authenticated"
     assert original["app_metadata"]["project_roles"] == grants["project_roles"]
-    assert send(base + "/user", token=session["access_token"])[1]["id"] == user_id
+    assert request(base + "/user", token=session["access_token"])[1]["id"] == user_id
     access = validate_gotrue_token(session["access_token"], key=key, issuer=original["iss"])
     assert str(access.subject) == user_id and not access.is_admin
     assert access.allows_project("form_entries", write=True)
@@ -70,18 +86,18 @@ def verify(base, account, user_id, grants, key):
     expect_http_error(401, validate_gotrue_token, session["access_token"], key=key, issuer="https://invalid.example.test")
 
     refresh = base + "/token?grant_type=refresh_token"
-    status, rotated, _ = send(refresh, "POST", {"refresh_token": session["refresh_token"]})
+    status, rotated, _ = request(refresh, "POST", {"refresh_token": session["refresh_token"]})
     assert status == 200 and rotated["refresh_token"] != session["refresh_token"]
     updated = claims(rotated)
     for field in ("sub", "iss", "aud", "role", "app_metadata"):
         assert updated[field] == original[field], field
-    assert request(base, "/logout", {}, rotated["access_token"])[0] == 204
-    assert send(refresh, "POST", {"refresh_token": rotated["refresh_token"]})[0] in (400, 401, 403)
+    assert request(base + "/logout", "POST", {}, rotated["access_token"])[0] == 204
+    assert request(refresh, "POST", {"refresh_token": rotated["refresh_token"]})[0] in (400, 401, 403)
     print("PASS: wrong password, closed signup, claims, UUID continuity, rotation and revocation", flush=True)
     print("PASS: CRMAPI verifies signed CT639 JWT, denies wrong issuer and cross-project mutation", flush=True)
 
     time.sleep(max(0, original["exp"] - time.time() + 2))
-    assert send(base + "/user", token=session["access_token"])[0] in (401, 403)
+    assert request(base + "/user", token=session["access_token"])[0] in (401, 403)
     expect_http_error(401, validate_gotrue_token, session["access_token"], key=key, issuer=original["iss"])
     print("PASS: GoTrue and CRMAPI reject naturally expired access token", flush=True)
 

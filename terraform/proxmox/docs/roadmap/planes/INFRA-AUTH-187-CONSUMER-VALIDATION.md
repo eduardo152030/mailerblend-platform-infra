@@ -27,9 +27,10 @@ sintético. Las comprobaciones externas de Dex y Outline son de lectura.
 el módulo `api/app/core/crm_access.py` del mismo checkout. Ejecutar dentro
 del invitado CT639 por SSH estricto, con las dependencias de CRMAPI
 fijadas en `api/requirements.txt` y el directorio de `crm_access.py`
-en `PYTHONPATH`. Pasar solo la IP privada del contenedor GoTrue y
-leer la clave sintética desde el fichero del invitado por stdin. El
-script elimina su cuenta temporal y publica solo resultados.
+en `PYTHONPATH`. Ejecutar sin argumentos y leer la clave sintética
+desde el fichero del invitado por stdin. El script comprueba el hostname,
+resuelve el contenedor GoTrue en su red Docker y usa HTTP directo sin
+proxies ni redirecciones. Elimina su cuenta temporal y publica solo resultados.
 
 Para el rollback aislado, ejecutar
 `python3 -m pytest -q tests/provisioning/test_consumer_monitoring_rollback.py`.
