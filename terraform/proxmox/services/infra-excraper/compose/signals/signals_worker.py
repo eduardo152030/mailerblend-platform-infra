@@ -9,9 +9,10 @@ from flask import Flask, request, jsonify
 import os
 import requests
 import hashlib
+import hmac
 import json
 from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -21,6 +22,18 @@ app = Flask(__name__)
 # API Keys
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_KEY", "")
 GOOGLE_PAGESPEED_API_KEY = os.getenv("PAGESPEED_KEY", "")
+
+
+@app.before_request
+def require_enrichment_identity():
+    """Fail closed before parsing input or calling a provider."""
+    if request.endpoint == "health":
+        return None
+    expected = os.getenv("ENRICHMENT_API_TOKEN", "")
+    provided = request.headers.get("X-Enrichment-Token", "")
+    if not expected or not provided or not hmac.compare_digest(provided, expected):
+        return jsonify({"error": "unauthorized"}), 401
+    return None
 
 
 # ============================================================
@@ -62,8 +75,8 @@ def search_place_by_company(company_name: str, location: str = "") -> Optional[D
             return data["results"][0]
         
         return None
-    except Exception as e:
-        print(f"Error searching Google Places: {e}")
+    except Exception:
+        print("Google Places search failed")
         return None
 
 
@@ -90,8 +103,8 @@ def get_place_details(place_id: str) -> Optional[Dict]:
             return data.get("result")
         
         return None
-    except Exception as e:
-        print(f"Error getting place details: {e}")
+    except Exception:
+        print("Google Places details failed")
         return None
 
 
@@ -212,8 +225,8 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
                 if a.get("details", {}).get("type") == "opportunity"
             ])
         }
-    except Exception as e:
-        print(f"Error getting PageSpeed data: {e}")
+    except Exception:
+        print("PageSpeed request failed")
         return None
 
 
@@ -252,11 +265,11 @@ def get_web_signals(url: str) -> Optional[Dict]:
             "has_ssl": url.startswith("https://"),
             "content_length": len(html)
         }
-    except Exception as e:
-        print(f"Error getting web signals: {e}")
+    except Exception:
+        print("Web signals request failed")
         return {
             "reachable": False,
-            "error": str(e)
+            "error": "Provider enrichment unavailable"
         }
 
 
@@ -270,12 +283,7 @@ def health():
     return jsonify({
         "status": "healthy",
         "service": "signals-worker",
-        "version": "1.0.0",
-        "timestamp": datetime.now().isoformat(),
-        "capabilities": {
-            "google_places": bool(GOOGLE_PLACES_API_KEY),
-            "google_pagespeed": bool(GOOGLE_PAGESPEED_API_KEY)
-        }
+        "version": "1.1.0"
     })
 
 
@@ -505,11 +513,11 @@ def enrich_batch():
                     "error": "Not found in Places"
                 })
                 
-        except Exception as e:
+        except Exception:
             results.append({
                 "company": company_data.get('company'),
                 "found": False,
-                "error": str(e)
+                "error": "Provider enrichment unavailable"
             })
     
     return jsonify({
@@ -527,7 +535,7 @@ if __name__ == '__main__':
     print("=" * 60)
     print("🔶 signals-worker starting...")
     print("=" * 60)
-    print(f"Port: 3001")
+    print("Port: 3001")
     print(f"Google Places API: {'✅ Configured' if GOOGLE_PLACES_API_KEY else '❌ Not configured'}")
     print(f"PageSpeed API: {'✅ Configured' if GOOGLE_PAGESPEED_API_KEY else '❌ Not configured'}")
     print("=" * 60)
