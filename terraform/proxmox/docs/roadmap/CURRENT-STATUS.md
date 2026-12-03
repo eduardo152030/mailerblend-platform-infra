@@ -2,7 +2,8 @@
 
 03/12/2026 (Europe/Madrid), Fase 7. Documento en Sistenovo con Draw.io
 reabierto tras recarga, PNG y fuente PlantUML verificados. Incluye la
-referencia protegida de Basic Auth del runner Chromium. Siguiente paso:
+referencia protegida de Basic Auth del runner Chromium. Revisión 9: propósito,
+equivalencia funcional y casos de uso antes de la topología. Siguiente paso:
 revisión del propietario. [Plan y evidencia](planes/CT637-KNOWLEDGE-TOPOLOGY-PLAN.md).
 
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente

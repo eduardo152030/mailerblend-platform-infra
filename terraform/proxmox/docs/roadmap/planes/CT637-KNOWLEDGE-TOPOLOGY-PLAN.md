@@ -29,3 +29,17 @@ y la [evidencia de monitorización](CT637-MONITORING-PLAN.md).
 
 Sin cambios de infraestructura ni de permisos. Siguiente paso: revisión del
 propietario y uso de la referencia del runbook en la próxima sesión Chromium.
+
+## Ronda review-02 — Propósito y alcance funcional
+
+03/12/2026 (Europe/Madrid). Base `73468133ef47f96d19209160587afb469d138780`,
+misma rama, worktree y PR #171. A petición del propietario, Outline explica
+primero qué es CT637, por qué usarlo y qué comportamiento reproduce:
+navegador, ingesta, CRM QA, persistencia y avisos en Mailpit. Los escenarios
+incluyen regresiones de contrato, idempotencia, consentimiento y atribución
+con datos sintéticos. La equivalencia se limita al recorrido funcional y
+el despliegue cloud tiene su propia validación.
+
+Revisión 9 verificada por API: se conservan los tres adjuntos y el contenido
+desde «Ingreso y servicios», incluida la referencia de Basic Auth. Siguiente
+paso: revisión del propietario.
