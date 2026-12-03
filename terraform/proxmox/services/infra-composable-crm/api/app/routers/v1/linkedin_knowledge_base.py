@@ -8,16 +8,17 @@ Gestión de servicios, ICP, pain points, objeciones, FAQs
 - Si faltan queries, genera dinámicas desde linkedin_query_generator_config
 """
 
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, Header, HTTPException
 from typing import Optional, Dict, Any, List, Tuple
 from uuid import UUID
 from asyncpg import Connection
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import json
 import random
 import hashlib
 
 from app.db import get_db
+from app.core.crm_access import CRMAccess, require_linkedin_editor
 
 
 router = APIRouter(
@@ -41,6 +42,13 @@ class QueryReservation(BaseModel):
     query_hash: str | None = None
 
 
+class QueryGenerationRequest(BaseModel):
+    count: int = Field(default=4, ge=1, le=100)
+    exclude_recent_days: int = Field(default=30, ge=0, le=365)
+    reserve: bool = True
+    persist_generated: bool = True
+
+
 class QueryHistoryReset(BaseModel):
     pack: str | None = None
     older_than_days: int | None = None
@@ -62,6 +70,39 @@ def _assert_pack(pack: str) -> str:
 
 def _md5_lower(s: str) -> str:
     return hashlib.md5(s.strip().lower().encode("utf-8")).hexdigest()
+
+
+async def _idempotent_mutation(conn, access: CRMAccess, key: str,
+                               operation: str, payload: Dict[str, Any], mutate):
+    """Serialize one actor/key and persist its exact synthetic response for replay."""
+    key = key.strip()
+    if (not key.isascii() or not 8 <= len(key) <= 128
+            or any(not (c.isalnum() or c in "._-") for c in key)):
+        raise HTTPException(400, "Idempotency-Key must be 8-128 ASCII letters, digits, dot, dash or underscore")
+    digest = hashlib.sha256(json.dumps(
+        {"operation": operation, "payload": payload}, sort_keys=True,
+        separators=(",", ":"), ensure_ascii=True).encode("utf-8")).hexdigest()
+    async with conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))",
+                           f"kb-mutation:{access.subject}:{key}")
+        existing = await conn.fetchrow(
+            "SELECT request_digest, response FROM linkedin_query_mutation_requests "
+            "WHERE actor_id = $1 AND idempotency_key = $2",
+            access.subject, key)
+        if existing:
+            if existing["request_digest"] != digest:
+                raise HTTPException(409, "Idempotency-Key was already used for a different request")
+            response = existing["response"]
+            if isinstance(response, str):
+                response = json.loads(response)
+            return {**response, "replay": True}
+        response = await mutate()
+        await conn.execute(
+            "INSERT INTO linkedin_query_mutation_requests "
+            "(actor_id,idempotency_key,operation,request_digest,response) "
+            "VALUES ($1,$2,$3,$4,$5::jsonb)",
+            access.subject, key, operation, digest, json.dumps(response))
+    return {**response, "replay": False}
 
 
 # =====================================================
@@ -500,8 +541,7 @@ async def _reserve_queries(
         """
         INSERT INTO linkedin_query_history (pack, query, query_hash, used_at)
         VALUES ($1, $2, $3, NOW())
-        ON CONFLICT (query_hash) DO UPDATE
-        SET used_at = NOW()
+        ON CONFLICT (query_hash) DO NOTHING
         """,
         values
     )
@@ -550,62 +590,74 @@ async def get_queries_for_pack(
     pack: str,
     count: int = Query(4, ge=1, le=100),
     exclude_recent_days: int = Query(30, ge=0, le=365),
-    reserve: bool = Query(True),
-    persist_generated: bool = Query(True),
+    reserve: bool = Query(False),
+    persist_generated: bool = Query(False),
     conn: Connection = Depends(get_db)
 ) -> Dict[str, Any]:
-    """
-    Devuelve `count` queries para el pack evitando repetición reciente.
-
-    Orden de obtención:
-      1) Pool curado (linkedin_queries_kb) no usado recientemente
-      2) Si faltan, generar dinámicamente (linkedin_query_generator_config)
-
-    Params:
-      - reserve: si TRUE, marca las queries como usadas (history)
-      - persist_generated: si TRUE, inserta las generadas en linkedin_queries_kb (para crecer pool)
-    """
+    """Side-effect-free preview. Mutations require authenticated idempotent POST."""
+    if reserve or persist_generated:
+        raise HTTPException(400, "GET is read-only; use POST generate/reserve with Idempotency-Key")
     pack = _assert_pack(pack)
-
-    # 1) Pool curado
     items = await _fetch_pool_queries(conn, pack, count, exclude_recent_days)
-
-    # 2) Generación dinámica si faltan
     missing = count - len(items)
-    generated: List[Dict[str, Any]] = []
     if missing > 0:
-        generated = await _generate_dynamic_queries(conn, pack, missing, exclude_recent_days)
-        items.extend(generated)
-
-        if persist_generated and generated:
-            await _upsert_generated_into_kb(conn, generated)
-
-    if reserve and items:
-        await _reserve_queries(conn, pack, items)
-
+        items.extend(await _generate_dynamic_queries(
+            conn, pack, missing, exclude_recent_days))
     return {
         "pack": pack,
         "count_requested": int(count),
         "count_returned": len(items),
         "exclude_recent_days": int(exclude_recent_days),
-        "reserved": bool(reserve),
-        "persist_generated": bool(persist_generated),
+        "reserved": False,
+        "persist_generated": False,
         "items": items
     }
+
+
+@router.post("/queries/{pack}/generate")
+async def generate_queries_for_pack(
+    pack: str,
+    data: QueryGenerationRequest,
+    conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
+) -> Dict[str, Any]:
+    """Explicit generation/reservation; replay returns the original response."""
+    pack = _assert_pack(pack)
+    payload = {"pack": pack, **data.model_dump()}
+
+    async def mutate():
+        items = await _fetch_pool_queries(
+            conn, pack, data.count, data.exclude_recent_days)
+        missing = data.count - len(items)
+        generated: List[Dict[str, Any]] = []
+        if missing > 0:
+            generated = await _generate_dynamic_queries(
+                conn, pack, missing, data.exclude_recent_days)
+            items.extend(generated)
+            if data.persist_generated:
+                await _upsert_generated_into_kb(conn, generated)
+        if data.reserve:
+            await _reserve_queries(conn, pack, items)
+        return {"pack": pack, "count_requested": data.count,
+                "count_returned": len(items),
+                "exclude_recent_days": data.exclude_recent_days,
+                "reserved": data.reserve, "persist_generated": data.persist_generated,
+                "items": items}
+
+    return await _idempotent_mutation(
+        conn, access, idempotency_key, "generate", payload, mutate)
 
 
 @router.post("/queries/{pack}/reserve")
 async def reserve_query(
     pack: str,
     data: QueryReservation,
-    conn: Connection = Depends(get_db)
+    conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
 ) -> Dict[str, Any]:
-    """
-    Reserva 1 query manualmente.
-    Body:
-      - query_hash (preferido)
-      - query (si no hay hash)
-    """
+    """Reserve one query with editor auth, explicit idempotency and no duplicate history."""
     payload = data.model_dump(exclude_unset=True)
     pack = _assert_pack(pack)
     qh = (payload.get("query_hash") or "").strip()
@@ -629,23 +681,21 @@ async def reserve_query(
             # igual reservamos hash con query vacía? mejor exigir query
             raise HTTPException(400, "query not found for query_hash; please provide query text")
 
-    await conn.execute(
-        """
-        INSERT INTO linkedin_query_history (pack, query, query_hash, used_at)
-        VALUES ($1, $2, $3, NOW())
-        ON CONFLICT (query_hash) DO UPDATE
-        SET used_at = NOW()
-        """,
-        pack, q, qh
-    )
+    payload = {"pack": pack, "query": q, "query_hash": qh}
 
-    return {"pack": pack, "query": q, "query_hash": qh, "reserved": True}
+    async def mutate():
+        await _reserve_queries(conn, pack, [{"query": q, "query_hash": qh}])
+        return {"pack": pack, "query": q, "query_hash": qh, "reserved": True}
+
+    return await _idempotent_mutation(
+        conn, access, idempotency_key, "reserve", payload, mutate)
 
 
 @router.post("/queries/reset")
 async def reset_query_history(
     data: QueryHistoryReset,
-    conn: Connection = Depends(get_db)
+    conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
 ) -> Dict[str, Any]:
     """
     Limpia historial antiguo para permitir reutilización.
