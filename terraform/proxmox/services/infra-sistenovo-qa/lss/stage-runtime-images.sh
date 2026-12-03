@@ -12,7 +12,11 @@ epoch=1796325730
 output=$root/runtime-images.env
 [ -d "$source" ] && [ -f "$evidence" ] && [ -f "$upstream" ]
 [ ! -e "$output" ]
-install -d -m 700 "$root/oci-v0.39.1"
+install -d -m 700 "$root/oci-container"
+builder=$root/tools/buildx-v0.39.1
+"$builder" create --name lssqa-build --driver docker-container \
+  --driver-opt image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+  --use --bootstrap
 umask 077
 for name in crm-api crm-ui signals-worker mock e2e; do
   case "$name" in
@@ -28,7 +32,7 @@ assert item['source_commit']=='d1df56e49c17dd455a4776efdc666d07cc65a32e'
 print('sha256:'+item['builds'][0]['config_sha256'])
 PY
 )
-  archive=$root/oci-v0.39.1/$name.tar
+  archive=$root/oci-container/$name.tar
   [ ! -e "$archive" ]
   iid=$(mktemp /tmp/lss-image-id-XXXXXX)
   args=("$root/tools/buildx-v0.39.1" build --no-cache --pull=false --platform linux/amd64
@@ -76,4 +80,5 @@ with open(sys.argv[3],'x') as f:
     for key,value in values.items(): f.write(f'{key}={value}\n')
 print('Immutable runtime image references written; no secrets included.')
 PY
+"$builder" rm lssqa-build
 chmod 600 "$output"
