@@ -45,6 +45,7 @@ class ArtifactDefinitionTests(unittest.TestCase):
             text = path.read_text()
             self.assertNotIn("pip install --no-cache-dir --upgrade", text)
             if path.name == "Dockerfile" and "/api/" in str(path) or path.parent.name == "signals":
+                self.assertIn("compileall -q -f", text)
                 self.assertIn("--invalidation-mode checked-hash", text)
             for line in text.splitlines():
                 if line.startswith("FROM "):

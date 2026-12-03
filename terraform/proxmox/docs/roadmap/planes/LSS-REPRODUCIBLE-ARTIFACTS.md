@@ -70,6 +70,10 @@ Inicio `bba71a374f5b160ec859c3a387e30a1fe20430ef`. Run 47180373752 ejecutó todo
 
 Inicio `379ae0698a33e154821789af73c5b4e4e46c5d3f`. Run 47182516946: UI/mock/E2E REPRODUCED con OCI/config/layers/SBOM iguales; API/worker comparten la capa pip y tienen layers diferentes con created igual. Se fuerza `compileall --invalidation-mode checked-hash` en ambos para evitar pyc dependientes de timestamps, sin excluir layers ni bajar el gate.
 
+## Ronda `review-09` — compileall CLI
+
+Inicio `cff3b2060c21f7fc4484ebbc8e71eaca6dedb002`. Run 47183782404 mostró que Python 3.12 compileall usa `-f`, no `--force`; el build terminó antes de comparar. Se corrige solo el flag, conservando checked-hash y el gate.
+
 ## Límite actual
 
 Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.
