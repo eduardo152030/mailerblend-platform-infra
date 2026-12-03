@@ -1,6 +1,6 @@
 # Reproducible local synthetic provider/result exporter image.
 ARG PYTHON_IMAGE
-FROM ${PYTHON_IMAGE:?immutable Python image digest required}
+FROM ${PYTHON_IMAGE}
 ARG SOURCE_REVISION
 ARG PYTHON_IMAGE
 LABEL org.opencontainers.image.revision=${SOURCE_REVISION}

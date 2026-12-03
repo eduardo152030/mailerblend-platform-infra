@@ -53,6 +53,7 @@ class ArtifactDefinitionTests(unittest.TestCase):
         mock = (LSS / "mock.Dockerfile").read_text()
         self.assertNotIn("py_compile", mock)
         self.assertIn("PYTHON_IMAGE", mock)
+        self.assertNotIn("FROM ${PYTHON_IMAGE:?", mock)
 
     def test_upstream_registry_contract_is_complete(self):
         data = json.loads((LSS / "upstream-artifacts.json").read_text())

@@ -58,6 +58,10 @@ Inicio `3dcb79cd37a393d84920d5b9bd42f10015482f13`. El primer build real demostr�
 
 Inicio `f65b5fc6fee33fb9a4d825e471f6c7e02ad5f6c2`. Tras corregir el contexto, el segundo componente reutilizaba `source-1` ya existente. Cada componente/ronda usa ahora un directorio y tar único, con test de regresión. Run anterior 47177752716; no se afirma comparación completa.
 
+## Ronda `review-06` — Dockerfile ARG syntax
+
+Inicio `59773e9aad395ced34ce21b768f32abc7d331f9b`. CRM API/UI/worker completaron dos builds; mock falló porque Dockerfile no acepta `${VAR:?msg}` en FROM. Se usa `${PYTHON_IMAGE}` con validación digest obligatoria en RUN y test negativo. Run anterior 47179289981; aún no se afirma todo el conjunto.
+
 ## Límite actual
 
 Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.
