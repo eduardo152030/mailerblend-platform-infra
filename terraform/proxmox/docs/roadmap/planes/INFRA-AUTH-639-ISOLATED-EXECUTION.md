@@ -151,3 +151,39 @@ Historial de referencia: `576e2c71`, `fb6a2d02`, `ba99819f`,
 5. Con el recibo y la aceptación, refrescar Notes con el flujo común
    y plan dirigido, con cambio de descripción únicamente si procede.
    Cerrar #185 tras salud, estabilidad y convergencia. Continuar #187.
+
+## 3 de diciembre de 2026 · Ejecución estándar de CT639
+
+- PR #255 integrado en `1c3978f8e24738c95312cae346e427afba779a31`.
+  Docker 29.9.3, containerd 2.4.2 y Compose 5.7.1. El arranque de cAdvisor
+  devolvió `net.ipv4.ip_unprivileged_port_start: permission denied`.
+  Se aplicó la recuperación AppArmor documentada solo a CT639 y el
+  instalador estándar completó el alta.
+- GoTrue v2.197.0, PostgreSQL 16.11, Mailpit y cAdvisor sanos. Login
+  sintético, rotación del refresh, logout, revocación y persistencia de
+  la identidad tras reiniciar PASS. PostgreSQL dedicado en red interna
+  Docker sin ruta por defecto. GoTrue y PostgreSQL sin puertos publicados.
+- Verificación estándar PASS a las 19:03:59 UTC. DHCP 192.168.1.75/24,
+  2 vCPU, 2048 MiB RAM, 512 MiB swap y 12 GiB. Node Exporter 1.10.2,
+  CPU cgroup v2 textfile y cAdvisor 0.60.6 con sockets Docker y containerd
+  montados ro. El ACL de cAdvisor está activo antes de Docker y permite
+  el acceso desde CT610.
+- CT610 validó con promtool y añadió dos targets UP. Grafana Fleet y
+  Details PASS, cuatro contenedores observados, CPU válida y una entrada
+  de inventario. Root FS 12.573.614.080 bytes y uptime PVE 382 s
+  observados a las 20:09 CET. Blackbox HTTP no aplica.
+- Segunda aplicación de servicio y exporters PASS sin recreaciones,
+  con cero escrituras de configuración en el instalador. Segunda
+  activación en CT610 PASS sin cambios ni recarga.
+- Prueba controlada `ct639-standard-20261203`, basada en CPU real,
+  enrutada a `telegram`. Contador de envíos +1 en FIRING y +1 en
+  RESOLVED, contador de errores +0 en ambas transiciones. Regla
+  temporal retirada y targets previamente UP preservados. Sin alertas
+  activas de CT639 tras la prueba. El propietario confirmó la recepción
+  de FIRING y RESOLVED.
+- Plan Terraform dirigido por TLS verificado después del despliegue:
+  cero acciones de recursos. El output `services` detectó la IP DHCP.
+  El plan separado de Notes modifica solo `description` de CT639.
+  SHA256 `1bfd033fff05eb1980976e9f735aacba940b8a32c83422f3e0e866d50e86e662`.
+  El propietario autorizó aplicar este binario si conserva su hash y vigencia.
+- #185 sigue IN PROGRESS hasta integrar la evidencia y verificar Notes en PVE. #187 se inicia después de la aceptación de #185.

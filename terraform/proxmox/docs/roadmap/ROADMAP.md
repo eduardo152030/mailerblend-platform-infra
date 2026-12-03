@@ -1731,3 +1731,13 @@ externo/PITR diferidos a #250; #188 conserva sus puertas.
 
 Apply de #185: un CT añadido; SSH y DHCP verificados. El runtime
 aislado y la aceptación en vivo siguen pendientes. [Evidencia](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). #187 aún no abierto a ejecución.
+
+## Fase 7 · CT639 runtime y monitorización #185 — IN PROGRESS
+
+3 de diciembre de 2026, Europe/Madrid. Despliegue aislado y pruebas de
+autenticación PASS; Prometheus y Grafana Fleet/Details PASS; segunda
+aplicación sin recreaciones ni recargas. El propietario confirmó la
+recepción de las notificaciones Telegram FIRING y RESOLVED.
+Plan de Notes aprobado por el propietario para aplicar solo la descripción
+de CT639, sujeto a verificación del hash y vigencia. #187 se ejecuta tras cerrar #185.
+[Evidencia del alta](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
