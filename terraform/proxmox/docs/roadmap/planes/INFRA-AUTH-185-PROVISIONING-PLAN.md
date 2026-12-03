@@ -1,6 +1,6 @@
 # Fase 7 · Aprovisionamiento aislado de infra-auth (#185)
 
-[Issue #185](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185).
+[PR #248](https://github.com/eduardo152030/mailerblend-platform-infra/pull/248) · [Issue #185](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185).
 Rama `feat/infra-auth-185`, worktree `/tmp/infra-auth-185`. SHA inicial
 `d04a98b3304b53396c7d0416f9458f921d12565b`. [ADR-INFRA-AUTH-001](INFRA-AUTH-ADR-PROPOSAL.md).
 #186 aceptado e integrado en #247, con 76 comprobaciones sintéticas. La
@@ -33,3 +33,11 @@ independiente y su montaje deben acreditarse antes de arrancar la
 instancia permanente. Rollback de alta: detener el servicio nuevo,
 preservar volumen y copias, y solicitar acción específica antes de
 destruir CT o revertir firewall. Sin tráfico ni datos productivos.
+
+Terraform 1.14.3 y bpg/proxmox 0.94.0 validaron el módulo con TLS
+seguro y estado local copiado en staging privado. Plan guardado con
+refresh habilitado y `-target` para el CT nuevo: **1 create, 0 update,
+0 delete**. Se validó en paralelo la ausencia de CT639 usando API PVE.
+SHA256 del plan `97bdaba36f36a1ab1cf5d02e6962b2dc6fcc335349938aef3a242af9184ad484`.
+El plan no incluye el bind NFS sin origen aprobado. No aplicarlo hasta
+revalidar el plan, concesión DHCP, repositorio, ACL y permisos PVE.

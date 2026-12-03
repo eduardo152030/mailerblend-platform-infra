@@ -73,3 +73,13 @@ Si falla el alta de servicio, detener GoTrue y conservar PostgreSQL,
 el volumen y las copias. Restaurar configuración revisada y repetir
 checks internos. Detener o retirar el CT requiere una operación
 separada, con copia verificada y alcance explícito.
+
+Los timers versionados de backup y métricas se activan en el CT tras
+validar el montaje y la primera copia. `/etc/infra-auth/runtime.env`
+contiene las rutas privadas y el directorio textfile; no contiene
+contraseñas. Para el probe opcional, un archivo root 0400
+`synthetic_probe.json` en la carpeta privada contiene email
+`@example.test` y contraseña de una cuenta sintética exclusiva. Las
+reglas y tests Prometheus se conservan en este servicio hasta validar
+su activación y ruta de alertas. Revisar la raíz, WAL y backups antes
+de subir tráfico. No activar URLs de CT109 ni usar CT632 aquí.

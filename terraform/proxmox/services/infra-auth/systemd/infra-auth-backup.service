@@ -1,0 +1,12 @@
+[Unit]
+Description=Encrypted external backup for infra-auth
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/infra-auth/runtime.env
+WorkingDirectory=/opt/infra-auth
+UMask=0077
+TimeoutStartSec=30min
+ExecStart=/usr/bin/flock -n /run/lock/infra-auth-backup.lock /opt/infra-auth/backup.sh

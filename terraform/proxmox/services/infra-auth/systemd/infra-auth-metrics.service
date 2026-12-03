@@ -1,0 +1,10 @@
+[Unit]
+Description=Export redacted infra-auth service metrics
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/infra-auth/runtime.env
+WorkingDirectory=/opt/infra-auth
+TimeoutStartSec=20s
+ExecStart=/opt/infra-auth/monitoring/collect.sh

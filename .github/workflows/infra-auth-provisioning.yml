@@ -24,3 +24,9 @@ jobs:
           docker version
           docker compose version
           bash test-pitr.sh
+      - name: Validate Prometheus rules
+        run: |
+          docker run --rm --network none --entrypoint /bin/promtool \
+            -v "$PWD/monitoring:/rules:ro" -w /rules \
+            prom/prometheus:v3.12.0@sha256:69f5241418838263316593f7274a304b095c40bcf22e57272865da91bd60a8ac \
+            test rules alerts.test.yml

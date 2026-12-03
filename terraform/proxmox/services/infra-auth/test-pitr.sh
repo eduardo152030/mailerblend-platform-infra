@@ -27,11 +27,17 @@ compose run --rm --no-deps --user root --entrypoint chown postgres postgres:post
 sudo chown 999:999 "$INFRA_AUTH_SECRETS_DIR/auth_db_password" "$INFRA_AUTH_SECRETS_DIR/backup_cipher"
 sudo chmod 0440 "$INFRA_AUTH_SECRETS_DIR/auth_db_password"
 sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/backup_cipher" "$INFRA_AUTH_SECRETS_DIR/postgres_password"
+cp "$INFRA_AUTH_SECRETS_DIR/jwt_secret" "$temp/runner-jwt"
 sudo chown 1000:1000 "$INFRA_AUTH_SECRETS_DIR/jwt_secret"
 sudo chmod 0400 "$INFRA_AUTH_SECRETS_DIR/jwt_secret"
 started=$(date +%s%3N)
 compose up -d --wait
 printf 'readiness_ms=%s\n' "$(( $(date +%s%3N) - started ))"
+before=$(compose ps -q | sort)
+compose up -d --wait
+test "$before" = "$(compose ps -q | sort)"
+echo 'compose_second_up_no_recreate=PASS'
+
 pg() { compose exec -T -u postgres postgres psql -XAt -v ON_ERROR_STOP=1 "$@"; }
 br() { compose exec -T -u postgres postgres infra-auth-backrest "$@"; }
 test "$(pg -c 'SHOW server_version_num')" = 160011
@@ -45,7 +51,7 @@ done
 auth_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q auth)")
 mail_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q mailpit)")
 smoke=../infra-composable-crm/compose/crm-auth/rehearsal
-python3 - "$auth_ip" "$mail_ip" "$INFRA_AUTH_SECRETS_DIR/jwt_secret" "$temp/identity" "$smoke" <<'PY'
+python3 - "$auth_ip" "$mail_ip" "$temp/runner-jwt" "$temp/identity" "$smoke" <<'PY'
 import json,secrets,sys
 from pathlib import Path
 sys.path.insert(0,sys.argv[5])

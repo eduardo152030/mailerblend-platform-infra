@@ -35,3 +35,8 @@ groups:
     for: 5m
     labels: {severity: critical}
     annotations: {summary: "pg_wal supera 2 GiB en la raíz compartida de 12 GiB"}
+  - alert: InfraAuthSyntheticLoginFailed
+    expr: infra_auth_synthetic_login_success{service="infra-auth"} == 0
+    for: 3m
+    labels: {severity: critical}
+    annotations: {summary: "Falló el login sintético de infra-auth"}

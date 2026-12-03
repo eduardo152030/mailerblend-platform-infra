@@ -1746,3 +1746,10 @@ sintéticos se ejecutan en runners hospedados, con revisión reforzada
 y aceptación pendientes. #185 conserva su dependencia del PASS de
 #186 y #188 conserva los controles de corte productivo.
 [Plan y reproducción](planes/INFRA-AUTH-REHEARSAL-186-PLAN.md).
+
+## Fase 7 · infra-auth #185 — IN PROGRESS
+
+#247 integrado y #186 cerrado con 76 comprobaciones PASS. CT639
+propuesto; plan Terraform acotado con una creación, sin apply. El
+repositorio externo NFS, su bind revisado y las ACL son guardas de
+activación. [Plan #185](planes/INFRA-AUTH-185-PROVISIONING-PLAN.md).

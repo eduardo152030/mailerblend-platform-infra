@@ -40,5 +40,6 @@ printf '%s\n' \
  "infra_auth_archive_failures_total $archive_failures" "infra_auth_archive_last_success_timestamp_seconds $archive_last" \
  "infra_auth_archive_pending_segments $archive_backlog" \
  "infra_auth_pg_wal_bytes $wal_bytes" "infra_auth_backup_last_success_timestamp_seconds $backup_last" > "$tmp"
+python3 monitoring/probe.py >> "$tmp"
 chmod 0644 "$tmp"
 mv -f -- "$tmp" "$INFRA_AUTH_TEXTFILE_DIR/infra-auth.prom"

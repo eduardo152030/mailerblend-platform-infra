@@ -1,0 +1,28 @@
+rule_files:
+- alerts.yml
+evaluation_interval: 1m
+tests:
+- interval: 1m
+  input_series:
+  - series: 'up{job="node",service="infra-auth"}'
+    values: '1x5'
+  - series: 'infra_auth_health_up{service="infra-auth"}'
+    values: '1x5'
+  - series: 'node_textfile_mtime_seconds{service="infra-auth",file="/textfile/infra-auth.prom"}'
+    values: '0+60x5'
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: InfraAuthMonitoringMissing
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: 'infra_auth_archive_last_success_timestamp_seconds{service="infra-auth"}'
+    values: '0x10'
+  - series: 'infra_auth_archive_pending_segments{service="infra-auth"}'
+    values: '2x10'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: InfraAuthArchiveDelayed
+    exp_alerts:
+    - exp_labels: {service: infra-auth, severity: critical}
+      exp_annotations: {summary: "WAL pendiente y sin evidencia reciente de archivado"}
