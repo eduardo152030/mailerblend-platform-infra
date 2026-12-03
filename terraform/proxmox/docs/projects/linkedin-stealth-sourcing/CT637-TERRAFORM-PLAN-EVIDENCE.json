@@ -1,0 +1,22 @@
+{
+  "schema_version": "ct637-profile-b-plan-v1",
+  "date": "2026-12-03",
+  "configuration_base": "09e6cef170ed09e76d2e9a20b26b635f57a00f6b",
+  "main_base": "d9d5cf739b007c989cd090fc159ad36002756830",
+  "target": "proxmox_virtual_environment_container.svc[\"infra-sistenovo-qa\"]",
+  "terraform_version": "1.14.3",
+  "provider_bpg_proxmox_version": "0.94.0",
+  "validate": "PASS",
+  "inventory_freshness": "PASS",
+  "plan_exit": 0,
+  "plan_sha256": "d10e98bd26fba4a4d1a3f44a24c13f1fb392cc6f87d62455c044c50ea2545fef",
+  "plan_summary": {"add": 1, "change": 0, "destroy": 0},
+  "planned_resource": {"vmid": 637, "hostname": "infra-sistenovo-qa", "vcpu": 4, "memory_mib": 6144, "swap_mib": 2048, "disk_gb": 30, "storage": "local-lvm"},
+  "state_observation": "No state file was found; CT637 is not represented in the selected Terraform state.",
+  "gate_result": "BLOCKED: an add plan for an existing VMID is forbidden. Do not apply. Prepare a separately reviewed import/state-adoption procedure and require a subsequent update-only plan with 1 change, 0 add, 0 destroy.",
+  "inputs": "Existing ignored private terraform.tfvars plus a generated CT637 public-key bootstrap descriptor to satisfy the existing SSH precondition. No private key or guest SSH operation was used.",
+  "runtime_validation": "NOT EXECUTED; this create plan cannot prove update/restart behavior.",
+  "maintenance": "Require a monitored maintenance window. CPU/RAM/swap/disk online behavior must be verified on the adopted update plan; no zero-downtime claim.",
+  "disk_rollback": "15-to-30 GiB growth is not safely reversible through a Terraform downgrade. Restore/recovery requires #193; never shrink the active volume.",
+  "plan_files": "Private /tmp/lss-ct637-profile-b.tfplan and .tfplan.txt; not committed."
+}

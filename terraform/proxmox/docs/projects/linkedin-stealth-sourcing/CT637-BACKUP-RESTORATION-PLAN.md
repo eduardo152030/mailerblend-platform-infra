@@ -1,0 +1,32 @@
+# CT637 — plan de backup y restauración previa a LSS
+
+Estado: **BLOCKED / NO EJECUTADO**. Coordina #193 y Gate B; no programa jobs ni restaura datos. Los objetivos aprobados son RPO 24 h, RTO 4 h, retención 30 días y frecuencia mínima diaria. No prueban cumplimiento de producción.
+
+## Evidencia actual
+
+Existen artefactos manuales locales de recuperación L3/L4/4a. El manifiesto `CT637-PRESERVATION-MANIFEST.json` registra PostgreSQL 16.16, `sistenovo_qa`, volumen protegido, imágenes/config y checksums de identidad. No se evidenció schedule CT637, copia off-host, recuperación protegida de secretos ni restore aislado cronometrado; `archive_mode=off`.
+
+## Plan de ejecución futuro
+
+1. **Autorización y alcance.** PO aprueba fecha/ventana, operador, destino off-host cifrado, capacidad y acceso. Revisar #193, manifiesto, clasificación y retención. HALT si el destino o propietario no están decididos.
+2. **Runner versionado.** Implementar/revisar un runner específico CT637 que fije VMID/proyecto/volumen/base y falle ante cualquier otra identidad. Sin comandos manuales sobre producción ni secretos en Git/logs.
+3. **Consistencia.** Suspender solo escritores sintéticos si la ventana lo exige, sin reiniciar Docker. Ejecutar dump PostgreSQL `pg_dump -Fc` con rol de mínimo privilegio y transacción consistente; registrar TOC, tamaño, versión, inicio/fin y SHA-256. No incluir registros en evidencia.
+4. **Configuración e imágenes.** Copiar Compose/runbooks/config no secreta, revisiones OCI/digests y descripción del volumen. Referencias de secretos, nunca valores. Preservar imágenes de rollback.
+5. **Secret recovery.** En el almacén aprobado, verificar acceso y recuperación de GoTrue/JWT, n8n encryption key y credenciales de servicio mediante prueba no reveladora. La ausencia de cualquier clave requerida = BLOCKED.
+6. **Copia protegida.** Transferir por canal autenticado/cifrado al destino off-host aprobado; verificar tamaño/checksum, permisos, retención 30 días y capacidad para full/incremental medidos. No usar PVE snapshot como única copia.
+7. **Restore aislado.** Crear PostgreSQL 16 desechable con nombre/volumen/red únicos; nunca restaurar sobre `sistenovo_qa`. Restaurar `pg_restore`, reconciliar esquema/tablas/constraints y fixtures sintéticos, arrancar candidatos con secretos recuperados y medir hasta servicio validado.
+8. **Aceptación.** Restore point ≤24 h, restore validado ≤4 h, checksums y pruebas funcionales PASS, cero datos suprimidos resucitados. Registrar tiempos, SHA del runner, entorno y riesgos. Repetir prueba de acceso/negación de secretos sin exponer valores.
+9. **Schedules/alertas.** Solo en cambio operativo separado: job diario versionado, retention, monitoring de éxito/edad/capacidad y drill FIRING/RESOLVED con #194. La segunda ejecución no debe duplicar ni borrar copias fuera de política.
+
+## Recuperación y rollback
+
+Ante fallo, conservar backup original y evidencia, detener el paso dependiente y no continuar a resize/LSS. El rollback del scheduler deshabilita solo el nuevo job y conserva copias. La restauración de stable QA requiere otra autorización; este plan solo permite un target desechable futuro.
+
+## Autorizaciones pendientes
+
+- Seleccionar y acceder al destino off-host cifrado.
+- Crear backups/copias de CT637 y leer secretos mediante el mecanismo aprobado.
+- Crear recursos desechables de restore y ejecutar pruebas sintéticas con escritura.
+- Programar/alterar jobs, retention o monitoring.
+
+Ninguna está concedida por esta preparación. Gate B permanece BLOCKED hasta evidencia real.

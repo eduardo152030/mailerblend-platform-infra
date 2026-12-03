@@ -1,0 +1,38 @@
+# Candidate rules; promtool/live reload remain future authorized gates.
+groups:
+  - name: lss-qa-technical
+    rules:
+      - alert: LSSQAReadinessFailed
+        expr: probe_success{job="lss-qa-blackbox"} == 0
+        for: 2m
+        labels: {severity: warning, service: lss-integrated-qa}
+        annotations:
+          summary: LSS QA readiness probe failed
+          runbook: docs/projects/linkedin-stealth-sourcing/QA-ROLLBACK-RUNBOOK.md
+      - alert: LSSQATestFailed
+        expr: lss_qa_e2e_pass == 0
+        labels: {severity: critical, service: lss-integrated-qa}
+        annotations:
+          summary: Latest LSS synthetic E2E failed
+      - alert: LSSQATestStale
+        expr: time() - lss_qa_e2e_last_success_timestamp_seconds > 86400
+        for: 5m
+        labels: {severity: warning, service: lss-integrated-qa}
+        annotations:
+          summary: LSS synthetic E2E success is older than 24h
+      - alert: LSSQAIsolationFailure
+        expr: lss_qa_isolation_failures > 0
+        labels: {severity: critical, service: lss-integrated-qa}
+        annotations:
+          summary: LSS QA recorded a production/provider isolation failure
+      - alert: LSSQAUnexpectedExternalAction
+        expr: lss_qa_unexpected_external_action_attempts > 0
+        labels: {severity: critical, service: lss-integrated-qa}
+        annotations:
+          summary: LSS QA recorded an unexpected external-action attempt
+      - alert: LSSQAContainerMemoryNearLimit
+        expr: container_memory_working_set_bytes{vmid="637",container_label_com_docker_compose_project="lss-integrated-qa"} / container_spec_memory_limit_bytes > 0.85
+        for: 10m
+        labels: {severity: warning, service: lss-integrated-qa}
+        annotations:
+          summary: LSS QA container working set exceeds 85 percent of its limit
