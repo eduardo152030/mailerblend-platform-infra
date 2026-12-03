@@ -1,0 +1,47 @@
+name: infra-auth synthetic rehearsal
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/infra-auth-rehearsal.yml
+      - terraform/proxmox/services/infra-composable-crm/compose/crm-auth/rehearsal/**
+      - terraform/proxmox/services/infra-composable-crm/api/app/core/crm_access.py
+permissions:
+  contents: read
+concurrency:
+  group: infra-auth-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cycle: [1, 2]
+    defaults:
+      run:
+        working-directory: terraform/proxmox/services/infra-composable-crm/compose/crm-auth/rehearsal
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate runner and install CRM authorization harness dependencies
+        run: |
+          docker version
+          docker compose version
+          python3 -m venv "$RUNNER_TEMP/infra-auth-venv"
+          "$RUNNER_TEMP/infra-auth-venv/bin/pip" install 'fastapi==0.115.0' 'PyJWT==2.15.1' 'httpx==0.28.1'
+      - name: Execute isolated migration and rollback
+        env:
+          PYTHONPATH: ../../../api
+        run: |
+          "$RUNNER_TEMP/infra-auth-venv/bin/python" migration.py "$RUNNER_TEMP/infra-auth-result.json"
+      - name: Publish redacted results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: infra-auth-rehearsal-${{ matrix.cycle }}
+          path: ${{ runner.temp }}/infra-auth-result.json
+          retention-days: 7
+          if-no-files-found: warn
