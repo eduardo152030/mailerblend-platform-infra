@@ -1,3 +1,12 @@
+## Fase 7 · Auditoría crm-auth e infra-auth — diagnóstico DONE, implementación TODO
+
+3 de diciembre de 2026 (Europe/Madrid). Producción confirma GoTrue en CT618
+con PostgreSQL local y Dex independiente para Outline en CT633. El
+[diagnóstico](planes/INFRA-AUTH-EXTRACTION-AUDIT.md) recoge evidencia de solo lectura,
+dependencias y riesgos de continuidad. La extracción está propuesta y
+pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
+del esquema auth y restauración en aislamiento.
+
 ## CT101 — Migración de Docmost a Outline — DONE
 
 03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92

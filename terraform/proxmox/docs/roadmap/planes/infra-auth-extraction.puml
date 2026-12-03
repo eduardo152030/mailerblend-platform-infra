@@ -1,0 +1,146 @@
+@startuml estado-actual
+title Despliegue observado
+node "CT109 / Nginx" as edge
+node CT618 {
+  component "CRM UI" as ui
+  component "CRMAPI" as api
+  component "crm-auth / GoTrue" as auth
+  database "Supabase PostgreSQL / auth" as pg
+  auth --> pg : nucleo_network
+}
+node CT633 {
+  component Gateway as gw
+  component Outline
+  component Dex
+  database SQLite
+  gw --> Dex
+  gw --> Outline
+  Dex --> SQLite
+}
+node "CT632 / relay" as smtp
+edge --> auth : cinco rutas CRM
+edge --> ui
+edge --> api
+edge --> gw : HTTPS 18444
+auth --> smtp : SMTP configurado
+@enduml
+
+@startuml autenticacion
+title Contratos observados de autenticación
+actor Usuario
+participant "CRM UI" as UI
+participant "CT109" as Edge
+participant GoTrue
+participant CRMAPI
+participant Outline
+participant Dex
+Usuario -> UI : login CRM
+UI -> Edge : solicitud Supabase Auth
+Edge -> GoTrue : /token
+GoTrue --> UI : JWT y refresh por CT109
+UI -> CRMAPI : bearer por CT109
+CRMAPI --> UI : resultado con permisos
+Usuario -> Outline : login Knowledge por CT109
+Outline --> Usuario : redirección OIDC
+Usuario -> Dex : autorización por CT109 y gateway
+Dex --> Usuario : código al callback
+Usuario -> Outline : callback
+Outline -> Dex : intercambio
+Dex --> Outline : respuesta OIDC
+@enduml
+
+@startuml consumidores
+title Consumidores y relaciones pendientes
+component GoTrue
+component Dex
+component "CRM UI" as UI
+component CRMAPI
+component Outline
+component "CT109 / proxy" as Edge
+component "CT610/616 / sonda" as Monitor
+component "Automatizaciones externas" as Externos
+component "Draw.io / PlantUML" as Diagrams
+UI --> GoTrue : SDK, vía edge
+CRMAPI --> GoTrue : contrato JWT compartido
+Edge --> GoTrue : rutas auth
+Monitor --> GoTrue : sonda versionada
+Outline --> Dex : outline-knowledge
+Diagrams ..> Outline : integración funcional
+Externos ..> GoTrue : consumo sin verificar
+@enduml
+
+@startuml dominios-fallo
+title Dominios de fallo actuales y propuestos
+node "CT618 actual" {
+  component "GoTrue" as Old
+  database "Auth en Supabase" as Shared
+  Old --> Shared
+}
+node "CT618 después" {
+  component "CRM UI + CRMAPI" as CRM
+}
+node "infra-auth propuesto" {
+  component "GoTrue" as New
+  database "PostgreSQL de identidad" as Dedicated
+  New --> Dedicated
+}
+node "CT633 en ambos estados" as Knowledge
+node "CT109 edge en ambos estados" as Edge
+CRM ..> New : contrato JWT y rutas públicas
+Edge --> Old : actual
+Edge ..> New : propuesto
+Edge --> Knowledge
+@enduml
+
+@startuml objetivo
+title Propuesta infra-auth
+actor "Cliente CRM" as Client
+component "CT109 / origen existente" as Edge
+node "LXC infra-auth" {
+  component "GoTrue / digest fijado" as Auth
+  database "PostgreSQL dedicado" as Db
+  Auth --> Db : red privada
+}
+component "CT632 / SMTP" as Mail
+component "CT610/616 / sondas" as Mon
+database "Copia externa cifrada" as Backup
+Client ..> Edge : HTTPS
+Edge ..> Auth : upstream restringido
+Auth ..> Mail : SMTP verificado
+Mon ..> Auth : health
+Db ..> Backup : backup comprobado
+@enduml
+
+@startuml migracion
+title Migración futura bajo autorización
+actor Operador
+participant Origen
+participant Destino
+participant "CT109" as Edge
+Operador -> Origen : respaldar identidad y configuración
+Operador -> Destino : Terraform, Compose y restore aislado
+Operador -> Destino : verificar cuentas y recuperación
+Operador -> Origen : congelar mutaciones
+Origen -> Destino : transferir estado final
+Operador -> Destino : validar y habilitar único escritor
+Operador -> Edge : validar y conmutar
+Operador -> Destino : pruebas y observación
+@enduml
+
+@startuml rollback
+title Reversión futura bajo autorización
+actor Operador
+participant Destino
+participant Origen
+participant "CT109" as Edge
+Operador -> Edge : aislar tráfico de identidad
+Operador -> Destino : detener mutaciones y preservar copia
+alt Destino recibió escrituras
+  Destino -> Origen : reconciliar según ensayo y RPO
+else Sin escrituras en destino
+  Operador -> Origen : verificar baseline
+end
+Operador -> Origen : habilitar único escritor
+Operador -> Edge : validar y restaurar upstream
+Operador -> Origen : verificar login, refresh y cuentas
+@enduml
