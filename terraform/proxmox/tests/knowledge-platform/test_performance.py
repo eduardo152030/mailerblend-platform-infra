@@ -92,6 +92,8 @@ class PerformanceBaselineTests(unittest.TestCase):
         for required in ("cmp -s", "cp -p", "nginx -t", "kill -s HUP",
                          "trap restore ERR", "rollback"):
             self.assertIn(required, content)
+        self.assertIn('cp "$candidate" "$current"', content)
+        self.assertNotIn('install -m 644 "$candidate" "$current"', content)
         for forbidden in ("docker exec", "docker compose exec", "pct set", "systemctl restart"):
             self.assertNotIn(forbidden, content)
 

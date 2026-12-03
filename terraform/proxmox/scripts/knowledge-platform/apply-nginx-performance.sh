@@ -45,9 +45,11 @@ case "$mode" in
       exit 0
     fi
     [[ -f "$backup" ]] || cp -p "$current" "$backup"
-    install -m 644 "$candidate" "$current"
+    cp "$candidate" "$current"
+    chmod 644 "$current"
     restore() {
-      install -m 644 "$backup" "$current"
+      cp "$backup" "$current"
+      chmod 644 "$current"
       validate && reload && health || true
     }
     trap restore ERR
@@ -64,7 +66,8 @@ case "$mode" in
       printf '%s\n' 'Sin cambios Nginx'
       exit 0
     fi
-    install -m 644 "$backup" "$current"
+    cp "$backup" "$current"
+    chmod 644 "$current"
     validate
     reload
     sleep 1
