@@ -47,17 +47,19 @@ class PerformanceBaselineTests(unittest.TestCase):
         self.assertNotIn("expires ", drawio)
 
     def test_nginx_logs_include_timing_without_query_strings(self):
-        for relative, name in (
-            ("services/infra-diagrams/edge/nginx.conf", "drawio_access"),
-            ("services/infra-knowledge/edge/nginx.conf", "knowledge_access"),
-        ):
-            content = read(relative)
-            self.assertIn(f"log_format {name}", content)
-            for field in ("request_time", "upstream_connect_time",
-                          "upstream_header_time", "upstream_response_time"):
-                self.assertIn(field, content)
-            self.assertNotIn("$args", content)
-            self.assertNotIn("$query_string", content)
+        content = read("services/infra-knowledge/edge/nginx.conf")
+        self.assertIn("log_format knowledge_access", content)
+        for field in ("request_time", "upstream_connect_time",
+                      "upstream_header_time", "upstream_response_time"):
+            self.assertIn(field, content)
+        self.assertNotIn("$args", content)
+        self.assertNotIn("$query_string", content)
+
+    def test_drawio_pilot_excludes_log_instrumentation(self):
+        content = read("services/infra-diagrams/edge/nginx.conf")
+        self.assertIn("log_format drawio_access '$remote_addr $request_method $uri $status';", content)
+        self.assertNotIn("request_time", content)
+        self.assertNotIn("upstream_response_time", content)
 
     def test_probe_emits_duration_atomically(self):
         with tempfile.TemporaryDirectory() as temporary:

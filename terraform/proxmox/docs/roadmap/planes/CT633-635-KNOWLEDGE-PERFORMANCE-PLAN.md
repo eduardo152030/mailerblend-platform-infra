@@ -92,3 +92,17 @@ después medir el mismo baseline y solo entonces autorizar instrumentación
 restante. Cualquier regresión exige rollback y detiene el lote.
 
 [PR #169](https://github.com/eduardo152030/mailerblend-platform-infra/pull/169).
+
+
+## Ronda review-01 — autorización piloto gzip CT634
+
+03/12/2026 Europe/Madrid. Base `3e5447ae48f24e86207eb31a9c06158aa2a246b6`;
+misma rama, worktree y PR #169. El propietario autoriza **solo gzip en CT634**
+y su verificación posterior. El cambio de `drawio_access` con tiempos queda
+fuera del piloto y se retira del candidato para no aplicar instrumentación
+adicional. Se conservan TLS, ACL, ETag/Last-Modified y el log anterior.
+
+Criterios: `nginx -t` antes de HUP, backup y rollback automático, salud Draw.io,
+Content-Encoding gzip y cuerpo comprimido <=3,2 MiB, baseline posterior,
+reapertura editable, segunda receta `Sin cambios Nginx`. Probes, CT633, CT635,
+Terraform y cambios de recursos permanecen fuera de ejecución.
