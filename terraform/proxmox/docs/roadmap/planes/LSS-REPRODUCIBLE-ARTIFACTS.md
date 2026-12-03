@@ -35,6 +35,10 @@ CRM API source-complete con lockfile hashes y base Python inmutable; validar CRM
 - `verify-lss-reproducibility.py`: **BLOCKED exit 2**, faltan Docker/Syft. Evidencia `/tmp/lss-192-blocked-evidence/evidence.json`. No se produjo OCI/SBOM real.
 - Workflow CI añadido para contratos; checks de GitHub se reportan solo tras observarlos en el HEAD publicado.
 
+## Ronda `review-01` — corrección CI
+
+Inicio `5422fa810ceb668cc83e4bfc250ac33feae5a3e9`. Los tests de GitHub pasaron, pero el step whitespace falló porque el checkout no tenía `origin/feat/lss-wave2-ct637-qa`. Se habilita fetch-depth 0 y fetch explícito de `github.base_ref` a `FETCH_HEAD`. La evidencia del HEAD anterior queda histórica; revisar el nuevo HEAD y ambos eventos CI.
+
 ## Límite actual
 
 Este host no tiene daemon Docker/Podman/buildah ni Syft. Se validaron resolución, empaquetado y rechazo fail-closed, pero no builds limpios ni digest/SBOM finales. La reconciliación CT618/619/620, integración #244/#245, #217/#218, revisión independiente y aceptación PO permanecen abiertos. PR parcial, no cierra #192.

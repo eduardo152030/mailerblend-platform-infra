@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -44,4 +46,6 @@ jobs:
       - name: Compile Python tools
         run: python -m py_compile terraform/proxmox/scripts/verify-lss-reproducibility.py terraform/proxmox/services/infra-sistenovo-qa/lss/*.py
       - name: Check patch whitespace
-        run: git diff --check origin/${{ github.base_ref || 'main' }}...HEAD
+        run: |
+          git fetch origin "${{ github.base_ref || 'main' }}"
+          git diff --check FETCH_HEAD...HEAD
