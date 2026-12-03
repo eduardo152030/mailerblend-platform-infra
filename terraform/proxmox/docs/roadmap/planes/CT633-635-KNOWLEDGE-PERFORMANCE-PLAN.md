@@ -120,3 +120,16 @@ La receta quedó corregida para preservar inodes y verificar gzip desde CT109
 con rollback automático. Nueve pruebas y `bash -n` PASS. Queda preparado, pero
 **no ejecutado**, el modo `recreate` exclusivo de `infra-diagrams-gateway-1`.
 Siguiente gate: autorización expresa de esa recreación y verificación posterior.
+
+
+## Ronda review-02 — recreación gateway autorizada
+
+03/12/2026 Europe/Madrid. Base `5ebb699a62c5da1b4b1e33630a951098057470a9`;
+misma rama, worktree y PR #169. El propietario autoriza **únicamente recrear
+`infra-diagrams-gateway-1`**. Quedan excluidos Draw.io, bases de datos, Redis,
+CT633, CT635, probes, Terraform y recursos.
+
+Ejecutar `deploy-performance.sh recreate infra-diagrams`, que fuerza solo ese
+contenedor, valida antes, conserva backup, comprueba salud y exige gzip directo
+CT109→CT634 con rollback automático. Después verificar encoding/tamaño,
+baseline, edición nativa y `apply` idempotente `Sin cambios Nginx`.
