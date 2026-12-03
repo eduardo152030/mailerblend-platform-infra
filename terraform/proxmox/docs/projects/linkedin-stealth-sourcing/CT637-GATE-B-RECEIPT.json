@@ -1,0 +1,40 @@
+{
+  "result": "PASS",
+  "verified_on": "2026-12-03",
+  "ct_id": 637,
+  "backup": {
+    "archive": "vzdump-lxc-637-2026_12_03-21_32_57.tar.zst",
+    "bytes": 2370001175,
+    "duration_seconds": 103,
+    "sha256": "1685d4b48c3e0d268734f3c94ffd43092717934d5c6e44d1fc601c89fe992bc4",
+    "zstd_test": true,
+    "tar_list": true,
+    "logical_dump_pg_restore_list": true
+  },
+  "off_host": {
+    "cipher": "AES256-GnuPG",
+    "archive_decryption_verified": true,
+    "logical_dump_decryption_verified": true,
+    "plaintext_sha256_matches_source": true,
+    "private_key_mode": "0600"
+  },
+  "restoration": {
+    "target_database": "phase3",
+    "independently_named_disposable_target": true,
+    "stable_sistenovo_qa_untouched": true,
+    "tcp_disabled": true,
+    "tests": "60 passed, 0 failed, 0 skipped",
+    "rto_seconds": 8
+  },
+  "functional_baseline": {
+    "runner": "runtime/test-form.py",
+    "cases": 6,
+    "result": "PASS",
+    "consent_bootstrap_allowed_exactly": true,
+    "synthetic_lead_submit": true
+  },
+  "limitations": [
+    "CT637 rehearsal only; production daily schedule/RPO/retention compliance not claimed",
+    "Full ten-case before/after Sistenovo regression remains required for Wave 1 Gate E"
+  ]
+}
