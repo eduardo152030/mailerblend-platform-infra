@@ -3,7 +3,7 @@
 Estado: READY FOR SEPARATE REVIEW OF DEFINITIONS; **#192 NO COMPLETADO**.
 
 - Rama: `feat/lss-reproducible-artifacts`.
-- Base inicial: PR #252 `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`; debe actualizarse si la base avanza.
+- Base inicial: PR #252 `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`; base actual revalidada `4e9bb954a09e06228d3912147dab7d23e5f98b55`. Si vuelve a avanzar, esta evidencia queda invalidada.
 - Implementación: sesión Cline del 03/12/2026; no es revisión independiente.
 - HEAD final/base efectiva y diff: comprobar en el cuerpo del PR y API antes de revisar.
 
@@ -19,7 +19,7 @@ Estado: READY FOR SEPARATE REVIEW OF DEFINITIONS; **#192 NO COMPLETADO**.
 
 ## Evidencia local
 
-- 6 tests nuevos PASS; contratos Wave 2 heredados deben reejecutarse en el HEAD final.
+- 6 tests nuevos +16 Wave 2 =22 tests PASS tras rebase; compile/YAML/diff checks PASS.
 - Lock CRM regenerado byte-idéntico: SHA-256 `2d1afdee2571d41549d7ed47a395dcc6fa91fba386d11b44b4bc00c05de20844`.
 - Lock worker regenerado byte-idéntico: SHA-256 `9774559dc1179c56cbc12135d4f3d9aca31558d9ef817195bfeaf0bed65e3e2e`.
 - Build real: **BLOCKED**, faltan `docker` y `syft`; evidencia `/tmp/lss-192-blocked-evidence/evidence.json`, exit 2.

@@ -7,7 +7,8 @@ Estado: IN PROGRESS; preparación dependiente, sin despliegue ni cierre automát
 - Issue: #192; Epic #175; root #173.
 - Rama: `feat/lss-reproducible-artifacts`.
 - Worktree: `/home/jainer/work/mailerblend-platform-infra-lss-artifacts-192`.
-- Base nativa inicial: PR #252, `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`. Si #252 avanza, actualizar esta base y revalidar.
+- Base nativa inicial: PR #252, `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`.
+- Base sincronizada/revalidada: PR #252 `4e9bb954a09e06228d3912147dab7d23e5f98b55`; la evidencia anterior queda histórica tras rebase.
 - Ronda `implementation` inicio: `09e6cef170ed09e76d2e9a20b26b635f57a00f6b`.
 - Sesión de implementación: Cline actual; requiere sesión independiente separada.
 
@@ -28,7 +29,7 @@ CRM API source-complete con lockfile hashes y base Python inmutable; validar CRM
 
 ## Resultado local — 03/12/2026
 
-- 6 tests nuevos PASS; lockfiles CRM/worker con hashes y regeneración byte-idéntica.
+- 6 tests nuevos +16 Wave 2 =22 tests PASS tras rebase; lockfiles CRM/worker con hashes y regeneración byte-idéntica.
 - CRM lock SHA-256 `2d1afdee2571d41549d7ed47a395dcc6fa91fba386d11b44b4bc00c05de20844`; worker `9774559dc1179c56cbc12135d4f3d9aca31558d9ef817195bfeaf0bed65e3e2e`.
 - Registry público: n8n `2.8.3` digest `sha256:53004142b0e93de1e9e31943e601ed9bd4b24ca82a307864ccadf1820b627e5e`, source `89e17ea540e980bdd3e5f75ab8d30241c9c317ee`; PostgreSQL `f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d`; Redis `c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275`.
 - `verify-lss-reproducibility.py`: **BLOCKED exit 2**, faltan Docker/Syft. Evidencia `/tmp/lss-192-blocked-evidence/evidence.json`. No se produjo OCI/SBOM real.
