@@ -6,6 +6,7 @@ con PostgreSQL local y Dex independiente para Outline en CT633. El
 dependencias y riesgos de continuidad. La extracción está propuesta y
 pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
 del esquema auth y restauración en aislamiento.
+[PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
 
 ## CT101 — Migración de Docmost a Outline — DONE
 

@@ -1,5 +1,7 @@
 # Epic — Extraer crm-auth a infra-auth
 
+[Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183).
+
 Fase 7 · Proxmox/IaC y CRM · P2 · TODO.
 [Auditoría y propuesta](INFRA-AUTH-EXTRACTION-AUDIT.md). Objetivo: separar
 el ciclo de vida de GoTrue y su estado de identidad del CT618 manteniendo
@@ -11,6 +13,8 @@ evidencia sin datos sensibles y decisión del propietario antes de ejecutar
 cambios productivos. Cada PR incluye pruebas, enlace al plan y reversión.
 
 ## 1. chore: cerrar inventario y ADR de identidad
+
+[Issue #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
 
 Objetivo y contexto: formalizar el alcance GoTrue y el contrato de identidad
 tras comprobar consumidores y dependencias de PostgreSQL. Depende de la
@@ -24,6 +28,8 @@ Reversión: revertir solo la documentación. Done con ADR aprobada.
 
 ## 2. feat: aprovisionar infra-auth aislado con IaC
 
+[Issue #185](https://github.com/eduardo152030/mailerblend-platform-infra/issues/185).
+
 Objetivo: CT y Compose reproducibles, según ADR e inventario, sin tráfico
 productivo. Depende de 1. Alcance: Terraform, red/firewall, GoTrue fijado por
 digest, PostgreSQL, custodia, CA, SMTP y persistencia. Excluye corte, cambio de
@@ -34,6 +40,8 @@ Reversión: retirar solo tras confirmar ausencia de tráfico y preservar
 volúmenes. Done con checkout reproducible y entorno aislado validado.
 
 ## 3. chore: ensayar transferencia y restauración de la identidad CRM
+
+[Issue #186](https://github.com/eduardo152030/mailerblend-platform-infra/issues/186).
 
 Objetivo: recuperar estado completo y validar rollback con escrituras.
 Depende de 1 y 2. Alcance: backup cifrado externo, roles/DDL, dependencias,
@@ -47,6 +55,8 @@ revisión. Done con resultados repetibles y reversión aprobada.
 
 ## 4. feat: verificar contrato de consumidores y observabilidad de infra-auth
 
+[Issue #187](https://github.com/eduardo152030/mailerblend-platform-infra/issues/187).
+
 Objetivo: certificar compatibilidad antes del tráfico real. Depende de 2 y 3.
 Alcance: pruebas de rutas, claims, refresh/reset/logout, cuentas y regresión
 Outline; sondas, panel y alertas. Excluye cortar tráfico. Rutas:
@@ -58,6 +68,8 @@ aislada. Done con aceptación de propietarios de consumidores.
 
 ## 5. feat: conmutar crm-auth preservando identidad y probar independencia
 
+[Issue #188](https://github.com/eduardo152030/mailerblend-platform-infra/issues/188).
+
 Objetivo: trasladar tráfico al nuevo CT manteniendo el origen. Depende de
 1–4 y autorización de ventana. Alcance: freeze, delta, único escritor,
 conmutación CT109, observación y prueba controlada con CT618 detenido.
@@ -68,6 +80,8 @@ desacoplamiento aceptados. Reversión: restaurar upstream y reconciliar
 estado según escrituras y RPO. Done con aceptación técnica y del propietario.
 
 ## 6. chore: retirar despliegue antiguo y entregar operación
+
+[Issue #189](https://github.com/eduardo152030/mailerblend-platform-infra/issues/189).
 
 Objetivo: retirar GoTrue legacy una vez finalice la observación. Depende de
 5 y permiso específico. Alcance: limpiar Compose, targets y documentación,

@@ -2,6 +2,7 @@
 
 3 de diciembre de 2026, Europe/Madrid. Fase 7, seguridad, IaC y recuperación.
 Ronda implementation en `docs/infra-auth-audit`, worktree `/tmp/infra-auth-audit`.
+[PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183).
 Base remota verificada y SHA inicial `f56f64bf01a38dcd7d12c61cdf55ef89dc8df7bc`.
 Alcance autorizado: diagnóstico de solo lectura y entrega documental. Implementación,
 asignación de recursos y corte pendientes de aprobación.
