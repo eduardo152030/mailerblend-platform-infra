@@ -2,6 +2,13 @@
 # Authorized CT637 Gate B: create new protected backups; never alter stable QA.
 set -eu
 umask 077
+if [ "${1:-}" = "--finalize-existing" ]; then
+  out=${2:?private output directory required}
+  archive=${3:?successful archive required}
+  case "$out" in /mnt/storage/ct637-gateb-*) ;; *) exit 2;; esac
+  [ -d "$out" ] && [ ! -L "$out" ] && [ ! -e "$out/backup-receipt.json" ]
+  grep -q 'Backup job finished successfully' "$out/vzdump.log"
+else
 [ "${1:-}" = "--execute" ] || { echo 'Preflight only; use --execute within the authorized Gate B window' >&2; exit 2; }
 [ "$(id -u)" = 0 ]
 [ "$(pct status 637)" = 'status: running' ]
@@ -39,7 +46,8 @@ install -d -m 2770 -o root -g 100000 "$out/vzdump-tmp"
   --bwlimit 51200 --ionice 7 --stdexcludes 0 --remove 0 \
   --tmpdir "$out/vzdump-tmp" --notification-mode legacy-sendmail \
   --notification-policy never --prune-backups keep-all=1) > "$out/vzdump.log" 2>&1
-archive=$(python3 -c 'import re,sys; text=open(sys.argv[1]).read(); matches=re.findall(r"creating archive [\x27\"]([^\x27\"]+)",text); assert len(matches)==1; print(matches[0])' "$out/vzdump.log")
+archive=$(python3 -c 'import re,sys; text=open(sys.argv[1]).read(); matches=re.findall(r"creating vzdump archive [\x27\"]([^\x27\"]+)",text); assert len(matches)==1; print(matches[0])' "$out/vzdump.log")
+fi
 case "$archive" in /mnt/storage/dump/vzdump-lxc-637-*.tar.zst) ;; *) exit 1;; esac
 [ -f "$archive" ] && [ ! -L "$archive" ]
 chmod 0600 "$archive"

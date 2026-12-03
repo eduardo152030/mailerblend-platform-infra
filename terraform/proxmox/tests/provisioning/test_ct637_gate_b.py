@@ -18,7 +18,7 @@ class CT637GateBTests(unittest.TestCase):
         for required in ("--execute", "pvenode task list --source active", "BEGIN READ ONLY",
                          "pg_dump", "--mode snapshot", "--bwlimit 51200", "--remove 0",
                          "keep-all=1", "checksums.txt", 'install -d -m 2770 -o root -g 100000 "$out/vzdump-tmp"',
-                         "umask 0007"):
+                         "umask 0007", "--finalize-existing", "creating vzdump archive"):
             self.assertIn(required, text)
         for forbidden in (".env", "docker system prune", "pct stop", "pct destroy",
                           "DROP DATABASE", "rm -rf /", "StrictHostKeyChecking=no"):
