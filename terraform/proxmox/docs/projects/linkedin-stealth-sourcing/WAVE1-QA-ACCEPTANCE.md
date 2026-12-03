@@ -1,0 +1,72 @@
+# Wave 1 — plan de aceptación en QA aislada
+
+**Ámbito:** #244 CRM integrity y #245 worker security. Los SHAs candidatos conocidos
+(`c69b5af1941aa1a3b58c7b548e3c0e06690e6b91` y
+`ab2fc4af8d22f2242fce308e8ac8ea5775ce2893`) deben revalidarse al crear imágenes;
+main puede avanzar. Nada de este documento aprueba merge o despliegue.
+
+## Matriz CRM #244
+
+| ID | Escenario | Prueba y evidencia requerida |
+|---|---|---|
+| CRM-01 | Migración 28 forward | Rehearsal PG16 desde secuencia explícita y fixtures legacy sintéticos; ledger/version y constraints |
+| CRM-02 | Idempotencia | Segunda ejecución sin duplicados ni cambios semánticos; diff de esquema |
+| CRM-03 | Limitación rollback | Sin actividad posterior: rollback controlado; con ledger/lifecycle posterior: rechazo y forward-only |
+| CRM-04 | Reconciliar falsas invitaciones | Solo forma exacta legacy importada; agregados antes/después, historia `UNVERIFIED` |
+| CRM-05 | Preservar actividad legítima | Registros provider-evidence, ambiguos, legítimos, ajenos y corregidos sin tocar |
+| CRM-06 | Aprobación≠entrega | Aprobación de contenido exacto termina en `AWAITING_MANUAL_ACTION`, cero outreach |
+| CRM-07 | Actor autenticado | JWT actor obligatorio; spoof de body/header, anónimo, viewer y cross-project sin efecto |
+| CRM-08 | Contenido stale | Edición tras aprobación invalida/rechaza; reintentos no envían |
+| CRM-09 | Aprobaciones concurrentes | Dos actores/transacciones; una transición válida y ausencia de duplicados |
+| CRM-10 | Acción manual | Registro sintético humano con actor/tiempo/evidencia; no promueve verificación externa |
+| CRM-11 | Ledger append-only | UPDATE/DELETE no autorizados fallan; replay idempotente y correlación completa |
+| CRM-12 | Autorización cruzada | Lead/aprobación/proyecto distintos denegados, sin filas ni provider calls |
+| CRM-13 | Lifecycle | Todas las transiciones válidas/inválidas y replay; invariantes cross-dimension |
+
+Ejecutar los 13 tests focused y la suite CRM completa con `PHASE3_PG_SOCKET` del
+cluster rehearsal: no se aceptan 16 skips. Los dos fallos baseline #246 deben
+resolverse en PR separado o tener excepción formal; no se ocultan ni se mezclan
+fixes de atribución en #244. Registrar recuento ejecutado/fallido/skip y SHA.
+
+## Matriz worker #245
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| WRK-01 | Token ausente en request | 401 antes de parseo/provider/DB |
+| WRK-02 | Token inválido o expected vacío | 401 fail-closed, timing safe, cero side effects |
+| WRK-03 | Token válido + mocks | Respuesta sintética; **BLOCKED** hasta endpoints inyectables |
+| WRK-04 | Error provider | Mensaje sanitizado, sin secretos/URLs con key/stack sensible |
+| WRK-05 | Aislamiento | NET-05…20; Docker DNAT/DOCKER-USER, LXC, IPv4/IPv6 y rollback |
+| WRK-06 | Cero LinkedIn | Journal estático/dinámico: cero login/search/invite/message/browser/retry |
+| WRK-07 | Reaplicación | nft byte-estable, idempotente, established/SSH/monitoring preservados |
+
+El aislamiento de namespace ya realizado en Wave 1 no prueba Docker/Proxmox/LXC.
+La validación #245 debe ejecutarse en un entorno desechable Docker-capable con
+CAP_NET_ADMIN o en CT637 solo tras autorización y backup. No usar CT620 productivo.
+
+## Regresiones Sistenovo compartidas
+
+| ID | Flujo | Criterio |
+|---|---|---|
+| SIS-01 | Lead intake | Recibo único, formulario/oportunidad y outbox correctos con datos sintéticos |
+| SIS-02 | Atribución | Consentimiento, GCLID/MSCLKID, snapshots, último pagado/directo y revocación |
+| SIS-03 | Offline conversions | Elegibilidad, exportación manual sintética, replay e importes exactos |
+| SIS-04 | Autenticación | GoTrue estable y candidato; issuer/audience/roles correctos |
+| SIS-05 | Permisos CRM | `crm_qa`, auth, offline y LSS sin privilegios cruzados |
+| SIS-06 | Notificaciones | Mailpit único, una entrega por evento, cero relay externo |
+| SIS-07 | Migraciones existentes | Secuencia hasta 27 preservada; 28 solo candidato/rehearsal |
+| SIS-08 | Disponibilidad | Diez contenedores estables, 18443, volúmenes e imágenes previos conservados |
+
+## Orden y evidencia
+
+1. Verificar manifiesto/digests y aislamiento negativo; HALT ante fuga.
+2. CRM-01…05 en rehearsal; luego CRM-06…13 con API candidata.
+3. WRK-01/02/04/06 sin providers reales; WRK-03 permanece bloqueado si no hay mocks.
+4. SIS-01…08 en estable y candidato; comparar conteos solo de fixtures sintéticos.
+5. Ejecutar backup, restauración, observabilidad FIRING/RESOLVED y rollback.
+6. Publicar artefactos por ID con commit, imagen, entorno, fecha y logs redacted.
+7. Revisión independiente de cada SHA/base y aceptación PO del riesgo residual.
+
+**Bloqueos actuales:** #192 incompleto; worker sin endpoint injection; firewall
+LSS no aplicado/probado; backup diario/off-host ausente; Profile B no aprobado;
+#246 abierto; suites/E2E no ejecutados en CT637. No declarar QA aceptada.

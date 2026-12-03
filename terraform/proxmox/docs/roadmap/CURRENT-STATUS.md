@@ -1,3 +1,25 @@
+## LinkedIn Stealth Sourcing Wave 2 — CT637 QA preparación local; despliegue BLOCKED
+
+03/12/2026 (Europe/Madrid). Lectura estricta sobre PVE/CT637 y Prometheus confirma
+el estado desplegado Sistenovo: 10 contenedores QA + cAdvisor, PostgreSQL 16.16,
+atribución/offline y volumen `sistenovo-crm-qa_qa_postgres` conservados. CPU/RAM/
+swap/disco coinciden con inventario; hay 8,9 GiB libres. La ventana Prometheus
+disponible es de 48 puntos horarios: máximo 0,0823 cores, ~567 MiB RAM y ~12 MiB
+swap. Backups manuales locales existen, pero no schedule/off-host/restore actual.
+
+**CT637 QUALIFIED SUBJECT TO RESOURCE EXPANSION.** Profile B 4 vCPU/6 GiB/2 GiB
+swap/30 GiB es la recomendación mínima, no un cambio aprobado. También faltan
+pruebas reales de aislamiento IPv4/IPv6/DOCKER-USER, artefactos #192, inyección de
+endpoints mock en el worker de #245, backup/restore y aceptación Wave 1/Sistenovo.
+
+La rama `feat/lss-wave2-ct637-qa` prepara proyectos Compose separados, mocks,
+manifiesto de provenance, observabilidad y runbooks; 11 tests locales PASS, sin
+Docker Engine local. No se ejecutó apply, resize, despliegue, migración, reinicio,
+cambio de CT109/CT610 ni actividad externa. #192/#240 abiertos; PR pendiente.
+[Plan](planes/LSS-WAVE2-CT637-QA.md) ·
+[arquitectura](../projects/linkedin-stealth-sourcing/LSS-QA-ARCHITECTURE.md).
+
+
 ## Fase 7 · Infra-auth #184 — IN PROGRESS
 
 3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).

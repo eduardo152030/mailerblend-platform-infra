@@ -1,0 +1,76 @@
+# LSS Wave 2 — cualificación y preparación de QA en CT637
+
+- **Versión:** V1 propuesta, 03/12/2026 (Europe/Madrid).
+- **Estado:** IN PROGRESS; preparación local, no despliegue.
+- **Issues:** #240 (principal), #192; relación con #193, #194, #232 y #235.
+- **Rama:** `feat/lss-wave2-ct637-qa`.
+- **Worktree:** `/home/jainer/work/mailerblend-platform-infra-lss-wave2-qa`.
+- **SHA de inicio:** `d04a98b3304b53396c7d0416f9458f921d12565b`.
+- **Base sincronizada antes del commit:** `d9d5cf739b007c989cd090fc159ad36002756830`;
+  las entradas concurrentes de ROADMAP/CURRENT-STATUS se conservaron.
+- **PR:** pendiente de publicación.
+
+## Alcance
+
+Inventario sanitizado de solo lectura de CT637, medición de capacidad, diseño de
+reutilización y aislamiento, definiciones candidatas para LSS, mocks sintéticos,
+provenance de artefactos, observabilidad propuesta y runbooks de despliegue,
+rollback y aceptación de #244/#245. Se conservan intactos el proyecto
+`sistenovo-crm-qa`, su base `sistenovo_qa`, su volumen, red, API/UI, CT109,
+CT610, producción y las ramas/worktrees de Wave 1.
+
+No se autoriza ni se ejecuta `terraform apply`, resize, alta de otro LXC,
+cambio de firewall o Prometheus en vivo, migración, reinicio, despliegue,
+activación de workflows, actividad LinkedIn ni merge.
+
+## Criterios de aceptación de esta preparación
+
+- [x] Comparar inventario Git y estado observado con fecha y evidencia sanitizada.
+- [x] Medir recursos actuales y la historia disponible sin extrapolarla a 7 días.
+- [x] Separar Sistenovo integrado, candidatos LSS y ensayos destructivos.
+- [x] Definir perfiles A/B/C y una recomendación mínima sin aplicar cambios.
+- [x] Preparar Compose sin `latest`, sin volumen `sistenovo_qa` y sin worker de
+  navegador/automatización LinkedIn.
+- [x] Preparar mocks locales, smoke E2E y matriz de aislamiento positiva/negativa.
+- [x] Ejecutar 11 pruebas estáticas/unitarias, `py_compile`, `sh -n` y `git diff --check`.
+- [ ] Publicar PR no fusionado y actualizar #192/#240 con evidencia y bloqueos.
+- [ ] Obtener revisión independiente; la preparación no equivale a cualificación.
+
+## Criterios que siguen abiertos para #240
+
+- Construcciones limpias repetibles y mapa fuente→digest para todos los artefactos.
+- Endpoint injection del Signals Worker: #245 conserva URLs Google absolutas.
+- Backup verificado antes del despliegue, restauración aislada y RPO/RTO de QA.
+- Firewall/DOCKER-USER efectivo, IPv4/IPv6, DNS, Mailpit y denegaciones reales.
+- Capacidad bajo carga con perfiles on-demand y Profile B aprobado si se confirma.
+- Matriz Wave 1 y regresiones Sistenovo ejecutadas sobre SHA/entorno exactos.
+- Revisión independiente y aceptación PO antes de cualquier despliegue.
+
+## Pruebas requeridas de la ronda local
+
+1. `python3 -m unittest tests.crm.test_lss_wave2_qa -v`.
+2. `python3 -m py_compile` para mock, smoke y empaquetador.
+3. Render/parse YAML, chequeo de referencias inmutables, redes, perfiles, límites,
+   nombres de bases/volúmenes y ausencia de destinos productivos/LinkedIn.
+4. `git diff --check` y diff diferencial desde la base inicial.
+
+No hay daemon Docker local: la validación de engine Compose, imágenes y red se
+declara pendiente; un parse YAML no se reporta como ejecución de contenedores.
+
+## Secuencia futura, sujeta a autorización
+
+1. Resolver artefactos #192 y la inyección de providers sin alterar Wave 1 aquí.
+2. Aprobar Profile B y una ventana; capturar backup y manifiesto previos.
+3. Aplicar solo recursos/red aprobados con plan y rollback independientes.
+4. Instalar artefactos inmutables en proyectos nuevos, sin ingress público.
+5. Ejecutar aislamiento negativo antes de CRM/worker; HALT ante cualquier fuga.
+6. Ejecutar aceptación Wave 1, regresiones Sistenovo, E2E, observabilidad y restore.
+7. Conservar o retirar solo recursos LSS según runbook; nunca resetear Sistenovo.
+
+## Evidencia y desviaciones
+
+Inventario y capacidad se documentan en `CT637-QA-QUALIFICATION.md` y
+`CT637-CAPACITY-ASSESSMENT.md`. La historia Prometheus disponible fue de 48
+puntos horarios, no siete días. Los backups encontrados son manuales y locales;
+no prueban schedule, retención ni RPO/RTO. La recomendación condicionada no es
+una aceptación de QA ni autorización operativa.
