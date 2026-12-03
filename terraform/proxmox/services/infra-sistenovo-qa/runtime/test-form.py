@@ -26,6 +26,7 @@ def main():
     if origin.scheme != "https" or not (origin.hostname or "").startswith("qa-") or origin.path or origin.query or origin.fragment:
         parser.error("--origin must be the private HTTPS QA preview")
     endpoint = args.origin + "/api/leads/submit"
+    allowed_writes = {endpoint, args.origin + "/api/leads/reconciliation/bootstrap"}
     password = (args.state / "preview-pass").read_text().strip()
     checks = [
         ("email-personal", "email", "qa@gmail.com", "Usa tu email profesional, ej: tu@tuempresa.es"),
@@ -49,7 +50,7 @@ def main():
                 request = route.request
                 if request.method == "POST":
                     post_paths.append(urlsplit(request.url).path)
-                if request.method == "POST" and request.url != endpoint:
+                if request.method == "POST" and request.url not in allowed_writes:
                     route.abort()
                 else:
                     route.continue_()
