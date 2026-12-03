@@ -6,6 +6,7 @@
 - Base/inicio: `9e587283b23dc1d658cf0988240abe87ac222ba4`.
 - Alcance: usar el state local autoritativo existente (lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a`, serial 321), preservar tags observados y mantener crecimiento de disco en una receta online guardada separada. Sin import/apply ni state paralelo.
 - Resultado: `terraform validate`, 16 QA tests y 3 guard tests PASS. Plan `0 add/1 change/0 destroy`, CPU/RAM/swap update in-place, tags sin drift. Hash `7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da`. Disco sigue ignorado por Terraform; receta dry-run por defecto, no ejecutada.
+- Corrección de evidencia: los dos planes persistieron refresh/check metadata y avanzaron serial 321→325 sin cambiar recursos CT637 ni aplicar infraestructura. No se revierte state manualmente. Futuros planes usan `-refresh=false`; cualquier nueva lectura de drift requiere procedimiento separado.
 - Aceptación: default sin cambios de comportamiento; plan CT637 `0 add/1 change/0 destroy`, update in-place, sin tag drift y con disco 15→30 GiB. Segunda validación/idempotencia y ventana PO siguen obligatorias.
 - Implementación en esta sesión; cualquier PR resultante requiere revisión independiente separada antes de integrar.
 

@@ -75,7 +75,7 @@ state; la sección siguiente documenta su reconciliación. Ningún gate se marca
 El state autoritativo está en el checkout original, lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a`, serial 321, y ya contiene CT637. No se importa ni copia a otra autoridad. Desde este módulo, con los inputs privados existentes:
 
 ```bash
-terraform plan -input=false -parallelism=1 \
+terraform plan -input=false -parallelism=1 -refresh=false \
   -state=/home/jainer/work/mailerblend-platform-infra/terraform/proxmox/terraform.tfstate \
   -var-file=terraform.tfvars \
   -var-file=/tmp/lss-ct637-existing-bootstrap/bootstrap.tfvars.json \
@@ -88,7 +88,9 @@ Resultado observado: `0 add/1 change/0 destroy`, update in-place, CPU 3→4,
 RAM 3072→6144, swap 1024→2048, tags sin cambios. Hash
 `7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da`.
 No aplicar desde este documento. Requiere revisión independiente, Gate B, capacidad
-revalidada y autorización PO de ventana.
+revalidada y autorización PO de ventana. Las dos ejecuciones históricas avanzaron
+serial 321→325 por refresh/check metadata sin cambiar recursos CT637; por eso el
+comando actual incluye `-refresh=false`. No se hizo rollback manual del state.
 
 Disco sigue en `ignore_changes`: ejecutar solo tras autorización específica
 `python3 services/infra-sistenovo-qa/resize-profile-b.py --execute --acknowledge
