@@ -173,7 +173,6 @@ class WorkerSecurityTest(TestCase):
                     patch.object(self.worker.requests, "get", wraps=self.worker.requests.get) as provider:
                 response = self.client.post("/enrich", json={
                     "company": "Synthetic QA", "website": base + "/synthetic-site",
-                    "provider_url": "https://maps.googleapis.com/must-not-be-used",
                 }, headers={"X-Enrichment-Token": "synthetic-service-token"})
             self.assertEqual(response.status_code, 200)
             result = response.get_json()
@@ -192,6 +191,49 @@ class WorkerSecurityTest(TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=3)
+
+    def test_versioned_contract_has_only_supported_routes_and_limits(self):
+        contract_path = WORKER.parent / "contracts/v1/openapi.json"
+        contract = json.loads(contract_path.read_text())
+        self.assertEqual(contract["openapi"], "3.1.0")
+        self.assertEqual(set(contract["paths"]), {"/health", "/enrich", "/enrich/places", "/enrich/batch"})
+        self.assertEqual(contract["components"]["schemas"]["BatchInput"]["properties"]["companies"]["maxItems"], 20)
+        self.assertEqual(contract["components"]["schemas"]["CompanyInput"]["properties"]["company"]["maxLength"], 256)
+        routes = {rule.rule for rule in self.worker.app.url_map.iter_rules()}
+        for historical in ("/login", "/search/people", "/job/invite", "/job/check-connection"):
+            self.assertNotIn(historical, routes)
+            self.assertNotIn(historical, contract_path.read_text())
+        self.assertEqual(contract["components"]["securitySchemes"]["EnrichmentToken"]["name"], "X-Enrichment-Token")
+
+    def test_contract_rejects_malformed_unknown_and_oversized_before_provider(self):
+        headers = {"X-Enrichment-Token": "synthetic-service-token"}
+        with patch.object(self.worker.requests, "get") as provider:
+            cases = [
+                ({"data": "{", "content_type": "application/json"}, 400),
+                ({"data": "{}", "content_type": "text/plain"}, 415),
+                ({"json": {"company": "Synthetic", "provider_url": "https://maps.googleapis.com/must-not-be-used"}}, 400),
+                ({"json": {"company": "x" * 257}}, 400),
+                ({"json": {"company": "Synthetic", "pack": "OTHER"}}, 400),
+            ]
+            for kwargs, expected in cases:
+                with self.subTest(expected=expected, kwargs=kwargs):
+                    response = self.client.post("/enrich", headers=headers, **kwargs)
+                    self.assertEqual(response.status_code, expected)
+                    self.assertIn("error", response.get_json())
+            response = self.client.post("/enrich/batch", headers=headers,
+                                        json={"companies": [{"company": str(i)} for i in range(21)]})
+            self.assertEqual(response.status_code, 400)
+            response = self.client.post("/enrich", headers=headers, data="x" * 33000,
+                                        content_type="application/json")
+            self.assertEqual(response.status_code, 413)
+            provider.assert_not_called()
+
+    def test_contract_normalization_preserves_pack_and_company(self):
+        value, error = self.worker.normalized_request("/enrich", {
+            "company": "  Synthetic QA  ", "location": "  Madrid  ", "pack": "motor"})
+        self.assertIsNone(error)
+        self.assertEqual(value, {"company": "Synthetic QA", "location": "Madrid",
+                                 "pack": "MOTOR", "website": None})
 
     def test_compose_defaults_and_candidate_firewall(self):
         compose = yaml.safe_load((ROOT / "services/infra-excraper/compose/docker-compose.yml").read_text())
