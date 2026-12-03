@@ -1,5 +1,14 @@
 # LSS Wave 2 — cualificación y preparación de QA en CT637
 
+## Ronda `review-03` — state reconciliation y Profile B
+
+- Issues #191/#240; rama `fix/ct637-profile-b-state`; worktree `/home/jainer/work/mailerblend-platform-infra-ct637-profile-b`.
+- Base/inicio: `9e587283b23dc1d658cf0988240abe87ac222ba4`.
+- Alcance: usar el state local autoritativo existente (lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a`, serial 321), preservar tags observados y mantener crecimiento de disco en una receta online guardada separada. Sin import/apply ni state paralelo.
+- Resultado: `terraform validate`, 16 QA tests y 3 guard tests PASS. Plan `0 add/1 change/0 destroy`, CPU/RAM/swap update in-place, tags sin drift. Hash `7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da`. Disco sigue ignorado por Terraform; receta dry-run por defecto, no ejecutada.
+- Aceptación: default sin cambios de comportamiento; plan CT637 `0 add/1 change/0 destroy`, update in-place, sin tag drift y con disco 15→30 GiB. Segunda validación/idempotencia y ventana PO siguen obligatorias.
+- Implementación en esta sesión; cualquier PR resultante requiere revisión independiente separada antes de integrar.
+
 - **Versión:** V1 propuesta, 03/12/2026 (Europe/Madrid).
 - **Estado:** preparación publicada para revisión independiente; no despliegue.
 - **Issues:** #240 (principal), #192; relación con #193, #194, #232 y #235.

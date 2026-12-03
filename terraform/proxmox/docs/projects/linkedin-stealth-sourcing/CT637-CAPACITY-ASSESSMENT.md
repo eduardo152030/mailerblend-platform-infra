@@ -67,7 +67,7 @@ Profile B añade 1 vCPU, 3 GiB RAM, 1 GiB swap y 15 GiB virtuales. El espacio th
 
 `inventory/services/infra-sistenovo-qa.yml` declara Profile B como propuesta. `terraform validate` y freshness PASS. El plan dirigido terminó 0, pero **1 add / 0 change / 0 destroy** porque no hay state file: no es apto para CT637 existente y no debe aplicarse. Hash del plan privado `d10e98bd26fba4a4d1a3f44a24c13f1fb392cc6f87d62455c044c50ea2545fef`. Detalles en `CT637-TERRAFORM-PLAN-EVIDENCE.json`.
 
-**Gate C BLOCKED.** Requiere adopción de estado revisada y un plan posterior exclusivamente `0 add / 1 change / 0 destroy`, sin recreate ni replacement. La ventana es obligatoria hasta demostrar el comportamiento update/hotplug exacto. El crecimiento 15→30 GiB no se revierte con un downgrade; no prometer shrink ni usarlo como rollback.
+**Reconciliación posterior:** el state autoritativo ya existía en el checkout original. Con `-state=` y preservación de tags, el plan es `0 add/1 change/0 destroy`, update in-place solo CPU/RAM/swap, hash `7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da`. Disco permanece ignorado y usa `resize-profile-b.py` guardado tras Gate B/autorización. La ventana es obligatoria; no shrink ni apply actual.
 
 ## Criterios de admisión y HALT
 
