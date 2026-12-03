@@ -46,4 +46,5 @@ no se aplicó firewall ni se afirma sintaxis validada por nft.
 
 No hubo providers reales, producción, firewall live, QA persistente ni LinkedIn.
   #230 requiere revisión y despliegue/verificación separados. #231 queda abierto:
-la aceptación system-wide depende de #218/#238/#235. PR pendiente de creación.
+la aceptación system-wide depende de #218/#238/#235.
+**PR:** [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
