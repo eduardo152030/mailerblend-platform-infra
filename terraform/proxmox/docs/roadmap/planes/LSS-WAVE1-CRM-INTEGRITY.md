@@ -63,3 +63,7 @@ Revisión independiente pendiente; issues abiertos para QA/despliegue/aceptació
   approve/reject. Suite completa sigue roja por dos tests consent-v1 preexistentes;
   16 skips son integración PostgreSQL sin `PHASE3_PG_SOCKET`.
 - **Límite:** no merge, producción ni corrección de atribución fuera de alcance.
+- **Resultado:** remediación `99bb8637`; 13/13 focused PASS; full 42/16/2; regresión
+  preexistente #246. Main avanzó a `8f4844dc`, conflictos documentales resueltos sin
+  pérdida. Integración local `82bb1dd4`: 13+7 PASS y mismos 2 FAIL/16 SKIP. Veredicto
+  BLOCKED — DEPENDENCY OR QUALITY GATE; regla 06 exige sesión independiente nueva.

@@ -40,3 +40,11 @@ behavior shows no introduced failure, but the pre-existing red suite remains a g
 remediation, but full suite is not green (#246), 16 integration tests are unexecuted,
 and independent human review/QA remain. Do not merge until these gates are resolved or
 a formally permitted repository exception is recorded.
+
+## Rule 06 governance addendum
+
+- Risk: HIGH (migration, authorization, audit history).
+- Route: AI technical review/remediation in the same session; **not** model A/B independent review.
+- Final base synchronized to `8f4844dc2b5048d9e8bbf3dd8d73721a175b1ce5`; a new report on exact final SHA is mandatory.
+- Rollback owner/trigger: CRM operator stops on any post-migration activity; full rollback is forbidden after writes and forward recovery with verified backup is required.
+- Open integration blocks: #246/red suite, 16 unexecuted integration cases, separate independent review and explicit owner acceptance of residual migration risks.

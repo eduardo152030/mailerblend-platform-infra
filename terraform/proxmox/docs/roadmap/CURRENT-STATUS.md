@@ -13,12 +13,13 @@ del esquema auth y restauración en aislamiento.
 03/12/2026. Wave 0 DONE: main `06e45713a02c3f1d6829035c815de213809bf7dc`.
 CRM integrity local: import sin falsos INVITE, reconciliación evidence-preserving,
 estados separados, aprobaciones autenticadas/atomicas y ledger USER_REPORTED/
-UNVERIFIED append-only. 9/9 tests sintéticos socket-only PASS, incluida fixture 67,
-controles legítimos, concurrencia y rollback. Sin despliegue/migración productiva.
+UNVERIFIED append-only. 13/13 tests sintéticos socket-only PASS, incluida fixture 67,
+controles legítimos/ambiguos, concurrencia, rollback guard e interrupción. Sin despliegue.
 
 CT620 security local en rama independiente: enrichment token fail-closed, health
-mínimo, browser Compose default-off y policy checker; 7/7 tests PASS. Firewall es
-candidato no aplicado. #230/#231 y CRM issues quedan abiertos pendientes revisión,
+mínimo, browser Compose default-off y policy checker; 7/7 tests PASS. Namespace nft
+INPUT/FORWARD/idempotencia/rollback PASS; Docker NAT/IPv6 runtime BLOCKED. #230/#231
+y CRM issues quedan abiertos; regla 06 exige revisión independiente separada y high-risk PO.
 QA y aceptación. #216 OPEN; governance #243 OPEN. PRs #244/#245 en revisión local.
 Producción sin cambios/BLOCKED.
 

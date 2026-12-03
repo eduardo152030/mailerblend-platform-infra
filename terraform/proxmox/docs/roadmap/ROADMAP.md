@@ -17,8 +17,10 @@ superseded pendiente PO; #238 conserva retirement. Gobernanza compartida: #243.
 
 Wave 1 CRM (#195/#196/#200/#201/#203): implementación local con una migración 28,
 lifecycle separado, aprobación JWT/digest transaccional y ledger append-only manual.
-9/9 tests PostgreSQL 16 sintéticos PASS; reconciliación 67/repeat/rollback/reapply
-PASS. Suite API 38 PASS/16 SKIP/2 FAIL preexistentes en base. Sin producción.
+13/13 tests PostgreSQL 16 sintéticos PASS; reconciliación 67/repeat/rollback/reapply
+PASS. Suite API 42 PASS/16 SKIP/2 FAIL preexistentes en base (#246). Sin producción.
+Revisión remedia rollback post-write y metadata ambigua; rollback posterior exige
+forward recovery. PR244 BLOCKED por quality gate/revisión independiente separada.
 Wave 1 CT620 (#230/#231) se entrega en PR independiente; #231 no se cierra antes
 de #218/#238/#235. PRs: [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244)
 y [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
