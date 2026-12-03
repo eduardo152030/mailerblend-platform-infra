@@ -113,14 +113,14 @@ datos respaldados. Rotar autoridad y clave de lote con prueba de
 rollback, sin revelar valores. El recovery requiere restauración
 aislada, verificación de recibos y ledger de supresión firmado con
 registro de corte, continuidad y reconciliación de artefactos emitidos.
-El backup de producción y las claves de release quedan por autorizar.
+La autorización final ya cubre backup y custodia. El ensayo aislado figura al final; la copia final con escritores drenados se toma antes de migrar.
 WAL permanece en su configuración vigente.
 
 GitHub muestra un webhook Amplify activo con evento push. El buildspec
 versionado ejecuta build frontend y contempla publicación backend por
 rutas. Falta acceso AWS autenticado para verificar app, región, auto-build,
 previews y webhooks en Amplify. No publicar la rama Web ni Lambda hasta
-demostrar seguridad y recibir autorización expresa. Los bundles locales
+verificar los disparadores efectivos bajo la autorización L4-PUBLISH. Los bundles locales
 verificados preservan ambos candidatos.
 
 R6 #113 sigue abierto. Se corrigió el bypass de verificación del
@@ -290,3 +290,284 @@ laboratorio aislado productivo.
   y el matching offline siguen pendientes de información aprobada.
 - #159, #160 y #161 integrados con `crm-security` aprobado. La integración
   de fuente Git es independiente de la instalación en CT618.
+
+### Integración y ensayo CT618
+
+CRM #159, #160, #161 y #162 quedaron fusionados. Los cuatro PR obtuvieron
+`crm-security` satisfactorio. El árbol de servicios de main
+`e0aceb11db84be34a12c6ef6ef43d926d911c995` coincide con el verificado
+en #162. Web #8 y Lambda #6 conservan las ramas remotas previas por los
+disparadores de publicación pendientes.
+
+Se creó en CT618 la copia protegida
+`/var/backups/sistenovo-l4-rehearsal.waEcnuky`. Se verificaron TOC,
+SHA-256, runtime e IDs de rollback. Se restauró el dump y los roles
+sin contraseñas en PostgreSQL temporal sin red. En la copia pasaron
+21 → 22 → 23 → 24 → 27 con los roles productivos, sin alterar los
+conteos comerciales, importes históricos ni recibos. El productor
+quedó pausado y el ledger y los lotes comenzaron vacíos. Este ensayo
+usó una captura lógica en línea. El corte exige una copia final con
+escritores drenados y restauración verificada.
+
+CT618 conserva su runtime observado. La Web pública respondió HTTP 200
+en Contacto y privacidad. Falta iniciar una sesión AWS autorizada y
+verificar STS, lectura de Amplify (app, ramas, previews, webhooks y
+jobs), Lambda y CloudFormation antes de publicar o cortar. La cuenta
+esperada por CDK es `321875578069`, región `eu-west-1`; la app Amplify
+aún requiere identificación autenticada. Permanecen pendientes el
+smoke comercial del nuevo runtime, la verificación de TLS del relay
+usado por Lambda R6 y los cuatro objetivos publicitarios.
+
+### Corte productivo · 03/12/2026
+
+AWS se verificó desde `aws-workshop` mediante SSH estricto, con la clave
+pública del CT103 obtenida por el PVE ya verificado. STS confirmó la cuenta
+`321875578069` en `eu-west-1`. Amplify `d1uix0v45g82sm` solo tiene
+`main`, con builds automáticos, previews desactivadas y buildspec
+efectivo de frontend. No hubo cambios en el backend de Amplify.
+
+CT618 pasó la verificación de la copia final con escritores drenados,
+en `/var/backups/sistenovo-l4-cutover.k6FCg0oC/backup`. Restauración
+aislada sin red y checksums aprobados. Se aplicaron 21, 22, 23, 24 y 27
+atómicamente a `postgres` 16.11. El productor quedó pausado. El escritor
+carece de lectura del email cifrado, GoTrue carece de lectura del
+historial y el rol dedicado conserva los grants. Los intentos V1 y
+lotes siguen vacíos. WAL permanece apagado.
+
+| Componente | Referencia operativa |
+|---|---|
+| CRM Git | `e0aceb11db84be34a12c6ef6ef43d926d911c995` |
+| CRM API | `sha256:0ca15aa0bdaecb0f9baf3b4b6d1e7862d5be1d1d430f4e3253cd2df19e417326` |
+| CRM UI | `sha256:db0bf8a630f7b70a3536d4509aaa619eb650205b7228c063475b2db4387c74c2` |
+| Lambda Git | `59dd028a54b18f72f3c801d1b8b077b8e1ee1881` |
+| Lambda revisión | `5832298f-db40-4176-a53e-9960c2b230e8` |
+| Lambda CodeSha256 | `U1/7tyA/EyZLuozzZRxDhQ42j7WlboO7XKoylZJI9Ag=` |
+| Web Git | `acfa699f70e6ebf3c7a87d63a6f46c53f6c9ff55` |
+| Amplify | App `d1uix0v45g82sm`, `main`, job `87` |
+
+Los change sets CDK/CloudFormation marcaron reemplazos condicionales
+en Gateway y quedaron sin ejecutar. Se usó el ZIP exacto producido por
+CDK para actualizar solo el código de la Lambda existente, con revisión
+fijada y dry-run aprobado. El stack conserva su referencia anterior de
+código y no se debe reaplicar sin revisar ese cambio. El ZIP de rollback
+queda protegido en `aws-workshop` bajo
+`/root/sistenovo-l4-lambda.OV5qZrbr/leads-backend-Form/`.
+Gateway conserva el despliegue `12njau`, con OPTIONS 204 e idempotencia.
+Lambda rechazó JSON inválido con HTTP 400. El relay configurado pasó
+STARTTLS y verificación de certificado. GoTrue, el worker de avisos y
+las variables efectivas de Lambda se conservaron. R6 continúa en #113.
+
+Para rollback de CRM conservar el SQL aditivo y usar las imágenes y
+configuraciones verificadas de la copia final. El rollback API está en
+`/opt/healthcheck-d051/crm-api/compose.before-20261202T230136Z.json`.
+Para Lambda verificar la revisión vigente y la huella del ZIP anterior.
+El rollback Web corresponde a la publicación #86 de Amplify.
+
+Atribución V1 queda apagada hasta cubrir atribución y matching offline
+en la información de privacidad y obtener una decisión aplicable.
+Las rutas nuevas de Gateway necesitarían aprobación específica de
+infraestructura. CSV manual productivo y productor quedan apagados
+hasta verificar también los cuatro objetivos. Fase 4b sigue en #163.
+
+Amplify #87 terminó `SUCCEED` para el commit Web de la tabla. Chromium
+verificó HTTPS, banner con decisión inicial y rechazo, formulario
+comercial y confirmación de pantalla. Se interceptó el POST del
+navegador y se bloquearon terceros. El preflight 204 y el rechazo 400
+se probaron contra Gateway real. La consulta agregada desde el corte
+todavía no mostró recibos naturales en ese intervalo. La persistencia
+de formularios válidos conserva la evidencia CT637 y de laboratorio.
+
+### Aviso y banner para aprobación del Product Owner
+
+**Texto del banner.** Con tu permiso, usamos tecnologías de medición para
+analizar la navegación y saber qué campañas generan consultas y ventas.
+Podemos medir esas conversiones con Google Ads y Microsoft Advertising.
+Puedes aceptar o rechazar esta medición y cambiar tu decisión en
+«Configurar cookies». [Más información](https://www.sistenovo.es/politica-privacidad).
+
+**Sección propuesta del aviso existente. Medición publicitaria y
+conversiones offline.** Si aceptas la medición publicitaria, Sistenovo
+puede guardar el origen de la visita y el identificador de clic
+facilitado por Google Ads o Microsoft Advertising. Si nos contactas,
+podemos vincular esos datos con tu formulario y, si de la consulta
+resulta una oportunidad cualificada o una venta, comunicar la conversión
+a la plataforma correspondiente para medir la eficacia de la campaña.
+
+En Google Ads, cuando hayas autorizado el uso de datos para el matching,
+podemos enviar un hash SHA-256 del correo electrónico que facilitaste
+en el formulario. Google puede utilizar ese hash para asociar la
+conversión con una interacción publicitaria previa. Para Microsoft
+Advertising utilizamos el identificador de clic de Microsoft. Aplicamos
+la decisión de medición del banner. Puedes enviar el formulario aunque
+rechaces la medición publicitaria.
+
+El navegador conserva cada toque publicitario durante un máximo de
+90 días desde su captura. Para la atribución en CRM aplicamos el menor
+plazo entre ese máximo, el plazo aprobado para la finalidad y la
+ventana efectiva del destino. Los datos comerciales del formulario
+siguen sus propios plazos. Puedes retirar tu permiso en «Configurar
+cookies». Dejaremos de recoger y enviar atribución y suprimiremos la
+atribución local. Cuando podamos identificar el envío previo, podremos
+bloquear su uso posterior en CRM. Si ya no conservas la referencia de
+ese envío, puedes solicitar la retirada o ejercer tus derechos de
+acceso, rectificación, supresión, oposición, portabilidad y limitación
+por el canal indicado en este aviso, info@sistenovo.es.
+
+La aprobación debe confirmar que el texto refleja los plazos, los
+destinatarios y sus condiciones reales. El cambio introduce una
+finalidad material. Antes de encenderla hay que incrementar la versión
+del registro del banner y coordinar su correspondencia con la versión
+aceptada por Web, Lambda y CRM. La decisión anterior vuelve a pendiente
+y las etiquetas permanecen denegadas hasta una decisión aplicable.
+
+### Smoke comercial productivo y verificación de objetivos
+
+03/12/2026. Un envío controlado y marcado para excluirlo de marketing,
+con medición denegada y terceros bloqueados, salió por el navegador al
+Gateway real. El replay usó la misma clave. Ambos devolvieron HTTP 200
+y el mismo contacto. CRM comprobó un recibo, un formulario, un contacto
+y una oportunidad, sin snapshot ni conversión. Hubo dos entregas de
+outbox configuradas, cada una en estado `sent` con un intento. No se
+registran aquí claves ni identificadores del ensayo.
+
+Para configurar el export, el operador debe devolver una fila por
+destino y evento: Google Qualified, Google Won, Microsoft Qualified y
+Microsoft Won. Cada fila debe identificar cuenta y entorno, ID y nombre
+exactos de la acción, estado, fuente de importación y método de matching,
+ventana clic→conversión, plazo conversión→carga, zona del conector,
+moneda, regla de recuento o deduplicación y tratamiento del valor.
+Qualified debe admitir valor vacío sin sustituirlo por un importe.
+Won usa neto contractual confirmado y moneda ISO. En Google confirmar
+aceptación de condiciones de Enhanced Conversions for Leads y mapeo
+de Data Manager. En Microsoft confirmar el objetivo Offline Conversions
+y el mapeo MSCLKID. Adjuntar evidencia de configuración sin datos de
+clientes. La activación y la primera importación real son pasos
+separados. [Google Data Manager](https://support.google.com/google-ads-data-manager/answer/14184381)
+· [Microsoft Offline Conversions](https://github.com/MicrosoftDocs/Advertising/blob/main/advertising/msa-help/hlp_BA_CONC_UETv2OfflineConversion.md).
+
+La rama adicional `feature/sistenovo-web-attribution-v1` apunta al
+candidato ya contenido en Web main y no tiene PR abiertos. Antes de
+eliminarla, verificar otra vez el SHA actual, que sea ancestro de main
+y que no existan PR ni automatizaciones que dependan de ella. La
+eliminación de la referencia no requiere reescribir main.
+
+### Gateway de reconciliación · 03/12/2026
+
+CloudFormation completó `sistenovo-v1-gateway-unicode` sobre el stack
+y la API REST existentes. Se añadieron recursos subordinados para POST
+y OPTIONS de `/api/leads/reconciliation/bootstrap`, `receipt` y
+`withdraw`. Se conservó el despliegue anterior `12njau` y se cambió
+el stage `prod` en sitio a `dds51n`. El change set validado añadió 15
+recursos autorizados y no reemplazó recursos existentes. Las rutas
+se derivaron del CDK versionado; solo se trasladaron los recursos de
+reconciliación, sus permisos y el nuevo despliegue al template vigente.
+Los templates protegidos permanecen en el directorio de staging de
+`aws-workshop`.
+
+CORS respondió para ambos orígenes Web aprobados. El origen ajeno no
+recibió autorización. Los POST de reconciliación respondieron 404
+mientras el perfil está apagado. Los cuatro POST internos de autoridad
+sin credenciales devolvieron 404. La ruta comercial conservó su
+comportamiento. Para rollback del Gateway conservar todas las rutas
+en IaC hasta reconciliar el stack y volver a apuntar el stage al
+despliegue anterior si se detecta una regresión.
+
+Se dejó el ZIP exacto en el bucket de artefactos verificado por
+`CodeSha256`. El change set separado
+`sistenovo-v1-reconcile-exact-code` solo cambia `Lambda.Code` en
+el template. CloudFormation marca reemplazos condicionales de cinco
+permisos existentes debido a sus referencias dinámicas al ARN de
+Lambda. Quedó sin ejecutar. Hasta obtener un change set libre de
+reemplazos, no aplicar directamente CDK sobre el stack productivo.
+Antes de autorizar un despliegue futuro, comparar el ZIP con el
+`CodeSha256` vigente, preservar el desplegable anterior y comprobar
+que el change set mantiene el stage, las rutas y los permisos
+efectivos. El código y la configuración productivos siguen intactos.
+
+### Reconciliación CloudFormation #167
+
+03/12/2026. CloudFormation calculaba reemplazos condicionales de
+permisos por `Fn::GetAtt` del ARN de Lambda al cambiar el ZIP. En modo
+consciente de drift llegó a interpretar referencias anidadas de Gateway
+como si apuntaran al ID de la API. Se resolvieron las referencias de
+rutas, integraciones y permisos contra las identidades y la política
+efectivas de esta pila.
+
+- Primera etapa `issue167-stage1-metadata`. `REVERT_DRIFT` registró
+  las referencias equivalentes con una sola modificación de metadatos,
+  sin cambiar `Code`.
+- Segunda etapa `issue167-stage2-code`. Change set estándar con un
+  único cambio `Lambda.Code`, `Replacement=False`. Se desactivó el
+  rollback automático al ZIP obsoleto.
+
+`NucleoLeadsBackendStack` terminó `UPDATE_COMPLETE`. Las 32 identidades
+lógicas y físicas, la política de Lambda, el stage `prod` y la
+configuración de Gateway coinciden con el respaldo. La Lambda
+`nucleo-leads-submit` conserva
+`CodeSha256=U1/7tyA/EyZLuozzZRxDhQ42j7WlboO7XKoylZJI9Ag=` y tiene
+revisión `5e895fa4-ac57-460d-ada2-6aa168000eb6`. El Gateway
+`exnixipxv8` conserva el despliegue `dds51n`. El template sintetizado
+desde `e2bd19787c0c77d874aa63f3b1fe375c527ad8d4` coincide con el
+desplegado y `cdk diff` reporta cero diferencias. El CDK reconciliado se
+integró mediante [Lambda #8](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/8),
+main `faca39a95e01bc11a36794354c8b85ceab3ee35c`.
+
+El respaldo focalizado permanece en
+`/root/sistenovo-cfn167.MuqJMUlM` de `aws-workshop`. Si se requiere
+revertir una actualización posterior, preparar un change set específico
+a partir del template de referencia y el ZIP verificado, con las mismas
+guardas de reemplazo. El detector de drift no acredita el contenido del
+ZIP porque `Code.S3Bucket` y `Code.S3Key` son de solo escritura para esa
+comparación. Se contrastó el hash del ZIP con `CodeSha256`
+independientemente.
+
+Drift posterior `DETECTION_COMPLETE / IN_SYNC`, cero recursos con
+drift. Smoke no mutante aprobado: OPTIONS 204 en las cuatro rutas,
+POST comercial inválido 400 y rutas de reconciliación apagadas 404.
+Readiness CRM 200. No se creó otro lead y el productor continúa
+pausado. Los Drafts Web #9, Lambda #7 y CRM #168 se mantuvieron.
+
+### Consentimiento de medición v2 · candidato para aprobación
+
+El mismo banner permite elegir analítica y medición publicitaria.
+`sistenovo_consent` versión 2 conserva ambas decisiones durante seis
+meses naturales y deja la versión 1 pendiente de una elección nueva.
+La casilla del formulario se conserva como decisión comercial
+independiente. El perfil productivo exige `sistenovo-consent-v2` en
+Web, Lambda y CRM. La personalización publicitaria queda denegada.
+Retirar la medición publicitaria mantiene la analítica si sigue
+autorizada y reutiliza la supresión por recibo.
+
+El aviso candidato conserva los datos publicados de Sistenovo
+(Barcelona, info@sistenovo.es) y los derechos que figuran en el aviso
+vigente. Distingue Google Analytics y Microsoft Clarity de Google Ads
+y Microsoft Advertising y explica el matching SHA-256 de Google y
+MSCLKID de Microsoft. Las referencias públicas de los proveedores se
+pudieron contrastar. Falta confirmar la denominación jurídica del
+responsable, la entidad contratante y el mecanismo de transferencia
+que corresponden a las cuentas de Sistenovo, además de verificar
+los controles por finalidad en GTM y sGTM antes de activar.
+[Transferencias de Google](https://business.safety.google/intl/es/adsdatatransfers/)
+· [Acuerdo de Microsoft Advertising](https://help.ads.microsoft.com/apex/index/3/en/60218).
+
+Los límites son seis meses para la decisión, hasta 90 días desde
+captura para atribución y hasta 90 días para identidad protegida
+mientras esté autorizada. El CSV cifrado queda disponible 15 minutos.
+Se conserva el plazo comercial existente. El productor y export manual
+siguen apagados. El export todavía requiere que su vista de elegibilidad
+distinga evidencia productiva v2 de evidencia de QA v1, además de los
+cuatro objetivos verificados. Ese requisito no condiciona la captura
+con consentimiento. La deuda de reconciliación AWS queda en
+[#167](https://github.com/eduardo152030/mailerblend-platform-infra/issues/167)
+con la protección de despliegue vigente.
+
+En el cierre técnico se comprobó que Lambda #7 conserva exactamente el
+CDK integrado por #8 y que CRM #168 conserva la evidencia de #170.
+El texto Web separa las bases comerciales de la analítica y la
+medición publicitaria. La verificación aislada cubre las señales
+emitidas para GTM, UET y Clarity. El cargador público responde, pero
+por sí solo no acredita la configuración por etiqueta y destino de
+los contenedores GTM y sGTM. Para aprobar la publicación faltan la
+identificación jurídica del responsable, las entidades destinatarias
+y las garantías de transferencia de las cuentas reales, además del
+acceso de lectura o export vigente de ambos contenedores.

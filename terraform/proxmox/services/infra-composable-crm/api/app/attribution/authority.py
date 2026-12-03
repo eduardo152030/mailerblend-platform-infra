@@ -34,6 +34,10 @@ PRODUCTION_SCOPE = "sistenovo-production"
 PRODUCTION_ORIGINS = frozenset({"https://www.sistenovo.es", "https://sistenovo.es"})
 
 
+def consent_version():
+    return "sistenovo-consent-v2" if scope() == PRODUCTION_SCOPE else "sistenovo-consent-v1"
+
+
 def supported_origins():
     if os.getenv("CRM_ATTRIBUTION_PROFILE") == "production" and scope() == PRODUCTION_SCOPE:
         return PRODUCTION_ORIGINS
@@ -120,11 +124,11 @@ async def verified_evidence(conn, key, provider, purpose, now):
     return await conn.fetchval(
         """SELECT expires_at FROM webform_ads_evidence e
            WHERE e.submission_id=$1 AND e.provider=$2 AND e.purpose=$3
-           AND policy_version='sistenovo-consent-v1'
            AND EXISTS (
              SELECT 1 FROM webform_attribution_attempts a WHERE a.submission_id=e.submission_id
-             AND ((a.source_scope='sistenovo-qa' AND e.state='VERIFIED' AND e.authority<>'browser-snapshot:v1')
-               OR (a.source_scope='sistenovo-production' AND e.state='SNAPSHOT_VALIDATED'
+             AND ((a.source_scope='sistenovo-qa' AND e.policy_version='sistenovo-consent-v1' AND e.state='VERIFIED' AND e.authority<>'browser-snapshot:v1')
+               OR (a.source_scope='sistenovo-production' AND e.policy_version='sistenovo-consent-v2'
+                   AND e.state='SNAPSHOT_VALIDATED'
                    AND e.authority='browser-snapshot:v1')))
            AND verified_at <= $4 AND expires_at > $4 AND revoked_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM webform_ads_suppression s WHERE s.submission_id=e.submission_id)""",
@@ -175,9 +179,11 @@ def snapshot_purposes(snapshot, now):
     if not snapshot:
         return {}
     consent = snapshot["consent"]
-    shared = ("ad_storage", "analytics_storage", "ad_user_data", "ad_personalization", "microsoft_ad_storage")
-    if (consent["policy_version"] != "sistenovo-consent-v1" or not consent["updated_at"]
-        or any(consent[field] != "granted" for field in shared)
+    advertising = ("ad_storage", "ad_user_data", "microsoft_ad_storage")
+    if (consent["policy_version"] != "sistenovo-consent-v2" or not consent["updated_at"]
+        or any(consent[field] != "granted" for field in advertising)
+        or consent["analytics_storage"] not in {"granted", "denied"}
+        or consent["ad_personalization"] != "denied"
         or instant(consent["updated_at"]) > now or consent_expiry(consent["updated_at"]) <= now
         or any(consent["provider_permissions"][p] != ("granted" if p in {"google", "microsoft"} else "unknown")
                for p in PROVIDERS)):
@@ -203,7 +209,7 @@ async def bind_snapshot_evidence(conn, key, snapshot, now):
             await conn.execute(
                 """INSERT INTO webform_ads_evidence
                    (submission_id,provider,purpose,state,policy_version,evidence_ref,authority,verified_at,expires_at)
-                   VALUES ($1,$2,$3,'SNAPSHOT_VALIDATED','sistenovo-consent-v1',$4,$5,$6,$7)
+                   VALUES ($1,$2,$3,'SNAPSHOT_VALIDATED','sistenovo-consent-v2',$4,$5,$6,$7)
                    ON CONFLICT (submission_id,provider,purpose) DO NOTHING""",
                 key, provider, purpose, str(key), SNAPSHOT_SOURCE, now, expires,
             )
@@ -398,7 +404,7 @@ async def save_snapshot(conn, formulario_id, key, snapshot, email, now):
             await conn.execute(
                 """INSERT INTO webform_original_identity(formulario_id,encrypted_email,expires_at,key_version)
                    VALUES ($1,$2,$3,$4)""", formulario_id, cipher.encrypt(email.encode()),
-                min(expires, next_expiry(snapshot, now, limits, deadlines)), version,
+                min(expires, now + TTL, next_expiry(snapshot, now, limits, deadlines)), version,
             )
 
 

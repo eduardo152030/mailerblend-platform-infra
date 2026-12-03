@@ -1,3 +1,5 @@
+## Sistenovo · L4 despliegue comercial DONE · activación pendiente
+
 ## Plataforma de conocimiento — E2E de Outline, Draw.io y PlantUML DONE técnico
 
 02/12/2026 (Europe/Madrid), Fase 7. Documento sintético único en Welcome,
@@ -19,7 +21,9 @@ simulado. Siguiente: revisión del propietario; #94–97 permanecen diferidos.
 
 ## Sistenovo · L4 release IN PROGRESS
 
-02/12/2026. L4-QA, publicación, integración, producción y cierre autorizados bajo controles. CT637 instalado y validado por LAN; retirada por recibo validada con el perfil productivo en laboratorio aislado. Publicación de Web y Lambda condicionada a verificar disparadores AWS. Activación publicitaria condicionada a información de privacidad que cubra la atribución y el matching offline. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
+03/12/2026. Reconciliación #167 ejecutada y validada. CloudFormation y el candidato CDK sintetizado coinciden con el ZIP productivo y el Gateway existente. Se conservaron las 32 identidades, los permisos, y prod dds51n. [Evidencia](planes/SISTENOVO-L4-RELEASE.md#reconciliación-cloudformation-167).
+
+03/12/2026. Captación comercial productiva verificada con POST real y replay idempotente. Gateway prod incorpora bootstrap, receipt y withdraw; Lambda mantiene esas operaciones apagadas. Candidato de consentimiento v2 en revisión, con decisiones separadas para analítica y medición publicitaria. La activación espera la aprobación y publicación del aviso, la verificación de destinatarios y transferencias, y una nueva decisión aplicable. CSV manual espera además los cuatro objetivos publicitarios. [Runbook y evidencias](planes/SISTENOVO-L4-RELEASE.md). Fase 4b sigue en el [backlog #163](https://github.com/eduardo152030/mailerblend-platform-infra/issues/163).
 
 ## Sistenovo · Atribución y conversiones offline V1
 
