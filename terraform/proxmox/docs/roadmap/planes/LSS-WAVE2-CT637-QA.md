@@ -1,5 +1,33 @@
 # LSS Wave 2 — cualificación y preparación de QA en CT637
 
+## Ronda `execution-01` — Profile B autorizado
+
+- Rama/worktree: `ops/ct637-profile-b-activation`, `/home/jainer/work/mailerblend-platform-infra-ct637-activation`; base `1edb747d646493c6e66481a5c05e61c5dfd42a6b` incluye #259/#260.
+- Gate B PASS: backup íntegro, off-host GPG verificado, restore 8s/60 tests y baseline sintético 6/6. No producción.
+- State autoritativo único, referenciado sin copia: `/home/jainer/work/mailerblend-platform-infra-ct637-profile-b/terraform/proxmox/terraform.tfstate`. Plan obligatorio `-refresh=false`, 0 add/1 in-place/0 destroy, solo CPU/RAM/swap. Disco separado 15→30 GiB con receta #259, nunca shrink.
+- Revalidar host/QA/tasks/PID/containers antes y después; baseline repetido tras recursos y tras disco. LSS solo después de aislamiento.
+- Estado: plan alternativo interrumpido dejó archivo vacío; se restauró atómicamente desde copia preservada lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a` serial 325 y se adoptó backend local `path` soportado. Sin import ni apply desde estado vacío.
+- Apply Profile B: 0/1/0, 26s, CPU4/RAM6144/swap2048. Proxmox reinició CT637 (PID cambió); 10 contenedores stable se arrancaron con el mismo Compose `start`, sin build/pull/recreate. 11/11 y baseline 6/6 posterior PASS. Esto queda como interrupción observada; disco aún separado.
+- Receta disco: comparación histórica limitada a IDs/imágenes; StartedAt solo antes/después del resize para admitir el restart ya evidenciado sin aceptar recreación.
+- Disco ejecutado: LV/ext4 15→30 GiB exactos, UUID/PID/11 IDs sin cambio; baseline posterior 6/6 y plan `-refresh=false` **No changes**. Recursos finales 4/6144/2048/30 GiB.
+- LSS activation BLOCKED antes de workloads: run 47184248824 publica evidencia/SBOM, no OCI payloads. Builds exactos CT637 no igualan config CI; con buildx CI v0.39.1 y builder docker-container aislado, último config `a72baaca6fe4ee222f5dd103bb3ec6b9994808b6b6b4160d936630d92dca6412` vs esperado `f4988914801f331ae34b20041ccb4f9f815ac2a6eed3d58eac040c2e227fbc66`. No se relaja verificación. Builder temporal retirado; artefactos fallidos conservados; cero LSS services. Se requiere distribución OCI verificada o runtime CI-equivalente revisado.
+
+## Ronda `review-04` — filesystem growth verification
+
+- Rama/worktree: `fix/ct637-filesystem-growth`, `/home/jainer/work/mailerblend-platform-infra-ct637-fs-growth`; base `e8b2f7088598fccf5cc1824d2c4700a5051eead3`.
+- Evidencia real: ext4, UUID `563025ee-e8d3-47e9-999c-e69aebc1b82d`, 3.932.160 bloques×4096=15 GiB, feature `resize_inode`; LV y FS coinciden antes del cambio.
+- Alcance: exigir igualdad LV/FS antes y después, UUID estable y 30 GiB tras crecimiento; fallo parcial preserva LV y nunca shrink. Tests focused y PR propio. Revisión independiente separada antes de merge; no resize en esta ronda.
+
+## Ronda `review-03` — state reconciliation y Profile B
+
+- Issues #191/#240; rama `fix/ct637-profile-b-state`; worktree `/home/jainer/work/mailerblend-platform-infra-ct637-profile-b`.
+- Base/inicio: `9e587283b23dc1d658cf0988240abe87ac222ba4`.
+- Alcance: usar el state local autoritativo existente (lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a`, serial 321), preservar tags observados y mantener crecimiento de disco en una receta online guardada separada. Sin import/apply ni state paralelo.
+- Resultado: `terraform validate`, 16 QA tests y 3 guard tests PASS. Plan `0 add/1 change/0 destroy`, CPU/RAM/swap update in-place, tags sin drift. Hash `7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da`. Disco sigue ignorado por Terraform; receta dry-run por defecto, no ejecutada.
+- Corrección de evidencia: los dos planes persistieron refresh/check metadata y avanzaron serial 321→325 sin cambiar recursos CT637 ni aplicar infraestructura. No se revierte state manualmente. Futuros planes usan `-refresh=false`; cualquier nueva lectura de drift requiere procedimiento separado.
+- Aceptación: default sin cambios de comportamiento; plan CT637 `0 add/1 change/0 destroy`, update in-place, sin tag drift y con disco 15→30 GiB. Segunda validación/idempotencia y ventana PO siguen obligatorias.
+- Implementación en esta sesión; cualquier PR resultante requiere revisión independiente separada antes de integrar.
+
 - **Versión:** V1 propuesta, 03/12/2026 (Europe/Madrid).
 - **Estado:** preparación publicada para revisión independiente; no despliegue.
 - **Issues:** #240 (principal), #192; relación con #193, #194, #232 y #235.

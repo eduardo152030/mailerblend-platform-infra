@@ -67,8 +67,37 @@ ni ha sido validado con engine.
 A exige HEAD/base/CI/revisión y artefactos reproducidos; B manifiesto + baseline
 funcional + backup/off-host/restore; C capacidad + plan update-only + PO/ventana;
 D despliegue aditivo con aislamiento efectivo; E rehearsal, suites, E2E, regresión,
-observabilidad, recursos y cleanup LSS. El plan actual es 1 add por ausencia de
-state, por lo que C está BLOCKED. Ningún gate se marca PASS por documentación.
+observabilidad, recursos y cleanup LSS. El plan inicial era 1 add por no cargar el
+state; la sección siguiente documenta su reconciliación. Ningún gate se marca PASS por documentación.
+
+## Gate C reconciliado — preparación actual
+
+El state autoritativo está en el checkout original, lineage `cd02930a-27db-2a1c-0843-b7caa4a20f7a`, serial 321, y ya contiene CT637. No se importa ni copia a otra autoridad. Desde este módulo, con los inputs privados existentes:
+
+```bash
+terraform plan -input=false -parallelism=1 -refresh=false \
+  -state=/home/jainer/work/mailerblend-platform-infra/terraform/proxmox/terraform.tfstate \
+  -var-file=terraform.tfvars \
+  -var-file=/tmp/lss-ct637-existing-bootstrap/bootstrap.tfvars.json \
+  -var-file=inventory/ct637-profile-b.proposed.tfvars.json \
+  -target='proxmox_virtual_environment_container.svc["infra-sistenovo-qa"]' \
+  -out=/tmp/lss-ct637-profile-b-reconciled.tfplan
+```
+
+Resultado observado: `0 add/1 change/0 destroy`, update in-place, CPU 3→4,
+RAM 3072→6144, swap 1024→2048, tags sin cambios. Hash
+`7b65323d2b95a7e6374d479c7ade91314a20decde00e8fd6d29a6aaf18f540da`.
+No aplicar desde este documento. Requiere revisión independiente, Gate B, capacidad
+revalidada y autorización PO de ventana. Las dos ejecuciones históricas avanzaron
+serial 321→325 por refresh/check metadata sin cambiar recursos CT637; por eso el
+comando actual incluye `-refresh=false`. No se hizo rollback manual del state.
+
+Disco sigue en `ignore_changes`: ejecutar solo tras autorización específica
+`python3 services/infra-sistenovo-qa/resize-profile-b.py --execute --acknowledge
+CT637-PROFILE-B-NO-SHRINK --backup-receipt <receipt>`; primero sin `--execute` para
+preflight. Exige receipt Gate B, thin-pool seguro, identidad del manifiesto y mismo
+PID/containers. Resultado esperado 15→30 GiB, `changed=true`; si ya es 30 GiB,
+`changed=false`. Cualquier mismatch/parcialidad = HALT, nunca shrink. No reinicia.
 
 ## 5. Perfiles y limpieza
 

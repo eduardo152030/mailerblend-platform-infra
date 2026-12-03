@@ -19,7 +19,7 @@ Fecha: 03/12/2026. Ninguna fila implica merge, despliegue o aceptación PO. GitH
 
 - **A — Review/reproducibility:** HEAD/base exactos, CI/local requerido, revisiones independientes, artefactos realmente reproducidos. Actualmente incompleto.
 - **B — Existing QA protection:** manifiesto, baseline funcional, backup/off-host/restore y rollback revisados. Solo manifiesto estático disponible.
-- **C — Expansion:** capacidad, adopción de estado y plan `0 add/1 change/0 destroy`, PO y ventana. El plan actual es 1 add y está bloqueado.
+- **C — Expansion:** state autoritativo localizado; plan `0 add/1 change/0 destroy`, tags preservados y receta de disco guardada. Revisión independiente, Gate B, PO y ventana siguen obligatorios; no apply ejecutado.
 - **D — Additive deployment:** proyectos/credenciales/DB/volúmenes separados, isolation efectiva, cero interferencia. No desplegado.
 - **E — Integrated acceptance:** rehearsal 28, CRM/PostgreSQL completo, worker security, synthetic E2E, Sistenovo regression, monitoring/recursos y LSS-only cleanup. Local integration no equivale a Gate E.
 

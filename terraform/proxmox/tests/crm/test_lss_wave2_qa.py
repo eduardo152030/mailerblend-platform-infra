@@ -99,8 +99,9 @@ class CandidateContractTests(unittest.TestCase):
         self.assertEqual(preservation["static_preservation_checks"]["protected_volume"],
                          "sistenovo-crm-qa_qa_postgres")
         self.assertEqual(len(preservation["docker"]["containers"]), 11)
-        self.assertEqual(json.loads((DOCS / "CT637-TERRAFORM-PLAN-EVIDENCE.json").read_text())["gate_result"].split(":")[0],
-                         "BLOCKED")
+        plan_evidence = json.loads((DOCS / "CT637-TERRAFORM-PLAN-EVIDENCE.json").read_text())
+        self.assertEqual(plan_evidence["gate_result"].split(":")[0], "PREPARED FOR INDEPENDENT REVIEW")
+        self.assertEqual(plan_evidence["plan_summary"], {"add": 0, "change": 1, "destroy": 0})
         qualification = (DOCS / "CT637-QA-QUALIFICATION.md").read_text()
         self.assertIn("CT637 QUALIFIED SUBJECT TO RESOURCE EXPANSION", qualification)
 

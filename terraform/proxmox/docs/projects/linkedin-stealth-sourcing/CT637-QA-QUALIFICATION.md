@@ -106,5 +106,6 @@ volumen/mounts, recursos, puertos, firewall ownership, base/migraciones, rutas
 DNS/TLS, targets y contrato de regresión. Las pruebas funcionales que escriben
 fixtures no se ejecutaron bajo solo lectura. `CT637-BACKUP-RESTORATION-PLAN.md`,
 `SISTENOVO-QA-REGRESSION-BASELINE.md` y `QA-LIFECYCLE-RUNBOOK.md` son obligatorios
-antes de Gates B/D/E. Gate C está bloqueado: el plan actual sería create por
-ausencia de state y no puede aplicarse.
+antes de Gates B/D/E. Gate C fue reconciliado con el state autoritativo: plan
+0 add/1 update in-place/0 destroy, tags preservados. Apply y receta de disco siguen
+no autorizados; revisión independiente y ventana obligatorias.

@@ -20,6 +20,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32768
+VALID_PACKS = frozenset({"GUARDIAN", "MOTOR", "FORTALEZA"})
 
 PRODUCTION_PLACES_BASE_URL = "https://maps.googleapis.com/maps/api/place"
 PRODUCTION_PAGESPEED_URL = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
@@ -83,6 +85,48 @@ def provider_configuration_error():
     return None
 
 
+def normalize_company(data, allow_website=False):
+    if not isinstance(data, dict):
+        return None, "JSON object required"
+    allowed = {"company", "location", "pack"} | ({"website"} if allow_website else set())
+    if set(data) - allowed:
+        return None, "unknown request field"
+    company = data.get("company")
+    if not isinstance(company, str) or not company.strip() or len(company.strip()) > 256:
+        return None, "company must be a non-empty string of at most 256 characters"
+    location = data.get("location", "")
+    if not isinstance(location, str) or len(location.strip()) > 256:
+        return None, "location must be a string of at most 256 characters"
+    pack = data.get("pack", "GUARDIAN")
+    if not isinstance(pack, str) or pack.strip().upper() not in VALID_PACKS:
+        return None, "pack must be GUARDIAN, MOTOR or FORTALEZA"
+    normalized = {"company": company.strip(), "location": location.strip(),
+                  "pack": pack.strip().upper()}
+    if allow_website:
+        website = data.get("website")
+        if website is not None and (not isinstance(website, str) or len(website.strip()) > 2048):
+            return None, "website must be null or a string of at most 2048 characters"
+        normalized["website"] = website.strip() or None if isinstance(website, str) else None
+    return normalized, None
+
+
+def normalized_request(path, data):
+    if path == "/enrich/batch":
+        if not isinstance(data, dict) or set(data) != {"companies"}:
+            return None, "companies object required"
+        companies = data["companies"]
+        if not isinstance(companies, list) or not 1 <= len(companies) <= 20:
+            return None, "companies must contain 1-20 items"
+        normalized = []
+        for item in companies:
+            value, error = normalize_company(item)
+            if error:
+                return None, error
+            normalized.append(value)
+        return {"companies": normalized}, None
+    return normalize_company(data, allow_website=path == "/enrich")
+
+
 @app.before_request
 def require_enrichment_identity():
     """Authenticate before parsing input, validating providers or calling them."""
@@ -94,7 +138,20 @@ def require_enrichment_identity():
         return jsonify({"error": "unauthorized"}), 401
     if provider_configuration_error():
         return jsonify({"error": "provider configuration unavailable"}), 503
+    if request.method == "POST":
+        if not request.is_json:
+            return jsonify({"error": "application/json required"}), 415
+        data = request.get_json(silent=True)
+        normalized, error = normalized_request(request.path, data)
+        if error:
+            return jsonify({"error": error}), 400
+        request.enrichment_data = normalized
     return None
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    return jsonify({"error": "JSON body exceeds 32768 bytes"}), 413
 
 
 # ============================================================
@@ -396,7 +453,7 @@ def enrich_company():
         "signal_hash": "abc123..."
     }
     """
-    data = request.json
+    data = request.enrichment_data
     
     company = data.get('company')
     location = data.get('location', '')
@@ -480,7 +537,7 @@ def enrich_places_only():
         "pack": "MOTOR"
     }
     """
-    data = request.json
+    data = request.enrichment_data
     
     company = data.get('company')
     location = data.get('location', '')
@@ -546,7 +603,7 @@ def enrich_batch():
         ]
     }
     """
-    data = request.json
+    data = request.enrichment_data
     companies = data.get('companies', [])
     
     if not companies or len(companies) > 20:

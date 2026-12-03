@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import asyncpg
@@ -23,11 +24,14 @@ from app.routers.v1.linkedin_actions import ManualActionReport, report_manual_ac
 from app.routers.v1.linkedin_approvals import ApprovalDecision, ApprovalRequest, approve_draft, create_approval, reject_draft
 from app.routers.v1.linkedin_leads import LinkedInImport, import_leads
 from app.routers.v1.linkedin_lifecycle import TransitionRequest, transition
+from app.routers.v1 import linkedin_knowledge_base as kb
 
 BASE = Path(__file__).parent / "fixtures/linkedin_wave1_base.sql"
 MIGRATION = PROXMOX / "services/infra-composable-crm/database-schemas/28_linkedin_wave1_integrity.sql"
 ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/28_linkedin_wave1_integrity.sql"
 ARTIFACTS = Path("/tmp/lss-wave1-test-artifacts")
+KB_MUTATION = PROXMOX / "services/infra-composable-crm/database-schemas/29_knowledge_query_idempotency.sql"
+KB_ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/29_knowledge_query_idempotency.sql"
 
 
 @pytest.fixture(scope="session")
@@ -342,3 +346,116 @@ async def test_interrupted_and_unexpected_schema_migrations_are_atomic(conn):
     await conn.execute("ROLLBACK")
     assert await conn.fetchval("SELECT attempt_type FROM linkedin_attempts WHERE linkedin_lead_id=$1", lead_id) == "INVITE"
     assert not await conn.fetchval("SELECT to_regclass('linkedin_import_attempt_reconciliations') IS NOT NULL")
+
+
+async def prepare_kb_mutation(conn):
+    await conn.execute(KB_MUTATION.read_text())
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS linkedin_query_history (
+            id bigserial PRIMARY KEY, pack text NOT NULL, query text NOT NULL,
+            query_hash text NOT NULL UNIQUE, used_at timestamptz NOT NULL DEFAULT NOW()
+        )
+    """)
+
+
+@pytest.mark.asyncio
+async def test_kb_get_is_side_effect_free_for_all_query_parameters():
+    class MutationSpy:
+        async def execute(self, *args):
+            raise AssertionError("GET attempted a mutation")
+        async def executemany(self, *args):
+            raise AssertionError("GET attempted a mutation")
+
+    item = {"query": "Synthetic preview", "query_hash": "a" * 32,
+            "meta": {}, "source": "kb", "source_pack": "GUARDIAN"}
+    with patch.object(kb, "_fetch_pool_queries", new=AsyncMock(return_value=[item])) as pool:
+        result = await kb.get_queries_for_pack("GUARDIAN", 1, 30, False, False, MutationSpy())
+        pool.assert_awaited_once()
+        with pytest.raises(HTTPException) as rejected:
+            await kb.get_queries_for_pack("GUARDIAN", 1, 30, True, True, MutationSpy())
+    assert rejected.value.status_code == 400
+    assert pool.await_count == 1
+    assert result["reserved"] is False and result["persist_generated"] is False
+    assert result["items"] == [item]
+
+
+@pytest.mark.asyncio
+async def test_kb_mutation_openapi_requires_editor_and_idempotency_key():
+    from app.main import app
+    for suffix in ("reserve", "generate"):
+        path = f"/v1/linkedin-sourcing/knowledge-base/queries/{{pack}}/{suffix}"
+        route = next(r for r in app.routes if getattr(r, "path", None) == path and "POST" in r.methods)
+        assert any(dep.call is require_linkedin_editor for dep in route.dependant.dependencies)
+        parameter = next(p for p in app.openapi()["paths"][path]["post"]["parameters"]
+                         if p["name"] == "Idempotency-Key")
+        assert parameter["required"] is True
+    get_parameters = app.openapi()["paths"]["/v1/linkedin-sourcing/knowledge-base/queries/{pack}"]["get"]["parameters"]
+    defaults = {p["name"]: p["schema"]["default"] for p in get_parameters if p["name"] in ("reserve", "persist_generated")}
+    assert defaults == {"reserve": False, "persist_generated": False}
+
+
+@pytest.mark.asyncio
+async def test_kb_reservation_replay_and_key_misuse(conn):
+    await prepare_kb_mutation(conn)
+    access = editor()
+    request = kb.QueryReservation(query="Synthetic knowledge query")
+    first = await kb.reserve_query("GUARDIAN", request, conn, access, "kb-reserve-001")
+    replay = await kb.reserve_query("GUARDIAN", request, conn, access, "kb-reserve-001")
+    assert first["replay"] is False and replay["replay"] is True
+    assert {k: v for k, v in first.items() if k != "replay"} == {k: v for k, v in replay.items() if k != "replay"}
+    with pytest.raises(HTTPException) as conflict:
+        await kb.reserve_query("GUARDIAN", kb.QueryReservation(query="Different query"), conn, access, "kb-reserve-001")
+    assert conflict.value.status_code == 409
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_history") == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_mutation_requests") == 1
+
+
+@pytest.mark.asyncio
+async def test_kb_concurrent_reservation_has_one_history_row(conn, cluster):
+    await prepare_kb_mutation(conn)
+    access = editor()
+    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    request = kb.QueryReservation(query="Concurrent synthetic query")
+    try:
+        results = await asyncio.gather(
+            kb.reserve_query("MOTOR", request, conn, access, "kb-concurrent-001"),
+            kb.reserve_query("MOTOR", request, second, access, "kb-concurrent-001"))
+    finally:
+        await second.close()
+    assert [row["replay"] for row in results].count(False) == 1
+    assert [row["replay"] for row in results].count(True) == 1
+    assert results[0]["query_hash"] == results[1]["query_hash"]
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_history") == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_mutation_requests") == 1
+
+
+@pytest.mark.asyncio
+async def test_kb_generation_post_is_idempotent(conn):
+    await prepare_kb_mutation(conn)
+    access = editor()
+    item = {"query": "Generated synthetic preview", "query_hash": "b" * 32,
+            "meta": {}, "source": "kb", "source_pack": "FORTALEZA"}
+    with patch.object(kb, "_fetch_pool_queries", new=AsyncMock(return_value=[item])) as pool:
+        data = kb.QueryGenerationRequest(count=1, reserve=True, persist_generated=False)
+        first = await kb.generate_queries_for_pack("FORTALEZA", data, conn, access, "kb-generate-001")
+        replay = await kb.generate_queries_for_pack("FORTALEZA", data, conn, access, "kb-generate-001")
+    assert pool.await_count == 1
+    assert first["items"] == replay["items"] == [item]
+    assert first["replay"] is False and replay["replay"] is True
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_history") == 1
+
+
+@pytest.mark.asyncio
+async def test_kb_migration_29_repeat_and_activity_guarded_rollback(conn):
+    await prepare_kb_mutation(conn)
+    await conn.execute(KB_MUTATION.read_text())
+    await conn.execute(KB_ROLLBACK.read_text())
+    assert await conn.fetchval("SELECT to_regclass('linkedin_query_mutation_requests')") is None
+    await prepare_kb_mutation(conn)
+    await kb.reserve_query("GUARDIAN", kb.QueryReservation(query="Protected mutation evidence"),
+                           conn, editor(), "kb-rollback-001")
+    with pytest.raises(asyncpg.PostgresError, match="forward recovery"):
+        await conn.execute(KB_ROLLBACK.read_text())
+    await conn.execute("ROLLBACK")
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_history") == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_query_mutation_requests") == 1
