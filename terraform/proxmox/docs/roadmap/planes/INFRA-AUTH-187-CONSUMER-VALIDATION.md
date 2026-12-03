@@ -40,7 +40,12 @@ Para el rollback aislado, ejecutar
 El ensayo de proxy usa `consumer-proxy.py <nginx-extraído> <directorio-de-los-bloques-nginx>`
 dentro de CT639. `--probe-window` activa una prueba temporal que requiere
 coordinación con la regla acotada de CT610. Solo el proxy de ensayo se detiene.
-El proceso, el certificado efímero, la cuenta y la métrica se limpian al salir.
+El script bloquea ejecuciones concurrentes y limpia proceso, certificado,
+cuenta y métrica al salir, también al recibir TERM o HUP. Tras un SIGKILL
+o pérdida del invitado, comprobar ausencia de procesos de la prueba,
+fichero `ct639-consumer-187.prom` y regla temporal CT610. Si queda una
+cuenta, identificarla por su prefijo de ensayo y hora de alta antes de
+retirar solo esa cuenta sintética.
 
 ## Cierre
 

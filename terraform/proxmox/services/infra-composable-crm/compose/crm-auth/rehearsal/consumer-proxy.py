@@ -1,10 +1,13 @@
 """Exercise the existing CRM ingress routes on loopback in CT639."""
 import argparse
+import fcntl
 import importlib.util
 import ipaddress
+import os
 from pathlib import Path
 import re
 import secrets
+import signal
 import socket
 import ssl
 import subprocess
@@ -117,6 +120,17 @@ def publish_probe(path, value):
     temporary.replace(path)
 
 
+def stop_proxy(process):
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait(timeout=10)
+
+
 def exercise_probe(command, nginx, port, request):
     path = Path("/var/lib/node_exporter/textfile/ct639-consumer-187.prom")
     if path.exists():
@@ -127,15 +141,14 @@ def exercise_probe(command, nginx, port, request):
         publish_probe(path, healthy)
         print("PASS: real loopback probe healthy", flush=True)
         time.sleep(45)
-        nginx.terminate()
-        nginx.wait(timeout=10)
+        stop_proxy(nginx)
         failed = probe(request)
         assert failed == 0
         publish_probe(path, failed)
         print("PASS: real loopback probe detected stopped test proxy", flush=True)
         time.sleep(110)
 
-        restored = subprocess.Popen(command)
+        restored = subprocess.Popen(command, start_new_session=True)
         try:
             wait_ready(port)
             healthy = probe(request)
@@ -144,8 +157,7 @@ def exercise_probe(command, nginx, port, request):
             print("PASS: real loopback probe recovered after test proxy restart", flush=True)
             time.sleep(110)
         finally:
-            restored.terminate()
-            restored.wait(timeout=10)
+            stop_proxy(restored)
     finally:
         path.unlink(missing_ok=True)
 
@@ -158,6 +170,12 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--probe-window", action="store_true")
     args = parser.parse_args()
+    with Path("/run/lock/infra-auth-proxy-187.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run(args)
+
+
+def run(args):
     binary, source = args.binary.resolve(), args.source.resolve()
     auth = f"http://{address('infra-auth-auth-1')}:9999"
     mail = f"http://{address('infra-auth-mailpit-1')}:8025/api/v1"
@@ -200,7 +218,7 @@ http {{
         command = [str(binary), "-p", directory, "-c", str(config)]
         subprocess.run(command + ["-t"], check=True, capture_output=True)
         foreground = command + ["-g", "daemon off;"]
-        nginx = subprocess.Popen(foreground)
+        nginx = subprocess.Popen(foreground, start_new_session=True)
         try:
             proxy = f"https://127.0.0.1:{port}/auth/v1"
             tls = ssl.create_default_context(cafile=str(root / "test.crt"))
@@ -214,11 +232,18 @@ http {{
             if args.probe_window:
                 exercise_probe(foreground, nginx, port, request)
         finally:
-            nginx.terminate()
-            nginx.wait(timeout=10)
+            stop_proxy(nginx)
+
+
+def interrupted(_signum, _frame):
+    for signum in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(signum, signal.SIG_IGN)
+    raise InterruptedError("Proxy rehearsal interrupted")
 
 
 if __name__ == "__main__":
+    for signum in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(signum, interrupted)
     try:
         main()
     except Exception as error:
