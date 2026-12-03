@@ -90,3 +90,5 @@ Ocho pruebas unitarias PASS, incluida ejecución real de sonda en temporal;
 Siguiente: revisión del PR y decisión explícita sobre aplicar primero CT634;
 después medir el mismo baseline y solo entonces autorizar instrumentación
 restante. Cualquier regresión exige rollback y detiene el lote.
+
+[PR #169](https://github.com/eduardo152030/mailerblend-platform-infra/pull/169).
