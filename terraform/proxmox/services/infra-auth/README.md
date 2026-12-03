@@ -51,7 +51,7 @@ PITR se prueba en CI con `test-pitr.sh`, que destruye solo un volumen de
 laboratorio después del backup y replay a una marca de recuperación.
 Para un incidente real, congelar origen y mantener copias, elegir la
 marca o instante y un PostgreSQL 16.11 limpio, montar el repo cifrado
-y ejecutar `infra-auth-backrest --type=name --target=<marca> --target-action=promote --archive-mode=off restore`
+y ejecutar `infra-auth-pgbackrest --type=name --target=<marca> --target-action=promote --archive-mode=off restore`
 como postgres. Para recuperación por hora, usar `--type=time` y una
 hora con zona explícita. Usar un volumen vacío, sin rutas ni correo de
 producción. Verificar replay, UUID, login, límites de rol y RTO/RPO en
@@ -83,3 +83,26 @@ contraseñas. Para el probe opcional, un archivo root 0400
 reglas y tests Prometheus se conservan en este servicio hasta validar
 su activación y ruta de alertas. Revisar la raíz, WAL y backups antes
 de subir tráfico. No activar URLs de CT109 ni usar CT632 aquí.
+
+Instalar `infra-auth.service` junto a los timers y habilitarlo tras
+aprobar el montaje. No habilitar restart automático de Compose. Tras
+reinicio del CT, systemd exige el montaje y `deploy.sh` vuelve a
+verificar origen, MAC, firewall y secretos antes de iniciar PostgreSQL.
+Si se detiene el servicio, se preservan el volumen y el repositorio.
+
+| Flujo inicial | Política y finalidad |
+|---|---|
+| Administración → CT639 TCP 22 | Solo orígenes administrativos aprobados; clave SSH y consola de recuperación. |
+| CT610 → CT639 TCP 9100/8085 | Solo origen scraper aprobado. Instalar exporters y habilitar el acceso en una ronda verificada. |
+| DHCP de vmbr0, DNS y hora | Concesión por MAC y servicios de red existentes; comprobar leases/reservas y resolver antes de abrir tráfico. |
+| PVE → servidor de backup NFS | Solo export dedicado y red de almacenamiento autorizada; comprobar mapeo de UID, pruebas de pérdida y controles del servidor. |
+| GoTrue → PostgreSQL y Mailpit | Red interna Docker, sin rutas ni puertos en eth0. |
+| CT109 → GoTrue y GoTrue → CT632 | Cerrados en el candidato. Activación y comprobación con el titular en el alcance futuro. |
+
+Grafana debe seleccionar `service="infra-auth"` tras el alta. Verificar
+CPU cgroup, RAM, swap y disco en Fleet/Details; para servicio, usar
+`infra_auth_health_up`, `infra_auth_synthetic_login_duration_seconds`,
+`infra_auth_postgres_connections` y la edad del último backup y WAL.
+El check de alerta en CI prueba retardo WAL y ausencia de falsa alarma
+para un scraper sano. La visibilidad y el recorrido real hasta
+notificación se verifican bajo autorización, con alerta y resolución.

@@ -1,7 +1,7 @@
 [Unit]
 Description=Encrypted external backup for infra-auth
-After=docker.service
-Requires=docker.service
+After=infra-auth.service
+Requires=infra-auth.service
 
 [Service]
 Type=oneshot

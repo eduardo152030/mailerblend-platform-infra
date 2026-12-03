@@ -1435,11 +1435,10 @@ Pendientes: validación en QA y CDK diff.
 
 3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](../planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
 
-## Fase 7 · Ensayo infra-auth #186 en Actions — IN PROGRESS
+## Fase 7 · Ensayo infra-auth #186 en Actions — DONE
 
-ADR-INFRA-AUTH-001 registrado en #236 y #184 cerrado. Dos ciclos
-sintéticos se ejecutan en runners hospedados, con revisión reforzada
-y aceptación pendientes. #185 conserva su dependencia del PASS de
+ADR-INFRA-AUTH-001 registrado en #236 y #184 cerrado. Dos ciclos sintéticos en runners hospedados
+con 76 comprobaciones PASS, revisión reforzada y aceptación. #247 integrado. #185 conserva su dependencia del PASS de
 #186 y #188 conserva los controles de corte productivo.
 [Plan y reproducción](../planes/INFRA-AUTH-REHEARSAL-186-PLAN.md).
 

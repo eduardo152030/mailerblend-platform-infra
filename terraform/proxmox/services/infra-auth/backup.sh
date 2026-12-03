@@ -4,5 +4,5 @@ cd "$(dirname "$0")"
 . ./preflight.sh
 check_environment
 check_secrets
-docker compose exec -T -u postgres postgres infra-auth-backrest check
-docker compose exec -T -u postgres postgres infra-auth-backrest --type=full backup
+docker compose exec -T -u postgres postgres infra-auth-pgbackrest check
+docker compose exec -T -u postgres postgres infra-auth-pgbackrest --type=full backup

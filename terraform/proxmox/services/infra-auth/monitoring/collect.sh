@@ -31,7 +31,7 @@ before=$(date +%s%N)
 if compose exec -T auth wget -qO /dev/null -T 3 http://127.0.0.1:9999/health 2>/dev/null; then auth=1; fi
 latency=$(awk -v start="$before" -v end="$(date +%s%N)" 'BEGIN {print (end-start)/1000000000}')
 if backup=$(
-    compose exec -T -u postgres postgres infra-auth-backrest --output=json info 2>/dev/null |
+    compose exec -T -u postgres postgres infra-auth-pgbackrest --output=json info 2>/dev/null |
     python3 -c 'import json,sys; print(max((b["timestamp"]["stop"] for s in json.load(sys.stdin) for b in s.get("backup", []) if not b.get("error")), default=0))'
 ); then backup_last=$backup; fi
 printf '%s\n' \

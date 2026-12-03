@@ -2,6 +2,7 @@
 check_environment() {
     test "$(hostname -s)" = infra-auth
     test "$(cat /sys/class/net/eth0/address)" = 02:4d:42:00:06:39
+    test "${INFRA_AUTH_BACKUP_REPO:-}" = /mnt/infra-auth-backup
     : "${INFRA_AUTH_BACKUP_REPO:?External repository mount required}"
     : "${INFRA_AUTH_BACKUP_SOURCE:?Approved NFS server and export required}"
     : "${INFRA_AUTH_SECRETS_DIR:?Private secret directory required}"

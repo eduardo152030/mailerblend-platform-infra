@@ -1,6 +1,6 @@
 [Unit]
 Description=Export redacted infra-auth service metrics
-After=docker.service
+After=infra-auth.service
 
 [Service]
 Type=oneshot

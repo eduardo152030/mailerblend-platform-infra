@@ -41,3 +41,8 @@ refresh habilitado y `-target` para el CT nuevo: **1 create, 0 update,
 SHA256 del plan `97bdaba36f36a1ab1cf5d02e6962b2dc6fcc335349938aef3a242af9184ad484`.
 El plan no incluye el bind NFS sin origen aprobado. No aplicarlo hasta
 revalidar el plan, concesión DHCP, repositorio, ACL y permisos PVE.
+
+Revalidación de solo lectura: cero colisiones de MAC en configuraciones
+LXC/VM. PSI de memoria avg10 some/full 0,12/0,04. PVE solo lista dir
+y lvmthin; no se identificó un NFS independiente preconfigurado. El
+servidor/export y mapeo de UID siguen pendientes para el bind definitivo.

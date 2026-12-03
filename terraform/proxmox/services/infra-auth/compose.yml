@@ -2,13 +2,12 @@ services:
   postgres:
     image: infra-auth-postgres:16.11-pgbackrest-2.55.1
     build: ./postgres
-    restart: unless-stopped
     command:
       - postgres
       - -c
       - archive_mode=on
       - -c
-      - archive_command=infra-auth-backrest archive-push "%p"
+      - archive_command=infra-auth-pgbackrest archive-push "%p"
       - -c
       - archive_timeout=60s
       - -c
@@ -31,7 +30,6 @@ services:
       retries: 20
   auth:
     image: supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
-    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,7 +66,6 @@ services:
       retries: 10
   mailpit:
     image: axllent/mailpit:v1.26.0@sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e
-    restart: unless-stopped
     tmpfs:
       - /tmp:size=32m
 networks:

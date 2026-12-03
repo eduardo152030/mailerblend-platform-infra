@@ -39,7 +39,7 @@ test "$before" = "$(compose ps -q | sort)"
 echo 'compose_second_up_no_recreate=PASS'
 
 pg() { compose exec -T -u postgres postgres psql -XAt -v ON_ERROR_STOP=1 "$@"; }
-br() { compose exec -T -u postgres postgres infra-auth-backrest "$@"; }
+br() { compose exec -T -u postgres postgres infra-auth-pgbackrest "$@"; }
 test "$(pg -c 'SHOW server_version_num')" = 160011
 test "$(pg -c "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='auth'")" = crm_auth
 test "$(pg -c "SELECT count(*) FROM pg_tables WHERE schemaname='auth'")" = 27
@@ -98,7 +98,7 @@ sudo test -d "$INFRA_AUTH_BACKUP_REPO/backup/infra-auth"
 compose run --rm --no-deps --user root --entrypoint sh postgres -ec '
   chown postgres:postgres "$PGDATA"
   chmod 700 "$PGDATA"
-  exec gosu postgres infra-auth-backrest --type=name --target=infra_auth185_target --target-action=promote --archive-mode=off restore
+  exec gosu postgres infra-auth-pgbackrest --type=name --target=infra_auth185_target --target-action=promote --archive-mode=off restore
 '
 printf 'restore_ms=%s\n' "$(( $(date +%s%3N) - started ))"
 # Disable archiving for the isolated recovered instance, including PostgreSQL CLI precedence.
