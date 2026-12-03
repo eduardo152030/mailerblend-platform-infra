@@ -12,7 +12,9 @@ Sin cambios de permisos, infraestructura, otras páginas ni issues #94–97.
 [Content Agent](../runbooks/knowledge-platform/CONTENT-AGENT.md).
 La guía define 31 preguntas previas, taxonomía por proyectos, decisiones por
 dominio y el flujo híbrido API para contenido/PlantUML y navegador para Draw.io.
-Siguiente: revisión del propietario; #94–97 permanecen diferidos.
+03/12/2026, review-02. El subcomando `prepare` usa la API con la clave del agente.
+Creación, reutilización del UUID, patch y diagnóstico HTTP verificados con REST
+simulado. Siguiente: revisión del propietario; #94–97 permanecen diferidos.
 
 
 ## Sistenovo · L4 release IN PROGRESS

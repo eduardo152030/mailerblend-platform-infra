@@ -385,3 +385,17 @@ de comportamiento. La guía
 taxonomía de proyectos, ocho dominios de decisión, plantillas y checklists.
 QUICK-START, integración, ROADMAP y CURRENT-STATUS enlazan la guía. No se crearon
 colecciones ni permisos productivos. Sintaxis, ayuda, JSON y enlaces PASS.
+
+## Ronda review-02 — Preparación del documento mediante API
+
+03/12/2026 Europe/Madrid. Base `b9040ecf7ebe8311e88b354aebde9bbdb492164c`,
+rama `ops/knowledge-platform-e2e`, worktree
+`../mailerblend-platform-infra-knowledge-e2e` y PR #166. El propietario autorizó
+corregir `prepare` tras el HTTP 403 observado al crear con la sesión web.
+Migrar la búsqueda, lectura, creación y actualización de Welcome a la clave
+REST. Validar creación y reutilización del UUID con respuestas simuladas.
+
+Resultado local: creación desde cero, reutilización sin escrituras, patch con
+revisión y diagnóstico por endpoint ante HTTP 403 verificados con REST
+simulado. `prepare` prescinde del estado Playwright. No se repitió la E2E
+productiva. Siguiente paso: revisión del propietario en el PR #166.

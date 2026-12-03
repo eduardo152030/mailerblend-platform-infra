@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Browser checks for the scoped Knowledge Platform integration test."""
+"""Prepare the Knowledge Platform test document and run browser checks."""
 import argparse
 import json
 import os
@@ -8,7 +8,10 @@ import traceback
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+import requests
 from playwright.sync_api import sync_playwright
+
+from publish import api
 
 OUTLINE = "https://infra-doc.mailerblend.com"
 DRAWIO_HOST = "infra-diagrams.mailerblend.com"
@@ -99,17 +102,20 @@ def prepare_document(args):
     title = "Prueba de integración — Outline, Draw.io y PlantUML"
     begin = "PlantUML begin: prueba-topologia"
     end = "PlantUML end: prueba-topologia"
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        context = browser.new_context(storage_state=str(args.state), ignore_https_errors=False)
+    token = os.environ.get("OUTLINE_API_TOKEN", "").strip()
+    if not token:
+        raise SystemExit("prepare requires OUTLINE_API_TOKEN")
+
+    with requests.Session() as session:
+        session.headers["Authorization"] = "Bearer " + token
 
         def call(method, body):
-            response = context.request.post(
-                OUTLINE + "/api/" + method, data=body, max_redirects=0, timeout=30000,
-            )
-            if not 200 <= response.status < 300:
-                raise SystemExit(f"{method}: HTTP {response.status}")
-            return response.json()["data"]
+            try:
+                return api(session, OUTLINE, method, body)
+            except SystemExit as error:
+                raise SystemExit(f"{method}: {error}") from None
+            except requests.RequestException:
+                raise SystemExit(f"{method}: Outline API request failed") from None
 
         collections = call("collections.list", {})
         welcome = [item for item in collections if item.get("name") == "Welcome"]
@@ -180,7 +186,6 @@ def prepare_document(args):
         finally:
             os.umask(previous_umask)
         print(json.dumps({"created": created, **record}, ensure_ascii=False))
-        browser.close()
 
 
 def inspect_document(args):
@@ -359,9 +364,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("login", "prepare", "inspect", "drawio"))
     parser.add_argument("--login-json", type=Path)
-    parser.add_argument("--state", type=Path, required=True)
+    parser.add_argument("--state", type=Path, help="Browser session file for login, inspect and drawio")
     parser.add_argument("--document-record", type=Path)
     args = parser.parse_args()
+    if args.command != "prepare" and not args.state:
+        parser.error(f"{args.command} requires --state")
     if args.command == "login":
         if not args.login_json:
             parser.error("login requires --login-json")

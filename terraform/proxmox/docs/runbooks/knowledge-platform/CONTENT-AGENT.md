@@ -119,7 +119,11 @@ Herramientas versionadas:
 
 - Publicador PlantUML: `scripts/knowledge-platform/publish.py`.
 - Prueba de navegador documental:
-  `scripts/knowledge-platform/e2e-browser-docs.py`.
+  `scripts/knowledge-platform/e2e-browser-docs.py`. El subcomando `prepare`
+  usa `OUTLINE_API_TOKEN` del almacén privado y `--document-record` para
+  guardar el UUID. La clave requiere `collections.list`, `documents.search`,
+  `documents.info`, `documents.create` y `documents.update`, con escritura en
+  Welcome. `login`, `inspect` y `drawio` usan el archivo de sesión `--state`.
 - Ejemplos REST: `docs/runbooks/knowledge-platform/outline-example.py`.
 
 ## Flujo híbrido obligatorio
