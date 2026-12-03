@@ -1,0 +1,26 @@
+name: infra-auth provisioning validation
+on:
+  pull_request:
+    paths:
+      - .github/workflows/infra-auth-provisioning.yml
+      - terraform/proxmox/services/infra-auth/**
+      - terraform/proxmox/inventory/services/infra-auth.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-pitr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: terraform/proxmox/services/infra-auth
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate Docker and PITR
+        run: |
+          docker version
+          docker compose version
+          bash test-pitr.sh
