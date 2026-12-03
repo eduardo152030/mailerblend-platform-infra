@@ -85,20 +85,25 @@ def main():
         raise ValueError("existing LSS containers require an explicit reviewed reconciliation")
     loaded = {}
     for name, path, record in archives:
-        before_images = set(subprocess.check_output(["docker", "image", "ls", "-q", "--no-trunc"], text=True).split())
         subprocess.run(["docker", "image", "load", "-i", str(path)], check=True, stdout=subprocess.DEVNULL)
-        new_images = set(subprocess.check_output(["docker", "image", "ls", "-q", "--no-trunc"], text=True).split()) - before_images
-        if len(new_images) != 1:
-            raise ValueError("OCI import must create exactly one new image: " + name)
-        actual = new_images.pop()
-        diff_ids = docker_json("image", "inspect", "--format", "{{json .RootFS.Layers}}", actual)
-        if diff_ids != record["docker_diff_ids"]:
-            raise ValueError("imported DiffIDs mismatch: " + name)
-        with tempfile.TemporaryDirectory(prefix="lss-load-verify-") as temporary:
-            saved = Path(temporary) / "image.tar"
-            subprocess.run(["docker", "image", "save", "--output", str(saved), actual], check=True,
-                           stdout=subprocess.DEVNULL)
-            package.verify_docker_archive(saved, record)
+        candidates = subprocess.check_output(["docker", "image", "ls", "-aq", "--no-trunc"], text=True).split()
+        matching = []
+        for candidate in candidates:
+            diff_ids = docker_json("image", "inspect", "--format", "{{json .RootFS.Layers}}", candidate)
+            if diff_ids != record["docker_diff_ids"]:
+                continue
+            with tempfile.TemporaryDirectory(prefix="lss-load-verify-") as temporary:
+                saved = Path(temporary) / "image.tar"
+                subprocess.run(["docker", "image", "save", "--output", str(saved), candidate], check=True,
+                               stdout=subprocess.DEVNULL)
+                try:
+                    package.verify_docker_archive(saved, record)
+                    matching.append(candidate)
+                except ValueError:
+                    continue
+        if len(set(matching)) != 1:
+            raise ValueError("exactly one config/DiffID-verified imported image required: " + name)
+        actual = matching[0]
         loaded[name] = {"docker_image_id": actual, "oci_archive_sha256": record["oci_archive_sha256"],
                         "platform_manifest_digest": record["platform_manifest_digest"],
                         "image_config_digest": record["image_config_digest"]}
