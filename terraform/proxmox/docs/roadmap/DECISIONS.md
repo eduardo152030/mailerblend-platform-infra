@@ -22,6 +22,8 @@ anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
 
+- [ADR-INFRA-AUTH-001 · extracción nativa de GoTrue](planes/INFRA-AUTH-ADR-PROPOSAL.md). Aprobada el 3 de diciembre de 2026 bajo #184. #186 autoriza exclusivamente el ensayo aislado; los riesgos de inventario se mantienen como puertas de #188.
+
 El 01/12/2026 el propietario aprobó ADR-01 a ADR-15 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
 
 | ID | Decisión | Evidencia / límites |
@@ -106,6 +108,7 @@ Se mantiene prohibido restaurar o activar archivado WAL en CT637 bajo
 esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
 
 ## Propuestas / decisiones pendientes
+
 
 - [Revisión independiente y delegación de integración (#241)](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md). Pendiente de adopción conforme a la política vigente.
 
