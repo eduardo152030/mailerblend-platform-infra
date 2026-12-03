@@ -10,11 +10,13 @@ permissions:
   contents: read
 concurrency:
   group: infra-auth-rehearsal-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   rehearsal:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      REHEARSAL_PROJECT_PREFIX: auth186-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.cycle }}-
     strategy:
       fail-fast: false
       matrix:
@@ -31,12 +33,22 @@ jobs:
           docker version
           docker compose version
           python3 -m venv "$RUNNER_TEMP/infra-auth-venv"
-          "$RUNNER_TEMP/infra-auth-venv/bin/pip" install 'fastapi==0.115.0' 'PyJWT==2.15.1' 'httpx==0.28.1'
+          "$RUNNER_TEMP/infra-auth-venv/bin/pip" install 'fastapi==0.115.0' 'PyJWT==2.15.1' 'httpx==0.28.1' 'asyncpg==0.29.0'
       - name: Execute isolated migration and rollback
         env:
           PYTHONPATH: ../../../api
         run: |
           "$RUNNER_TEMP/infra-auth-venv/bin/python" migration.py "$RUNNER_TEMP/infra-auth-result.json"
+      - name: Clean up project resources after interruption
+        if: always()
+        run: |
+          set -euo pipefail
+          for suffix in src dst crm; do
+            label="label=com.docker.compose.project=${REHEARSAL_PROJECT_PREFIX}${suffix}"
+            docker ps -aq --filter "$label" | xargs -r docker rm -f
+            docker network ls -q --filter "$label" | xargs -r docker network rm
+            docker volume ls -q --filter "$label" | xargs -r docker volume rm
+          done
       - name: Publish redacted results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

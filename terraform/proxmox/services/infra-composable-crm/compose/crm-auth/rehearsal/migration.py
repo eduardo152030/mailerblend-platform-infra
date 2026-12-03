@@ -11,13 +11,17 @@ import sys
 import tempfile
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
+from uuid import UUID
+
+import asyncpg
 from urllib.request import build_opener
 
 import jwt
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.crm_access import CRMAccess, require_crm_access
+from app.db import get_db
+from app.routers.v1.gastos import router as expense_router
 from recovery import CaptureRedirect, admin_token, send
 from smoke import request
 
@@ -110,15 +114,33 @@ class Stack:
         """)
 
     def state(self):
-        return self.sql("""
-          SELECT jsonb_build_array(
-            (SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM auth.users u),
-            (SELECT jsonb_agg(to_jsonb(i) ORDER BY id) FROM auth.identities i),
-            (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM auth.sessions s),
-            (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM auth.refresh_tokens r),
-            (SELECT jsonb_agg(to_jsonb(t)) FROM auth.one_time_tokens t),
-            (SELECT jsonb_build_array(last_value,is_called) FROM auth.refresh_tokens_id_seq))
-        """)
+        tables = self.sql("""
+          SELECT quote_ident(relname) FROM pg_class WHERE relnamespace='auth'::regnamespace
+          AND relkind IN ('r','p') ORDER BY 1
+        """).splitlines()
+        rows = [self.sql(
+            f"SELECT concat_ws('|',count(*),md5(string_agg(row::text, E'\\n' ORDER BY row::text))) "
+            f"FROM (SELECT to_jsonb(t) AS row FROM auth.{table} t) entries"
+        ) for table in tables]
+        sequences = self.sql("""
+          SELECT quote_ident(relname) FROM pg_class WHERE relnamespace='auth'::regnamespace
+          AND relkind='S' ORDER BY 1
+        """).splitlines()
+        values = [self.sql(f"SELECT last_value,is_called FROM auth.{seq}") for seq in sequences]
+        return dict(zip(tables, rows)), dict(zip(sequences, values))
+
+    def business_fixture(self):
+        self.compose("up", "-d", "--wait", "postgres")
+        self.pg("psql", "-XAt", "-U", "postgres", "-v", "ON_ERROR_STOP=1",
+                input=rb"""\getenv fixture_password POSTGRES_PASSWORD
+CREATE ROLE crm_rehearsal_reader LOGIN PASSWORD :'fixture_password';
+CREATE TABLE public.gastos (id uuid PRIMARY KEY, project_key text, concepto text);
+GRANT SELECT ON public.gastos TO crm_rehearsal_reader;
+""")
+
+    def add_expense(self, subject):
+        self.sql("INSERT INTO public.gastos VALUES "
+                 f"('{UUID(subject)}', 'Mailerblend', 'synthetic owner mapping')")
 
     def stop_auth(self):
         self.compose("stop", "auth")
@@ -173,29 +195,38 @@ def refresh(stack, token):
     return request(stack.auth, "/token?grant_type=refresh_token", {"refresh_token": token})
 
 
-def create(stack, email, password, metadata, admin):
+def create(stack, email, password, metadata, key):
     status, payload = request(stack.auth, "/admin/users", {
         "email": email, "password": password, "email_confirm": True, "app_metadata": metadata,
-    }, admin)
+    }, admin_token(key.encode()))
     if status not in {200, 201}:
         raise RuntimeError(f"Synthetic admin provisioning HTTP {status}")
     return payload["id"]
 
 
-def crm_matrix(session, subject):
-    """Call the production CRMAPI FastAPI dependency and partition permission method."""
+def crm_matrix(session, subject, business):
+    """Call the actual gastos router against a separate synthetic business DB."""
+    if session["user"]["id"] != subject:
+        return False
     app = FastAPI()
+    app.include_router(expense_router)
 
-    @app.get("/expense/{partition}")
-    def expense(partition: str, access: CRMAccess = Depends(require_crm_access)):
-        access.require_expense_partition(partition)
-        if str(access.subject) != subject:
-            raise HTTPException(403, "Synthetic owner mismatch")
-        return {"owner": str(access.subject)}
+    async def fixture_connection():
+        connection = await asyncpg.connect(
+            host=business.address("postgres"), database="postgres",
+            user="crm_rehearsal_reader", password=os.environ["CRM_REHEARSAL_DB_PASSWORD"],
+        )
+        try:
+            yield connection
+        finally:
+            await connection.close()
 
+    app.dependency_overrides[get_db] = fixture_connection
     client = TestClient(app)
     token = session["access_token"]
     claims = jwt.decode(token, options={"verify_signature": False})
+    if claims.get("sub") != subject:
+        return False
     variants = [
         (token, "Mailerblend", 200), (token, "Nucleo_tecnologico", 403),
         (None, "Mailerblend", 401),
@@ -207,9 +238,11 @@ def crm_matrix(session, subject):
     outcomes = []
     for value, partition, expected in variants:
         headers = {"Authorization": f"Bearer {value}"} if value else {}
-        response = client.get(f"/expense/{partition}", headers=headers)
+        response = client.get(f"/v1/gastos/{subject}", headers=headers,
+                              params={"project_key": partition})
         outcomes.append(response.status_code == expected and
-                        (expected != 200 or response.json() == {"owner": subject}))
+                        (expected != 200 or response.json().get("id") == subject and
+                         response.json().get("project_key") == partition))
     return all(outcomes)
 
 
@@ -265,23 +298,26 @@ def bench(stack, email, password):
             "errors": sum(not x[0] for x in samples)}
 
 
-def exercise(source, destination, archive, key):
+def verify_network(stack, services):
+    network = json.loads(run(["docker", "network", "inspect", stack.project + "_default"]))[0]
+    check(stack.project + "_internal", network["Internal"] and all(
+        set(container["NetworkSettings"]["Networks"]) == {stack.project + "_default"}
+        and not container["HostConfig"]["PortBindings"]
+        for container in (json.loads(run(["docker", "inspect", stack.container(name)]))[0]
+                          for name in services)))
+
+
+def exercise(source, destination, business, archive, key):
     source.start_db()
     destination.start_db()
+    business.business_fixture()
     RESULT["metrics"]["source_ready_s"] = source.start_auth()
     check("postgres_16_11", all(s.sql("SHOW server_version").startswith("16.11")
-                               for s in (source, destination)))
-    for stack in (source, destination):
-        net = json.loads(run(["docker", "network", "inspect", stack.project + "_default"]))[0]
-        check(stack.project + "_internal", net["Internal"] and
-              all(c.get("HostPort") is None for name in ("postgres", "mailpit")
-                  for bindings in json.loads(run(["docker", "inspect", stack.container(name)]))[0]
-                  ["NetworkSettings"]["Ports"].values() for c in bindings or []))
+                               for s in (source, destination, business)))
+    verify_network(source, ("auth", "postgres", "mailpit"))
+    verify_network(destination, ("postgres", "mailpit"))
+    verify_network(business, ("postgres",))
     src_ip = source.address("postgres")
-    negative = destination.compose("exec", "-T", "postgres", "sh", "-ec",
-                                   'if pg_isready -t 2 -h "$1" -p 5432 >/dev/null; then exit 1; fi',
-                                   "isolation", src_ip)
-    check("destination_db_cannot_contact_source", negative == b"")
     shape = source.sql("""
       SELECT concat_ws('|',
         count(*) FILTER (WHERE relkind='r'),count(*) FILTER (WHERE relkind='i'),
@@ -290,15 +326,15 @@ def exercise(source, destination, archive, key):
     """)
     RESULT["metrics"]["catalog_shape"] = shape
     check("catalog_matches_audited_shape", shape == "27|108|1")
-    admin = admin_token(key.encode())
     email, password = "operator@example.test", secrets.token_urlsafe(24)
     metadata = {"expense_roles": ["viewer:Mailerblend"]}
-    subject = create(source, email, password, metadata, admin)
+    subject = create(source, email, password, metadata, key)
+    business.add_expense(subject)
     dead = login(source, email, password)[1]
     check("revoke_source_session", request(source.auth, "/logout", {}, dead["access_token"])[0] == 204)
     status, session = login(source, email, password)
     check("source_login_and_crm_contract", status == 200 and session["expires_in"] == 120
-          and crm_matrix(session, subject))
+          and crm_matrix(session, subject, business))
     check("wrong_password_rejected", login(source, email, "invalid-password")[0] in REJECTED)
     check("signup_disabled", request(source.auth, "/signup",
                                      {"email": "new@example.test", "password": password})[0] in REJECTED)
@@ -306,6 +342,17 @@ def exercise(source, destination, archive, key):
     transfer(source, destination, archive, "initial")
     start = time.monotonic()
     RESULT["metrics"]["destination_ready_s"] = destination.start_auth()
+    verify_network(destination, ("auth", "postgres", "mailpit"))
+    postgres_image = json.loads(run(["docker", "inspect", destination.container("postgres")]))[0]["Config"]["Image"]
+    probe = ["docker", "run", "--rm", "--network", "container:" + destination.container("auth"),
+             "--entrypoint", "pg_isready", postgres_image, "-t", "2", "-p", "5432", "-h"]
+    for target, expected, label in [
+        (destination.address("postgres"), 0, "destination_auth_can_contact_dedicated_db"),
+        (src_ip, 2, "destination_auth_cannot_contact_source_db"),
+        (business.address("postgres"), 2, "destination_auth_cannot_contact_crm_db"),
+    ]:
+        result = subprocess.run([*probe, target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        check(label, result.returncode == expected)
     check("precutover_token_on_destination", request(destination.auth, "/user", token=session["access_token"])[0] == 200)
     RESULT["metrics"]["cutover_s"] = round(time.monotonic() - start, 3)
 
@@ -321,20 +368,21 @@ def exercise(source, destination, archive, key):
     check("revocation_survives_restore", refresh(destination, dead["refresh_token"])[0] in REJECTED)
     status, fresh = login(destination, email, password)
     check("destination_login_uuid_jwt_crm", status == 200 and fresh["user"]["id"] == subject
-          and crm_matrix(fresh, subject))
+          and crm_matrix(fresh, subject, business))
     destination.stop_auth()
     destination.start_auth()
     check("destination_restart_persistence", login(destination, email, password)[1]["user"]["id"] == subject)
     check("logout_stateless_contract", request(destination.auth, "/logout", {}, fresh["access_token"])[0] == 204
-          and crm_matrix(fresh, subject) and refresh(destination, fresh["refresh_token"])[0] in REJECTED)
+          and crm_matrix(fresh, subject, business) and refresh(destination, fresh["refresh_token"])[0] in REJECTED)
     updated_password = secrets.token_urlsafe(24)
     check("local_smtp_recovery_one_time", recovery(destination, email, updated_password))
     check("new_password_and_old_rejected", login(destination, email, updated_password)[0] == 200
           and login(destination, email, password)[0] in REJECTED)
     new_email = "new-operator@example.test"
-    new_subject = create(destination, new_email, password, metadata, admin)
+    new_subject = create(destination, new_email, password, metadata, key)
+    business.add_expense(new_subject)
     status, _, _ = send(destination.auth + "/admin/users/" + new_subject, "PUT",
-                        {"user_metadata": {"rehearsal": "retained"}}, admin)
+                        {"user_metadata": {"rehearsal": "retained"}}, admin_token(key.encode()))
     check("acknowledged_metadata_mutation", status == 200)
     RESULT["metrics"]["workload"] = bench(destination, email, updated_password)
     check("bounded_workload", RESULT["metrics"]["workload"]["errors"] == 0)
@@ -352,7 +400,7 @@ def exercise(source, destination, archive, key):
     status, new_session = login(source, new_email, password)
     check("rollback_new_uuid_metadata_and_crm", status == 200 and new_session["user"]["id"] == new_subject
           and new_session["user"]["user_metadata"]["rehearsal"] == "retained"
-          and crm_matrix(new_session, new_subject))
+          and crm_matrix(new_session, new_subject, business))
     status, restored = login(source, email, updated_password)
     check("rollback_preserves_password_uuid_and_revocation", status == 200
           and restored["user"]["id"] == subject and login(source, email, password)[0] in REJECTED
@@ -366,21 +414,21 @@ def main():
     key = secrets.token_hex(32)
     os.environ.update(CRM_REHEARSAL_DB_PASSWORD=secrets.token_hex(24),
                       CRM_REHEARSAL_JWT_SECRET=key, CRM_AUTH_JWT_SECRET=key,
-                      CRM_AUTH_ISSUER=ISSUER, LAB_BACKUP_KEY=secrets.token_hex(32))
-    prefix = "auth186" + secrets.token_hex(4)
-    source, destination = Stack(prefix + "src"), Stack(prefix + "dst")
+                      CRM_AUTH_ISSUER=ISSUER, CRM_AUTH_ENABLED="1", LAB_BACKUP_KEY=secrets.token_hex(32))
+    prefix = os.environ.get("REHEARSAL_PROJECT_PREFIX", "auth186" + secrets.token_hex(4))
+    source, destination, business = (Stack(prefix + suffix) for suffix in ("src", "dst", "crm"))
     out = Path(sys.argv[1])
     failure = None
     with tempfile.TemporaryDirectory() as work:
         try:
-            exercise(source, destination, Path(work) / "backup.enc", key)
+            exercise(source, destination, business, Path(work) / "backup.enc", key)
         except Exception as error:
             failure = type(error).__name__
             if isinstance(error, subprocess.CalledProcessError):
                 failure += f" exit={error.returncode} executable={Path(error.cmd[0]).name}"
         finally:
             clean = []
-            for stack in (destination, source):
+            for stack in (destination, source, business):
                 try:
                     clean.append(stack.cleanup())
                 except subprocess.CalledProcessError:
