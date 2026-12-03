@@ -1,12 +1,12 @@
 # CT101 — Migración de Docmost a Outline
 
-Estado **IN PROGRESS** el 03/12/2026 (Europe/Madrid). Trabajo de la Fase 7,
+Estado **DONE** el 03/12/2026 (Europe/Madrid). Trabajo de la Fase 7,
 plataforma privada de conocimiento CT633–635.
 
 - Rama `ops/docmost-ct101-outline-migration`, worktree dedicado
   `/tmp/mailerblend-docmost-ct101-migration`, base
   `c0a2f46d2a3779c3a243ccdfcbad56360af5b717`.
-- Entrega documental en [Draft PR #172](https://github.com/eduardo152030/mailerblend-platform-infra/pull/172).
+- Entrega documental en [PR #172](https://github.com/eduardo152030/mailerblend-platform-infra/pull/172).
 - Flujo híbrido consultado en el [PR #166](https://github.com/eduardo152030/mailerblend-platform-infra/pull/166),
   HEAD verificado `489b114a5ae837cf0951bc6abdcaf24dcc30902a`.
 - El propietario autorizó autenticar al administrador existente por Dex,
@@ -58,10 +58,42 @@ excepciones de conservación antes de declarar la aceptación técnica.
 - El informe privado por colección y página, el manifiesto actualizado y
   las evidencias de navegador están en el almacén local del operador.
 
-Queda pendiente la aceptación editorial integral y la comprobación de
-equivalencia semántica y visual exhaustiva de las páginas transformadas.
+En el cierre técnico inicial quedaron pendientes la revisión editorial y
+la comprobación visual de las páginas restantes.
 Las fuentes Mermaid restantes siguen disponibles para edición de su código.
 No se crearon privilegios globales nuevos ni se modificó infraestructura.
 La comprobación inicial de alcance creó dos borradores vacíos en la cuenta
-del Content Agent, fuera de las diez colecciones. Se conservan por la
-restricción de borrado y quedan excluidos de los totales de migración.
+del Content Agent, fuera de las diez colecciones. En la primera intervención se conservaron y quedaron excluidos de los
+totales de migración.
+
+## Cierre editorial y visual · 03/12/2026
+
+Ronda de cierre desde `786f2327c60b6187d96bcc981f4b63458b346500` en la
+misma rama y el mismo worktree. El propietario autorizó la organización
+editorial y gráfica, la eliminación de los dos borradores de comprobación
+y la integración del PR tras verificar los controles obligatorios.
+
+- Nueve índices temáticos con enlaces verificados en Chromium. Gestifix
+  mantiene su única página como entrada directa. Los 92 UUID originales
+  y sus 27 relaciones se conservaron. Se revisó el renderizado de las 92
+  páginas. Se restauraron dos identificadores de columnas omitidos en
+  el renderizado de una página NocoDB.
+- Los 26 bloques del inventario gráfico quedan reconciliados: 21
+  representaciones Draw.io con SVG persistido, XML extraíble y reapertura
+  verificada en CT634, cuatro PlantUML con PNG y fuente .puml, y un bloque
+  vacío conservado como excepción sin gráfico. Las representaciones
+  incluyen una reconstrucción de un flujo ASCII de seis cajas que venía
+  etiquetado como Mermaid. Se conservaron las fuentes originales.
+- Se mantuvieron las notas de vigencia de las 13 páginas de
+  infraestructura. Se contrastaron aprovisionamiento, borde TLS,
+  monitorización y CRM con el inventario IaC y sus runbooks vigentes.
+- Dos comprobaciones por API conservaron los UUID, revisiones y hashes
+  de las 92 páginas y los nueve índices. Se reconciliaron los 281
+  bloques de código, las 51 tablas y los seis SHA-256 de los PNG.
+- Se verificaron las diez colecciones privadas y los accesos nominales
+  autorizados. Se eliminaron únicamente los dos borradores de comprobación
+  tras verificar UUID, autor, hora de creación, revisión inicial y que
+  seguían vacíos y fuera de las colecciones.
+- Evidencia privada del operador: `informe.md`, `manifest.json`,
+  `mermaid-closeout.json`, `visual-closeout.json` e
+  `index-browser-evidence.json`. CT101 permanece operativo.

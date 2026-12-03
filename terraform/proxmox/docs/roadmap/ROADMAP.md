@@ -1,11 +1,13 @@
-## CT101 — Migración de Docmost a Outline — IN PROGRESS
+## CT101 — Migración de Docmost a Outline — DONE
 
-03/12/2026 (Europe/Madrid). Publicación y lectura verificadas en diez
-colecciones privadas, 92 páginas, 27 relaciones de jerarquía, seis PNG con
-SHA-256 idéntico, 281 bloques de código y 51 tablas. Tres reconstrucciones
-PlantUML y una Draw.io verificadas. CT101 consultado en solo lectura.
-Siguiente paso: revisión editorial integral y aceptación del propietario.
-[Plan y evidencia](planes/CT101-DOCMOST-OUTLINE-MIGRATION.md).
+03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92
+páginas conservadas y verificadas en Chromium, nueve índices en diez
+colecciones privadas, 27 relaciones de jerarquía y seis PNG verificados por
+SHA-256. Los 26 bloques del inventario gráfico corresponden a 21 Draw.io,
+cuatro PlantUML y un bloque vacío conservado. Se eliminaron exclusivamente
+los dos borradores vacíos autorizados. CT101 sigue en servicio.
+[Plan y evidencia](planes/CT101-DOCMOST-OUTLINE-MIGRATION.md) ·
+[PR #172](https://github.com/eduardo152030/mailerblend-platform-infra/pull/172).
 
 ## CT633–635 · Rendimiento — piloto gzip CT634 DONE técnico
 
