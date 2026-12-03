@@ -85,13 +85,12 @@ def main():
                 assert not seen, (name, seen)
             else:
                 disabled = submit.is_disabled()
+                invalid = page.locator(":invalid").evaluate_all(
+                    "nodes => nodes.map(node => node.getAttribute('name')).filter(Boolean)")
+                assert not invalid, {"native_validation_blocked": invalid}
                 try:
                     with page.expect_response(lambda response: response.url == endpoint and response.request.method == "POST") as pending:
                         submit.click()
-                        page.wait_for_timeout(500)
-                        invalid = page.locator(":invalid").evaluate_all(
-                            "nodes => nodes.map(node => node.getAttribute('name')).filter(Boolean)")
-                        assert not invalid, {"native_validation_blocked": invalid}
                     response = pending.value
                 except Exception as exc:
                     alerts = page.locator("[role=alert], [aria-live=polite]").all_inner_texts()
