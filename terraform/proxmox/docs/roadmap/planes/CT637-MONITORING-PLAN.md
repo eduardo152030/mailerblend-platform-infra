@@ -49,6 +49,8 @@ La concesión DHCP debe permanecer vigente para que 192.168.1.74 siga usable.
 
 ## Regresión Profile B · issue #278 · IN PROGRESS
 
+[PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279).
+
 04/12/2026 (Europe/Madrid), Fase 7. Rama `fix/ct637-cpu-contract`, worktree
 `../mailerblend-platform-infra-ct637-cpu-contract`, base e inicio de ronda
 `98e93db33b8b7eab783f33ebe88ac7c14728d430`. La alerta

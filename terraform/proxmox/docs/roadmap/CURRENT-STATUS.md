@@ -7,9 +7,9 @@ cgroup v2, timer y permisos están operativos; Prometheus y Alertmanager confirm
 `LxcCpuCollectorInvalid` FIRING. Se versionan los artefactos renderizados desde
 inventario, sincronización condicional, backup/rollback y pruebas. Sin cambios de
 targets, reglas, aplicaciones ni datos. [Issue #278](https://github.com/eduardo152030/mailerblend-platform-infra/issues/278)
-y [plan](planes/CT637-MONITORING-PLAN.md). Siguiente: PR, revisión independiente
-y aceptación exacta del SHA antes de aplicar; RESOLVED/Grafana/estabilidad aún
-no verificados en producción.
+y [plan](planes/CT637-MONITORING-PLAN.md). [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279)
+abierto; siguiente: revisión independiente y aceptación exacta del SHA antes de
+aplicar; RESOLVED/Grafana/estabilidad aún no verificados en producción.
 
 
 ## Fase 7 · Output local reasoning-content · PROPUESTA
