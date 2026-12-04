@@ -23,7 +23,7 @@ resource "proxmox_virtual_environment_container" "svc" {
   unprivileged = try(local.services_raw[each.key].provisioning.unprivileged, false)
 
   dynamic "console" {
-    for_each = try(local.services_raw[each.key].network.dhcp, false) ? [1] : []
+    for_each = try(local.services_raw[each.key].network.dhcp, false) || try(local.services_raw[each.key].provisioning.managed_console, false) ? [1] : []
     content {
       enabled   = true
       tty_count = 2

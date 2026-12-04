@@ -160,3 +160,25 @@ base temporal del PostgreSQL existente de CT639. Coincidieron huellas
 de datos, secuencias, catálogo, roles y grants con CT618 antes y después
 de la captura. La base temporal fue retirada. Revalidar la misma huella
 con la fuente congelada antes de usarla como punto de recuperación final.
+
+## Plan dirigido de IP fija · 4 de diciembre de 2026
+
+El propietario autorizó IP estática 192.168.1.75/24, gateway y DNS
+192.168.1.254, vmbr0 y MAC 02:4D:42:00:06:39. Aceptó el riesgo de un
+conflicto DHCP futuro porque no está confirmada la exclusión del pool.
+El preflight ARP observó únicamente esa MAC. Las configuraciones PVE no
+mostraron otro huésped con la IP o MAC.
+
+- Rama `ops/infra-auth-static-188`, worktree `/tmp/infra-auth-static-188`,
+  base `89038301e2a43ba5d0724ac680874d6d0f91aa9c`.
+- Plan dirigido por TLS verificado: un update de `initialization`
+  (IP, gateway y DNS), cero altas, bajas o reemplazos. Consola y
+  MAC conservadas con la declaración explícita de consola e interfaz.
+- SHA256 del plan privado
+  `b458d68c293ce9262c9ac766069f2a6ae3565f5357015eab5e653bd511f554e0`.
+- Antes de aplicar, comprobar SHA, vigencia de estado, ausencia de
+  cambios remotos y revisar el plan exacto. Operaciones PVE verifica
+  el acceso por consola si queda interrumpido SSH. Verificar configuración
+  PVE, IPv4, DNS, SSH, salud, scrapes y plan final sin cambios.
+  Si es necesario volver a DHCP, hacerlo en CT639 con un plan inverso
+  dirigido y verificado. Mantener congelación y corte fuera de esta fase.
