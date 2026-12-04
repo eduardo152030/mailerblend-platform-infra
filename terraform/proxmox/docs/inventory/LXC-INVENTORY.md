@@ -33,7 +33,7 @@ No se atribuye un dominio por su nombre. Recursos distintos no se reconcilian aq
 | 634 | infra-diagrams | Editor privado de diagramas para Outline | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [634-LXC-INVENTORY.md](../../docs/inventory/634-LXC-INVENTORY.md) |
 | 635 | infra-modeling | Render privado de diagramas PlantUML | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [635-LXC-INVENTORY.md](../../docs/inventory/635-LXC-INVENTORY.md) |
 | 636 | infra-eva-ui | UI web de EVA con API y datos en CT622 | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [636-LXC-INVENTORY.md](../../docs/inventory/636-LXC-INVENTORY.md) |
-| 637 | infra-sistenovo-qa | Entorno de pruebas de Sistenovo con datos sintéticos | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [637-LXC-INVENTORY.md](../../docs/inventory/637-LXC-INVENTORY.md) |
+| 637 | infra-sistenovo-qa | Official Shared QA Environment para proyectos compatibles y autorizados | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [637-LXC-INVENTORY.md](../../docs/inventory/637-LXC-INVENTORY.md) |
 | 638 | infra-sistenovo-edge | Serving y Preview de Google Tag Manager Server-Side de Sistenovo | 192.168.1.138 | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [638-LXC-INVENTORY.md](../../docs/roadmap/SISTENOVO-SGTM-DEPLOY.md) |
 | 639 | infra-auth | GoTrue y PostgreSQL de identidad aislados del CRM | 192.168.1.75 | Sin dominio declarado | Ver ficha | Observado RUNNING; aceptación funcional: ver ficha | [639-LXC-INVENTORY.md](../../docs/inventory/639-LXC-INVENTORY.md) |
 | 61211 | svc01 | Plataforma NocoDB con PostgreSQL | 192.168.1.112 | Not verified | infra-svc01-nocodb, infra-svc01-nocodb-db | Parcial: observación verificada; funcionalidad pendiente | [CT61211-D037-EXECUTION.md](../../docs/roadmap/CT61211-D037-EXECUTION.md) |
@@ -494,7 +494,7 @@ Restauración/RPO/RTO/retención: PENDING VERIFICATION; no se afirma backup real
 Limitaciones: ejecución real, permisos/namespaces, origen de métricas y cadena de
 alertas requieren primer ensayo autorizado y evidencia fechada.
 
-## CT 637 · Sistenovo QA
+## CT637 · Official Shared QA Environment
 
 Ficha: [637-LXC-INVENTORY.md](../../docs/inventory/637-LXC-INVENTORY.md).
 

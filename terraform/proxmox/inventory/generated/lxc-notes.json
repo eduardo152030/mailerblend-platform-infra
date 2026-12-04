@@ -222,9 +222,9 @@
     ]
   },
   "infra-sistenovo-qa": {
-    "title": "CT 637 · Sistenovo QA",
+    "title": "CT637 · Official Shared QA Environment",
     "sections": [
-      "Contenedor Debian sin privilegios para Docker Compose. Alojará el build de\npreview, el handler de leads, CRMAPI, PostgreSQL, GoTrue, CRM UI, worker y\nMailpit. El inventario vivo del 30/11/2026 mostró el VMID 637 libre y espacio\nsuficiente en local-lvm. Revalidar al aplicar. El acceso HTTPS será privado\ny la base se reconstruirá con migraciones y fixtures sintéticos."
+      "VMID 637 y hostname técnico `infra-sistenovo-qa`. Es el entorno oficial compartido\npara proyectos compatibles y autorizados; la identidad histórica se conserva para\nno romper IaC, DNS, monitorización ni scripts. La política y operación parten de\nla [regla 13](../../.clinerules/13-ct637-qa-acceptance.md) y el\n[runbook compartido](../../docs/runbooks/CT637-SHARED-QA.md).\n\n## Estado verificado · 04/12/2026\n\nLectura estricta mediante PVE, sin cambios en runtime:\n\n- `sistenovo-crm-qa`: running(10), persistente; base `sistenovo_qa` y volumen\n  `sistenovo-crm-qa_qa_postgres` protegidos. [Runbook](runtime/README.md).\n- `lss-integrated-qa`: running(12), aislado y con recursos propios.\n  [README y evidencia](lss/README.md).\n- `lss-migration-rehearsal`: running(1), exclusivamente desechable.\n- `lxc-monitoring`: running(1), preservado.\n\nMuestra puntual: 30 GiB rootfs con 20 GiB libres; 6.144 MiB RAM con 4.593\ndisponibles; 2.048 MiB swap sin uso. Revalidar antes de cargas intensivas y\ncoordinar sesiones. El check `runtime/lifecycle.sh check` devolvió\n`Connection refused`; no se reiniciaron servicios ni se declara aceptación por\ntener contenedores activos.\n\nAcceso de lectura aprobado: SSH estricto a `pve` y `pct exec 637`. No desactivar\nhost checking, imprimir secretos ni ejecutar cambios imperativos. Los despliegues,\nmigraciones, cambios estructurales, operaciones destructivas y acciones externas\nrequieren el alcance autorizado correspondiente. Nuevos proyectos se incorporan\nde forma aditiva, aislada, versionada y documentada; evaluar CT637 antes de\nproponer otro entorno permanente."
     ]
   },
   "infra-sistenovo-edge": {
