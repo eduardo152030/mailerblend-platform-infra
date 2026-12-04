@@ -1793,3 +1793,14 @@ La sonda y el aprovisionamiento requieren revisión del cambio posterior.
 El corte sigue bloqueado por direccionamiento estable, verificación de
 flujos, dependencias externas y recuperación comprobada.
 [Procedimiento y evidencia](planes/INFRA-AUTH-188-CUTOVER.md).
+
+## Fase 7 · #188 plan dirigido de red estática CT639
+
+4 de diciembre de 2026, Europe/Madrid. El propietario autorizó
+192.168.1.75/24 estática y aceptó el riesgo residual de conflicto al
+no cambiar el servidor DHCP. ARP y PVE comprobaron la MAC del único
+respondedor y no encontraron duplicados en el inventario vivo de PVE.
+Terraform propone un único update in situ de inicialización de red
+de CT639. Pendientes revisión, CI, aprobación del plan exacto y
+verificación en vivo antes de retomar el corte.
+[Preflight y procedimiento](planes/INFRA-AUTH-188-CUTOVER.md).

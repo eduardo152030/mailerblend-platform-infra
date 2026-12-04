@@ -15,7 +15,8 @@ network:
   dns:
   - 192.168.1.254
   bridge: vmbr0
-  dhcp: true
+  dhcp: false
+  managed_interface: true
   mac_address: 02:4D:42:00:06:39
 storage:
   name: local-lvm
@@ -26,6 +27,7 @@ monitoring:
   docker: true
   node_exporter: true
 provisioning:
+  managed_console: true
   unprivileged: true
   environment: internal
   purpose: GoTrue y PostgreSQL de identidad aislados del CRM
