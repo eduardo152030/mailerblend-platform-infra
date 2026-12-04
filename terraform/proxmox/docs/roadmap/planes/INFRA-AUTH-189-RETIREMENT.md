@@ -1,6 +1,6 @@
 # Fase 7 · Retirada de GoTrue legado #189
 
-**IN PROGRESS.** Alcance aprobado por el propietario; pendiente aprobación del SHA y plan exactos.
+**DONE.** Retirada verificada y custodia entregada.
 [Issue #189](https://github.com/eduardo152030/mailerblend-platform-infra/issues/189) ·
 [Ejecución #188](INFRA-AUTH-188-EXECUTION.md).
 
@@ -84,3 +84,35 @@ artefactos históricos en `compose/crm-auth/recovery/`.
    monitorización, autoridad y convergencia. Validación sintética de
    componentes reales en el QA existente de CT637; correo solo Mailpit.
    Registrar resultados, aceptación y cierre de #189/EPIC #183.
+
+## Resultado de retirada · 4 de diciembre de 2026, Europe/Madrid
+
+[PR #271](https://github.com/eduardo152030/mailerblend-platform-infra/pull/271)
+integrado en `e070a79c4862a650b5362ef9d455a8bcd72d36e8` tras revisión
+reforzada, CI y aprobación exacta del propietario. El plan aprobado
+actualizó solo Notes de CT639. La descripción de PVE coincidió y el
+plan final devolvió cero cambios.
+
+GoTrue legado retirado. Ejecución repetida confirmó idempotencia.
+Se archivaron seis ficheros de activación en el directorio privado de
+recuperación de CT618. Se conservaron imagen, volúmenes y esquema
+legacy con 27 tablas y NOLOGIN. CT618 mantiene CRM UI, CRMAPI,
+notificaciones y Supabase PostgreSQL de negocio. El bootstrap privado
+de CT639 verificó el operador migrado en dry-run, con cero altas, bajas
+o cambios de rol. La release versionada conserva la guarda CT639 y no
+gestiona GoTrue en CT618.
+
+Contrato público CRM UI/API, EVA, UUID, JWT, refresh, revocación y
+logout PASS. Outline conservó su cliente, issuer y JWKS de Dex.
+CT639 sonda privada y exporters UP sin alertas FIRING de CT639;
+Grafana Fleet y Details PASS. En CT637 pasó la prueba con su cuenta
+sintética existente: login, acceso 200/401, refresh y revocación.
+Mailpit healthy. El relay CT632 verificó STARTTLS, autenticación y
+remitente con RSET antes de destinatario. SMTP externo NOT VERIFIED,
+riesgo aceptado.
+
+La salvaguarda cifrada y su clave se preservan en el almacenamiento
+privado existente del operador; checksum y catálogo de restauración
+verificados. PVE/CRM e Infraestructura reciben la guardia y custodia.
+Resultado técnico PASS y aceptación condicionada del propietario
+satisfecha. El cierre se registra en #189 y EPIC #183.
