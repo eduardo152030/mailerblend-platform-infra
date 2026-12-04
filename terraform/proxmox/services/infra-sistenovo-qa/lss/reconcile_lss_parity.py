@@ -134,6 +134,7 @@ def build_reference():
         sql = sql.replace("search_path = public", f"search_path = {REFERENCE}")
         sql = sql.replace("search_path TO 'public'", f"search_path TO '{REFERENCE}'")
         sql = sql.replace("search_path = 'public'", f"search_path = '{REFERENCE}'")
+        sql = "\n".join(line for line in sql.splitlines() if not line.lstrip().upper().startswith("DROP "))
         if name == "10_linkedin_migrations_linkedin_sourcing.sql":
             sql = sql.replace(
                 "CREATE INDEX idx_activity_type_date ON linkedin_activity_log(activity_type, DATE(executed_at));",
@@ -149,7 +150,7 @@ def build_reference():
         elif name == "12.1_linkedin_fix_get_template_function.sql":
             sql = sql[:sql.index("-- Test")]
         try:
-            psql(REHEARSAL, "postgres", input_text=f"SET search_path={REFERENCE};\n" + sql)
+            psql(REHEARSAL, "postgres", input_text=f"SET search_path={REFERENCE},public;\n" + sql)
         except RuntimeError as error:
             raise RuntimeError(f"Applying {name}: {error}") from None
     return subprocess.run(
@@ -254,14 +255,16 @@ def missing_columns(container, database, target_database):
     return statements
 
 
-def ensure_uuid_extension(container, database):
-    schema = psql(container, database,
-        "SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='uuid-ossp'").strip()
-    if not schema:
-        return 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;'
-    if schema != "public":
-        return 'ALTER EXTENSION "uuid-ossp" SET SCHEMA public;'
-    return ""
+def ensure_extensions(container, database):
+    statements = []
+    for extension in ("uuid-ossp", "pg_trgm"):
+        schema = psql(container, database,
+            f"SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='{extension}'").strip()
+        if not schema:
+            statements.append(f'CREATE EXTENSION IF NOT EXISTS "{extension}" WITH SCHEMA public;')
+        elif schema != "public":
+            statements.append(f'ALTER EXTENSION "{extension}" SET SCHEMA public;')
+    return "\n".join(statements)
 
 
 def table_counts(container, database):
@@ -309,18 +312,22 @@ def main():
             os.chmod(backup, 0o600)
             table_ddl = [statement for statement in accepted if statement.startswith("CREATE TABLE")]
             other_ddl = [statement for statement in accepted if not statement.startswith("CREATE TABLE")]
-            payload = "BEGIN;\n" + ensure_uuid_extension(container, database) + "\n"
+            payload = "BEGIN;\n" + ensure_extensions(container, database) + "\n"
             payload += "\n".join(table_ddl + columns + other_ddl) + "\n"
-            payload += """GRANT USAGE ON SCHEMA public TO lss_crm;
+            if args.target == "integrated":
+                payload += """GRANT USAGE ON SCHEMA public TO lss_crm;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lss_crm;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lss_crm;
-COMMIT;
 """
+            payload += "COMMIT;\n"
             psql(container, database, input_text=payload)
         after_counts = table_counts(container, database)
         if before_counts != after_counts:
-            raise RuntimeError("Existing row counts changed during additive reconciliation")
+            differences = {table: (before_counts.get(table), after_counts.get(table))
+                           for table in set(before_counts) | set(after_counts)
+                           if before_counts.get(table) != after_counts.get(table)}
+            raise RuntimeError("Existing row counts changed during additive reconciliation: " + str(differences))
         after_tables = existing_objects(container, database)["tables"]
         required = {"linkedin_outcomes", "linkedin_knowledge_base", "linkedin_activity_log",
                     "linkedin_cooldowns", "linkedin_invite_templates", "linkedin_queries_kb",
