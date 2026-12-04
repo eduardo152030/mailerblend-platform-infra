@@ -1,5 +1,7 @@
 # Knowledge Platform — AI Agent Integration & Operations Guide
 
+[Rule 16](../../.clinerules/16-centralized-knowledge-documentation.md) governs when agents must use this platform and the scope of authorized publishing.
+
 Start with the [quick start](knowledge-platform/QUICK-START.md), the [Content Agent prompt and publishing contract](knowledge-platform/CONTENT-AGENT.md), and the [machine-readable deployment manifest](knowledge-platform/platform.json). The [operator runbook](KNOWLEDGE-PLATFORM.md) covers deployment, access, and recovery. Use the [performance runbook](KNOWLEDGE-PLATFORM-PERFORMANCE.md) for measured diagnosis and scoped optimization. Evidence is dated in the [implementation plan](../roadmap/planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md).
 
 ## Architecture and current access

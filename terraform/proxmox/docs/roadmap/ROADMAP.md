@@ -187,6 +187,17 @@ Siguiente: autorización separada para instrumentación CT633/probes.
 
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
+## Fase 7 · Plataforma de conocimiento — Regla 16 IN PROGRESS
+
+4 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
+formalización documental de CT633–635. La [regla 16](../../.clinerules/16-centralized-knowledge-documentation.md)
+reutiliza el contrato del Content Agent y la evidencia histórica de los PR
+#87, #166 y #172. Alcance limitado a Git y GitHub. Validación documental
+local de referencias, consistencia y diff; sin intervención de runtime ni
+publicación en Outline. Siguiente paso: revisión independiente reforzada y
+aceptación del propietario sobre el SHA exacto antes de integrar.
+[Issue #290](https://github.com/eduardo152030/mailerblend-platform-infra/issues/290).
+
 ## Plataforma de conocimiento — E2E de Outline, Draw.io y PlantUML DONE técnico
 
 02/12/2026 (Europe/Madrid), Fase 7. Documento sintético único en Welcome,
