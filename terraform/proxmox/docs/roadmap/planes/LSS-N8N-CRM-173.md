@@ -1,6 +1,7 @@
 # Fase 7 · Persistencia LSS desde n8n
 
 5 de diciembre de 2026 (Europe/Madrid). [Epic #173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173).
+[PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303).
 Rama `feat/lss-n8n-crm-173`, worktree `/tmp/mailerblend-lss-n8n-crm-173`,
 inicio `cb89b6f3bfb91aacfef1389802dce4dc7a73cab7`.
 
@@ -8,6 +9,18 @@ La ronda prepara el grafo contra un mock desechable y verifica el contrato
 de [#289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289).
 El siguiente paso tras READY_FOR_E2E es vincular el secreto dedicado en
 n8n, validar el candidato desplegado y ejecutar bajo el lock de CT637.
+
+## Mock desechable
+
+El [servidor de prueba](../../../tests/crm/fixtures/lss_crm_import_mock.cjs)
+se puede arrancar con Node en una estación desechable. Inyectar un valor
+generado para esa sesión en `LSS_CRM_IMPORT_MOCK_TOKEN` mediante el entorno
+del proceso y ejecutar `node tests/crm/fixtures/lss_crm_import_mock.cjs`
+desde el módulo. Escucha solo en loopback. En una instancia local de n8n,
+usar una copia del grafo con destino `127.0.0.1:8080` y una credencial
+Header Auth separada con ese token. El mock conserva sus IDs en memoria
+hasta reiniciar el proceso y solo acepta identidades sintéticas de LSS.
+El endpoint compartido y su secreto quedan reservados para READY_FOR_E2E.
 
 ## Resultado local
 
@@ -36,7 +49,13 @@ desechable usa un token generado para esa ejecución.
 
 ## Paridad funcional
 
-Base histórica de solo lectura en el [inventario de grafos CT619](../../../services/infra-sistenovo-qa/lss/workflows/ct619-historical-graphs.json).
+El 5 de diciembre se comprobó CT619 por SSH estricto y PostgreSQL en
+transacción de solo lectura. CT619 registra 11 workflows, 0 activos, 7
+archivados y 0 ejecuciones. Los dos grafos del
+[inventario versionado](../../../services/infra-sistenovo-qa/lss/workflows/ct619-historical-graphs.json)
+coinciden con el origen en ID, nombre, estado, versión de nodos y conexiones
+principales. Se consultaron 42 nodos de Search & Invite y 10 de Lead
+Enrichment, sin leer parámetros ni credenciales.
 
 | Capacidad | Grafo histórico | QA y brecha |
 | --- | --- | --- |
@@ -52,10 +71,22 @@ el relay exige una ventana temporal gestionada por el operador y un
 modelo previamente cargado. Una nueva operación de carga/descarga en
 CT630 requiere aprobación del alcance, respetar el lock de inferencia y
 el umbral medido en PVE, y acreditar recuperación ante timeout y cierre.
-La ronda conserva el transporte cifrado vigente.
+La ronda conserva el transporte cifrado vigente. El alcance propuesto para
+aprobación es una operación fija de Gemma QA con la credencial y el comando
+forzado existentes. El control de PVE debe conceder una reserva exclusiva
+con al menos 22.020.096 KiB disponibles y caducidad verificable. CT630
+denegaría peticiones si la reserva falta, está ocupada o no se puede validar.
+La operación compartiría el lock global de carga e inferencia, impondría un
+presupuesto total de tiempo y descargaría Gemma solo si esa operación lo
+cargó. Antes de activar, demostrar rechazo por capacidad, segunda solicitud
+ocupada, recuperación de una ejecución interrumpida y preservación de un
+modelo previamente cargado por otro consumidor. La reversión recupera el
+relay actual y retira la nueva concesión tras drenar conexiones.
 
-El PR #289 queda pendiente de corrección y revisión del primer apply
-pre-30. La aceptación E2E requiere READY_FOR_E2E, lock exclusivo de
+El runner pre-30 de #289 fue corregido. La revisión independiente del SHA
+`4f6a578883f4823d56c06a863692607cc92cf688` reprodujo un duplicado al
+importar la forma normalizada de un perfil histórico con tabulación.
+[Hallazgo y evidencia](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7427111809). La aceptación E2E requiere READY_FOR_E2E, lock exclusivo de
 CT637, capacidad reservada para CT630 y verificación Chromium. #294
 depende de #288 y de la decisión comercial del propietario. #234 queda
 fuera de esta ronda.

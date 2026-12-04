@@ -1,3 +1,11 @@
+## Fase 7 · LSS · integración n8n en QA · IN PROGRESS
+
+5 de diciembre de 2026 (Europe/Madrid). [PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303)
+prepara el flujo contra un mock HTTP desechable. El contrato de importación
+se validó localmente. El resultado E2E queda BLOCKED hasta desplegar #289
+revisado, coordinar CT637 y reservar CT630. La carga autónoma de Gemma
+requiere autorización del propietario. [Plan y evidencia](../planes/LSS-N8N-CRM-173.md).
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)

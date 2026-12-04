@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
 const { randomUUID } = require('node:crypto');
 const { test } = require('node:test');
+const { createImportMock } = require('./fixtures/lss_crm_import_mock.cjs');
 const workflow = require('../../services/infra-sistenovo-qa/lss/workflows/commercial-discovery-crm-mock-qa.json');
 
 const node = name => workflow.nodes.find(candidate => candidate.name === name);
@@ -36,8 +36,6 @@ test('synthetic mapping is stable across executions and inference variation', ()
 });
 
 test('loopback contract mock verifies IDs, replay, duplicates, conflict and auth', async t => {
-  const batches = new Map();
-  const leads = new Map();
   const token = randomUUID();
   const http = node('Send CRM Import');
   const endpoint = new URL(http.parameters.url);
@@ -47,45 +45,7 @@ test('loopback contract mock verifies IDs, replay, duplicates, conflict and auth
   assert.equal(http.retryOnFail, undefined);
   const mapped = mapping(input(fixture))[0].json;
 
-  const server = createServer(async (req, res) => {
-    res.setHeader('Content-Type', 'application/json');
-    const reply = (status, body) => {
-      res.statusCode = status;
-      res.end(JSON.stringify(body));
-    };
-    if (req.method !== 'POST' || req.url !== '/v1/linkedin-sourcing/leads/import/service') {
-      return reply(404, {});
-    }
-    if (req.headers['x-linkedin-import-token'] !== token) return reply(401, {});
-    const key = req.headers['idempotency-key'];
-    if (!key || req.headers['content-type'] !== 'application/json') return reply(400, {});
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const payload = JSON.parse(Buffer.concat(chunks).toString());
-    const encoded = JSON.stringify(payload);
-    const existing = batches.get(key);
-    if (existing) {
-      return existing.encoded === encoded
-        ? reply(200, { ...existing.body, replay: true })
-        : reply(409, {});
-    }
-    const lead = payload.leads[0];
-    const prior = leads.get(lead.linkedin_url);
-    if (prior && prior.encoded !== encoded) return reply(409, {});
-    const leadId = prior?.id ?? randomUUID();
-    const body = {
-      batch_id: randomUUID(), contract: 'ALL_OR_NOTHING', atomic: true, replay: false,
-      total_imported: 1, successful: prior ? 0 : 1, duplicates: prior ? 1 : 0,
-      failed: 0, errors: [], imported_ids: prior ? [] : [leadId],
-      items: [{
-        index: 0, lead_id: leadId, canonical_url: lead.linkedin_url,
-        outcome: prior ? 'DUPLICATE' : 'IMPORTED',
-      }],
-    };
-    leads.set(lead.linkedin_url, { id: leadId, encoded });
-    batches.set(key, { encoded, body });
-    return reply(200, body);
-  });
+  const { server, leads, batches } = createImportMock(token);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
 
