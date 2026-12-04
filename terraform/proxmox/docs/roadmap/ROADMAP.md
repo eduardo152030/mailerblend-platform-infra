@@ -1,3 +1,15 @@
+## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
+
+4 de diciembre de 2026 (Europe/Madrid). Profile B dejó 4 vCPU/6 GiB, pero el
+bundle CPU conservó 3 vCPU/3 GiB; tras el reinicio del 03/12 21:23 UTC, el guard
+del helper rechaza la capacidad y congela el textfile. La corrección IaC versiona
+el render vigente, backup/rollback y pruebas, sin cambiar targets, umbrales,
+aplicaciones ni datos. [Issue #278](https://github.com/eduardo152030/mailerblend-platform-infra/issues/278)
+y [plan](planes/CT637-MONITORING-PLAN.md). [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279)
+abierto; siguiente: revisión independiente y autorización exacta del SHA antes de
+aplicar; evidencia productiva pendiente.
+
+
 ## Fase 7 · Output local reasoning-content · PROPUESTA
 
 4 de diciembre de 2026 (Europe/Madrid). [PR #272](https://github.com/eduardo152030/mailerblend-platform-infra/pull/272)
