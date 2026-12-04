@@ -56,3 +56,20 @@ Prometheus. El filtro anterior de CT638 se conservó como
 `/root/sistenovo-sgtm-pre-monitoring.20261201.nft`. En una reversión aprobada,
 restaurar el filtro, detener únicamente Node/cAdvisor del CT y conservar
 los servicios sGTM.
+
+## Sonda de carga GTM · DONE
+
+01/12/2026. Seguir el [PR web #6](https://github.com/eduardo152030/p-ginas-encantadoras-276855f0/pull/6).
+Rama ops/sistenovo-gtm-loader-probe, base 86b15e4b. Añadir la URL exacta del
+loader y exigir HTTP 200 con GET, TLS verificado y sin redirecciones.
+Conservar /healthz y el resto de targets.
+
+19:14 CET. Amplify #85 SUCCEED para 845c5ac, y el HTML público contiene
+la ruta /6r6A/. Blackbox config.check y Promtool PASS antes de recargar.
+Nueva sonda con GET, TLS y HTTP 200 exacto, probe_success=1. Se conservaron
+ambas sondas /healthz y los targets anteriores. Segunda activación
+sin recarga; Grafana verificó cinco targets UP y tres sondas.
+Backups: CT616 /opt/infra-blackbox/.rollback/gtm-loader-20261201T181440Z,
+CT610 /opt/infra-prom/.rollback/ct638-20261201T181442Z y copia externa
+del catálogo. Para revertir, retirar solo la fila nueva y el módulo
+si no lo usa otro target, validar ambas configuraciones y recargar.

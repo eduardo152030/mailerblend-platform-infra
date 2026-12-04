@@ -25,6 +25,11 @@ Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
 Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
 [Plan](../planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md).
 
+## Sonda de carga GTM de CT638
+
+HTTP 200 estricto en el loader de Sistenovo y cinco targets UP.
+[Plan y evidencia](../planes/CT638-MONITORING-PLAN.md).
+
 ## CT637 — Monitorización Sistenovo QA DONE
 
 01/12/2026 (Europe/Madrid). Node y cAdvisor UP en Prometheus. Fleet y Details

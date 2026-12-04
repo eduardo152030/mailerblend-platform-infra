@@ -257,5 +257,22 @@
       "alert_target": "https://data-preview.sistenovo.es/healthz",
       "tls_target": "https://data-preview.sistenovo.es"
     }
+  },
+  {
+    "targets": [
+      "https://data.sistenovo.es/6r6A/?id=GTM-PCTN89RW"
+    ],
+    "labels": {
+      "job": "blackbox",
+      "service": "infra-sistenovo-edge",
+      "vmid": "638",
+      "module": "http_200_strict",
+      "probe_id": "sistenovo-sgtm-loader",
+      "probe_type": "application",
+      "scope": "external",
+      "source": "inventory",
+      "alert_target": "https://data.sistenovo.es/6r6A/",
+      "tls_target": "https://data.sistenovo.es"
+    }
   }
 ]
