@@ -44,7 +44,8 @@ def test_canonical_linkedin_identity_variants():
     ):
         assert canonical_linkedin_url(value) == expected
     for value in ("https://example.test/in/person", "https://linkedin.com/company/person",
-                  "https://user@linkedin.com/in/person", "https://linkedin.com/in/"):
+                  "https://user@linkedin.com/in/person", "https://linkedin.com/in/",
+                  "https://linkedin.com/in/lss-syn\tthetic", "https://linkedin.com/in/lss-syn\nthetic"):
         with pytest.raises(ValueError):
             canonical_linkedin_url(value)
 
@@ -62,7 +63,7 @@ async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
     ):
         assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", value) == expected
     for value in ("https://example.test/in/person", "https://user@linkedin.com/in/person",
-                  "https://linkedin.com/company/person"):
+                  "https://linkedin.com/company/person", "https://linkedin.com/in/lss-syn\tthetic"):
         with pytest.raises(Exception):
             await conn.fetchval("SELECT canonical_linkedin_identity($1)", value)
     await conn.execute("INSERT INTO linkedin_leads(linkedin_url,full_name,canonical_url) VALUES($1::text,$2,canonical_linkedin_identity($1::text))",
@@ -71,6 +72,25 @@ async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
         await conn.execute("INSERT INTO linkedin_leads(linkedin_url,full_name,canonical_url) VALUES($1::text,$2,canonical_linkedin_identity($1::text))",
                            "https://www.linkedin.com//in//Historical-Person/", "Second")
     assert await conn.fetchval("SELECT count(*) FROM linkedin_leads WHERE canonical_url IS NOT NULL") == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_leads") == 1
+
+
+@pytest.mark.asyncio
+async def test_pre30_backfill_and_subsequent_import_share_identity(conn):
+    base = PROXMOX / "services/infra-composable-crm/api/tests/fixtures/linkedin_wave1_base.sql"
+    wave1 = PROXMOX / "services/infra-composable-crm/database-schemas/28_linkedin_wave1_integrity.sql"
+    await conn.execute(base.read_text())
+    await conn.execute(wave1.read_text())
+    lead_id = await conn.fetchval("INSERT INTO linkedin_leads(linkedin_url,full_name) VALUES($1,$2) RETURNING id",
+                                  "linkedin.com/in/Pre30-Parity/", "Historical")
+    await conn.execute(MIGRATION.read_text())
+    assert await conn.fetchval("SELECT canonical_url FROM linkedin_leads WHERE id=$1", lead_id) == \
+        "https://www.linkedin.com/in/pre30-parity"
+    result = await import_leads(payload("https://es.deep.linkedin.com:443/in/Pre30-Parity"), conn,
+                                editor(), "pre30-parity-import")
+    assert result["successful"] == 0
+    assert result["duplicates"] == 1
+    assert result["items"][0]["lead_id"] == str(lead_id)
     assert await conn.fetchval("SELECT count(*) FROM linkedin_leads") == 1
 
 

@@ -39,6 +39,9 @@ DECLARE
     host_part text;
     path_part text;
 BEGIN
+    IF value IS NULL OR value ~ '[[:cntrl:]]' THEN
+        RAISE EXCEPTION 'LinkedIn identity must not contain control characters';
+    END IF;
     normalized := lower(btrim(value));
     IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
         RAISE EXCEPTION 'Invalid LinkedIn identity length';

@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 def canonical_linkedin_url(value: Any) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > 500:
         raise ValueError("linkedin_url must be a non-empty string of at most 500 characters")
+    if any(ord(character) < 32 or ord(character) == 127 for character in value):
+        raise ValueError("linkedin_url must not contain control characters")
     raw = value.strip()
     if not re.match(r"^https?://", raw, re.IGNORECASE):
         raw = "https://" + raw
