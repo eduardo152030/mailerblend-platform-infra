@@ -30,23 +30,22 @@ provisioning:
   managed_console: true
   unprivileged: true
   environment: internal
-  purpose: GoTrue y PostgreSQL de identidad aislados del CRM
+  purpose: Autoridad productiva de identidad CRM y EVA con PostgreSQL dedicado
   owner: eduardo152030
   applications:
   - name: GoTrue
     runtime: docker
     ports:
-    - 9999/tcp solo en red interna Docker
+    - 9999/tcp en red Docker y 18090/tcp restringido a CT109
   - name: PostgreSQL 16.11
     runtime: docker
     ports:
     - 5432/tcp solo en red interna Docker
-  dependencies: []
+  dependencies: [CT109 para ingreso CRM, CT632 para SMTP, CT610 para monitorización]
   domains: []
   backup: 'DEFERRED #250. El despliegue usa un volumen local persistente.'
   known_issues:
-  - 'Aceptación de la cadena de alertas y validación de consumidores pendientes en
-    #185 y #187.'
+  - Entrega SMTP externa NOT VERIFIED; riesgo aceptado por el propietario.
   ssh:
     enabled: true
     method: pct-merge

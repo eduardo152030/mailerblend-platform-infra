@@ -37,6 +37,7 @@ jobs:
           sh -n load-cutover-firewall.sh
           docker compose -f compose.yml -f compose.cutover.yml config --quiet
           python3 ../../tests/provisioning/test_infra_auth_cutover_probe.py
+          python3 ../../tests/provisioning/test_infra_auth_retirement.py
       - name: Validate Docker and both service profiles
         run: |
           docker version

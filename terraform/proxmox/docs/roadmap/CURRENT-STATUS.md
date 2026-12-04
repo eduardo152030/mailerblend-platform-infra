@@ -1954,3 +1954,14 @@ Treinta minutos y contrato público final PASS. Pendientes aceptación final
 e integración de evidencia antes de #189.
 [Resultados #188](planes/INFRA-AUTH-188-EXECUTION.md) ·
 [Preparación #189](planes/INFRA-AUTH-189-RETIREMENT.md).
+
+
+## Fase 7 · #188 DONE · #189 retirada acotada IN PROGRESS
+
+4 de diciembre de 2026, Europe/Madrid. #188 aceptado y cerrado tras
+integrar #270. CT639 es la autoridad productiva. La custodia privada
+verificó la salvaguarda existente. El candidato #189 mueve la activación
+legado a recuperación, conserva esquema NOLOGIN, imagen y volúmenes,
+y prepara Notes de CT639 con cambio de descripción únicamente.
+Pendientes revisión/CI/aprobación exacta y verificación de retirada.
+[Procedimiento #189](planes/INFRA-AUTH-189-RETIREMENT.md).

@@ -1,6 +1,6 @@
-# Fase 7 · Preparación de retirada de GoTrue legado #189
+# Fase 7 · Retirada de GoTrue legado #189
 
-**Propuesta pendiente de autorización específica.**
+**IN PROGRESS.** Alcance aprobado por el propietario; pendiente aprobación del SHA y plan exactos.
 [Issue #189](https://github.com/eduardo152030/mailerblend-platform-infra/issues/189) ·
 [Ejecución #188](INFRA-AUTH-188-EXECUTION.md).
 
@@ -35,3 +35,52 @@ tareas externas y custodiar la salvaguarda cifrada y las referencias
 de recuperación en el mecanismo existente que designe el propietario.
 La copia temporal de la ventana no acredita por sí sola la retención
 operativa posterior.
+
+
+## Plan acotado y preflight · 4 de diciembre de 2026, Europe/Madrid
+
+Rama `ops/infra-auth-retire-189`, worktree `/tmp/infra-auth-retire-189`,
+base `b574bde642300c3a9215c043e6ca50107ab7fe9d`. #188 cerrado y aceptado.
+El propietario delega custodia y guardia a Infraestructura/PVE/CRM.
+El SMTP externo conserva estado NOT VERIFIED y riesgo aceptado.
+
+La salvaguarda cifrada de la ventana #188 y su clave están resguardadas
+en el almacén privado existente del operador. Se comprobó igualdad de
+la huella con PVE y lectura del catálogo de pg_restore mediante descifrado
+en memoria. La copia de origen se conserva. La restauración y comparación
+de huellas de esa salvaguarda constan en #188. No se crea un job de
+backup, sistema DR ni almacenamiento adicional.
+
+Preflight vivo: CT639 con LOGIN, CT618 NOLOGIN y cero sesiones del rol
+legado. Cada esquema conserva 27 tablas. CT618 carece de listener de
+GoTrue en 18090. CT109 y el monitor de identidad apuntan a CT639.
+La lista aprobada de consumidores es CRM y EVA. Las rutas administrativas
+activas de este cambio requieren autoridad CT639 y se conservan los
+artefactos históricos en `compose/crm-auth/recovery/`.
+
+## Ejecución con el SHA aceptado
+
+1. Revalidar autoridad, servicios de negocio y custodia. Transferir
+   el script exacto `scripts/infra-auth/retire-189.py` a staging privado
+   de CT618, verificar su huella y usar `check`. Ejecutar `retire`
+   únicamente después del merge aprobado. El script serializa con la
+   guarda de autoridad, retira solo el contenedor exacto detenido sin
+   flags de volúmenes y mueve sus ficheros de activación a un directorio
+   privado `/opt/crm-auth/recovery-189`. Preserva imagen, volúmenes,
+   bases y el esquema auth con NOLOGIN. Repetir `retire` verifica
+   idempotencia. No usar Compose down ni prune.
+2. Actualizar el bootstrap privado en CT639 desde el SHA integrado y
+   ejecutar dry-run para verificar el operador existente sin escribir.
+   Mantener imagen y Compose de recuperación. Si es necesario recuperar
+   el contenedor retirado, reponer la definición y crear sin arrancar.
+   Devolver autoridad a CT618 exige una nueva ventana aprobada y
+   reconciliación de mutaciones desde CT639, preservando un escritor.
+3. Aplicar solo el binario dirigido de Notes de CT639 cuyo SHA256 es
+   `63a5b854758a12cae602f2ce8d77e90f39c967ad889838a1e48f424163cc777c`.
+   Plan real por TLS: una actualización de `description`, cero altas,
+   bajas y reemplazos. Revalidar hash, estado y vigencia. Comparar
+   descripción PVE y plan dirigido final. CT618 no es objetivo Terraform.
+4. Verificar CRM UI/API, notificaciones, EVA, Outline, login/refresh,
+   monitorización, autoridad y convergencia. Validación sintética de
+   componentes reales en el QA existente de CT637; correo solo Mailpit.
+   Registrar resultados, aceptación y cierre de #189/EPIC #183.

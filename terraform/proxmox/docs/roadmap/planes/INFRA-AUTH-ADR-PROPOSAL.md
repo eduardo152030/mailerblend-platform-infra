@@ -61,8 +61,8 @@ en crm, y mostró 5 tablas y 8 índices en crm_notifications, y 34 tablas,
 | Estado | 1 usuario y 1 identidad, 7 sesiones en tabla, 33 filas de refresh, 75 migraciones, 1 token de un solo uso, 604 entradas de auditoría y 7 AMR. Estos recuentos no identifican tokens o sesiones vigentes. Sin filas de factores MFA, clientes OAuth, SSO/SAML, SCIM o credenciales WebAuthn en la muestra. |
 
 [Matriz de objetos](INFRA-AUTH-PG-DEPENDENCIES.md) ·
-[Preparación versionada](../../../services/infra-composable-crm/compose/crm-auth/prepare-ct618.py)
-· [Compose](../../../services/infra-composable-crm/compose/crm-auth/docker-compose.yml).
+[Preparación versionada](../../../services/infra-composable-crm/compose/crm-auth/recovery/prepare-ct618.py)
+· [Compose](../../../services/infra-composable-crm/compose/crm-auth/recovery/docker-compose.yml).
 Se contrastaron referencias cualificadas a auth y PostgREST en fuentes y
 scripts del CRM. No apareció un camino directo de CRMAPI a tablas auth
 en esa búsqueda. Queda por cerrar provisión externa, SQL dinámico,
