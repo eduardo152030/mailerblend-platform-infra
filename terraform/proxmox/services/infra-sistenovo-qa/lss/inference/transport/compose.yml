@@ -1,0 +1,5 @@
+services:
+  router:
+    volumes:
+      - ./inference/transport/router.conf:/etc/nginx/conf.d/lss-inference.conf:ro
+      - /opt/lss-qa/inference/socket:/run/lss-inference:ro

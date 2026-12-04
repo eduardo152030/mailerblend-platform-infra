@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Forced SSH command. Receives one bounded LSS inference request on stdin."""
+
+import fcntl
+import hmac
+import json
+import re
+import signal
+import sys
+import time
+from http import HTTPStatus
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+BASE = Path("/opt/infra-llm/lss-qa")
+PATH = "/v1/chat/completions"
+MODEL = "gemma-4-26b"
+MAX_BODY = 4096
+MAX_REPLY = 24 * 1024
+TIMEOUT = 390
+SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["evidence_ids", "hypothesis", "pack", "draft"],
+    "properties": {
+        "evidence_ids": {"type": "array", "items": {"enum": ["places-001"]},
+                         "minItems": 1, "maxItems": 1},
+        "hypothesis": {"enum": ["REPUTATION_REVIEW", "INSUFFICIENT_EVIDENCE"]},
+        "pack": {"type": "null"},
+        "draft": {"type": "null"},
+    },
+}
+
+
+class Reject(Exception):
+    def __init__(self, status, code):
+        self.status = status
+        self.code = code
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def read_request(stream, token):
+    if stream.readline(256) not in (b"POST /v1/chat/completions HTTP/1.0\r\n",
+                                    b"POST /v1/chat/completions HTTP/1.1\r\n"):
+        raise Reject(404, "route_not_allowed")
+    headers = {}
+    for _ in range(32):
+        line = stream.readline(1024)
+        if line == b"\r\n":
+            break
+        name, sep, value = line.partition(b":")
+        name = name.lower()
+        if not sep or not line.endswith(b"\r\n") or name in headers:
+            raise Reject(400, "invalid_headers")
+        headers[name] = value.strip()
+    else:
+        raise Reject(400, "invalid_headers")
+    expected = b"Bearer " + token
+    if not token or not hmac.compare_digest(headers.get(b"authorization", b""), expected):
+        raise Reject(401, "unauthorized")
+    if headers.get(b"content-type", b"").split(b";", 1)[0].lower() != b"application/json":
+        raise Reject(415, "invalid_content_type")
+    size = headers.get(b"content-length", b"")
+    if (b"transfer-encoding" in headers or not re.fullmatch(rb"[0-9]{1,4}", size)
+            or not 1 <= int(size) <= MAX_BODY):
+        raise Reject(400, "invalid_length")
+    body = stream.read(int(size))
+    if len(body) != int(size):
+        raise Reject(400, "truncated_body")
+    try:
+        return json.loads(body)
+    except (UnicodeError, ValueError, RecursionError):
+        raise Reject(400, "invalid_json") from None
+
+
+def validate_evidence(body):
+    if not isinstance(body, dict) or set(body) != {"fixture", "evidence"}:
+        raise Reject(422, "invalid_evidence")
+    item = body["evidence"]
+    if (body["fixture"] != "synthetic-guardian" or not isinstance(item, dict)
+            or set(item) != {"id", "provider", "place_id", "signal_hash",
+                             "company", "rating", "review_count"}
+            or item["id"] != "places-001" or item["provider"] != "QA_PLACES_MOCK"
+            or item["place_id"] != "synthetic-place-001"
+            or item["company"] not in ("Clinica Sintetica Uno", "Clínica Sintética Uno")
+            or type(item["rating"]) not in (int, float) or not 0 <= item["rating"] <= 5
+            or type(item["review_count"]) is not int or not 0 <= item["review_count"] <= 10000
+            or not isinstance(item["signal_hash"], str)
+            or not re.fullmatch(r"[a-f0-9]{16}", item["signal_hash"])):
+        raise Reject(422, "invalid_evidence")
+    return item
+
+
+def require_warm_model(opener, authorization):
+    request = Request("http://127.0.0.1:8080/v1/models",
+                      headers={"Authorization": authorization})
+    try:
+        with opener.open(request, timeout=5) as response:
+            payload = json.loads(response.read(MAX_REPLY + 1))
+        models = [model for model in payload["data"] if model["id"] == MODEL]
+        model, = models
+        if model["status"]["value"] != "loaded":
+            raise ValueError
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        raise Reject(503, "model_not_ready") from None
+
+
+def infer(evidence, prompt, upstream_key):
+    payload = {
+        "model": MODEL,
+        "messages": [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": json.dumps(evidence, ensure_ascii=False)},
+        ],
+        "response_format": {"type": "json_schema", "schema": SCHEMA},
+        "stream": False,
+        "temperature": 0,
+        "max_tokens": 112,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    authorization = "Bearer " + upstream_key
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    require_warm_model(opener, authorization)
+    request = Request("http://127.0.0.1:8080" + PATH, json.dumps(payload).encode(),
+                      {"Content-Type": "application/json", "Authorization": authorization})
+    start = time.monotonic()
+    try:
+        with opener.open(request, timeout=TIMEOUT) as response:
+            raw = response.read(MAX_REPLY + 1)
+        if len(raw) > MAX_REPLY:
+            raise ValueError
+        data = json.loads(raw)
+        choice, = data["choices"]
+        if data.get("model") != MODEL or choice.get("finish_reason") != "stop":
+            raise ValueError
+        if choice["message"].get("tool_calls"):
+            raise ValueError
+        result = json.loads(choice["message"]["content"])
+        if (not isinstance(result, dict) or set(result) != set(SCHEMA["required"])
+                or result["evidence_ids"] != [evidence["id"]]
+                or result["hypothesis"] not in ("REPUTATION_REVIEW", "INSUFFICIENT_EVIDENCE")
+                or result["pack"] is not None or result["draft"] is not None):
+            raise ValueError
+    except TimeoutError:
+        raise Reject(504, "inference_timeout") from None
+    except (URLError, OSError, TypeError, KeyError, ValueError, RecursionError):
+        raise Reject(502, "inference_rejected") from None
+    return {"model": MODEL, "duration_ms": round((time.monotonic() - start) * 1000),
+            "analysis": result, "signal_hash": evidence["signal_hash"]}
+
+
+def reply(status, payload):
+    data = json.dumps(payload, ensure_ascii=False).encode()
+    sys.stdout.buffer.write(
+        f"HTTP/1.0 {status} {HTTPStatus(status).phrase}\r\n"
+        f"Content-Type: application/json\r\nContent-Length: {len(data)}\r\n"
+        "Connection: close\r\n\r\n".encode() + data
+    )
+    sys.stdout.buffer.flush()
+
+
+def alarm(_sig, _frame):
+    raise Reject(408, "request_timeout")
+
+
+def inference_alarm(_sig, _frame):
+    raise Reject(504, "inference_timeout")
+
+
+def main():
+    signal.signal(signal.SIGALRM, alarm)
+    signal.alarm(12)
+    try:
+        evidence = validate_evidence(read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip()))
+        signal.signal(signal.SIGALRM, inference_alarm)
+        signal.alarm(TIMEOUT + 15)
+        with (BASE / "inference.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Reject(429, "inference_busy") from None
+            prompt = (BASE / "places-inference.md").read_text()
+            upstream_key = Path("/etc/llama/api.key").read_text().strip()
+            reply(200, infer(evidence, prompt, upstream_key))
+    except Reject as error:
+        reply(error.status, {"error": error.code})
+    except (OSError, UnicodeError):
+        reply(503, {"error": "relay_unavailable"})
+    finally:
+        signal.alarm(0)
+
+
+if __name__ == "__main__":
+    main()
