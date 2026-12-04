@@ -92,7 +92,6 @@ export default function ConversionesHistorial() {
                 <TableHead className="text-xs">Evento</TableHead>
                 <TableHead className="text-xs">Plataforma</TableHead>
                 <TableHead className="text-xs text-right">Valor</TableHead>
-                <TableHead className="text-xs">Click ID</TableHead>
                 <TableHead className="text-xs">Estado</TableHead>
                 <TableHead className="text-xs text-center">Reintentos</TableHead>
               </TableRow>
@@ -112,7 +111,6 @@ export default function ConversionesHistorial() {
                   <TableCell className="text-xs text-right font-medium">
                     {item.conversion_value ? `€${Number(item.conversion_value).toLocaleString("es-ES")}` : "—"}
                   </TableCell>
-                  <TableCell className="text-xs font-mono truncate max-w-[120px]">{String(item.click_id ?? "—").substring(0, 20)}</TableCell>
                   <TableCell><StatusBadge value={String(item.sync_status ?? "")} /></TableCell>
                   <TableCell className="text-xs text-center">{String(item.retry_count ?? 0)}</TableCell>
                 </TableRow>

@@ -1,3 +1,4 @@
+import SubmissionAttribution from "@/components/SubmissionAttribution";
 import { useState, useMemo } from "react";
 import { useOportunidades, useOportunidadSnapshot, usePatchOportunidad, useCreatePendiente, usePatchPendiente } from "@/hooks/use-api";
 import PresupuestosBlock from "@/components/PresupuestosBlock";
@@ -432,6 +433,7 @@ export default function OportunidadesPage() {
             <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
           ) : op ? (
             <div className="space-y-5">
+              <SubmissionAttribution value={(snapshot as Record<string, unknown> | undefined)?.attribution_v1} />
               {/* Summary grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <FieldCard label="Estado" value={<StatusBadge value={op.estado as string} />} />

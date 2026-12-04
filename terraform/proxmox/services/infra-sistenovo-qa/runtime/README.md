@@ -73,3 +73,53 @@ servicios se conserva el volumen existente. Una base desde cero requiere un volu
 usuarios sintéticos creados con `lifecycle.sh users`. Para revertir el DNS, aplicar un cambio
 `DELETE` con los mismos nombres, valores y TTL del lote versionado. Los diseños históricos de
 API Gateway y relay AWS permanecen como evidencias y no forman parte del aprovisionamiento activo.
+
+### Preflight L3 de atribución V1 · pendiente de autorización
+
+Validar origen efectivo y DNS privados, rutas del frontend y que únicamente
+el gateway pueda alcanzar la autoridad CRM. Entregar los tres SHA y artefactos
+inmutables revisados, certificar copia de seguridad y las migraciones 21/22,
+verificar grants no propietarios y bloquear SMTP, Ads, analítica externa y
+CRMAPI de producción. Preparar el fichero opcional
+`compose.attribution-candidate.yml` con secreto exclusivo de QA, sin habilitarlo
+en el Compose ordinario. La autoridad de evidencia sintética usa el scope
+`sistenovo-qa` y requiere un procedimiento de fixtures privilegiado separado.
+
+Comprobar bootstrap, límites de tasa, receipt de estado, concurrencia, pérdida
+de respuesta y recarga, retirada, expiración, representación CRM y outbox con
+datos sintéticos. Para rollback, cerrar ingress, dejar de admitir nuevas
+reservas, reconciliar las activas, apagar flags y conservar migraciones 21/22,
+recibos y ledger. Mantener ingress cerrado con binarios que ignoran reservas.
+
+### Auditoría L3-A del 02/12/2026
+
+[Preflight efectivo, SHA y PRE-01–20](../../../docs/roadmap/planes/CT637-L3-PREFLIGHT.md).
+El runtime observado conserva ingesta legacy, volumen de CRM QA y
+Mailpit aislado. L3-B queda pendiente de gates, revisión exacta Web y
+artefactos inmutables. La fixture de permisos del origen local no se
+activa en el hostname CT637. No se modificó el runtime.
+
+### CT637 con Attribution V1
+
+Para el candidato instalado aplicar la composición de tres capas con
+`candidate.env` protegido y ejecutar `lifecycle.sh candidate-plan`. Usar
+`candidate-edge-check` para montar el guard nft y mantener cerrado el
+tráfico LAN durante las validaciones. Tras readiness, `candidate-ingress`
+habilita solo CT109. Si CT637 reinicia, volver a aplicar el guard antes de
+arrancar el upstream. El arranque ordinario con dos capas corresponde al
+runtime QA anterior. El perfil `qa-mailpit-verified` requiere verificar
+egress y Mailpit antes de habilitar el worker.
+[Registro de ejecución](../../../docs/roadmap/planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
+
+### Credencial del runner Web por LAN
+
+El usuario `sistenovo-qa-runner` se provisiona solo en CT109 con
+`provision-preview-runner.py` y el vhost QA versionado. Su referencia es
+`/root/sistenovo-qa-runner/preview-pass` en CT109. Un operador autorizado
+puede leerla por SSH estricto directamente a la entrada o memoria del
+runner. Evitar la salida estándar de consola, trazas, variables de
+entorno y argumentos con el valor. El runner histórico admite
+`--preview-user sistenovo-qa-runner` y espera `preview-pass` en su
+directorio de estado protegido. En CT109, el directorio 0700 incluye el
+backup 0600 y el registro de checksum. La lectura del archivo de
+contraseñas por Nginx se efectuó sin reload.

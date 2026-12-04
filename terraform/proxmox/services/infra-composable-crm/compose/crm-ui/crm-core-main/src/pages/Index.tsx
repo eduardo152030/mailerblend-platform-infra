@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ElementType } from "react";
 import { useContacts, useOportunidades, usePendientes, usePresupuestos, useGastos, useGastosTimeseries, useLSSDashboard } from "@/hooks/use-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -59,7 +59,7 @@ function TrendBadge({ current, previous }: { current: number; previous: number }
 }
 
 function StatCard({ title, value, prevValue, icon: Icon, href, loading, accent }: {
-  title: string; value: number; prevValue?: number; icon: any; href: string; loading?: boolean; accent?: string;
+  title: string; value: number; prevValue?: number; icon: ElementType; href: string; loading?: boolean; accent?: string;
 }) {
   return (
     <Link to={href}>
@@ -106,11 +106,11 @@ const ESTADO_LABELS: Record<string, string> = {
 
 function LinkedInSourcingCard() {
   const { data, isLoading } = useLSSDashboard({ days: 30 });
-  const d = (data ?? {}) as Record<string, any>;
-  const byStatus = (d.by_status ?? {}) as Record<string, number>;
-  const converted = byStatus["CONVERTED"] ?? 0;
-  const booked = d.booked_calls ?? 0;
-  const totalLeads = d.total_leads ?? 0;
+  const byStatus = data?.by_status;
+  const converted = byStatus && typeof byStatus === "object" && "CONVERTED" in byStatus &&
+    typeof byStatus.CONVERTED === "number" ? byStatus.CONVERTED : 0;
+  const booked = typeof data?.booked_calls === "number" ? data.booked_calls : 0;
+  const totalLeads = typeof data?.total_leads === "number" ? data.total_leads : 0;
 
   return (
     <Link to="/linkedin-sourcing">
@@ -181,8 +181,8 @@ export default function DashboardPage() {
   const estadoDist = useMemo(() => {
     if (!opAll.data?.items) return [];
     const counts: Record<string, number> = {};
-    (opAll.data.items as any[]).forEach((op) => {
-      const e = op.estado ?? "Otro";
+    opAll.data.items.forEach((op) => {
+      const e = typeof op.estado === "string" ? op.estado : "Otro";
       counts[e] = (counts[e] ?? 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({
@@ -196,8 +196,8 @@ export default function DashboardPage() {
   const pendDist = useMemo(() => {
     if (!pendAll.data?.items) return [];
     const counts: Record<string, number> = {};
-    (pendAll.data.items as any[]).forEach((p) => {
-      const s = p.status ?? "Otro";
+    pendAll.data.items.forEach((p) => {
+      const s = typeof p.status === "string" ? p.status : "Otro";
       counts[s] = (counts[s] ?? 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
@@ -206,8 +206,8 @@ export default function DashboardPage() {
   // Gastos timeseries data
   const gastosChartData = useMemo(() => {
     if (!gastosTs.data?.items) return [];
-    return (gastosTs.data.items as any[]).map((item) => ({
-      month: item.bucket_start ? format(new Date(item.bucket_start as string), "MMM", { locale: es }) : "",
+    return gastosTs.data.items.map((item) => ({
+      month: typeof item.bucket_start === "string" ? format(new Date(item.bucket_start), "MMM", { locale: es }) : "",
       total: Number(item.sum_total ?? 0),
       count: Number(item.count ?? 0),
     }));

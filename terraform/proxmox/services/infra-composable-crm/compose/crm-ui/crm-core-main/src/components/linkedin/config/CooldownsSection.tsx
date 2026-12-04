@@ -9,8 +9,8 @@ export default function CooldownsSection() {
   const { data: historyData, isLoading: loadingHistory } = useLSSCooldowns({ limit: 10 });
 
 
-  const status = statusData as any;
-  const history = (historyData as any)?.items ?? [];
+  const status = statusData;
+  const history = historyData?.items ?? [];
 
   if (isError) return <p role="alert" className="text-destructive">No se pudo cargar esta configuración.</p>;
 
@@ -54,7 +54,7 @@ export default function CooldownsSection() {
           <p className="text-sm text-muted-foreground">Sin historial de cooldowns.</p>
         ) : (
           <div className="space-y-3">
-            {history.map((cd: any) => {
+            {history.map((cd) => {
               const isActive = cd.is_active && cd.cooldown_end && new Date(cd.cooldown_end) > new Date();
               const durationH = cd.cooldown_start && cd.cooldown_end
                 ? Math.round((new Date(cd.cooldown_end).getTime() - new Date(cd.cooldown_start).getTime()) / 3600000)

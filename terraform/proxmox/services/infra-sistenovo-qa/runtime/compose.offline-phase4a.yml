@@ -1,0 +1,7 @@
+# Optional CT637-only overlay, after compose.attribution-candidate.yml.
+services:
+  api:
+    environment:
+      CRM_OFFLINE_MANUAL_SYNTHETIC: "1"
+      CRM_OFFLINE_MANUAL_DSN: ${QA_OFFLINE_MANUAL_DSN:?Provision the dedicated CT637 login}
+      CRM_OFFLINE_ARTIFACT_KEY: ${QA_OFFLINE_ARTIFACT_KEY:?Provision the separate CT637 artifact key}

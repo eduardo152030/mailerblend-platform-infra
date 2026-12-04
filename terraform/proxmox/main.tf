@@ -23,7 +23,7 @@ resource "proxmox_virtual_environment_container" "svc" {
   unprivileged = try(local.services_raw[each.key].provisioning.unprivileged, false)
 
   dynamic "console" {
-    for_each = try(local.services_raw[each.key].network.dhcp, false) ? [1] : []
+    for_each = try(local.services_raw[each.key].network.dhcp, false) || try(local.services_raw[each.key].provisioning.managed_console, false) ? [1] : []
     content {
       enabled   = true
       tty_count = 2
@@ -97,7 +97,7 @@ resource "proxmox_virtual_environment_container" "svc" {
       clone,                                # Evita que cambie/destruya los LXC si actualizas la plantilla base
       mount_point[0].volume,                # Creation storage selector; preserve allocated volume identity after import.
       operating_system[0].template_file_id, # Creation-only source is not returned on import.
-      disk,                                 # Evita errores de API al intentar encoger discos en Proxmox
+      disk,                                 # Growth uses a separate guarded online recipe; never shrink.
     ]
   }
 

@@ -1,0 +1,30 @@
+@startuml
+title Topología definitiva CT637 — infra-sistenovo-qa
+left to right direction
+skinparam shadowing false
+actor "Operador QA\nChromium en LAN" as runner
+node "DNS privado\nqa-web / qa-crm" as dns
+node "CT109 · Nginx\nTLS, ACL LAN\nBasic Auth en qa-web" as edge
+node "CT637 · Sistenovo QA\nDocker Compose · datos sintéticos" {
+  component "Upstream TLS" as upstream
+  component "Preview web" as web
+  component "Gateway de leads" as gateway
+  component "CRM QA\nUI · API · GoTrue" as crm
+  database "PostgreSQL QA" as db
+  component "Worker QA → Mailpit" as mail
+  component "Node Exporter + cAdvisor" as exporters
+}
+node "CT610 · Prometheus" as prom
+node "CT611 · Grafana" as grafana
+runner --> dns : resolución
+runner --> edge : HTTPS
+edge --> upstream : TLS verificado
+upstream --> web : qa-web
+upstream --> gateway : /api/leads/submit
+upstream --> crm : qa-crm
+gateway --> crm : ingesta
+crm --> db
+crm --> mail
+prom --> exporters : scrape
+grafana --> prom : consultas
+@enduml

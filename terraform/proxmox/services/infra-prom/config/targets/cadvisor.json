@@ -245,5 +245,16 @@
       "vmid": "637",
       "source": "inventory"
     }
+  },
+  {
+    "targets": [
+      "192.168.1.75:8085"
+    ],
+    "labels": {
+      "job": "cadvisor",
+      "service": "infra-auth",
+      "vmid": "639",
+      "source": "inventory"
+    }
   }
 ]

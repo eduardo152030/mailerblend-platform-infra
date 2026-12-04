@@ -1,3 +1,19 @@
+## LinkedIn Stealth Sourcing · decisiones PO aprobadas el 03/12/2026
+
+Quedan registradas PO-DECISION-01…05 y ADR-LSS-001…005 en PR #237: Sistenovo es
+la identidad activa y preserva provenance Nucleotecnológico; se conservan
+GUARDIAN/MOTOR/FORTALEZA sin convertir precios/SLA/claims históricos en oferta
+actual; toda outreach LinkedIn es manual (AI investiga/prepara, humano ejecuta);
+backup diario con RPO 24 h, RTO 4 h y retención 30 días; QA aislado sintético,
+revisión independiente, aceptación PO y despliegue separado verificado.
+
+Son principios aprobados, no implementación ni aceptación de producción. La
+información comercial detallada ausente se consolida en `PRODUCT-REQUIREMENTS.md`;
+#216 queda SUPERSEDED pendiente de disposición PO. Ver
+[plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) y
+[ADRs](../projects/linkedin-stealth-sourcing/adr/LSS-ADR-001-SISTENOVO-IDENTITY.md).
+
+
 # Registro de decisiones
 
 Registro: 2026-11-02, Europe/Madrid. “Aprobada” refleja instrucciones del propietario
@@ -5,6 +21,12 @@ o mecanismos ya utilizados; “propuesta” no autoriza producción. Las aprobac
 anteriores no se extienden automáticamente a otros despliegues.
 
 ## Aprobadas
+
+- [ADR-INFRA-AUTH-001 · alcance inicial CT639](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). Alta aislada con volumen local aprobada; recuperación externa diferida a #250. El corte requiere aceptación separada.
+
+- [ADR-INFRA-AUTH-001 · extracción nativa de GoTrue](planes/INFRA-AUTH-ADR-PROPOSAL.md). Aprobada el 3 de diciembre de 2026 bajo #184. #186 autoriza exclusivamente el ensayo aislado; los riesgos de inventario se mantienen como puertas de #188.
+
+El 01/12/2026 el propietario aprobó ADR-01 a ADR-15 para atribución Sistenovo V1. La [referencia aprobada](planes/SISTENOVO-ATTRIBUTION-PLAN.md#adr--aprobado-por-el-propietario-el-01122026) delimita consentimiento, caducidad, atribución y valor. Aprueba Enhanced Conversions for Leads con hash en CRM, Data Manager y una fase 4a de CSV manual seguida del diseño 4b. Las políticas operativas propuestas y las fases de aplicación conservan sus propios puntos de aprobación.
 
 | ID | Decisión | Evidencia / límites |
 |---|---|---|
@@ -56,7 +78,48 @@ fueron probados.** No generar retroactivamente resultados de UAT ni extender la 
 a la aceptación de F4. Los pendientes heredados permanecen abiertos, sin reabrir la
 recuperación aceptada ni declararlos resueltos.
 
+## Sistenovo · Aprobadas por Product Owner el 02/12/2026
+
+| ID | Estado | Decisión |
+|---|---|---|
+| ADR-16 | ACCEPTED | Capability opaca de 256 bits antes del primer POST. |
+| ADR-17 | ACCEPTED | PostgreSQL como única autoridad transaccional, con los recibos existentes y claims temporales. |
+| ADR-18 | ACCEPTED | sessionStorage mínimo para reconciliación comercial. |
+| ADR-19 | ACCEPTED | Requisito original de evidencia independiente. Sustituido para producción V1 por la enmienda del 02/12/2026. |
+| ADR-20 | ACCEPTED | Identidad original cifrada, segregada y con rotación de claves. |
+| ADR-21 | ACCEPTED | Ledger durable de supresión y restauración cerrada por defecto. |
+| ADR-22 | ACCEPTED | Bono único de 10 por GCLID, GBRAID, WBRAID o MSCLKID elegible con autorización vigente. Pesos comerciales e históricos intactos. |
+| QA-01 | Aprobada | Capability de una hora y claim de 30 segundos, exclusivos de QA. |
+| QUALITY-01 | Aprobada | Lint en PR independientes; la integración local puede avanzar con los gates de lint en FAIL. |
+| ROLLBACK-01 | Aprobada | Conservar el esquema aditivo tras compactar capabilities y ensayar rollback seguro de aplicación. |
+
+## Aceptación local final de Fase 3I
+
+El Product Owner autorizó permisos sintéticos independientes por proveedor
+en el productor Web QA (E2E-09), mutación SQL exacta de un contacto sintético
+con aceptación L2-E2E + L2-DB (E2E-24), y backup físico, archivado WAL y PITR
+solo en clústeres desechables (E2E-38). Las políticas productivas de archivo,
+custodia, retención, RPO y RTO siguen pendientes.
+
+## Sistenovo · L3 CT637 y QUALITY-02
+
+El Product Owner autorizó L3-A en lectura, L3-B únicamente tras preflight,
+revisión independiente del SHA Web exacto, artefactos, aislamiento y
+rollback verificados, y QUALITY-02 hasta cero errores en Draft #160.
+Se mantiene prohibido restaurar o activar archivado WAL en CT637 bajo
+esta autorización. [Evidencia L3-A](planes/CT637-L3-PREFLIGHT.md).
+
 ## Propuestas / decisiones pendientes
+
+
+- [Revisión independiente y delegación de integración (#241)](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md). Pendiente de adopción conforme a la política vigente.
+
+
+ADR-11 a ADR-15 resuelven último pago, retención, ambigüedad, Qualified
+sin importe y compromisos recurrentes. Quedan como puertas de ejecución
+la prueba operativa de consentimiento, identidad original y reconciliación
+de cancelaciones y artefactos.
+[Registro de gates](planes/SISTENOVO-ATTRIBUTION-PLAN.md#registro-de-riesgos-y-gates).
 
 | ID | Propuesta | Estado y puerta |
 |---|---|---|
@@ -2973,3 +3036,72 @@ Se conserva el modo LXC sin privilegios. Primer caso: CT638.
 certificados en CT109 y aprobó sustituir el contenedor web GTM-M4BZG4JN
 por GTM-PCTN89RW. La publicación y pruebas de infraestructura constan en
 [el plan](SISTENOVO-SGTM-DEPLOY.md). La web se integra por su PR y Amplify.
+
+
+## Propuesta pendiente · Ejecución escalonada L3 CT637
+
+L3-B1 protege e instala, L3-B2 verifica con ingreso cerrado y L3-B3 valida en ingreso privado. La propuesta requiere aceptación expresa. [Mapa de controles](planes/CT637-L3-P-CANDIDATE.md).
+
+
+## Sistenovo · L3-EXEC y ROLLBACK-02 aprobados el 02/12/2026
+
+El Product Owner autorizó B1, B2 y B3 exclusivamente en CT637, incluidos
+backup, cierre y reapertura de ingreso, custodia, despliegue IaC, migraciones
+21/22 y grants 26, y ensayos sintéticos. Se acepta preservar y verificar
+los archivos exactos del Web anterior para rollback. Un revisor separado
+dio un dictamen favorable sobre Web `bb7014922cbb8baf1e2e5d9a9db785a5af89bb73`
+y la transferencia `289f38991adaae57ad32a36935d94d8183f91256414d187d033ca9326d437f6e`.
+[Registro de ejecución](planes/CT637-L3-P-CANDIDATE.md#ejecución-l3-del-02122026).
+
+
+## Sistenovo · Usuario dedicado de pruebas LAN aprobado
+
+El Product Owner aprobó únicamente un usuario Basic Auth adicional en la preview QA de CT109. La aceptación B3 se cerró por LAN. [Cierre y custodia](planes/CT637-L3-P-CANDIDATE.md#cierre-l3-b3-desde-lan).
+
+
+## Sistenovo · 4A-FIX y 4A-QA aprobadas el 02/12/2026
+
+Autorizada la remediación R01–R04 e instalación exclusivamente sintética en CT637 con revisión favorable y pruebas locales. Las condiciones se verificaron y CT637 completó aceptación QA. [Ejecución de Fase 4a](planes/SISTENOVO-PHASE-4A.md#aceptación-qa-ct637--02122026).
+
+## Sistenovo · L4 de preparación
+
+Autorizada la integración local y la inspección de solo lectura para
+preparar L4. La regresión CT637, publicación, integración remota y
+activación productiva requieren autorización posterior. La enmienda ADR-19 define ahora la fuente de consentimiento aplicable.
+[Plan de release L4](planes/SISTENOVO-L4-RELEASE.md).
+
+
+## ADR-19 · Enmienda aprobada el 02/12/2026
+
+PR Web #7 es la fuente de verdad V1. CRM valida y registra el snapshot
+por formulario con procedencia de navegador. El registro central por
+visitante pasa a mejora opcional. Se conservan los controles de finalidad,
+vigencia, retirada y supresión.
+[Auditoría y alcance](planes/SISTENOVO-L4-RELEASE.md#captación-y-consentimiento--enmienda-adr-19).
+
+## Sistenovo · L4 final autorizado el 02/12/2026
+
+El Product Owner autorizó L4-QA, L4-PUBLISH, L4-MERGE, L4-PROD y L4-CLOSE
+condicionados a identidad, revisión, privacidad, CI, backup y recuperación.
+La autorización excluye importaciones reales a Ads, cambios publicitarios y
+Fase 4b. La migración 27 concilia instalaciones previas de 21–23 con el
+contrato de consentimiento de L4. Los grants 24 y 26 conservan sus perfiles
+productivo y QA respectivamente.
+
+## Sistenovo · Corte comercial en infraestructura existente
+
+03/12/2026. La autorización del Product Owner abarcó actualizar los
+componentes existentes. Los change sets con reemplazos condicionales
+de Gateway quedaron sin ejecutar. Se reutilizó el bundle generado por
+CDK para actualizar solo el código de la Lambda existente, con revisión
+fijada, validación previa y rollback verificado. La activación mantiene
+separados privacidad, nuevas rutas y configuración de objetivos Ads.
+[Registro productivo](planes/SISTENOVO-L4-RELEASE.md#corte-productivo--03122026).
+
+## Sistenovo · Finalidades separadas y renovación del consentimiento
+
+03/12/2026. El Product Owner aprobó los límites operativos y la separación
+de analítica y medición publicitaria en el banner existente. La aprobación
+del texto definitivo precede a su publicación y a la activación del perfil
+productivo. CSV manual y productor conservan la puerta de objetivos Ads.
+[Consentimiento v2](planes/SISTENOVO-L4-RELEASE.md#consentimiento-de-medición-v2--candidato-para-aprobación).

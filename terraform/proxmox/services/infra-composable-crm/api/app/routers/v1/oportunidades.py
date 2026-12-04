@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List
 from uuid import UUID
 from datetime import date, datetime  # 📅 Para convertir strings a fechas
 
@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from asyncpg import Connection
 from pydantic import BaseModel
 
+from app.attribution.presentation import for_forms
 from app.db import get_db
 
 router = APIRouter(prefix="/v1/oportunidades", tags=["oportunidades"])
@@ -105,56 +106,6 @@ async def _insert_historial_note(
         subject,
         json.dumps(notes_obj, default=str),
     )
-
-
-async def _create_offline_conversion_if_possible(
-    conn: Connection,
-    *,
-    attribution: dict | None,
-    oportunidad_id: UUID,
-    event_name: str,
-    conversion_value: float,
-) -> Tuple[bool, str]:
-    if not attribution:
-        return False, "NO_ORIGIN_ATTRIBUTION"
-    exists = await conn.fetchval(
-        """SELECT EXISTS (
-            SELECT 1 FROM conversiones_offline
-            WHERE oportunidad_id = $1 AND event_name = $2
-        )""",
-        oportunidad_id,
-        event_name,
-    )
-    if exists:
-        return False, "ALREADY_EXISTS"
-
-    await conn.execute(
-        """
-        INSERT INTO conversiones_offline (
-            oportunidad_id,
-            parametros_utm_id,
-            platform,
-            event_name,
-            conversion_value,
-            currency,
-            click_id,
-            conversion_time,
-            sync_status,
-            retry_count,
-            created_at
-        ) VALUES (
-            $1, (SELECT id FROM parametros_utm WHERE id = $2), $3, $4, $5, 'EUR', $6, NOW(), 'PENDING', 0, NOW()
-        )
-        """,
-        oportunidad_id,
-        UUID(attribution["utm_id"]),
-        attribution["platform"],
-        event_name,
-        conversion_value,
-        attribution["click_id"],
-    )
-
-    return True, "CREATED"
 
 
 @router.get("")
@@ -286,9 +237,12 @@ async def oportunidad_snapshot(
         oportunidad_id,
     )
 
+    form_id = op.get("formulario_id")
+    attribution = await for_forms(conn, [form_id] if form_id else [])
     return {
         "oportunidad": dict(op),
         "contacto": dict(contacto) if contacto else None,
+        **({"attribution_v1": attribution[form_id]} if form_id in attribution else {}),
         "historial": [dict(r) for r in historial],
     }
 
@@ -342,9 +296,6 @@ async def patch_locked_opportunity(conn: Connection, oportunidad_id: UUID, data:
         if field in updates:
             updates[field] = _parse_date_field(updates[field])
 
-    before_estado = (before.get("estado") or "").strip()
-    before_lead_tag = (before.get("lead_tag") or "").strip()
-
     set_parts: List[str] = []
     args: List[Any] = []
     idx = 1
@@ -388,54 +339,6 @@ async def patch_locked_opportunity(conn: Connection, oportunidad_id: UUID, data:
                 "diff": diff,
                 "oportunidad_id": str(oportunidad_id),
                 "contacto_id": str(contacto_id) if contacto_id else None,
-            },
-        )
-
-    # 2) Offline conversions hook
-    after_estado = (after.get("estado") or "").strip()
-    after_lead_tag = (after.get("lead_tag") or "").strip()
-
-    # A) Lead qualified => se dispara por lead_tag = Qualified
-    if contacto_id and before_lead_tag != after_lead_tag and after_lead_tag == "Qualified":
-        created, reason = await _create_offline_conversion_if_possible(
-            conn,
-            attribution=before["conversion_attribution"],
-            oportunidad_id=oportunidad_id,
-            event_name="Lead_Qualified",
-            conversion_value=300.0,
-        )
-        await _insert_historial_note(
-            conn,
-            contacto_id=contacto_id,
-            oportunidad_id=oportunidad_id,
-            subject="EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-            notes_obj={
-                "event": "EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-                "event_name": "Lead_Qualified",
-                "reason": None if created else reason,
-                "sync_status": "PENDING" if created else None,
-            },
-        )
-
-    # B) Lead won => se dispara por estado = Ganado
-    if contacto_id and before_estado != after_estado and after_estado == "Ganado":
-        created, reason = await _create_offline_conversion_if_possible(
-            conn,
-            attribution=before["conversion_attribution"],
-            oportunidad_id=oportunidad_id,
-            event_name="Lead_Won",
-            conversion_value=900.0,
-        )
-        await _insert_historial_note(
-            conn,
-            contacto_id=contacto_id,
-            oportunidad_id=oportunidad_id,
-            subject="EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-            notes_obj={
-                "event": "EVENT::OFFLINE_CONVERSION_CREATED" if created else "EVENT::OFFLINE_CONVERSION_SKIPPED",
-                "event_name": "Lead_Won",
-                "reason": None if created else reason,
-                "sync_status": "PENDING" if created else None,
             },
         )
 

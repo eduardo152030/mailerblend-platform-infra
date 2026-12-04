@@ -22,3 +22,4 @@ if (( changed )); then systemctl daemon-reload; fi
 systemctl is-active --quiet knowledge-health.timer || systemctl enable --now knowledge-health.timer
 systemctl start knowledge-health.service
 awk '$1=="knowledge_app_probe_success" {ok=($2==1)} END {exit !ok}' /var/lib/node_exporter/textfile/knowledge-health.prom
+awk '$1=="knowledge_app_probe_duration_seconds" {found=1;ok=($2+0>=0)} END {exit !(found&&ok)}' /var/lib/node_exporter/textfile/knowledge-health.prom

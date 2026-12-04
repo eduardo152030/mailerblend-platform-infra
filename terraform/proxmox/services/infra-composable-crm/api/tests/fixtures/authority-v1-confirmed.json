@@ -1,0 +1,8 @@
+{
+  "kind": "CONFIRMED",
+  "response": {
+    "contact_id": "TEST_CONTACT",
+    "triage": {"score": 60},
+    "replayed": true
+  }
+}
