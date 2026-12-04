@@ -200,6 +200,9 @@ class CandidateContractTests(unittest.TestCase):
         self.assertEqual(expected, actual)
         self.assertIn('args.acknowledge != f"{PROJECT}:atomic-import-30"', runner)
         self.assertIn("pg_dump", runner)
+        api_environment = load_yaml("compose.yml")["services"]["crm-api"]["environment"]
+        self.assertEqual(api_environment["CRM_LINKEDIN_IMPORT_TOKEN"],
+                         "${LSS_CRM_INGEST_SECRET:?dedicated LinkedIn service token required}")
 
 
 class LifecycleContractTests(unittest.TestCase):
