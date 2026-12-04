@@ -1,13 +1,15 @@
-## Fase 7 · Plataforma de conocimiento — Regla 16 IN PROGRESS
+## Fase 7 · Plataforma de conocimiento — Regla 16 DONE
 
-4 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
-formalización documental de CT633–635. La [regla 16](../../../.clinerules/16-centralized-knowledge-documentation.md)
-reutiliza el contrato del Content Agent y la evidencia histórica de los PR
-#87, #166 y #172. Alcance limitado a Git y GitHub. Validación documental
-local de referencias, consistencia y diff; sin intervención de runtime ni
-publicación en Outline. Siguiente paso: revisión independiente reforzada y
-aceptación del propietario sobre el SHA exacto antes de integrar.
-[Issue #290](https://github.com/eduardo152030/mailerblend-platform-infra/issues/290).
+4 de diciembre de 2026, 16:23:25 (Europe/Madrid). La [regla 16](../../../.clinerules/16-centralized-knowledge-documentation.md)
+quedó integrada en `main` y verificada desde `AGENTS.md`. El propietario
+aceptó los riesgos residuales y las condiciones de adopción tras la
+[revisión independiente reforzada](https://github.com/eduardo152030/mailerblend-platform-infra/pull/291#issuecomment-7415717623)
+del SHA `bcda59c17954167c57d236fb72534a93f8b4cf67`.
+[PR #291](https://github.com/eduardo152030/mailerblend-platform-infra/pull/291) ·
+[squash `a657ad06`](https://github.com/eduardo152030/mailerblend-platform-infra/commit/a657ad06e198aeb6ea2dbc73aa44337cfc54aca9) ·
+[issue #290 cerrado](https://github.com/eduardo152030/mailerblend-platform-infra/issues/290).
+El alcance fue documental en Git y GitHub. Próximo paso: aplicar la regla
+en los encargos documentales que correspondan, según su autorización.
 
 ## Fase 7 · Infra-auth #184 — IN PROGRESS
 
