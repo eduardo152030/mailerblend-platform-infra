@@ -1481,3 +1481,10 @@ Terraform dirigido converge, CRM/EVA y la sonda privada pasaron. Custodia
 de la salvaguarda puntual y guardia a cargo de Infraestructura/PVE/CRM.
 SMTP externo NOT VERIFIED, riesgo aceptado. #250 queda fuera del alcance
 de este cierre. [Resultados y custodia](../planes/INFRA-AUTH-189-RETIREMENT.md).
+
+### CT632 · Rotación de cuenta SMTP upstream · IN PROGRESS
+
+[Issue #281](https://github.com/eduardo152030/mailerblend-platform-infra/issues/281)
+y [plan de rotación](../planes/CT632-UPSTREAM-ROTATION-PLAN.md).
+Diagnóstico upstream completado. Siguiente paso: revisión independiente y
+aceptación del SHA antes del cambio en CT632.

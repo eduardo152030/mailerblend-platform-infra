@@ -2003,3 +2003,12 @@ Grafana y sonda privada pasaron. Terraform dirigido sin cambios.
 Entrega SMTP externa NOT VERIFIED con riesgo aceptado. Custodia
 en almacenamiento privado existente; guardia Infraestructura/PVE/CRM.
 [Resultados #189](planes/INFRA-AUTH-189-RETIREMENT.md).
+
+## Fase 7 · Rotación de cuenta SMTP upstream de CT632 · IN PROGRESS
+
+04/12/2026 Europe/Madrid. El proveedor aceptó TLS 1.3, AUTH y el remitente
+interno en una prueba sin mensaje. Rotador y reversión preparados. El
+propietario autoriza la operación en CT632. Pendientes revisión independiente,
+aceptación del SHA, ensayo Mailpit y verificación productiva. La prueba
+externa requiere un destinatario controlado autorizado.
+[Plan](planes/CT632-UPSTREAM-ROTATION-PLAN.md).
