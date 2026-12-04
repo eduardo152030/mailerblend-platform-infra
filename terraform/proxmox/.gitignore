@@ -61,5 +61,5 @@ services/infra-voicebox/**/*.zip
 services/infra-voicebox/**/*.whl
 docs/roadmap/evidence/*-d0[6-8][0-9]-*.png
 
-# Artefactos locales de revisión de Cline
-/reasoning-content/Diff/*.diff
+# Artefactos locales de razonamiento y revisión de agentes; conservar fuera de Git.
+/reasoning-content/
