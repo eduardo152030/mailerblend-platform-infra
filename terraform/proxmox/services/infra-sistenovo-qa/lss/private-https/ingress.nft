@@ -1,0 +1,3 @@
+# Apply once to the existing LSS chain, before starting the private overlay.
+# Match the published port before DNAT and the router port after DNAT.
+insert rule inet lss_qa_isolation forward iifname "eth0" oifname "lssqa-edge" ip saddr 192.168.1.71 ct original ip daddr 192.168.1.74 tcp dport 8443 ct original proto-dst 18497 ct state new counter accept comment "lss-private-https-ct109"

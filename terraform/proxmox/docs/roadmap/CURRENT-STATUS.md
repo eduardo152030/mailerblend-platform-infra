@@ -1,3 +1,21 @@
+## Fase 7 · LSS · recuperación n8n IN PROGRESS
+
+4 de diciembre de 2026 (Europe/Madrid). Túnel verificado a CT637 y reparación
+del router n8n 2.8.3 validada en Chromium. Workflow LssCommercialQa1 inactivo,
+ejecución CLI 1 PASS con Signals Worker sintético, sin intentos externos.
+Identidad GoTrue LSS de revisión aprovisionada y autenticada. CRM de preview
+bloqueado por 503 en navegador y tablas de Dashboard/KB ausentes. Pendientes
+el alta del propietario de n8n, la prueba manual desde el editor, la aplicación
+CRM revisada y la persistencia idempotente. El acceso HTTPS dedicado queda
+propuesto. [Plan y handoff](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
+
+La ronda de HTTPS permanente tiene IaC y validación de sintaxis en CT109
+y CT637. Route 53 autorizado para dos CREATE y pendiente de aplicación.
+Despliegue BLOCKED por revisión, alta nativa n8n y TLS dedicado. CT630 confirmó modelos y autenticación sin inferencia. Siguiente
+paso: aprobar el perímetro y coordinar ventana con Kimi. El workflow CLI 1
+sigue siendo la última ejecución válida.
+
+
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
 
 4 de diciembre de 2026 (Europe/Madrid). Profile B dejó 4 vCPU/6 GiB, pero el
