@@ -1,0 +1,16 @@
+{
+  "content_writes": "synthetic-document-only",
+  "document_url": "https://infra-doc.mailerblend.com/doc/prueba-de-integracion-outline-drawio-y-plantuml-nqJGWm0hfn",
+  "popup_origin": "https://infra-diagrams.mailerblend.com/",
+  "before_save": {
+    "rect": 1,
+    "ellipse": 1
+  },
+  "canvas_changed": true,
+  "files_create_status": 200,
+  "after_reopen": {
+    "rect": 1,
+    "ellipse": 1
+  },
+  "editable_after_reload": true
+}

@@ -15,7 +15,8 @@ con cambios, aplica el [cierre 06](.clinerules/06-task-commit-closeout.md)
 y el [diff diferencial 10](.clinerules/10-review-diff-artifact.md). La respuesta
 de entrega empieza con el enlace al PR verificado de ese worktree e incluye
 el diff local de la ronda. Si falta el PR o el diff, comunica que la entrega
-queda pendiente e indica el motivo. El propietario aprueba e integra el PR.
+queda pendiente e indica el motivo. La [regla 06](.clinerules/06-task-commit-closeout.md)
+regula la revisión independiente y la integración autorizada.
 
 ## Gestión del proyecto
 

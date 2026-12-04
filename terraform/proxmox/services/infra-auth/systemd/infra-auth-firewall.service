@@ -1,0 +1,10 @@
+[Unit]
+Description=Scoped infra-auth ingress policy
+After=nftables.service
+Before=docker.service infra-auth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/infra-auth/load-firewall.sh
+ExecReload=/opt/infra-auth/load-firewall.sh

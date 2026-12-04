@@ -1,0 +1,329 @@
+name: lss-integrated-qa
+
+x-lss-service: &lss-service
+  pull_policy: never
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+  networks: [backend]
+
+services:
+  crm-postgres:
+    <<: *lss-service
+    image: ${LSS_POSTGRES_IMAGE:?immutable PostgreSQL digest required}
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 128
+    environment:
+      POSTGRES_DB: lss_crm_qa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LSS_POSTGRES_ADMIN_PASSWORD:?synthetic admin password required}
+      LSS_CRM_DB_PASSWORD: ${LSS_CRM_DB_PASSWORD:?synthetic CRM password required}
+      LSS_AUTH_DB_PASSWORD: ${LSS_AUTH_DB_PASSWORD:?synthetic auth password required}
+    volumes:
+      - lss_crm_postgres:/var/lib/postgresql/data
+      - ./initialize-crm.sh:/docker-entrypoint-initdb.d/10-lss-crm.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "lss_crm_qa"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  n8n-postgres:
+    <<: *lss-service
+    image: ${LSS_POSTGRES_IMAGE:?immutable PostgreSQL digest required}
+    mem_limit: 384m
+    cpus: 0.50
+    pids_limit: 128
+    environment:
+      POSTGRES_DB: lss_n8n_qa
+      POSTGRES_USER: lss_n8n
+      POSTGRES_PASSWORD: ${LSS_N8N_DB_PASSWORD:?synthetic n8n database password required}
+    volumes:
+      - lss_n8n_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lss_n8n", "-d", "lss_n8n_qa"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  auth:
+    <<: *lss-service
+    image: ${LSS_GOTRUE_IMAGE:?immutable GoTrue digest required}
+    mem_limit: 192m
+    cpus: 0.25
+    pids_limit: 64
+    depends_on:
+      crm-postgres: {condition: service_healthy}
+    environment:
+      API_EXTERNAL_URL: https://lss-crm.qa.test
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://lss_auth:${LSS_AUTH_DB_PASSWORD}@crm-postgres:5432/lss_crm_qa?sslmode=disable&search_path=auth
+      GOTRUE_DB_DB_NAMESPACE: auth
+      GOTRUE_SITE_URL: https://lss-crm.qa.test
+      GOTRUE_JWT_SECRET: ${LSS_CRM_JWT_SECRET:?synthetic CRM JWT secret required}
+      GOTRUE_JWT_ISSUER: https://lss-crm.qa.test/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_SMTP_HOST: mailpit
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: auth@lss-qa.test
+      GOTRUE_SMTP_SENDER_NAME: LSS synthetic QA
+      GOTRUE_URI_ALLOW_LIST: https://lss-crm.qa.test/restablecer
+
+  crm-api:
+    <<: *lss-service
+    image: ${LSS_CRM_API_IMAGE:?immutable reviewed CRM API digest required}
+    mem_limit: 384m
+    cpus: 0.50
+    pids_limit: 96
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    depends_on:
+      crm-postgres: {condition: service_healthy}
+    environment:
+      CRM_DB_DSN: postgres://lss_crm:${LSS_CRM_DB_PASSWORD}@crm-postgres:5432/lss_crm_qa
+      CRM_INGEST_SECRET: ${LSS_CRM_INGEST_SECRET:?synthetic ingest secret required}
+      CRM_AUTH_ENABLED: "1"
+      CRM_AUTH_JWT_SECRET: ${LSS_CRM_JWT_SECRET}
+      CRM_AUTH_ISSUER: https://lss-crm.qa.test/auth/v1
+      CRM_UI_ORIGIN: https://lss-crm.qa.test
+      CRM_ATTRIBUTION_PROFILE: qa
+      CRM_ATTRIBUTION_SCOPE: lss-integrated-qa
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  crm-ui:
+    <<: *lss-service
+    image: ${LSS_CRM_UI_IMAGE:?immutable reviewed CRM UI digest required}
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=16m", "/var/cache/nginx:size=16m", "/var/run:size=1m"]
+    depends_on:
+      crm-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  n8n:
+    <<: *lss-service
+    image: ${LSS_N8N_IMAGE:?immutable reviewed n8n digest required}
+    user: node
+    mem_limit: 1280m
+    cpus: 1.00
+    pids_limit: 128
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777", "/home/node/.cache:size=128m,mode=0700,uid=1000,gid=1000"]
+    depends_on:
+      n8n-postgres: {condition: service_healthy}
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-postgres
+      DB_POSTGRESDB_DATABASE: lss_n8n_qa
+      DB_POSTGRESDB_USER: lss_n8n
+      DB_POSTGRESDB_PASSWORD: ${LSS_N8N_DB_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${LSS_N8N_ENCRYPTION_KEY:?synthetic n8n key required}
+      N8N_HOST: lss-n8n.qa.test
+      N8N_PROTOCOL: http
+      N8N_PATH: /n8n/
+      N8N_EDITOR_BASE_URL: http://127.0.0.1:15679/n8n/
+      WEBHOOK_URL: http://router:8081/n8n/
+      N8N_METRICS: "true"
+      N8N_WORKFLOWS_DEFAULT_ACTIVE: "false"
+      NODE_OPTIONS: --max-old-space-size=1024
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "24"
+      LSS_MOCK_PROVIDER_BASE_URL: http://mock-providers:8080
+    volumes:
+      - lss_n8n_home:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  signals-worker:
+    <<: *lss-service
+    image: ${LSS_SIGNALS_WORKER_IMAGE:?immutable reviewed worker digest required}
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 96
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    environment:
+      ENRICHMENT_API_TOKEN: ${LSS_ENRICHMENT_API_TOKEN:?synthetic worker token required}
+      LSS_PROVIDER_MODE: qa
+      LSS_QA_PROVIDER_KEY: ${LSS_QA_PROVIDER_KEY:?dedicated synthetic provider key required}
+      LSS_QA_GOOGLE_PLACES_BASE_URL: http://mock-providers:8080/v1/google-places
+      LSS_QA_PAGESPEED_URL: http://mock-providers:8080/v1/pagespeed
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    <<: *lss-service
+    image: ${LSS_REDIS_IMAGE:?immutable Redis digest required}
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/data:size=32m,mode=0700"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 12
+
+  mailpit:
+    <<: *lss-service
+    image: ${LSS_MAILPIT_IMAGE:?immutable Mailpit digest required}
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 64
+    environment:
+      MP_MAX_MESSAGES: "1000"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mock-providers:
+    <<: *lss-service
+    image: ${LSS_MOCK_IMAGE:?immutable local mock digest required}
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    command: ["python3", "/app/mock_provider.py", "--mode", "mock"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 3s
+      timeout: 2s
+      retries: 12
+
+  result-init:
+    <<: *lss-service
+    image: ${LSS_MOCK_IMAGE:?immutable local mock digest required}
+    user: "0:0"
+    mem_limit: 32m
+    cpus: 0.05
+    pids_limit: 16
+    read_only: true
+    command: ["python3", "-c", "import os; os.chown('/results',65532,65532); os.chmod('/results',0o770)"]
+    volumes:
+      - lss_qa_results:/results
+
+  result-exporter:
+    <<: *lss-service
+    image: ${LSS_MOCK_IMAGE:?immutable local mock digest required}
+    mem_limit: 64m
+    cpus: 0.10
+    pids_limit: 32
+    read_only: true
+    command: ["python3", "/app/mock_provider.py", "--mode", "results", "--result-path", "/results/latest.json"]
+    volumes:
+      - lss_qa_results:/results:ro
+    depends_on:
+      result-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  router:
+    image: ${LSS_NGINX_IMAGE:?immutable Nginx digest required}
+    pull_policy: never
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=16m", "/var/cache/nginx:size=16m", "/var/run:size=1m"]
+    networks: [backend, edge]
+    depends_on:
+      crm-ui: {condition: service_healthy}
+      n8n: {condition: service_healthy}
+      signals-worker: {condition: service_healthy}
+      mock-providers: {condition: service_healthy}
+    volumes:
+      - ./router.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:18097:8080"
+      - "127.0.0.1:15679:8081"
+      - "127.0.0.1:18098:8082"
+      - "127.0.0.1:18099:8083"
+
+  e2e-runner:
+    <<: *lss-service
+    profiles: [e2e]
+    image: ${LSS_E2E_IMAGE:?immutable local E2E digest required}
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 96
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    command: ["python3", "/app/e2e_smoke.py"]
+    environment:
+      MOCK_BASE_URL: http://mock-providers:8080
+      CRM_API_URL: http://crm-api:8080
+      FIXTURE_VERSION: lss-synthetic-v1
+      RESULT_PATH: /results/latest.json
+    volumes:
+      - lss_qa_results:/results
+    depends_on:
+      crm-api: {condition: service_healthy}
+      mock-providers: {condition: service_healthy}
+      result-init: {condition: service_completed_successfully}
+
+networks:
+  backend:
+    name: lss-integrated-backend
+    internal: true
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+    driver_opts:
+      com.docker.network.bridge.name: lssqa-back
+  edge:
+    name: lss-integrated-edge
+    internal: false
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
+    driver_opts:
+      com.docker.network.bridge.name: lssqa-edge
+
+volumes:
+  lss_crm_postgres:
+    name: lss_crm_postgres
+  lss_n8n_postgres:
+    name: lss_n8n_postgres
+  lss_n8n_home:
+    name: lss_n8n_home
+  lss_qa_results:
+    name: lss_qa_results

@@ -25,6 +25,8 @@ from app.routers.v1 import gastos, proveedores
 # 🆕 LINKEDIN SOURCING ROUTERS
 from app.routers.v1 import linkedin_leads
 from app.routers.v1 import linkedin_approvals
+from app.routers.v1 import linkedin_actions
+from app.routers.v1 import linkedin_lifecycle
 from app.routers.v1 import linkedin_conversations_outcomes
 from app.routers.v1.linkedin_knowledge_base import router as knowledge_base_router
 from app.routers.v1.linkedin_rate_limits import router as rate_limits_router
@@ -97,6 +99,8 @@ app.include_router(form_entries_lists.router, dependencies=form_entries)
 app.include_router(linkedin_leads.router, dependencies=linkedin)
 app.include_router(linkedin_leads.service_router)
 app.include_router(linkedin_approvals.router, dependencies=linkedin)
+app.include_router(linkedin_actions.router, dependencies=linkedin)
+app.include_router(linkedin_lifecycle.router, dependencies=linkedin)
 app.include_router(linkedin_conversations_outcomes.router, dependencies=linkedin)
 # ── Registrar routers (añadir después de los routers existentes) ──
 app.include_router(knowledge_base_router, dependencies=linkedin)

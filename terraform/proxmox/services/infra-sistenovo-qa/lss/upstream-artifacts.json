@@ -1,0 +1,37 @@
+{
+  "schema_version": "lss-upstream-artifacts-v1",
+  "verified_at": "2026-12-03",
+  "verification": "Docker Hub tag API multi-architecture index digest; linux/amd64 child digest recorded separately. Tags are informational; runtime references must use index digest.",
+  "artifacts": {
+    "n8n": {
+      "version": "2.8.3",
+      "source_repository": "https://github.com/n8n-io/n8n",
+      "source_tag": "n8n@2.8.3",
+      "source_commit": "89e17ea540e980bdd3e5f75ab8d30241c9c317ee",
+      "image_reference": "n8nio/n8n@sha256:53004142b0e93de1e9e31943e601ed9bd4b24ca82a307864ccadf1820b627e5e",
+      "linux_amd64_digest": "sha256:649e3667ecb156674fc97430653e8c42c34fc02c280a634ca3807d09357cf3ea"
+    },
+    "postgresql": {
+      "version": "16.16-alpine",
+      "image_reference": "docker.io/library/postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d",
+      "linux_amd64_digest": "sha256:9d9e487c1bd6413c52ccb3c02f46c8e37fa1e1d1a32a84519eb4e68d0ad1da30"
+    },
+    "redis": {
+      "version": "7.4.1-alpine",
+      "image_reference": "docker.io/library/redis@sha256:c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275",
+      "linux_amd64_digest": "sha256:395033a36458e5312f5bce401452efe6606705fc8b9a574611af6436ac3ff632"
+    },
+    "python-build-base": {
+      "version": "3.12-slim-bookworm",
+      "image_reference": "docker.io/library/python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
+    },
+    "crm-ui-node": {
+      "version": "22.14.0-alpine",
+      "image_reference": "docker.io/library/node@sha256:9bef0ef1e268f60627da9ba7d7605e8831d5b56ad07487d24d1aa386336d1944"
+    },
+    "crm-ui-nginx": {
+      "version": "1.28.0-alpine",
+      "image_reference": "docker.io/library/nginx@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284"
+    }
+  }
+}

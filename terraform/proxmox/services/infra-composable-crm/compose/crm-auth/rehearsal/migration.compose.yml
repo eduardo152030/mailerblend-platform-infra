@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16.11-alpine@sha256:4327b9fd295502f326f44153a1045a7170ddbfffed1c3829798328556cfd09e2
+    cpus: 1.5
+    mem_limit: 1536m
+  auth:
+    image: supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
+    cpus: 0.5
+    mem_limit: 512m
+    environment:
+      GOTRUE_JWT_EXP: "120"
+      GOTRUE_MAILER_OTP_EXP: "20"
+      GOTRUE_JWT_ISSUER: http://auth:9999/auth/v1
+  mailpit:
+    image: axllent/mailpit:v1.26.0@sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e
