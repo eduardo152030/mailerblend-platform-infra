@@ -11,12 +11,12 @@ fixture=/etc/infra-mail/private
 install -m 0700 -d "$fixture"
 openssl req -x509 -newkey rsa:2048 -nodes -days 10 -subj /CN=127.0.0.1 \
     -addext subjectAltName=IP:127.0.0.1 -keyout "$fixture/tls.key" -out "$fixture/tls.crt" 2>/dev/null
-for identity in crm gotrue; do
+for identity in crm gotrue crm-migration gotrue-migration other-migration rollback-migration; do
     password=$(openssl rand -hex 20)
     printf '%s' "$password" > "$fixture/$identity.fixture"
     printf '%s:{PLAIN}%s\n' "$identity" "$password" >> "$fixture/service-users"
 done
-printf '%s\n' 'smtp-sender@example.test crm,gotrue' > "$fixture/sender-login"
+printf '%s\n' 'smtp-sender@example.test crm,gotrue' 'team@nucleotecnologico.es crm-migration,gotrue-migration,rollback-migration' 'other@example.test other-migration' > "$fixture/sender-login"
 install -d /etc/systemd/system/infra-mail-policy.service.d /var/lib/node_exporter/textfile
 printf '%s\n' '[Service]' 'Environment=RELAY_RECIPIENTS_PER_MINUTE=1' > /etc/systemd/system/infra-mail-policy.service.d/quota.conf
 "$relay/install-mailpit.sh"
@@ -24,12 +24,6 @@ printf '%s\n' '[Service]' 'Environment=RELAY_RECIPIENTS_PER_MINUTE=1' > /etc/sys
 python3 "$relay/rehearsal/check.py"
 
 # La prueba del remitente usa solo Mailpit y credenciales sintéticas de esta VM.
-printf '%s\n' 'team@nucleotecnologico.es crm,gotrue' 'other@example.test gotrue' >> "$fixture/sender-login"
-install -m 0600 "$fixture/sender-login" /etc/postfix/sender-login
-postmap hash:/etc/postfix/sender-login
-printf '%s\n' '[Service]' 'Environment=RELAY_RECIPIENTS_PER_MINUTE=30' > /etc/systemd/system/infra-mail-policy.service.d/quota.conf
-systemctl daemon-reload
-systemctl restart infra-mail-policy
 postconf -X sender_canonical_maps sender_canonical_classes header_checks mime_header_checks nested_header_checks
 postfix reload
 unshare --uts bash -eu -c '

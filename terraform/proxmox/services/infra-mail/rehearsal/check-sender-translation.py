@@ -71,11 +71,11 @@ def assert_delivery(subject, envelope, address, name=""):
 
 mode = sys.argv[1]
 if mode == "active":
-    submit("Migrated CRM", OLD, OLD, "crm", rejected=(NEW, OTHER))
+    submit("Migrated CRM", OLD, OLD, "crm-migration", rejected=(NEW, OTHER))
     assert_delivery("Migrated CRM", NEW, NEW)
-    submit("Migrated GoTrue", OLD, f"CRM <{OLD}>", "gotrue")
+    submit("Migrated GoTrue", OLD, f"CRM <{OLD}>", "gotrue-migration")
     assert_delivery("Migrated GoTrue", NEW, NEW, "CRM")
-    submit("Unrelated sender", OTHER, OTHER, "gotrue")
+    submit("Unrelated sender", OTHER, OTHER, "other-migration")
     assert_delivery("Unrelated sender", OTHER, OTHER)
     subprocess.run(["/usr/sbin/sendmail", "-f", "<>", OLD],
                    input=message("Null envelope DSN", OTHER).as_bytes(), check=True)
@@ -83,6 +83,6 @@ if mode == "active":
     print("PASS: SMTP envelope, From, unrelated sender, null sender, recipient and Reply-To")
 else:
     assert mode == "rolled-back"
-    submit("Rolled back", OLD, OLD, "crm")
+    submit("Rolled back", OLD, OLD, "rollback-migration")
     assert_delivery("Rolled back", OLD, OLD)
     print("PASS: rollback restores the original envelope and From")
