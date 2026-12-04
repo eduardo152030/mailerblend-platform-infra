@@ -54,6 +54,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 const importOperationKeys = new Map<string, string>();
 
+// Exact retries reuse the key within this page session; a reload creates a new operation key.
 function importIdempotencyKey(data: { leads: Record<string, unknown>[]; auto_classify?: boolean }): string {
   const serialized = JSON.stringify(data);
   let key = importOperationKeys.get(serialized);

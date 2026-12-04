@@ -36,6 +36,8 @@ DECLARE
     normalized text;
     scheme text;
     remainder text;
+    host_part text;
+    path_part text;
 BEGIN
     normalized := lower(btrim(value));
     IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
@@ -53,10 +55,22 @@ BEGIN
     remainder := split_part(remainder, '?', 1);
     remainder := split_part(remainder, '#', 1);
     remainder := regexp_replace(remainder, '/+$', '');
-    IF remainder !~ '^([a-z0-9-]+\.)?linkedin\.com/in/[^/]+$' THEN
-        RAISE EXCEPTION 'Invalid LinkedIn public profile identity: %', value;
-    END IF;
-    RETURN 'https://www.' || substring(remainder from 'linkedin\.com.*$');
+    host_part := split_part(remainder, '/', 1);
+    path_part := substring(remainder from position('/' in remainder));
+    BEGIN
+        IF host_part LIKE '%@%' THEN
+            RAISE EXCEPTION 'LinkedIn identity must not contain userinfo';
+        END IF;
+        host_part := regexp_replace(host_part, ':[0-9]+$', '');
+        host_part := regexp_replace(host_part, '\.+$', '');
+        IF host_part <> 'linkedin.com' AND host_part !~ '(^|\.)linkedin\.com$' THEN
+            RAISE EXCEPTION 'Invalid LinkedIn host: %', host_part;
+        END IF;
+        IF path_part !~ '^/in/[^/]+$' THEN
+            RAISE EXCEPTION 'Invalid LinkedIn public profile path: %', value;
+        END IF;
+    END;
+    RETURN 'https://www.linkedin.com' || path_part;
 END
 $canonical$;
 

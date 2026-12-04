@@ -8,17 +8,45 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 
-from apply_wave1_qa import CONTAINER, GRANTS, PROJECT, digest, docker, privileges_ready, project_identity, sql
+from apply_wave1_qa import CONTAINER, GRANTS, PROJECT, digest, docker, project_identity, sql
+from reconcile_lss_parity import consumer_grants_ready
+
+sys.path.insert(0, "/opt/lss-qa/source/terraform/proxmox/services/infra-composable-crm/api")
+from app.linkedin_import import canonical_linkedin_url
 
 REHEARSAL = "lss-migration-rehearsal-postgres-1"
 
 MIGRATION = Path("/opt/lss-qa/migrations/30.sql")
-EXPECTED_SHA256 = "9371b93e7a7c0e608f01b7d3c44d7583d4deb25f0f7cb33f8a86c1f15f34b246"
+EXPECTED_SHA256 = "048665bd2684d7319e32760f475e16fce258130de4c2ef6177ac1a15f3056b50"
 EXPECTED_TABLES = ("linkedin_import_batches", "linkedin_import_items")
 
 
+def restore_target_identity():
+    project = docker("inspect", "--format", '{{index .Config.Labels "com.docker.compose.project"}}',
+                     REHEARSAL, stdout=subprocess.PIPE, text=True).stdout.strip()
+    if project != "lss-migration-rehearsal":
+        raise SystemExit("Unexpected restore target Compose project")
+    roles = docker("exec", REHEARSAL, "psql", "-U", "postgres", "-d", "postgres", "-Atc",
+                   "SELECT rolname FROM pg_roles WHERE rolname IN ('lss_crm','lss_test') ORDER BY 1",
+                   stdout=subprocess.PIPE, text=True).stdout.splitlines()
+    if roles != ["lss_crm", "lss_test"]:
+        raise SystemExit("Restricted rehearsal restore roles are missing")
+
+
+def canonicalization_preflight():
+    rows = sql("SELECT id,linkedin_url FROM linkedin_leads WHERE canonical_url IS NULL ORDER BY id").stdout.splitlines()
+    for row in rows:
+        lead_id, url = row.split("|", 1)
+        try:
+            canonical_linkedin_url(url)
+        except ValueError as error:
+            raise SystemExit(f"Historical canonicalization preflight failed for {lead_id}: {error}") from None
+
+
 def verify_isolated_restore(backup):
+    restore_target_identity()
     database = f"lss_restore_check_{os.getpid()}"
     docker("exec", REHEARSAL, "createdb", "-U", "postgres", database)
     try:
@@ -58,7 +86,8 @@ def main():
     existing = sql("SELECT to_regclass('public.linkedin_import_batches'), to_regclass('public.linkedin_import_items')").stdout.strip().split("|")
     if any(existing) and not all(existing):
         raise SystemExit("Partial migration 30 state requires reconciliation")
-    changed = not all(existing) or not privileges_ready()
+    canonicalization_preflight()
+    changed = not all(existing) or not consumer_grants_ready(CONTAINER, "lss_crm_qa")
     backup = None
     if changed:
         backup_dir = Path("/opt/lss-qa/backups")
@@ -80,7 +109,7 @@ def main():
         EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='linkedin_leads' AND column_name='canonical_url'),
         EXISTS(SELECT 1 FROM pg_indexes WHERE indexname='linkedin_leads_canonical_url_key')
     """).stdout.strip().split("|")
-    if verification != ["linkedin_import_batches", "linkedin_import_items", "t", "t"] or not privileges_ready():
+    if verification != ["linkedin_import_batches", "linkedin_import_items", "t", "t"] or not consumer_grants_ready(CONTAINER, "lss_crm_qa"):
         raise SystemExit("Migration 30 verification failed; retained backup must be used for authorized rollback")
     evidence = {
         "schema_version": "lss-atomic-import-migration-v1", "project": PROJECT,

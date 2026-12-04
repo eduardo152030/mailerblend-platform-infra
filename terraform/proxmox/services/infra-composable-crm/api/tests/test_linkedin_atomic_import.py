@@ -56,6 +56,8 @@ async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
     for value in (
         "linkedin.com/in/Historical-Person",
         "HTTPS://es.linkedin.com//in//Historical-Person/?utm_source=synthetic#about",
+        "https://es.deep.linkedin.com:443/in/Historical-Person",
+        "https://www.linkedin.com./in/Historical-Person",
         "http://www.linkedin.com/in/Historical-Person/",
     ):
         assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", value) == expected

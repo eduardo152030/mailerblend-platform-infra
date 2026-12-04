@@ -15,5 +15,6 @@ DROP INDEX linkedin_leads_canonical_url_key;
 ALTER TABLE linkedin_leads DROP COLUMN canonical_url;
 DROP TABLE linkedin_import_items;
 DROP TABLE linkedin_import_batches;
+DROP FUNCTION IF EXISTS canonical_linkedin_identity(text);
 
 COMMIT;

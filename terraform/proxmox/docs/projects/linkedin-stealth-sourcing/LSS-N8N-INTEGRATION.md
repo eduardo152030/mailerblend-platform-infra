@@ -21,7 +21,7 @@ aceptación runtime. No usar este documento como evidencia de despliegue actual.
 
 ```http
 Content-Type: application/json
-X-LinkedIn-Import-Token: <secret from LSS_CRM_INGEST_SECRET>
+X-LinkedIn-Import-Token: <secret from LSS_CRM_LINKEDIN_IMPORT_SECRET>
 Idempotency-Key: <unique execution key, 8–128 characters>
 ```
 
