@@ -69,7 +69,7 @@ Kimi acredite su runtime.
 4 de diciembre de 2026, Europe/Madrid. Ronda documental
 `ops/lss-inference-acceptance`, worktree
 `/tmp/mailerblend-platform-infra-lss-inference-acceptance`, base
-`5cb67b6cd312d296adb565e97bb7279790dafea8`. #298 se integró con
+`5cb67b6cd312d296adb565e97bb7279790dafea8`. [PR #299](https://github.com/eduardo152030/mailerblend-platform-infra/pull/299). #298 se integró con
 aceptación del propietario del SHA `0b7b3aebdd9af028bbab0b2842030df6e51ce8fc`,
 revisión independiente exacta y checks aprobados. [Evidencia de runtime](https://github.com/eduardo152030/mailerblend-platform-infra/pull/298#issuecomment-7420176528).
 
