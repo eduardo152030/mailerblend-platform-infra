@@ -6,7 +6,7 @@ import argparse,hashlib,ipaddress,json,os,re,shlex,socket,subprocess,time
 from pathlib import Path
 from lxc_ssh import public_key
 
-def ssh_options(known):return ['-o','UserKnownHostsFile='+str(known),'-o','StrictHostKeyChecking=yes','-o','BatchMode=yes','-o','ConnectTimeout=10']
+def ssh_options(known):return ['-o','UserKnownHostsFile='+str(known),'-o','StrictHostKeyChecking=yes','-o','BatchMode=yes','-o','ConnectTimeout=10','-o','GlobalKnownHostsFile=none','-o','KnownHostsCommand=none','-o','VerifyHostKeyDNS=no','-o','ControlPath=none','-o','UpdateHostKeys=no']
 class Controller:
  def __init__(self,config,node,run=None):
   self.path=Path(config).resolve();self.base=self.path.parent;self.conf=json.loads(self.path.read_text());self.node=node;self.run=run or subprocess.run
@@ -29,7 +29,7 @@ class Controller:
   public_source=Path(self.conf['owner_public_key_file']).expanduser();assert public_source.suffix=='.pub'
   # Only OpenSSH consumes the local signing identity. Python never opens/copies it.
   identity=public_source.with_suffix('')
-  args=['ssh']+ssh_options(self.base/'known_hosts')+['-p','22','-o','IdentitiesOnly=yes','-i',str(identity),'-o','PreferredAuthentications=publickey','-o','PasswordAuthentication=no','-o','KbdInteractiveAuthentication=no','root@'+self.conf['ip'],'true']
+  args=['ssh','-F','/dev/null']+ssh_options(self.base/'known_hosts')+['-p','22','-o','IdentitiesOnly=yes','-i',str(identity),'-o','PreferredAuthentications=publickey','-o','PasswordAuthentication=no','-o','KbdInteractiveAuthentication=no','root@'+self.conf['ip'],'true']
   p=self.run(args,capture_output=True,text=True,timeout=60 if self.conf.get("dhcp",False) else 20)
   assert p.returncode==0,'Owner key access not verified; no password fallback; output withheld'
  def execute(self):
@@ -38,11 +38,13 @@ class Controller:
   code="import subprocess,json;c=json.loads(subprocess.check_output(['pvesh','get',"+repr('/nodes/'+self.node+'/lxc/'+str(c['ct_id'])+'/config')+",'--output-format','json']));s=json.loads(subprocess.check_output(['pvesh','get',"+repr('/nodes/'+self.node+'/lxc/'+str(c['ct_id'])+'/status/current')+",'--output-format','json']));print(json.dumps({'hostname':c['hostname'],'net0':c['net0'],'status':s['status']}))"
   state=json.loads(self.pve(['python3','-c',code]));assert state['hostname']==c['hostname'] and state['status']=='running' and (('ip=dhcp' in state['net0']) if c.get('dhcp',False) else ('ip='+c['ip']+'/') in state['net0']),'CT identity differs'
   if c.get('dhcp',False):
+   options=dict(field.split('=',1) for field in state['net0'].split(',') if '=' in field)
+   interface=options.get('name','')
+   assert re.fullmatch(r'[a-zA-Z0-9_.-]+',interface),'Unknown management interface'
    if c['ip'] is None:
-    options=dict(field.split('=',1) for field in state['net0'].split(',') if '=' in field)
     assert options.get('hwaddr','').lower()==c['mac_address'].lower(),'Declared MAC differs'
    for attempt in range(12 if c['ip'] is None else 1):
-    links=json.loads(self.pve(['pct','exec',str(c['ct_id']),'--','ip','-j','-4','addr','show','dev','eth0']))
+    links=json.loads(self.pve(['pct','exec',str(c['ct_id']),'--','ip','-j','-4','addr','show','dev',interface]))
     addresses={a['local'] for link in links for a in link.get('addr_info',[]) if a.get('scope')=='global' or c['ip'] is not None}
     if c['ip'] is None and len(addresses)==1:
      c['ip']=str(ipaddress.IPv4Address(addresses.pop()))
@@ -61,8 +63,10 @@ class Controller:
    key,_=public_key(raw);hostkeys.append(c['ip']+' '+key)
   assert hostkeys,'No host identity returned by trusted console'
   known=self.base/'known_hosts';assert not known.is_symlink();body='\n'.join(sorted(set(hostkeys)))+'\n'
-  if not known.exists() or known.read_text()!=body:known.write_text(body);known.chmod(0o600)
   try:
+   if known.exists():
+    if known.read_text()!=body:raise ValueError('Pinned CT host key changed; explicit identity review required')
+   else:known.write_text(body);known.chmod(0o600)
    self.verify_key()
    if stage['stage']!='DONE':
     self.guest('harden',True);self.verify_key();self.guest('confirm',True)

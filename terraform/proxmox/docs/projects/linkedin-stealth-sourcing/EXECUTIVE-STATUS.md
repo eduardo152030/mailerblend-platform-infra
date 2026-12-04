@@ -1,5 +1,13 @@
 # Executive status
 
+> **Delivery checkpoint 2026-12-04:** PR #286 ejecuta Wave 1 en CT637 y corrige
+> defectos JSONB/GoTrue encontrados; PR #289 implementa importación atómica #199;
+> PR #293 implementa el workspace humano #206; PR #287 cubre enriquecimiento
+> sintético #213 y PR #288 documenta identidad #190. Ninguno se considera aceptado
+> sin revisión independiente y gates aplicables. Gate E/#240 siguen abiertos por
+> las regresiones SIS y el nuevo OCI pendientes. Los hallazgos AS-IS históricos de
+> producción se conservan abajo; no se ha desplegado producción.
+
 > **Approved target (2026-12-03):** Sistenovo; GUARDIAN/MOTOR/FORTALEZA retained;
 > AI research and drafts with humans performing all LinkedIn outreach manually;
 > backup RPO 24h/RTO 4h/30 days/daily; isolated QA and separately authorized release.

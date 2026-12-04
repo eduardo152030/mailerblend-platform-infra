@@ -10,7 +10,7 @@ Estado: IN PROGRESS; QA activado, implementación actual requiere revisión inde
 - Correcciones runtime reales: health CRM UI 8080, n8n cache privado 128MiB UID/GID1000, router UI8080, monitor loopback18099.
 - `lss-integrated-qa` healthy; E2E PASS 0 fallos/0 acciones externas. `lss-migration-rehearsal`: 28/29 repetición, reconciliación histórica y rollback guard PASS. Stable `sistenovo_qa` intacta.
 - Runtime isolation PASS: DNAT, DOCKER-USER, INPUT/FORWARD, IPv4/IPv6, cross-project/provider denial, rollback/reapply, SSH/monitoring. Worker live auth/malformed/mock PASS. Stable synthetic regression posterior 6/6 PASS.
-- Límite: esto no completa la matriz UI/de diez casos ni acepta producción. No cerrar #195/#196/#200/#201/#203/#230/#235/#240 sin esa evidencia.
+- Límite: esto no completa CRM-01…13, WRK-01…07 ni SIS-01…10 ni acepta producción. No cerrar #195/#196/#200/#201/#203/#230/#235/#240 sin esa evidencia. La ejecución actual y sus bloqueos se registran en `WAVE1-QA-ACCEPTANCE.md` y PR #286.
 
 - Rama/worktree: `feat/lss-oci-distribution`, `/home/jainer/work/mailerblend-platform-infra-lss-oci-distribution`.
 - Base/inicio `implementation`: `5062b1c4c7a359dcdb554d966b9f4db96aba5f6f` (#261/#262/#263 integrados).

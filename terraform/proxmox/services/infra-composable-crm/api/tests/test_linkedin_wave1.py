@@ -1,4 +1,5 @@
 import asyncio
+import importlib.util
 import json
 import os
 import socket
@@ -32,10 +33,24 @@ ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/28
 ARTIFACTS = Path("/tmp/lss-wave1-test-artifacts")
 KB_MUTATION = PROXMOX / "services/infra-composable-crm/database-schemas/29_knowledge_query_idempotency.sql"
 KB_ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/29_knowledge_query_idempotency.sql"
+PARITY_RUNNER = PROXMOX / "services/infra-sistenovo-qa/lss/reconcile_lss_parity.py"
+
+
+def parity_module():
+    spec = importlib.util.spec_from_file_location("lss_parity_test", PARITY_RUNNER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @pytest.fixture(scope="session")
 def cluster():
+    external_dsn = os.getenv("LSS_TEST_PG_DSN")
+    if external_dsn:
+        if os.getenv("LSS_TEST_PG_RESET_ACK") != "lss-migration-rehearsal:postgres:lss_test":
+            raise RuntimeError("External PostgreSQL requires the exact disposable rehearsal acknowledgment")
+        yield {"dsn": external_dsn}
+        return
     pg_bin = os.getenv("LSS_TEST_PG_BIN")
     if not pg_bin:
         pytest.skip("Set LSS_TEST_PG_BIN to disposable PostgreSQL binaries")
@@ -61,14 +76,76 @@ def cluster():
             process.terminate(); process.wait(timeout=15); log.close()
 
 
+async def connect(cluster):
+    if "dsn" in cluster:
+        return await asyncpg.connect(cluster["dsn"])
+    return await asyncpg.connect(
+        host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres"
+    )
+
+
+def validate_external_identity(identity):
+    expected = ("lss_test", "postgres", "lss-migration-rehearsal", False, "127.0.0.1", 5432)
+    if tuple(identity) != expected:
+        raise RuntimeError("Refusing reset outside the restricted disposable rehearsal role/database/network")
+
+
 @pytest_asyncio.fixture
 async def conn(cluster):
-    connection = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    connection = await connect(cluster)
+    if "dsn" in cluster:
+        identity = await connection.fetchrow("""SELECT current_user, current_database(),
+            current_setting('lss.cluster_identity', true),
+            (SELECT rolsuper FROM pg_roles WHERE rolname=current_user),
+            COALESCE(host(inet_server_addr()), ''), inet_server_port()""")
+        try:
+            validate_external_identity(identity)
+        except RuntimeError:
+            await connection.close()
+            raise
     await connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
     try:
         yield connection
     finally:
         await connection.close()
+
+
+def test_external_identity_rejects_wrong_target():
+    with pytest.raises(RuntimeError):
+        validate_external_identity(("postgres", "postgres", "lss-migration-rehearsal", True, "192.168.1.75", 5432))
+
+
+@pytest.mark.asyncio
+async def test_parity_validation_failure_rolls_back_all_schema_changes(conn):
+    validation = parity_module().validation_sql({}, {"parity_probe"}, set(), False)
+    with pytest.raises(asyncpg.PostgresError):
+        async with conn.transaction():
+            await conn.execute("CREATE TABLE public.parity_probe(id integer)")
+            await conn.execute("INSERT INTO public.parity_probe VALUES (1)")
+            await conn.execute(validation)
+    assert await conn.fetchval("SELECT to_regclass('public.parity_probe')") is None
+
+
+@pytest.mark.asyncio
+async def test_parity_sequence_ownership_follows_new_table_and_column(conn):
+    module = parity_module()
+    accepted = [
+        "CREATE SEQUENCE public.parity_serial_seq;",
+        "ALTER SEQUENCE public.parity_serial_seq OWNED BY public.parity_serial.value;",
+        "CREATE TABLE IF NOT EXISTS public.parity_serial(id uuid);",
+    ]
+    columns = ["ALTER TABLE public.parity_serial ADD COLUMN IF NOT EXISTS value bigint DEFAULT nextval('public.parity_serial_seq');"]
+    ordered = module.ordered_statements(accepted, columns)
+    assert [statement.split()[0] + " " + statement.split()[1] for statement in ordered] == [
+        "CREATE SEQUENCE", "CREATE TABLE", "ALTER TABLE", "ALTER SEQUENCE"
+    ]
+    async with conn.transaction():
+        for statement in ordered:
+            await conn.execute(statement)
+        assert await conn.fetchval("SELECT pg_get_serial_sequence('public.parity_serial', 'value')") == "public.parity_serial_seq"
+        await conn.execute("GRANT USAGE ON public.parity_serial_seq TO lss_crm")
+        assert await conn.fetchval("SELECT has_sequence_privilege('lss_crm', 'public.parity_serial_seq', 'USAGE')") is True
+        assert await conn.fetchval("SELECT current_user <> 'lss_crm'") is True
 
 
 def editor():
@@ -122,7 +199,7 @@ async def test_stale_and_concurrent_approval_are_safe(conn, cluster):
         await approve_draft(stale["id"], ApprovalDecision(expected_draft_digest="0" * 64), conn, access)
     assert error.value.status_code == 409
     created = await approval(conn, access, lead_id)
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     async def decide(connection):
         try:
             return await approve_draft(created["id"], ApprovalDecision(expected_draft_digest=created["draft_digest"]), connection, access)
@@ -257,7 +334,7 @@ async def test_concurrent_manual_reports_have_one_ledger_effect(conn, cluster):
     await prepare(conn); access = editor(); lead_id = await lead(conn)
     created = await approval(conn, access, lead_id)
     await approve_draft(created["id"], ApprovalDecision(expected_draft_digest=created["draft_digest"]), conn, access)
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     async def report(connection, suffix):
         data = ManualActionReport(linkedin_lead_id=lead_id, approval_id=created["id"], idempotency_key=f"concurrent-report-{suffix}")
         try:
@@ -281,6 +358,9 @@ async def test_cross_dimension_guards_and_lifecycle_replay(conn):
     assert message.value.status_code == 409
     request = TransitionRequest(dimension="relationship", new_state="ACCEPTED", expected_version=1, idempotency_key="replay-relationship-1")
     first = await transition(lead_id, request, conn, access)
+    assert await conn.fetchval(
+        "SELECT jsonb_typeof(payload) FROM linkedin_action_events WHERE idempotency_key='replay-relationship-1'"
+    ) == "object"
     replay = await transition(lead_id, request, conn, access)
     assert first["version"] == replay["version"] == 2
     assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE idempotency_key='replay-relationship-1'") == 1
@@ -302,7 +382,7 @@ async def test_cross_dimension_guards_and_lifecycle_replay(conn):
 async def test_approve_reject_race_has_one_decision(conn, cluster):
     await prepare(conn); access = editor(); lead_id = await lead(conn)
     created = await approval(conn, access, lead_id)
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     decision = ApprovalDecision(expected_draft_digest=created["draft_digest"])
     async def call(fn, connection):
         try:
@@ -414,7 +494,7 @@ async def test_kb_reservation_replay_and_key_misuse(conn):
 async def test_kb_concurrent_reservation_has_one_history_row(conn, cluster):
     await prepare_kb_mutation(conn)
     access = editor()
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     request = kb.QueryReservation(query="Concurrent synthetic query")
     try:
         results = await asyncio.gather(

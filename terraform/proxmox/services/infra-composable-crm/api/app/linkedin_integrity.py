@@ -60,7 +60,7 @@ async def record_event(conn, *, lead_id: UUID, actor_id: UUID, event_type: str,
         """INSERT INTO linkedin_action_events (
             linkedin_lead_id, approval_id, actor_id, event_type, occurred_at,
             source, verification_status, correlation_id, idempotency_key, payload, supersedes_event_id
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11) RETURNING *""",
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::text::jsonb,$11) RETURNING *""",
         lead_id, approval_id, actor_id, event_type, occurred_at or datetime.now(timezone.utc),
         source, verification_status, correlation_id or str(uuid4()), idempotency_key,
         json.dumps(payload or {}, separators=(",", ":")), supersedes_event_id,

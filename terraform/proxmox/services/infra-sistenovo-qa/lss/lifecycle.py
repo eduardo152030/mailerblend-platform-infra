@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PRIVATE_HTTPS_STATE = Path("/opt/lss-qa/private-https/enabled")
+INFERENCE_STATE = Path("/opt/lss-qa/inference/enabled")
 PROTECTED_PROJECTS = {"sistenovo-crm-qa", "lxc-monitoring"}
 PROTECTED_VOLUMES = {"sistenovo-crm-qa_qa_postgres"}
 CONTRACTS = {
@@ -90,7 +91,11 @@ def private_https_enabled(args):
     return args.project == "lss-integrated-qa" and PRIVATE_HTTPS_STATE.is_file()
 
 
-def command(args, contract, compose_file, env_file, *, https_enabled=None):
+def inference_enabled(args):
+    return args.project == "lss-integrated-qa" and INFERENCE_STATE.is_file()
+
+
+def command(args, contract, compose_file, env_file, *, https_enabled=None, ai_enabled=None):
     result = ["docker", "compose", "--project-name", args.project,
               "--project-directory", str(ROOT), "--env-file", str(env_file),
               "--file", str(compose_file)]
@@ -98,6 +103,12 @@ def command(args, contract, compose_file, env_file, *, https_enabled=None):
         https_enabled = private_https_enabled(args)
     if https_enabled:
         result += ["--file", str(ROOT / "private-https/compose.yml")]
+    if ai_enabled is None:
+        ai_enabled = inference_enabled(args)
+    if ai_enabled:
+        if not https_enabled:
+            raise ValueError("the inference overlay requires the active private HTTPS overlay")
+        result += ["--file", str(ROOT / "inference/transport/compose.yml")]
     if args.profile:
         result += ["--profile", args.profile]
     if args.action == "up":
@@ -127,6 +138,9 @@ def main(argv=None):
     integrated_up = args.project == "lss-integrated-qa" and args.action == "up"
     with exclusive_heavy_workload(heavy or integrated_up):
         https_enabled = private_https_enabled(args)
+        ai_enabled = inference_enabled(args)
+        if integrated_up and ai_enabled and not Path("/opt/lss-qa/inference/socket/llama.sock").is_socket():
+            raise ValueError("start the private inference socket before recreating the router")
         if integrated_up and https_enabled:
             rules = subprocess.run(
                 ["nft", "list", "chain", "inet", "lss_qa_isolation", "forward"],
@@ -134,7 +148,8 @@ def main(argv=None):
             )
             if rules.returncode or 'comment "lss-private-https-ct109"' not in rules.stdout:
                 raise ValueError("private HTTPS ingress is missing; restore it before starting LSS")
-        compose = command(args, contract, compose_file, env_file, https_enabled=https_enabled)
+        compose = command(args, contract, compose_file, env_file, https_enabled=https_enabled,
+                          ai_enabled=ai_enabled)
         return subprocess.run(compose, timeout=300).returncode
 
 

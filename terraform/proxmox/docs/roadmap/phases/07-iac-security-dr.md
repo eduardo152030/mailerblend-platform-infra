@@ -1,13 +1,56 @@
-## Fase 7 · Plataforma de conocimiento — Regla 16 IN PROGRESS
+## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
-4 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
-formalización documental de CT633–635. La [regla 16](../../../.clinerules/16-centralized-knowledge-documentation.md)
-reutiliza el contrato del Content Agent y la evidencia histórica de los PR
-#87, #166 y #172. Alcance limitado a Git y GitHub. Validación documental
-local de referencias, consistencia y diff; sin intervención de runtime ni
-publicación en Outline. Siguiente paso: revisión independiente reforzada y
-aceptación del propietario sobre el SHA exacto antes de integrar.
-[Issue #290](https://github.com/eduardo152030/mailerblend-platform-infra/issues/290).
+4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)
+· [PR #302](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302)
+· [runbook canónico](../../runbooks/NEW-LXC-PROVISIONING.md). Rama `feat/lxc-operator-ssh`, worktree
+`/tmp/mailerblend-lxc-operator-ssh`, base de la ronda
+`8d926ea11d8ee32b97e308f23e7ee19f587e604a`.
+
+Implementación local revisable con auditoría SSH de solo lectura y activación
+condicionada al recibo de la estación designada. 86 pruebas PASS, una omitida
+por falta de binarios PostgreSQL 16 desechables. Ambos planes mock dieron
+1 alta, 0 cambios y 0 destrucciones. Sin conexiones a PVE, cambios de
+producción ni cambios en el SSH real del propietario. D063 conserva su cierre
+histórico. Outline pendiente de credencial de alcance acotado y revisión del
+procedimiento. Próximo paso: revisión independiente y autorización separada
+para un alta de ensayo y su aceptación desde la estación designada.
+
+5 de diciembre de 2026 (Europe/Madrid), ronda `review-01` sobre
+`4e0595a5d3a2193336ff29bb5c40a5f6953a014e`.
+[Revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302#pullrequestreview-6198031313).
+Correcciones locales para revocar intentos obsoletos, verificar los pins
+persistentes del alias y reutilizar la interfaz de gestión de `net0`.
+89 pruebas PASS y una omitida por falta de binarios desechables PostgreSQL 16.
+Dos planes mock PASS, ambos 1 alta, 0 cambios y 0 destrucciones. Sin acceso a PVE,
+apply, cambios de CT ni escrituras en el SSH real. El issue permanece abierto
+hasta el ensayo autorizado desde la estación, la auditoría viva y la aceptación
+documental en Outline. Retirar la copia de entrada no versionada tras la
+aceptación. Próximo paso: revisión independiente del nuevo SHA.
+
+5 de diciembre de 2026 (Europe/Madrid), ronda `review-02` sobre
+`b6bde169a03d6fee88194ff9bcc31440b210d6a8`.
+[Segunda revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302#pullrequestreview-6198146091).
+El activador de CT610 exige una respuesta de la sesión SSH en curso y coteja
+los targets del CT y la regla con los candidatos del intento vigente.
+92 pruebas locales PASS y una omitida por falta de binarios PostgreSQL 16
+desechables. Regresiones de recibo revocado, replay, Blackbox, regla y rollback
+PASS. La prueba de sesión usó un proceso local. Sin acceso a CT610/PVE,
+apply ni cambios de SSH. Siguiente paso: revisión independiente del nuevo SHA.
+El issue #301 sigue abierto para la aceptación operativa.
+
+
+## Fase 7 · Plataforma de conocimiento — Regla 16 DONE
+
+4 de diciembre de 2026, 16:23:25 (Europe/Madrid). La [regla 16](../../../.clinerules/16-centralized-knowledge-documentation.md)
+quedó integrada en `main` y verificada desde `AGENTS.md`. El propietario
+aceptó los riesgos residuales y las condiciones de adopción tras la
+[revisión independiente reforzada](https://github.com/eduardo152030/mailerblend-platform-infra/pull/291#issuecomment-7415717623)
+del SHA `bcda59c17954167c57d236fb72534a93f8b4cf67`.
+[PR #291](https://github.com/eduardo152030/mailerblend-platform-infra/pull/291) ·
+[squash `a657ad06`](https://github.com/eduardo152030/mailerblend-platform-infra/commit/a657ad06e198aeb6ea2dbc73aa44337cfc54aca9) ·
+[issue #290 cerrado](https://github.com/eduardo152030/mailerblend-platform-infra/issues/290).
+El alcance fue documental en Git y GitHub. Próximo paso: aplicar la regla
+en los encargos documentales que correspondan, según su autorización.
 
 ## Fase 7 · Infra-auth #184 — IN PROGRESS
 
