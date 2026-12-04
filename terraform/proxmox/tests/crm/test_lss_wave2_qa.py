@@ -170,6 +170,14 @@ class CandidateContractTests(unittest.TestCase):
         self.assertNotIn("StrictHostKeyChecking=no", browser)
         self.assertNotIn("print(secret", browser)
         self.assertIn("Direct external browser request detected", browser)
+        ui_environment = load_yaml("compose.yml")["services"]["crm-ui"]["environment"]
+        self.assertEqual(ui_environment["VITE_CRM_AUTH_ANON_KEY"],
+                         "${LSS_CRM_ANON_KEY:?public GoTrue anon JWT required}")
+        mint = (LSS / "mint_qa_anon_jwt.py").read_text()
+        self.assertNotIn("print(token", mint)
+        self.assertNotIn("print(secret", mint)
+        self.assertIn('"role": "anon"', mint)
+        self.assertIn('"aud": "authenticated"', mint)
 
 
 class LifecycleContractTests(unittest.TestCase):

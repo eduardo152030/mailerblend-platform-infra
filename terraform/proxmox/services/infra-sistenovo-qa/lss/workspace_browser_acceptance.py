@@ -60,27 +60,8 @@ def private_values():
 
 
 def provision(secret, run_id):
-    admin = admin_token(secret)
-    users = {}
-    sessions = {}
-    credentials = {}
-    for role in ("editor", "viewer"):
-        email = f"lss-browser-{role}-{run_id}@example.test"
-        password = uuid4().hex + uuid4().hex
-        status, user = request("POST", "/auth/v1/admin/users", {
-            "email": email, "password": password, "email_confirm": True,
-            "app_metadata": {"project_roles": {"linkedin_sourcing": role}},
-        }, admin)
-        if status not in {200, 201}:
-            raise AssertionError(f"GoTrue provisioning status {status}")
-        users[role] = user["id"]
-        credentials[role] = {"email": email, "password": password}
-        status, session = request("POST", "/auth/v1/token?grant_type=password",
-                                  {"email": email, "password": password})
-        if status != 200:
-            raise AssertionError("Synthetic login failed")
-        sessions[role] = session["access_token"]
-    return admin, users, sessions, credentials
+    from existing_crm_browser_smoke import provision_internal
+    return provision_internal(secret, run_id)
 
 
 def create_lead_and_draft(session, run_id):
@@ -192,8 +173,9 @@ def main():
         args.evidence.write_text(json.dumps(evidence, sort_keys=True) + "\n")
         print(json.dumps(evidence, sort_keys=True))
     finally:
+        from existing_crm_browser_smoke import internal_request
         for user_id in users.values():
-            request("DELETE", "/auth/v1/admin/users/" + user_id, token=admin)
+            internal_request("DELETE", "/admin/users/" + user_id, token=admin)
 
 
 if __name__ == "__main__":

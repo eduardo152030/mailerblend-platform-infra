@@ -6,6 +6,8 @@ from pathlib import Path
 import secrets
 import socket
 
+from mint_qa_anon_jwt import anon_jwt
+
 SECRET_KEYS = (
     "LSS_POSTGRES_ADMIN_PASSWORD", "LSS_CRM_DB_PASSWORD", "LSS_AUTH_DB_PASSWORD",
     "LSS_N8N_DB_PASSWORD", "LSS_N8N_ENCRYPTION_KEY", "LSS_CRM_INGEST_SECRET", "LSS_CRM_JWT_SECRET",
@@ -37,6 +39,7 @@ def create(root, image_text):
         raise ValueError("incomplete immutable runtime image set")
     integrated = dict(images)
     integrated.update({key: secrets.token_urlsafe(48) for key in SECRET_KEYS})
+    integrated["LSS_CRM_ANON_KEY"] = anon_jwt(integrated["LSS_CRM_JWT_SECRET"])
     integrated.update({
         "LSS_PROVIDER_MODE": "qa",
         "LSS_MOCK_PROVIDER_BASE_URL": "http://mock-providers:8080",
