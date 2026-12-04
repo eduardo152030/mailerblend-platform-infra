@@ -1,11 +1,49 @@
-# infra-auth · operación inicial aislada
+# infra-auth · servicio oficial centralizado de autenticación e identidad
 
-[Alta CT639](../../docs/roadmap/planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
-GoTrue v2.197.0 y PostgreSQL 16.11 con volumen propio. Mailpit captura
-recuperación. Los servicios comparten una red Docker interna, sin
-puertos publicados. El issuer sintético usa el mismo path, algoritmo,
-audiencia y TTL que CRM. CT109, CT632, la firma productiva y CT618
-quedan fuera del entorno inicial.
+## Estado productivo vigente
+
+CT639 (`infra-auth`) es la autoridad productiva centralizada de identidad para
+CRM y EVA y el servicio obligatorio para nuevas aplicaciones compatibles, según
+la [regla 14](../../.clinerules/14-centralized-authentication.md). Ejecuta GoTrue
+v2.197.0 y PostgreSQL 16.11 dedicado en `192.168.1.75/24`. CT109 publica
+únicamente las cinco rutas aprobadas hacia CT639:18090; CT632 proporciona SMTP
+con STARTTLS y CT610 recoge exporters y la sonda privada. La entrega SMTP externa
+permanece **NOT VERIFIED**, con riesgo aceptado por el propietario.
+
+La [guía oficial de integración y operación](../../docs/runbooks/INFRA-AUTH.md)
+define endpoint, rutas, sesiones, JWT, recuperación, aprovisionamiento privado,
+seguridad, QA y onboarding. No uses las instrucciones históricas de esta página
+para modificar el servicio actual.
+
+El contrato vigente se deriva de [Compose base](compose.yml), su
+[overlay productivo de corte](compose.cutover.yml), el
+[inventario actual](../../inventory/services/infra-auth.yml), la
+[ficha CT639](../../docs/inventory/639-LXC-INVENTORY.md) y los artefactos
+versionados de CT109. El contrato productivo prevalece sobre las observaciones
+históricas de inventario y sobre el perfil aislado inicial.
+
+## Trazabilidad de producción
+
+- [#188](https://github.com/eduardo152030/mailerblend-platform-infra/issues/188)
+  conmutó los consumidores; [PR #270](https://github.com/eduardo152030/mailerblend-platform-infra/pull/270)
+  registró la observación y aceptación del corte.
+- [#189](https://github.com/eduardo152030/mailerblend-platform-infra/issues/189)
+  retiró el GoTrue legado; [PR #271](https://github.com/eduardo152030/mailerblend-platform-infra/pull/271)
+  dejó la operación y custodia aprobadas.
+- [PR #273](https://github.com/eduardo152030/mailerblend-platform-infra/pull/273)
+  registró el cierre operativo final y del
+  [EPIC #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183),
+  que está completado y no debe reabrirse para integraciones nuevas.
+- La evidencia de ejecución está en [#188](../../docs/roadmap/planes/INFRA-AUTH-188-EXECUTION.md)
+  y [#189](../../docs/roadmap/planes/INFRA-AUTH-189-RETIREMENT.md).
+
+## Referencia histórica: despliegue inicial aislado
+
+Lo que sigue conserva la evidencia del alta aislada anterior al corte. Describe un
+perfil con Mailpit, red interna, secretos sintéticos y sin CT109/CT632; **no es el
+estado ni el procedimiento productivo actual**. El seguimiento de backup #250
+conserva su condición diferida. Cualquier operación real requiere alcance,
+revisión y autorización propios.
 
 ## Activación y observación
 
@@ -76,10 +114,12 @@ y `archive-mode=off`, nunca destruyendo el volumen permanente.
 
 Sin respaldo externo, la pérdida del volumen local implica pérdida
 de su estado. Los objetivos SLO 99,9 %, RTO 30 minutos y RPO operativo
-15 minutos siguen sin demostrarse. No activar tráfico real ni corte
-#188 hasta aprobar recuperación y reversión de identidad. Ante un fallo
-de la instancia aislada, detener el servicio nuevo y preservar volumen
-y evidencia. Eliminar el CT requiere autorización específica.
+15 minutos siguen sin demostrarse. La prohibición histórica de activar
+tráfico real o ejecutar #188 quedó superada por el corte aceptado; no
+autoriza a activar backup ni a modificar el servicio sin un alcance nuevo.
+Ante un fallo, detén el paso afectado, preserva volumen y evidencia y
+sigue el procedimiento productivo aprobado. Eliminar el CT requiere
+autorización específica.
 
 Para el primer arranque, seguir el [procedimiento de CT639](../../docs/roadmap/planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
 El instalador compartido prepara Docker. El bootstrap de esta carpeta
