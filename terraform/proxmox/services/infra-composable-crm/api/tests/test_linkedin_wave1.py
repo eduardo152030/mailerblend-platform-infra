@@ -36,6 +36,12 @@ KB_ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback
 
 @pytest.fixture(scope="session")
 def cluster():
+    external_dsn = os.getenv("LSS_TEST_PG_DSN")
+    if external_dsn:
+        if os.getenv("LSS_TEST_PG_RESET_ACK") != "lss-migration-rehearsal":
+            raise RuntimeError("External PostgreSQL requires the exact disposable rehearsal acknowledgment")
+        yield {"dsn": external_dsn}
+        return
     pg_bin = os.getenv("LSS_TEST_PG_BIN")
     if not pg_bin:
         pytest.skip("Set LSS_TEST_PG_BIN to disposable PostgreSQL binaries")
@@ -61,9 +67,17 @@ def cluster():
             process.terminate(); process.wait(timeout=15); log.close()
 
 
+async def connect(cluster):
+    if "dsn" in cluster:
+        return await asyncpg.connect(cluster["dsn"])
+    return await asyncpg.connect(
+        host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres"
+    )
+
+
 @pytest_asyncio.fixture
 async def conn(cluster):
-    connection = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    connection = await connect(cluster)
     await connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
     try:
         yield connection
@@ -122,7 +136,7 @@ async def test_stale_and_concurrent_approval_are_safe(conn, cluster):
         await approve_draft(stale["id"], ApprovalDecision(expected_draft_digest="0" * 64), conn, access)
     assert error.value.status_code == 409
     created = await approval(conn, access, lead_id)
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     async def decide(connection):
         try:
             return await approve_draft(created["id"], ApprovalDecision(expected_draft_digest=created["draft_digest"]), connection, access)
@@ -257,7 +271,7 @@ async def test_concurrent_manual_reports_have_one_ledger_effect(conn, cluster):
     await prepare(conn); access = editor(); lead_id = await lead(conn)
     created = await approval(conn, access, lead_id)
     await approve_draft(created["id"], ApprovalDecision(expected_draft_digest=created["draft_digest"]), conn, access)
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     async def report(connection, suffix):
         data = ManualActionReport(linkedin_lead_id=lead_id, approval_id=created["id"], idempotency_key=f"concurrent-report-{suffix}")
         try:
@@ -281,6 +295,9 @@ async def test_cross_dimension_guards_and_lifecycle_replay(conn):
     assert message.value.status_code == 409
     request = TransitionRequest(dimension="relationship", new_state="ACCEPTED", expected_version=1, idempotency_key="replay-relationship-1")
     first = await transition(lead_id, request, conn, access)
+    assert await conn.fetchval(
+        "SELECT jsonb_typeof(payload) FROM linkedin_action_events WHERE idempotency_key='replay-relationship-1'"
+    ) == "object"
     replay = await transition(lead_id, request, conn, access)
     assert first["version"] == replay["version"] == 2
     assert await conn.fetchval("SELECT count(*) FROM linkedin_action_events WHERE idempotency_key='replay-relationship-1'") == 1
@@ -302,7 +319,7 @@ async def test_cross_dimension_guards_and_lifecycle_replay(conn):
 async def test_approve_reject_race_has_one_decision(conn, cluster):
     await prepare(conn); access = editor(); lead_id = await lead(conn)
     created = await approval(conn, access, lead_id)
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     decision = ApprovalDecision(expected_draft_digest=created["draft_digest"])
     async def call(fn, connection):
         try:
@@ -414,7 +431,7 @@ async def test_kb_reservation_replay_and_key_misuse(conn):
 async def test_kb_concurrent_reservation_has_one_history_row(conn, cluster):
     await prepare_kb_mutation(conn)
     access = editor()
-    second = await asyncpg.connect(host=cluster["socket"], port=cluster["port"], user="postgres", database="postgres")
+    second = await connect(cluster)
     request = kb.QueryReservation(query="Concurrent synthetic query")
     try:
         results = await asyncio.gather(

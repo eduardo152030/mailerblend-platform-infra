@@ -150,6 +150,12 @@ class CandidateContractTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_router_strips_the_external_gotrue_prefix(self):
+        router = (LSS / "router.conf").read_text()
+        self.assertIn("location /auth/v1/", router)
+        self.assertIn("proxy_pass http://auth:9999/;", router)
+        self.assertNotIn("proxy_pass http://auth:9999;", router)
+
 
 class LifecycleContractTests(unittest.TestCase):
     @classmethod
