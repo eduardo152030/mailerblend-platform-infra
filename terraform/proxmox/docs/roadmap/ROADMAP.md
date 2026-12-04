@@ -1846,3 +1846,14 @@ Terraform propone un único update in situ de inicialización de red
 de CT639. Pendientes revisión, CI, aprobación del plan exacto y
 verificación en vivo antes de retomar el corte.
 [Preflight y procedimiento](planes/INFRA-AUTH-188-CUTOVER.md).
+
+## Fase 7 · #188 corte ejecutado y en observación
+
+4 de diciembre de 2026, Europe/Madrid. CT639 quedó con IP estática
+192.168.1.75/24, Terraform converge. Tras una reversión verificada del
+primer intento, el reintento reconcilió auth y CT109 quedó apuntando
+a CT639. GoTrue legado detenido y NOLOGIN. CRM, EVA, sonda privada y
+transporte SMTP PASS. SMTP externo NOT VERIFIED, riesgo aceptado.
+Pendientes observación y aceptación final antes de #189.
+[Resultados #188](planes/INFRA-AUTH-188-EXECUTION.md) ·
+[Preparación #189](planes/INFRA-AUTH-189-RETIREMENT.md).
