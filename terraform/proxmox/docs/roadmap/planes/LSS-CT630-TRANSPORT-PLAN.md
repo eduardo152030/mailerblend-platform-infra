@@ -26,7 +26,7 @@ requiere revisión reforzada y autorización específica. El servicio
 SSH existente se conserva. No se cargan modelos de forma automática
 desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
 
-## Avances y evidencias
+## Baseline histórico antes de la activación
 
 - #297 integrado en main con revisión independiente del SHA
   `97661d5d16a533c6b2be124d3a626820aa38fd9b` y los tres checks
@@ -43,8 +43,8 @@ desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
   desarrollo casos negativos de ruta, token, codificación, referencia
   de evidencia, modelo frío y salida con draft indebido. Se validó en
   JavaScript local el resultado y el rechazo de procedencia incorrecta.
-  El transporte y workflow extendido están en implementación local,
-  pendientes de revisión y activación en QA. Systemd, Compose y Nginx
+  El transporte y workflow extendido estaban en implementación local
+  antes de la revisión y activación de QA. Systemd, Compose y Nginx
   pasaron validación de sintaxis en CT637 con archivos temporales.
 - La revisión pidió cerrar la carrera de carga de modelos, fijar los
   valores y el hash de la fixture y explicitar el cierre de conexiones
@@ -60,9 +60,9 @@ desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
   nodo de persistencia, ID de lead y replay. No hay integración CRM
   aceptada.
 
-Siguiente paso: revisión del SHA y activación acotada del transporte,
-luego ejecución autenticada de inferencia, y conexión del import cuando
-Kimi acredite su runtime.
+La revisión, activación y ejecución siguientes se registran en el
+checkpoint de runtime. La conexión del import sigue condicionada al
+despliegue acreditado por Kimi.
 
 ## Resultado de activación en QA
 
@@ -99,7 +99,8 @@ revisión independiente exacta y checks aprobados. [Evidencia de runtime](https:
 - Se preservó el workflow anterior en
   `/opt/lss-qa/inference/workflow-before-ai.json`. La reversión usa
   el [procedimiento](../../../services/infra-sistenovo-qa/lss/inference/transport/README.md)
-  y restaura la definición con ambas credenciales por referencia.
+  y restaura la definición con la credencial de Signals Worker. La
+  credencial CT630 permanece cifrada fuera del grafo restaurado.
   Para repetir una prueba real, el operador CT630 abre otra ventana
   tras calentamiento coordinado con la guarda de PVE.
 

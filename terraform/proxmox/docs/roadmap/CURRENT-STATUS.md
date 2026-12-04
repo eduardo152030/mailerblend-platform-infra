@@ -1,17 +1,13 @@
 ## Fase 7 · LSS · recuperación n8n IN PROGRESS
 
-4 de diciembre de 2026 (Europe/Madrid). Activación HTTPS aplicada en CT637/CT109 y Route 53 INSYNC. n8n abre
-autenticado en Chromium por el nombre definitivo y el owner ya está
-configurado. CRM por HTTPS con login GoTrue y Leads 200, Dashboard y
-Knowledge Base 500. #295 y #296 integrados. Ejecución manual 3 PASS por HTTPS.
-Gemma y Qwen validados en loopback CT630, Gemma provisional. Siguiente
-paso: candidato CRM de Kimi y transporte seguro CT637→CT630.
-[Plan y handoff](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
-#297 y #298 integrados. El [transporte CT630](planes/LSS-CT630-TRANSPORT-PLAN.md)
-está activo. Ejecución manual 4 PASS en n8n HTTPS con Gemma real,
-40,641 s de inferencia y cero acciones externas nuevas. Ventana cerrada
-tras drenar el socket. Persistencia y replay bloqueados por los
-hallazgos de revisión de #286 y #289, entregados a Kimi.
+4 de diciembre de 2026 (Europe/Madrid). HTTPS privado activo para LSS
+en CT637 y CT109, Route 53 INSYNC. n8n abre autenticado en Chromium.
+Ejecución manual 4 PASS con Gemma real, 40,641 s de inferencia y cero
+acciones externas nuevas. Ventana cerrada tras drenar el socket.
+CRM HTTPS con login GoTrue y Leads 200, Dashboard y Knowledge Base 500.
+#295–#298 integrados. Siguiente paso: persistencia y replay tras corregir
+los hallazgos de #286 y #289 entregados a Kimi.
+[Evidencia del transporte y handoff](planes/LSS-CT630-TRANSPORT-PLAN.md).
 
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
