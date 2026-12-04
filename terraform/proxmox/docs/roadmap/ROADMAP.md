@@ -1,3 +1,12 @@
+## CT637 — Topología Sistenovo QA publicada en Outline
+
+03/12/2026 (Europe/Madrid), Fase 7. Documento en Sistenovo con Draw.io
+reabierto tras recarga, PNG y fuente PlantUML verificados. Incluye la
+referencia protegida de Basic Auth del runner Chromium. Revisión 9: propósito,
+equivalencia funcional y casos de uso antes de la topología. Siguiente paso:
+revisión del propietario. [Plan y evidencia](planes/CT637-KNOWLEDGE-TOPOLOGY-PLAN.md).
+
+
 ## LinkedIn Stealth Sourcing Wave 2 — CT637 QA IN PROGRESS local
 
 03/12/2026 (Europe/Madrid). Inventario sanitizado de solo lectura verifica CT637
