@@ -1,7 +1,8 @@
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)
-y [runbook canónico](../../runbooks/NEW-LXC-PROVISIONING.md). Rama `feat/lxc-operator-ssh`, worktree
+· [PR #302](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302)
+· [runbook canónico](../../runbooks/NEW-LXC-PROVISIONING.md). Rama `feat/lxc-operator-ssh`, worktree
 `/tmp/mailerblend-lxc-operator-ssh`, base de la ronda
 `8d926ea11d8ee32b97e308f23e7ee19f587e604a`.
 
