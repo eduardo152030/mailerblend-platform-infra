@@ -31,8 +31,14 @@ class ConversionPage(ConversionFilters):
     offset: int = Query(0, ge=0)
 
 
+LEGACY_FIELDS = """
+id, oportunidad_id, parametros_utm_id, platform, event_name, conversion_value,
+currency, conversion_time, sync_status, sent_at, retry_count, created_at,
+CASE WHEN error_message IS NOT NULL THEN 'LEGACY_ERROR' END AS error_message
+"""
+
 FILTER = """
-WHERE ($1::text IS NULL OR sync_status = $1)
+WHERE platform IS NOT NULL AND ($1::text IS NULL OR sync_status = $1)
   AND ($2::text IS NULL OR platform = $2)
   AND ($3::text IS NULL OR event_name = $3)
   AND ($4::date IS NULL OR conversion_time >= $4)
@@ -48,7 +54,7 @@ async def list_conversions(
     args = filters.values()
     limit, offset = filters.limit, filters.offset
     rows = await conn.fetch(
-        "SELECT * FROM conversiones_offline " + FILTER
+        f"SELECT {LEGACY_FIELDS} FROM conversiones_offline " + FILTER
         + " ORDER BY conversion_time DESC, id DESC LIMIT $6 OFFSET $7",
         *args, limit, offset,
     )
@@ -74,7 +80,7 @@ async def conversion_stats(
 
 @router.get("/{conversion_id}")
 async def conversion_detail(conversion_id: UUID, conn: Connection = Depends(get_db)):
-    row = await conn.fetchrow("SELECT * FROM conversiones_offline WHERE id = $1", conversion_id)
+    row = await conn.fetchrow(f"SELECT {LEGACY_FIELDS} FROM conversiones_offline WHERE id = $1 AND platform IS NOT NULL", conversion_id)
     if row is None:
         raise HTTPException(404, "Conversion not found")
     return dict(row)

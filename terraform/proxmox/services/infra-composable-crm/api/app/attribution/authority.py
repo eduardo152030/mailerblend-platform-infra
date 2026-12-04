@@ -29,8 +29,24 @@ def qa_origin():
     return origin
 
 
+SNAPSHOT_SOURCE = "browser-snapshot:v1"
+PRODUCTION_SCOPE = "sistenovo-production"
+PRODUCTION_ORIGINS = frozenset({"https://www.sistenovo.es", "https://sistenovo.es"})
+
+
+def consent_version():
+    return "sistenovo-consent-v2" if scope() == PRODUCTION_SCOPE else "sistenovo-consent-v1"
+
+
+def supported_origins():
+    if os.getenv("CRM_ATTRIBUTION_PROFILE") == "production" and scope() == PRODUCTION_SCOPE:
+        return PRODUCTION_ORIGINS
+    origin = qa_origin()
+    return frozenset({origin}) if origin else frozenset()
+
+
 def enabled():
-    return os.getenv("CRM_ATTRIBUTION_V1_ENABLED") == "1" and qa_origin() is not None
+    return os.getenv("CRM_ATTRIBUTION_V1_ENABLED") == "1" and bool(supported_origins())
 
 
 def scope():
@@ -75,7 +91,9 @@ async def issue_attempt(conn, key, trusted_scope, now):
 
 async def record_evidence(conn, key, trusted_scope, provider, purpose, state, policy_version,
                           evidence_ref, operator, verified_at, expires_at):
-    """Call only from an approved, privileged evidence workflow."""
+    """Call only from the privileged QA evidence workflow."""
+    if trusted_scope != "sistenovo-qa":
+        return False
     async with conn.transaction():
         await lock(conn, key)
         if not await conn.fetchval(
@@ -106,7 +124,12 @@ async def verified_evidence(conn, key, provider, purpose, now):
     return await conn.fetchval(
         """SELECT expires_at FROM webform_ads_evidence e
            WHERE e.submission_id=$1 AND e.provider=$2 AND e.purpose=$3
-           AND state='VERIFIED' AND policy_version='sistenovo-consent-v1'
+           AND EXISTS (
+             SELECT 1 FROM webform_attribution_attempts a WHERE a.submission_id=e.submission_id
+             AND ((a.source_scope='sistenovo-qa' AND e.policy_version='sistenovo-consent-v1' AND e.state='VERIFIED' AND e.authority<>'browser-snapshot:v1')
+               OR (a.source_scope='sistenovo-production' AND e.policy_version='sistenovo-consent-v2'
+                   AND e.state='SNAPSHOT_VALIDATED'
+                   AND e.authority='browser-snapshot:v1')))
            AND verified_at <= $4 AND expires_at > $4 AND revoked_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM webform_ads_suppression s WHERE s.submission_id=e.submission_id)""",
         key, provider, purpose, now,
@@ -152,6 +175,59 @@ async def receipt_status(conn, key, trusted_scope, capability, now):
         return "DEFINITIVELY_REJECTED" if row["rejected_at"] else "NOT_CONCLUSIVE"
 
 
+def snapshot_purposes(snapshot, now):
+    if not snapshot:
+        return {}
+    consent = snapshot["consent"]
+    advertising = ("ad_storage", "ad_user_data", "microsoft_ad_storage")
+    if (consent["policy_version"] != "sistenovo-consent-v2" or not consent["updated_at"]
+        or any(consent[field] != "granted" for field in advertising)
+        or consent["analytics_storage"] not in {"granted", "denied"}
+        or consent["ad_personalization"] != "denied"
+        or instant(consent["updated_at"]) > now or consent_expiry(consent["updated_at"]) <= now
+        or any(consent["provider_permissions"][p] != ("granted" if p in {"google", "microsoft"} else "unknown")
+               for p in PROVIDERS)):
+        return {}
+    for name in TOUCHES:
+        touch = snapshot[name] or {}
+        if any(touch.get(key, "").upper().startswith("TEST_") for key in ("gclid", "gbraid", "wbraid")):
+            return {}
+        if touch.get("msclkid", "").startswith("00000000"):
+            return {}
+    return {"google": ("ads_attribution", "ads_user_data"), "microsoft": ("ads_attribution",)}
+
+
+async def bind_snapshot_evidence(conn, key, snapshot, now):
+    purposes = snapshot_purposes(snapshot, now)
+    if not purposes or await conn.fetchval(
+        "SELECT EXISTS(SELECT 1 FROM webform_ads_suppression WHERE submission_id=$1)", key,
+    ):
+        return False
+    expires = consent_expiry(snapshot["consent"]["updated_at"])
+    for provider, entries in purposes.items():
+        for purpose in entries:
+            await conn.execute(
+                """INSERT INTO webform_ads_evidence
+                   (submission_id,provider,purpose,state,policy_version,evidence_ref,authority,verified_at,expires_at)
+                   VALUES ($1,$2,$3,'SNAPSHOT_VALIDATED','sistenovo-consent-v2',$4,$5,$6,$7)
+                   ON CONFLICT (submission_id,provider,purpose) DO NOTHING""",
+                key, provider, purpose, str(key), SNAPSHOT_SOURCE, now, expires,
+            )
+    return True
+
+
+async def withdraw_known(conn, key, trusted_scope, capability, now):
+    if trusted_scope != PRODUCTION_SCOPE:
+        return False
+    async with conn.transaction():
+        await lock(conn, key)
+        now = max(now, datetime.now(timezone.utc))
+        if not await authorized_row(conn, key, trusted_scope, capability, now):
+            return False
+        await suppress(conn, key, now)
+        return True
+
+
 async def reserve(conn, key, trusted_scope, capability, digests, commercial, attributed, now):
     """Bind the normalized CRM candidate as well as opaque Lambda digests."""
     if not all(DIGEST.fullmatch(v or "") for v in (digests["input"], digests["commercial"], digests["base"])):
@@ -183,7 +259,11 @@ async def reserve(conn, key, trusted_scope, capability, digests, commercial, att
         if row["rejected_at"]:
             return {"kind": "DEFINITIVELY_REJECTED"}
         snapshot = attributed.attribution if attributed else None
-        use_ads = bool(snapshot and digests["attributed"] and await may_store(conn, key, snapshot, now))
+        permitted = trusted_scope != PRODUCTION_SCOPE or (
+            not row["input_digest"] and await bind_snapshot_evidence(conn, key, snapshot, now)
+            or bool(row["input_digest"]) and bool(snapshot_purposes(snapshot, now))
+        )
+        use_ads = bool(permitted and snapshot and digests["attributed"] and await may_store(conn, key, snapshot, now))
         chosen_digest = digests["attributed"] if use_ads else digests["base"]
         ads_state = "AUTHORIZED" if use_ads else "UNAVAILABLE"
         if not use_ads and await conn.fetchval(
@@ -229,7 +309,10 @@ async def accept_claim(conn, key, supplied, req, now):
         row["claim_expires_at"] <= now or not hmac.compare_digest(bytes(row["claim_digest"]), digest(supplied)) or
         row["crm_fingerprint"] != fingerprint(req)):
         raise HTTPException(409, "Reconciliation required")
-    if row["attributed"] and not await may_store(conn, key, req.attribution, now):
+    if row["attributed"] and (
+        (row["source_scope"] == PRODUCTION_SCOPE and not snapshot_purposes(req.attribution, now))
+        or not await may_store(conn, key, req.attribution, now)
+    ):
         raise HTTPException(409, "Reconciliation required")
     return bool(row["attributed"])
 
@@ -321,7 +404,7 @@ async def save_snapshot(conn, formulario_id, key, snapshot, email, now):
             await conn.execute(
                 """INSERT INTO webform_original_identity(formulario_id,encrypted_email,expires_at,key_version)
                    VALUES ($1,$2,$3,$4)""", formulario_id, cipher.encrypt(email.encode()),
-                min(expires, next_expiry(snapshot, now, limits, deadlines)), version,
+                min(expires, now + TTL, next_expiry(snapshot, now, limits, deadlines)), version,
             )
 
 

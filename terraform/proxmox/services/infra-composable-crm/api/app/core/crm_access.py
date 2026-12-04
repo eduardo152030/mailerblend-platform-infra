@@ -87,5 +87,14 @@ def require_crm_access(
     return validate_gotrue_token(credentials.credentials, key=key, issuer=issuer)
 
 
+def require_linkedin_editor(
+    access: CRMAccess = Depends(require_crm_access),
+) -> CRMAccess:
+    """Human project authorization for LinkedIn mutations, even if legacy auth bypass is enabled."""
+    if not access.allows_project("linkedin_sourcing", write=True):
+        raise HTTPException(status_code=403, detail="LinkedIn editor role required")
+    return access
+
+
 def crm_auth_enabled() -> bool:
     return getenv("CRM_AUTH_ENABLED") == "1"

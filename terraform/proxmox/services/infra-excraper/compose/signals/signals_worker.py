@@ -9,18 +9,149 @@ from flask import Flask, request, jsonify
 import os
 import requests
 import hashlib
+import hmac
 import json
+import ipaddress
 from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 load_dotenv()
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 32768
+VALID_PACKS = frozenset({"GUARDIAN", "MOTOR", "FORTALEZA"})
 
-# API Keys
-GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_KEY", "")
-GOOGLE_PAGESPEED_API_KEY = os.getenv("PAGESPEED_KEY", "")
+PRODUCTION_PLACES_BASE_URL = "https://maps.googleapis.com/maps/api/place"
+PRODUCTION_PAGESPEED_URL = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
+QA_PROVIDER_ENV = ("LSS_QA_GOOGLE_PLACES_BASE_URL", "LSS_QA_PAGESPEED_URL")
+QA_PROVIDER_HOSTS = frozenset({"mock-providers", "localhost", "127.0.0.1", "::1"})
+
+# QA never inherits production credentials. The dedicated value is synthetic.
+if os.getenv("LSS_PROVIDER_MODE", "production") == "qa":
+    GOOGLE_PLACES_API_KEY = os.getenv("LSS_QA_PROVIDER_KEY", "")
+    GOOGLE_PAGESPEED_API_KEY = GOOGLE_PLACES_API_KEY
+else:
+    GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_KEY", "")
+    GOOGLE_PAGESPEED_API_KEY = os.getenv("PAGESPEED_KEY", "")
+
+
+def provider_url(provider, path=""):
+    """Return a fixed production URL or a strictly scoped local QA URL."""
+    if provider not in {"places", "pagespeed"}:
+        raise ValueError("unsupported provider")
+    mode = os.getenv("LSS_PROVIDER_MODE", "production")
+    if mode == "production":
+        if any(os.getenv(name) for name in QA_PROVIDER_ENV):
+            raise ValueError("QA endpoints are forbidden in production mode")
+        base = PRODUCTION_PLACES_BASE_URL if provider == "places" else PRODUCTION_PAGESPEED_URL
+    elif mode == "qa":
+        name = "LSS_QA_GOOGLE_PLACES_BASE_URL" if provider == "places" else "LSS_QA_PAGESPEED_URL"
+        base = os.getenv(name, "")
+        parsed = urlsplit(base)
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("invalid QA provider port") from exc
+        host = parsed.hostname
+        if (parsed.scheme != "http" or host not in QA_PROVIDER_HOSTS or
+                parsed.username is not None or parsed.password is not None or
+                parsed.query or parsed.fragment or port == 0 or ".." in parsed.path.split("/")):
+            raise ValueError("QA providers must use unauthenticated local HTTP endpoints")
+        try:
+            if host and ipaddress.ip_address(host).is_loopback is False:
+                raise ValueError("QA provider IP must be loopback")
+        except ValueError as exc:
+            if host not in {"mock-providers", "localhost"}:
+                raise ValueError("QA provider host is not allowed") from exc
+    else:
+        raise ValueError("unsupported provider mode")
+    return base.rstrip("/") + ("/" + path.lstrip("/") if path else "")
+
+
+def provider_configuration_error():
+    """Validate all trusted provider configuration without exposing its values."""
+    try:
+        if os.getenv("LSS_PROVIDER_MODE", "production") == "qa":
+            if not os.getenv("LSS_QA_PROVIDER_KEY"):
+                return "missing dedicated QA provider credential"
+            if os.getenv("GOOGLE_PLACES_KEY") or os.getenv("PAGESPEED_KEY"):
+                return "production credentials are forbidden in QA"
+        provider_url("places", "textsearch/json")
+        provider_url("pagespeed")
+    except ValueError:
+        return "invalid provider configuration"
+    return None
+
+
+def normalize_company(data, allow_website=False):
+    if not isinstance(data, dict):
+        return None, "JSON object required"
+    allowed = {"company", "location", "pack"} | ({"website"} if allow_website else set())
+    if set(data) - allowed:
+        return None, "unknown request field"
+    company = data.get("company")
+    if not isinstance(company, str) or not company.strip() or len(company.strip()) > 256:
+        return None, "company must be a non-empty string of at most 256 characters"
+    location = data.get("location", "")
+    if not isinstance(location, str) or len(location.strip()) > 256:
+        return None, "location must be a string of at most 256 characters"
+    pack = data.get("pack", "GUARDIAN")
+    if not isinstance(pack, str) or pack.strip().upper() not in VALID_PACKS:
+        return None, "pack must be GUARDIAN, MOTOR or FORTALEZA"
+    normalized = {"company": company.strip(), "location": location.strip(),
+                  "pack": pack.strip().upper()}
+    if allow_website:
+        website = data.get("website")
+        if website is not None and (not isinstance(website, str) or len(website.strip()) > 2048):
+            return None, "website must be null or a string of at most 2048 characters"
+        normalized["website"] = website.strip() or None if isinstance(website, str) else None
+    return normalized, None
+
+
+def normalized_request(path, data):
+    if path == "/enrich/batch":
+        if not isinstance(data, dict) or set(data) != {"companies"}:
+            return None, "companies object required"
+        companies = data["companies"]
+        if not isinstance(companies, list) or not 1 <= len(companies) <= 20:
+            return None, "companies must contain 1-20 items"
+        normalized = []
+        for item in companies:
+            value, error = normalize_company(item)
+            if error:
+                return None, error
+            normalized.append(value)
+        return {"companies": normalized}, None
+    return normalize_company(data, allow_website=path == "/enrich")
+
+
+@app.before_request
+def require_enrichment_identity():
+    """Authenticate before parsing input, validating providers or calling them."""
+    if request.endpoint == "health":
+        return None
+    expected = os.getenv("ENRICHMENT_API_TOKEN", "")
+    provided = request.headers.get("X-Enrichment-Token", "")
+    if not expected or not provided or not hmac.compare_digest(provided, expected):
+        return jsonify({"error": "unauthorized"}), 401
+    if provider_configuration_error():
+        return jsonify({"error": "provider configuration unavailable"}), 503
+    if request.method == "POST":
+        if not request.is_json:
+            return jsonify({"error": "application/json required"}), 415
+        data = request.get_json(silent=True)
+        normalized, error = normalized_request(request.path, data)
+        if error:
+            return jsonify({"error": error}), 400
+        request.enrichment_data = normalized
+    return None
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    return jsonify({"error": "JSON body exceeds 32768 bytes"}), 413
 
 
 # ============================================================
@@ -47,14 +178,14 @@ def search_place_by_company(company_name: str, location: str = "") -> Optional[D
     
     query = f"{company_name} {location}".strip()
     
-    url = "https://maps.googleapis.com/maps/api/place/textsearch/json"
+    url = provider_url("places", "textsearch/json")
     params = {
         "query": query,
         "key": GOOGLE_PLACES_API_KEY
     }
     
     try:
-        response = requests.get(url, params=params, timeout=10)
+        response = requests.get(url, params=params, timeout=10, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -62,8 +193,8 @@ def search_place_by_company(company_name: str, location: str = "") -> Optional[D
             return data["results"][0]
         
         return None
-    except Exception as e:
-        print(f"Error searching Google Places: {e}")
+    except Exception:
+        print("Google Places search failed")
         return None
 
 
@@ -74,7 +205,7 @@ def get_place_details(place_id: str) -> Optional[Dict]:
     if not GOOGLE_PLACES_API_KEY:
         return None
     
-    url = "https://maps.googleapis.com/maps/api/place/details/json"
+    url = provider_url("places", "details/json")
     params = {
         "place_id": place_id,
         "fields": "place_id,name,formatted_address,rating,user_ratings_total,types,website,formatted_phone_number,opening_hours,photos,business_status,price_level",
@@ -82,7 +213,7 @@ def get_place_details(place_id: str) -> Optional[Dict]:
     }
     
     try:
-        response = requests.get(url, params=params, timeout=10)
+        response = requests.get(url, params=params, timeout=10, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -90,8 +221,8 @@ def get_place_details(place_id: str) -> Optional[Dict]:
             return data.get("result")
         
         return None
-    except Exception as e:
-        print(f"Error getting place details: {e}")
+    except Exception:
+        print("Google Places details failed")
         return None
 
 
@@ -184,7 +315,7 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
     if not GOOGLE_PAGESPEED_API_KEY:
         return None
     
-    api_url = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
+    api_url = provider_url("pagespeed")
     params = {
         "url": url,
         "key": GOOGLE_PAGESPEED_API_KEY,
@@ -193,7 +324,7 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
     }
     
     try:
-        response = requests.get(api_url, params=params, timeout=30)
+        response = requests.get(api_url, params=params, timeout=30, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -212,8 +343,8 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
                 if a.get("details", {}).get("type") == "opportunity"
             ])
         }
-    except Exception as e:
-        print(f"Error getting PageSpeed data: {e}")
+    except Exception:
+        print("PageSpeed request failed")
         return None
 
 
@@ -221,15 +352,34 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
 # WEB SCRAPING BÁSICO
 # ============================================================
 
+def qa_web_url(url):
+    """Prevent request-controlled SSRF outside local synthetic QA providers."""
+    parsed = urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("invalid QA web port") from exc
+    if (parsed.scheme != "http" or parsed.hostname not in QA_PROVIDER_HOSTS or
+            parsed.username is not None or parsed.password is not None or parsed.fragment or
+            port == 0 or ".." in parsed.path.split("/")):
+        raise ValueError("QA web signals require a local HTTP endpoint")
+    return url
+
+
 def get_web_signals(url: str) -> Optional[Dict]:
     """
     Scraping ligero: title, meta, CMS hints, stack hints.
     """
+    if os.getenv("LSS_PROVIDER_MODE", "production") == "qa":
+        try:
+            url = qa_web_url(url)
+        except ValueError:
+            return {"reachable": False, "error": "Provider enrichment unavailable"}
     try:
         headers = {
             "User-Agent": "Mozilla/5.0 (compatible; SignalsBot/1.0)"
         }
-        response = requests.get(url, headers=headers, timeout=10)
+        response = requests.get(url, headers=headers, timeout=10, allow_redirects=False)
         response.raise_for_status()
         
         html = response.text.lower()
@@ -252,11 +402,11 @@ def get_web_signals(url: str) -> Optional[Dict]:
             "has_ssl": url.startswith("https://"),
             "content_length": len(html)
         }
-    except Exception as e:
-        print(f"Error getting web signals: {e}")
+    except Exception:
+        print("Web signals request failed")
         return {
             "reachable": False,
-            "error": str(e)
+            "error": "Provider enrichment unavailable"
         }
 
 
@@ -270,12 +420,7 @@ def health():
     return jsonify({
         "status": "healthy",
         "service": "signals-worker",
-        "version": "1.0.0",
-        "timestamp": datetime.now().isoformat(),
-        "capabilities": {
-            "google_places": bool(GOOGLE_PLACES_API_KEY),
-            "google_pagespeed": bool(GOOGLE_PAGESPEED_API_KEY)
-        }
+        "version": "1.1.0"
     })
 
 
@@ -308,7 +453,7 @@ def enrich_company():
         "signal_hash": "abc123..."
     }
     """
-    data = request.json
+    data = request.enrichment_data
     
     company = data.get('company')
     location = data.get('location', '')
@@ -392,7 +537,7 @@ def enrich_places_only():
         "pack": "MOTOR"
     }
     """
-    data = request.json
+    data = request.enrichment_data
     
     company = data.get('company')
     location = data.get('location', '')
@@ -458,7 +603,7 @@ def enrich_batch():
         ]
     }
     """
-    data = request.json
+    data = request.enrichment_data
     companies = data.get('companies', [])
     
     if not companies or len(companies) > 20:
@@ -505,11 +650,11 @@ def enrich_batch():
                     "error": "Not found in Places"
                 })
                 
-        except Exception as e:
+        except Exception:
             results.append({
                 "company": company_data.get('company'),
                 "found": False,
-                "error": str(e)
+                "error": "Provider enrichment unavailable"
             })
     
     return jsonify({
@@ -527,7 +672,7 @@ if __name__ == '__main__':
     print("=" * 60)
     print("🔶 signals-worker starting...")
     print("=" * 60)
-    print(f"Port: 3001")
+    print("Port: 3001")
     print(f"Google Places API: {'✅ Configured' if GOOGLE_PLACES_API_KEY else '❌ Not configured'}")
     print(f"PageSpeed API: {'✅ Configured' if GOOGLE_PAGESPEED_API_KEY else '❌ Not configured'}")
     print("=" * 60)

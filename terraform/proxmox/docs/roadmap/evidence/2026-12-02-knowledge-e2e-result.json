@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-12-02T23:51:24+01:00",
+  "timezone": "Europe/Madrid",
+  "result": "PASS",
+  "base_revision_tested": "047b852e50fbe65a7d1fca6999f48bbf201278ab",
+  "document": {
+    "title": "Prueba de integración — Outline, Draw.io y PlantUML",
+    "collection": "Welcome",
+    "id": "14b33e83-3218-402a-bad1-4d298264e459",
+    "url": "https://infra-doc.mailerblend.com/doc/prueba-de-integracion-outline-drawio-y-plantuml-nqJGWm0hfn",
+    "final_revision": 15
+  },
+  "login": {
+    "account": "outline-agent@knowledge.test",
+    "home_url": "https://infra-doc.mailerblend.com/home",
+    "tls_verified": true,
+    "result": "PASS"
+  },
+  "drawio": {
+    "popup_origin": "https://infra-diagrams.mailerblend.com/",
+    "browser_script": "scripts/knowledge-platform/e2e-browser-docs.py",
+    "first_save_files_create": "2xx",
+    "second_save_files_create": "2xx",
+    "rectangle_and_ellipse_saved": true,
+    "reloaded": true,
+    "reopened_after_reload": {
+      "rect": 1,
+      "ellipse": 1
+    },
+    "both_figures_editable": true,
+    "final_attachment": {
+      "id": "8d2b7772-7304-4cd9-a7a3-6d911ca43488",
+      "bytes": 1778,
+      "sha256": "1569c1ae58cc949c166395be8d9f3b58994f3cb1e542e1ab9237827800272204",
+      "svg": true,
+      "rectangle": true,
+      "ellipse": true,
+      "editable_xml": true
+    }
+  },
+  "plantuml": {
+    "renderer": "CT635 through verified SSH tunnel",
+    "svg_bytes": 4012,
+    "png_bytes": 6957,
+    "source_bytes": 362,
+    "source_sha256": "79a8364e0f3f33f0b508b42546221f080077b06c904c49c54de71d43b82f3674",
+    "first_publish": {
+      "result": "updated",
+      "revision_before": 2,
+      "revision_after": 3
+    },
+    "second_publish": {
+      "result": "unchanged",
+      "revision_before": 3,
+      "revision_after": 3,
+      "document_and_attachments_unchanged": true
+    },
+    "final_publish_after_drawio": {
+      "result": "unchanged",
+      "revision_before": 15,
+      "revision_after": 15
+    },
+    "png_attachment": {
+      "id": "7fcece78-f8e4-432a-bef0-caecf38fa606",
+      "sha256": "ec5c130ec7c915f1a63911159e808020bdf92b2278f51f0892c03af39077369c",
+      "readback_valid": true
+    },
+    "source_attachment": {
+      "id": "00ef4668-b33e-410b-b9ee-1846136841ee",
+      "sha256": "79a8364e0f3f33f0b508b42546221f080077b06c904c49c54de71d43b82f3674",
+      "readback_matches_source": true
+    },
+    "text_outside_managed_block_intact": true
+  },
+  "recovery": {
+    "unsaved_probe_nodes_removed": 8,
+    "managed_block_restored": true,
+    "revision_before": 14,
+    "revision_after": 15,
+    "outside_and_native_diagram_preserved": true
+  },
+  "secrets_in_evidence": false,
+  "document_retained_for_review": true
+}

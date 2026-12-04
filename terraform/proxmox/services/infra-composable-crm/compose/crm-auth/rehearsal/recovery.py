@@ -27,7 +27,8 @@ def send(url, method="GET", payload=None, token=None, opener=urlopen):
                       headers=headers, method=method)
     try:
         with opener(request, timeout=8) as response:
-            return response.status, json.load(response), response.headers
+            body = response.read()
+            return response.status, json.loads(body) if body else {}, response.headers
     except HTTPError as error:
         return error.code, {}, error.headers
 

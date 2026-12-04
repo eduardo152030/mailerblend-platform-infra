@@ -1,0 +1,22 @@
+# CANDIDATE ONLY: validate in a disposable namespace before any authorized load.
+# Docker bridge name is fixed by compose.yml; never restart Docker to apply this.
+add table inet lss_qa_isolation
+delete table inet lss_qa_isolation
+
+table inet lss_qa_isolation {
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+
+        # Replies to approved loopback ingress remain possible.
+        iifname "lssqa-edge" ct state established,related accept
+
+        # No LSS-originated LAN, production, provider, DNS, SMTP or Internet egress.
+        iifname "lssqa-edge" oifname "eth0" counter drop
+        iifname "lssqa-edge" counter drop
+
+        # Only host loopback may initiate DNAT access to the router.
+        iifname "lo" oifname "lssqa-edge" tcp dport {8080, 8081, 8082, 8083} accept
+        oifname "lssqa-edge" ct state established,related accept
+        oifname "lssqa-edge" counter drop
+    }
+}

@@ -1,3 +1,21 @@
+## Fase 7 · Infra-auth #184 — IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](../planes/INFRA-AUTH-ADR-PROPOSAL.md).
+Catálogo vivo sin dependencias SQL cruzadas detectadas en los controles
+ejecutados. La arquitectura está aprobada. La continuidad requiere el
+ensayo sintético autorizado tras el cierre de #184. Siguiente paso: #186,
+restauración aislada; aprovisionamiento permanente pendiente.
+
+## Fase 7 · Auditoría crm-auth e infra-auth — diagnóstico DONE, implementación TODO
+
+3 de diciembre de 2026 (Europe/Madrid). Producción confirma GoTrue en CT618
+con PostgreSQL local y Dex independiente para Outline en CT633. El
+[diagnóstico](../planes/INFRA-AUTH-EXTRACTION-AUDIT.md) recoge evidencia de solo lectura,
+dependencias y riesgos de continuidad. La dirección arquitectónica está
+aprobada. La ejecución productiva queda pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
+del esquema auth y restauración en aislamiento.
+[PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
+
 ## Sistenovo · Atribución y conversiones offline V1
 
 02/12/2026 (Europe/Madrid). Fase 0 aceptada en #158. Web y Lambda conservan
@@ -6,6 +24,11 @@ aislada para revisión independiente. El lint global conserva fallos base.
 Autoridad anónima, roles efectivos, integración y L3 CT637 quedan pendientes.
 Fase 4 TODO. Sin despliegues. Siguiente paso: revisión del HEAD del borrador.
 [Plan](../planes/SISTENOVO-CRM-ATTRIBUTION-PLAN.md).
+
+## Sonda de carga GTM de CT638
+
+HTTP 200 estricto en el loader de Sistenovo y cinco targets UP.
+[Plan y evidencia](../planes/CT638-MONITORING-PLAN.md).
 
 ## CT637 — Monitorización Sistenovo QA DONE
 
@@ -1412,3 +1435,40 @@ Continúan auditoría de API y controles del repositorio.
 30/11/2026 Europe/Madrid. Plan maestro IN PROGRESS. La conciliación local del adaptador activo pasó las pruebas de contrato.
 Pendientes: validación en QA y CDK diff.
 [Plan maestro](../planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+## Fase 7 · Gobernanza de revisión · IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](../planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
+
+## Fase 7 · Ensayo infra-auth #186 en Actions — DONE
+
+ADR-INFRA-AUTH-001 registrado en #236 y #184 cerrado. Dos ciclos sintéticos en runners hospedados
+con 76 comprobaciones PASS, revisión reforzada y aceptación. #247 integrado. #185 conserva su dependencia del PASS de
+#186 y #188 conserva los controles de corte productivo.
+[Plan y reproducción](../planes/INFRA-AUTH-REHEARSAL-186-PLAN.md).
+
+## Fase 7 · infra-auth #185 — IN PROGRESS
+
+#247 integrado y #186 cerrado con 76 comprobaciones PASS. CT639
+propuesto; plan Terraform acotado con una creación, sin apply. El
+repositorio externo NFS, su bind revisado y las ACL son guardas de
+activación. [Plan #185](../planes/INFRA-AUTH-185-PROVISIONING-PLAN.md).
+
+## Fase 7 · infra-auth #185 — despliegue BLOCKED
+
+#248 integrado en `8b7daf46`. Preflight confirma VMID y MAC de CT639
+libres; falta un export externo fuera de PVE y confirmar DHCP/reserva.
+Sin bind, plan final ni apply. [Evidencia y secuencia](../planes/INFRA-AUTH-185-DEPLOYMENT-READINESS.md).
+#187 sigue pendiente de la aceptación de #185.
+
+## Fase 7 · CT639 alta aislada #185 — IN PROGRESS
+
+#249 integrado. El propietario autorizó provisionar CT639 con DHCP y
+persistencia local tras aceptar el SHA revisado y el plan. Backup
+externo/PITR diferidos a #250; #188 conserva sus puertas.
+[Alcance y aceptación](../planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
+## Fase 7 · CT639 creado, servicio pendiente · IN PROGRESS
+
+Apply de #185: un CT añadido; SSH y DHCP verificados. El runtime
+aislado y la aceptación en vivo siguen pendientes. [Evidencia](../planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). #187 aún no abierto a ejecución.

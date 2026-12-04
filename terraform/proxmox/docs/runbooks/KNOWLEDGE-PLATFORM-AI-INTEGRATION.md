@@ -1,6 +1,6 @@
 # Knowledge Platform — AI Agent Integration & Operations Guide
 
-Start with the [quick start](knowledge-platform/QUICK-START.md) and [machine-readable deployment manifest](knowledge-platform/platform.json). The [operator runbook](KNOWLEDGE-PLATFORM.md) covers deployment, access, and recovery. Evidence is dated in the [implementation plan](../roadmap/planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md).
+Start with the [quick start](knowledge-platform/QUICK-START.md), the [Content Agent prompt and publishing contract](knowledge-platform/CONTENT-AGENT.md), and the [machine-readable deployment manifest](knowledge-platform/platform.json). The [operator runbook](KNOWLEDGE-PLATFORM.md) covers deployment, access, and recovery. Use the [performance runbook](KNOWLEDGE-PLATFORM-PERFORMANCE.md) for measured diagnosis and scoped optimization. Evidence is dated in the [implementation plan](../roadmap/planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md).
 
 ## Architecture and current access
 

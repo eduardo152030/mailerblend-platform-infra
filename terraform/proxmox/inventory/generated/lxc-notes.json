@@ -233,6 +233,12 @@
       "sGTM de Sistenovo. 192.168.1.138/24, vmbr0, 2 vCPU, 2048 MiB RAM,\n512 MiB swap y 16 GiB de disco declarados. Serving en 18091/tcp y Preview\nen 18092/tcp, ambos reservados para CT109. CT638 activo; Docker y filtro LAN verificados.\nServing y Preview healthy, publicados por CT109 con TLS y GET 200 verificados.\nPendiente la publicación del snippet web y la validación de eventos.\nProcedimiento: docs/roadmap/SISTENOVO-SGTM-DEPLOY.md."
     ]
   },
+  "infra-auth": {
+    "title": "infra-auth · CT639",
+    "sections": [
+      "Instancia aislada de GoTrue v2.197.0 y PostgreSQL 16.11 con volumen persistente\nlocal. DHCP observado: 192.168.1.75/24. Asignación: 2 vCPU, 2048 MiB RAM,\n512 MiB de swap y 12 GiB en local-lvm.\n\nEl 3 de diciembre de 2026 se comprobaron login sintético, rotación del refresh,\nrevocación y persistencia tras reiniciar. El verificador estándar confirmó CPU\ncgroup y Node Exporter. CT610 recoge Node Exporter y cAdvisor y presenta el CT\nen Grafana Fleet y Details. La aceptación se sigue en #185.\n\n[ADR](../../docs/roadmap/planes/INFRA-AUTH-ADR-PROPOSAL.md) ·\n[Plan #185](../../docs/roadmap/planes/INFRA-AUTH-185-PROVISIONING-PLAN.md) ·\n[Inventario](../../docs/inventory/639-LXC-INVENTORY.md)"
+    ]
+  },
   "infra-svc01": {
     "title": "CT 61211 — svc01",
     "sections": [

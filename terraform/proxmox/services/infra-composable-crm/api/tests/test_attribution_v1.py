@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import asyncpg
 from cryptography.fernet import Fernet
@@ -760,3 +760,54 @@ def test_adr22_thresholds_and_single_bonus():
     for touch in TOUCHES:
         value[touch]["msclkid"] = "TEST_CONFLICT"
     assert not scoreable_click(sanitize(value, LIVE_NOW))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider,field,synthetic_id", [
+    ("google", "gclid", "UnmarkedLabClick"),
+    ("microsoft", "msclkid", "abcde0123456789fabcde0123456789f"),
+])
+async def test_production_snapshot_provenance_and_withdrawal(pool, monkeypatch, provider, field, synthetic_id):
+    monkeypatch.setenv("CRM_ATTRIBUTION_PROFILE", "production")
+    monkeypatch.setenv("CRM_ATTRIBUTION_SCOPE", authority.PRODUCTION_SCOPE)
+    now = datetime.now(timezone.utc)
+    form = lead(f"l4-{uuid4().hex}@example.test")
+    async with pool.acquire() as conn:
+        key = uuid4()
+        cap = await authority.issue_attempt(conn, key, authority.PRODUCTION_SCOPE, now)
+        value = snapshot(now, provider=provider, field=field)
+        for k in THREE:
+            value[k][field] = synthetic_id
+        value["consent"].update(policy_version="sistenovo-consent-v2", analytics_storage="denied",
+                                ad_personalization="denied")
+        value["consent"]["provider_permissions"] = {
+            p: "granted" if p in ("google", "microsoft") else "unknown" for p in authority.PROVIDERS
+        }
+        assert not authority.snapshot_purposes({**value, "consent": {
+            **value["consent"], "policy_version": "sistenovo-consent-v1",
+        }}, now)
+        issued = await claim(conn, key, cap, form, value)
+        assert issued["selection"] == "ATTRIBUTED"
+        result = await ingest(conn, key, {**form, "attribution": value}, issued["claim"])
+        assert await conn.fetchval(
+            """SELECT count(*) FROM webform_ads_evidence WHERE submission_id=$1
+               AND authority='browser-snapshot:v1' AND state='SNAPSHOT_VALIDATED'""", key,
+        ) == 3
+        assert not await authority.withdraw_known(conn, key, authority.PRODUCTION_SCOPE, "a" * 43, now)
+        assert await authority.withdraw_known(conn, key, authority.PRODUCTION_SCOPE, cap, now)
+        assert await authority.withdraw_known(conn, key, authority.PRODUCTION_SCOPE, cap, now)
+        assert await conn.fetchval("SELECT count(*) FROM webform_intake_receipts WHERE submission_id=$1", key) == 1
+        assert not await authority.verified_evidence(conn, key, provider, "ads_attribution", now)
+        assert await conn.fetchval("SELECT redacted_at IS NOT NULL FROM webform_attribution WHERE submission_id=$1", key)
+        assert not await conn.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM webform_original_identity WHERE formulario_id=$1)", UUID(result["formulario_id"]),
+        )
+        denied_key = uuid4()
+        denied_cap = await authority.issue_attempt(conn, denied_key, authority.PRODUCTION_SCOPE, now)
+        value["consent"]["ad_user_data"] = "denied"
+        commercial = await claim(conn, denied_key, denied_cap, form, value)
+        assert commercial["selection"] == "COMMERCIAL"
+        await ingest(conn, denied_key, form, commercial["claim"])
+        assert not await conn.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM webform_attribution WHERE submission_id=$1)", denied_key,
+        )

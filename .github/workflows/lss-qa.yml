@@ -1,0 +1,46 @@
+name: LSS CT637 QA contracts
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/lss-qa.yml"
+      - "terraform/proxmox/services/infra-sistenovo-qa/lss/**"
+      - "terraform/proxmox/tests/crm/test_lss_wave2_qa.py"
+      - "terraform/proxmox/inventory/services/infra-sistenovo-qa.yml"
+      - "terraform/proxmox/docs/projects/linkedin-stealth-sourcing/**"
+      - "terraform/proxmox/docs/roadmap/planes/LSS-WAVE2-CT637-QA.md"
+  push:
+    paths:
+      - ".github/workflows/lss-qa.yml"
+      - "terraform/proxmox/services/infra-sistenovo-qa/lss/**"
+      - "terraform/proxmox/tests/crm/test_lss_wave2_qa.py"
+      - "terraform/proxmox/inventory/services/infra-sistenovo-qa.yml"
+      - "terraform/proxmox/docs/projects/linkedin-stealth-sourcing/**"
+      - "terraform/proxmox/docs/roadmap/planes/LSS-WAVE2-CT637-QA.md"
+
+permissions:
+  contents: read
+
+jobs:
+  qa-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install isolated test dependency
+        run: python -m pip install pyyaml==6.0.2
+      - name: Run CT637 QA and lifecycle contracts
+        run: python -m unittest discover -s terraform/proxmox/tests/crm -p 'test_lss_wave2_qa.py' -v
+      - name: Compile candidate tools
+        run: python -m py_compile terraform/proxmox/services/infra-sistenovo-qa/lss/*.py
+      - name: Check shell and sanitized JSON artifacts
+        run: |
+          sh -n terraform/proxmox/services/infra-sistenovo-qa/lss/initialize-crm.sh
+          python -m json.tool terraform/proxmox/docs/projects/linkedin-stealth-sourcing/CT637-PRESERVATION-MANIFEST.json > /dev/null
+          python -m json.tool terraform/proxmox/docs/projects/linkedin-stealth-sourcing/CT637-TERRAFORM-PLAN-EVIDENCE.json > /dev/null
+      - name: Check generated inventory freshness
+        run: python terraform/proxmox/scripts/generate-lxc-inventory.py --check
