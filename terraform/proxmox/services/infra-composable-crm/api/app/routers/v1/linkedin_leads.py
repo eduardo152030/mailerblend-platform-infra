@@ -5,7 +5,6 @@ import os
 import secrets
 from typing import Optional, Dict, Any, List
 from uuid import UUID
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Header
 from asyncpg import Connection
@@ -212,27 +211,12 @@ async def import_leads(
                 json.dumps(score_result["breakdown"])
             )
             
-            # Registrar attempt
+            # Import is persistence only, never invitation activity.
             await conn.execute(
-                """
-                INSERT INTO linkedin_attempts (
-                    linkedin_lead_id,
-                    attempt_type,
-                    result,
-                    metadata,
-                    attempted_at
-                ) VALUES (
-                    $1, 'INVITE', 'COMPLETED', $2::jsonb, NOW()
-                )
-                """,
+                "INSERT INTO linkedin_lead_lifecycle(linkedin_lead_id) VALUES($1) ON CONFLICT DO NOTHING",
                 new_id,
-                json.dumps({
-                    "imported_by": "api",
-                    "auto_classified": auto_classify,
-                    "initial_score": score_result["score"]
-                })
             )
-            
+
             results["successful"] += 1
             results["imported_ids"].append(str(new_id))
             
@@ -493,6 +477,8 @@ async def patch_lead(
     }
     
     updates = {k: v for k, v in payload.items() if k in editable}
+    if "status" in updates:
+        raise HTTPException(409, "Use the lifecycle transition API; direct lead status writes are disabled")
     if not updates:
         return dict(before)
     

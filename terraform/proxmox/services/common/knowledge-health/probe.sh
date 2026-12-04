@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+started_ns=$(date +%s%N)
 case "$(hostname)" in
   infra-knowledge)
     response=$(curl -fsS --max-time 5 --resolve knowledge.test:18443:127.0.0.1 \
@@ -12,11 +13,12 @@ case "$(hostname)" in
   *) exit 2 ;;
 esac
 
-directory=/var/lib/node_exporter/textfile
+directory="${KNOWLEDGE_HEALTH_DIRECTORY:-/var/lib/node_exporter/textfile}"
 temp=$(mktemp "$directory/.knowledge-health.XXXXXX")
 trap 'unlink "$temp" 2>/dev/null || true' EXIT
 {
   printf '# TYPE knowledge_app_probe_success gauge\nknowledge_app_probe_success %d\n' "$status"
+  printf '# TYPE knowledge_app_probe_duration_seconds gauge\nknowledge_app_probe_duration_seconds %s\n' "$(awk -v start="$started_ns" -v end="$(date +%s%N)" 'BEGIN {printf "%.3f", (end-start)/1000000000}')"
   printf '# TYPE knowledge_app_probe_timestamp_seconds gauge\nknowledge_app_probe_timestamp_seconds %s\n' "$(date +%s)"
 } > "$temp"
 chmod 644 "$temp"

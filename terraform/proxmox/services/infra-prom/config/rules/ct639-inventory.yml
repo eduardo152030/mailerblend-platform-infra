@@ -1,0 +1,15 @@
+groups:
+- name: provisioned_639
+  rules:
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.75:9100
+      service: infra-auth
+      ct_id: '639'
+  - record: lxc:cadvisor:required
+    expr: vector(1)
+    labels:
+      service: infra-auth
+      ct_id: '639'

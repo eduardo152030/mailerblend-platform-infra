@@ -1,0 +1,93 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sistenovo LSS Authorized Enrichment",
+    "version": "1.0.0",
+    "description": "Private service-to-service enrichment. QA uses only configured local mock providers. Human-only LinkedIn outreach is outside this API."
+  },
+  "servers": [{"url": "http://ct620:3001", "description": "Private internal service network"}],
+  "security": [{"EnrichmentToken": []}],
+  "paths": {
+    "/health": {
+      "get": {
+        "security": [],
+        "responses": {"200": {"description": "Minimal side-effect-free health", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}}}
+      }
+    },
+    "/enrich": {
+      "post": {
+        "x-permitted-providers": ["places", "pagespeed", "local-web"],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnrichInput"}}}},
+        "responses": {
+          "200": {"description": "Normalized enrichment result", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EnrichResult"}}}},
+          "400": {"$ref": "#/components/responses/Invalid"}, "401": {"$ref": "#/components/responses/Unauthorized"},
+          "413": {"$ref": "#/components/responses/TooLarge"}, "415": {"$ref": "#/components/responses/UnsupportedMedia"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/enrich/places": {
+      "post": {
+        "x-permitted-providers": ["places"],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanyInput"}}}},
+        "responses": {
+          "200": {"description": "Place found", "content": {"application/json": {"schema": {"type": "object", "required": ["found"], "properties": {"found": {"const": true}}}}}},
+          "400": {"$ref": "#/components/responses/Invalid"}, "401": {"$ref": "#/components/responses/Unauthorized"},
+          "404": {"$ref": "#/components/responses/NotFound"}, "413": {"$ref": "#/components/responses/TooLarge"},
+          "415": {"$ref": "#/components/responses/UnsupportedMedia"}, "500": {"$ref": "#/components/responses/Invalid"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/enrich/batch": {
+      "post": {
+        "x-permitted-providers": ["places"],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BatchInput"}}}},
+        "responses": {
+          "200": {"description": "Per-company results", "content": {"application/json": {"schema": {"type": "object", "required": ["results"], "properties": {"results": {"type": "array", "items": {"type": "object"}}}}}}},
+          "400": {"$ref": "#/components/responses/Invalid"}, "401": {"$ref": "#/components/responses/Unauthorized"},
+          "413": {"$ref": "#/components/responses/TooLarge"}, "415": {"$ref": "#/components/responses/UnsupportedMedia"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"EnrichmentToken": {"type": "apiKey", "in": "header", "name": "X-Enrichment-Token"}},
+    "schemas": {
+      "Pack": {"type": "string", "enum": ["GUARDIAN", "MOTOR", "FORTALEZA"], "default": "GUARDIAN"},
+      "CompanyInput": {
+        "type": "object", "additionalProperties": false, "required": ["company"],
+        "properties": {
+          "company": {"type": "string", "minLength": 1, "maxLength": 256},
+          "location": {"type": "string", "maxLength": 256, "default": ""},
+          "pack": {"$ref": "#/components/schemas/Pack"}
+        }
+      },
+      "EnrichInput": {
+        "type": "object", "additionalProperties": false, "required": ["company"],
+        "properties": {
+          "company": {"type": "string", "minLength": 1, "maxLength": 256},
+          "location": {"type": "string", "maxLength": 256, "default": ""},
+          "website": {"type": ["string", "null"], "maxLength": 2048},
+          "pack": {"$ref": "#/components/schemas/Pack"}
+        }
+      },
+      "BatchInput": {
+        "type": "object", "additionalProperties": false, "required": ["companies"],
+        "properties": {"companies": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/components/schemas/CompanyInput"}}}
+      },
+      "Health": {"type": "object", "additionalProperties": false, "required": ["status", "service", "version"], "properties": {"status": {"const": "healthy"}, "service": {"const": "signals-worker"}, "version": {"type": "string"}}},
+      "EnrichResult": {"type": "object", "required": ["enriched", "signals", "score_boost", "timestamp"], "properties": {"enriched": {"type": "boolean"}, "signals": {"type": "object"}, "score_boost": {"type": "integer"}, "timestamp": {"type": "string"}, "signal_hash": {"type": "string"}}},
+      "Error": {"type": "object", "additionalProperties": false, "required": ["error"], "properties": {"error": {"type": "string"}}}
+    },
+    "responses": {
+      "Invalid": {"description": "Invalid input or provider result", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "NotFound": {"description": "No matching place", "content": {"application/json": {"schema": {"type": "object", "required": ["found", "message"], "properties": {"found": {"const": false}, "message": {"type": "string"}}}}}},
+      "Unauthorized": {"description": "Missing or invalid service identity", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "TooLarge": {"description": "Body exceeds 32768 bytes", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "UnsupportedMedia": {"description": "application/json required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Unavailable": {"description": "Provider configuration unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    }
+  }
+}

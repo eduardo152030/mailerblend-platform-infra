@@ -1,0 +1,13 @@
+groups:
+- name: infra-auth-cutover
+  rules:
+  - alert: InfraAuthCutoverProbeMissing
+    expr: absent(infra_auth_synthetic_login_success{job="node_exporter",vmid="639",service="infra-auth"}) or time() - node_textfile_mtime_seconds{job="node_exporter",vmid="639",service="infra-auth",file=~".*/infra-auth[.]prom"} > 120
+    for: 3m
+    labels: {severity: warning}
+    annotations: {summary: "CT639 no publica la sonda privada de autenticación"}
+  - alert: InfraAuthCutoverProbeFailed
+    expr: infra_auth_synthetic_login_success{job="node_exporter",vmid="639",service="infra-auth"} == 0 or infra_auth_health_up{job="node_exporter",vmid="639",service="infra-auth"} == 0
+    for: 3m
+    labels: {severity: critical}
+    annotations: {summary: "Falló la autenticación privada o la salud de CT639"}

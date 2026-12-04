@@ -24,13 +24,17 @@ def test_production_authority_defaults_dark(monkeypatch):
 def test_shared_snapshot_rejects_granular_or_fixture_permissions(provider):
     now = datetime.now(timezone.utc)
     consent = {key: "granted" for key in ("ad_storage", "analytics_storage", "ad_user_data",
-                                        "ad_personalization", "microsoft_ad_storage")}
-    consent.update(updated_at=now.isoformat(), policy_version="sistenovo-consent-v1",
+                                        "microsoft_ad_storage")}
+    consent["ad_personalization"] = "denied"
+    consent.update(updated_at=now.isoformat(), policy_version="sistenovo-consent-v2",
                    provider_permissions={p: "granted" if p in ("google", "microsoft") else "unknown"
                                          for p in authority.PROVIDERS})
     touch = {"gclid": "SYNTHETIC_LAB_IDENTIFIER"} if provider == "google" else {"msclkid": "abcd0123" * 4}
     payload = {"consent": consent, **dict.fromkeys(authority.TOUCHES), "last_paid_touch": touch}
     assert provider in authority.snapshot_purposes(payload, now)
+    consent["policy_version"] = "sistenovo-consent-v1"
+    assert not authority.snapshot_purposes(payload, now)
+    consent["policy_version"] = "sistenovo-consent-v2"
     payload["last_paid_touch"] = {"gclid": "TEST_FIXTURE"}
     assert not authority.snapshot_purposes(payload, now)
     payload["last_paid_touch"] = touch

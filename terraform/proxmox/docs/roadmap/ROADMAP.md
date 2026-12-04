@@ -1,3 +1,141 @@
+## CT637 — Topología Sistenovo QA publicada en Outline
+
+03/12/2026 (Europe/Madrid), Fase 7. Documento en Sistenovo con Draw.io
+reabierto tras recarga, PNG y fuente PlantUML verificados. Incluye la
+referencia protegida de Basic Auth del runner Chromium. Revisión 9: propósito,
+equivalencia funcional y casos de uso antes de la topología. Siguiente paso:
+revisión del propietario. [Plan y evidencia](planes/CT637-KNOWLEDGE-TOPOLOGY-PLAN.md).
+
+
+## LinkedIn Stealth Sourcing Wave 2 — CT637 QA IN PROGRESS local
+
+03/12/2026 (Europe/Madrid). Inventario sanitizado de solo lectura verifica CT637
+running con 3 vCPU/3 GiB/15 GiB, 8,9 GiB libres, 11 contenedores y los servicios
+Sistenovo L3/L4 conservados. La historia disponible de 48 puntos horarios muestra
+0,0823 cores máximos, ~567 MiB RAM máxima y ~12 MiB swap; no se extrapola a una
+semana. Recomendación condicionada: **CT637 QUALIFIED SUBJECT TO RESOURCE
+EXPANSION**, con Profile B 4 vCPU/6 GiB/2 GiB swap/30 GiB como mínimo propuesto.
+No hay resize ni despliegue autorizado o ejecutado.
+
+La preparación separa Sistenovo estable, candidatos LSS y rehearsal desechable;
+añade manifiesto de preservación, lifecycle con negative tests, mocks, red/firewall,
+observabilidad, backup/regresión y rollback. Dieciséis pruebas locales PASS. Docker
+Engine, firewall efectivo, backup/restore y aceptación CT637 siguen abiertos. #245
+ya contiene endpoint candidate local; #253 reconcilia #246 y la integración temporal
+#244+#246 logra 60 passed/0 skipped. El plan Profile B reconciliado es 0 add/1
+in-place change/0 destroy con state autoritativo; apply/disco no autorizados. #192/#240 permanecen abiertos. Producción y
+CT637 running intactos. [Plan](planes/LSS-WAVE2-CT637-QA.md) ·
+[cualificación](../projects/linkedin-stealth-sourcing/CT637-QA-QUALIFICATION.md).
+[PR #252](https://github.com/eduardo152030/mailerblend-platform-infra/pull/252)
+abierto para preparación. Siguiente: revisión independiente y autorizaciones separadas.
+
+
+## Fase 7 · Infra-auth #184 — IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](planes/INFRA-AUTH-ADR-PROPOSAL.md).
+Catálogo vivo sin dependencias SQL cruzadas detectadas en los controles
+ejecutados. La arquitectura está aprobada. La continuidad requiere el
+ensayo sintético autorizado tras el cierre de #184. Siguiente paso: #186,
+restauración aislada; aprovisionamiento permanente pendiente.
+
+## Fase 7 · Auditoría crm-auth e infra-auth — diagnóstico DONE, implementación TODO
+
+3 de diciembre de 2026 (Europe/Madrid). Producción confirma GoTrue en CT618
+con PostgreSQL local y Dex independiente para Outline en CT633. El
+[diagnóstico](planes/INFRA-AUTH-EXTRACTION-AUDIT.md) recoge evidencia de solo lectura,
+dependencias y riesgos de continuidad. La dirección arquitectónica está
+aprobada. La ejecución productiva queda pendiente de autorización. Siguiente paso: ADR de alcance, comprobación
+del esquema auth y restauración en aislamiento.
+[PR #182](https://github.com/eduardo152030/mailerblend-platform-infra/pull/182) · [Epic #183](https://github.com/eduardo152030/mailerblend-platform-infra/issues/183) · [ADR #184](https://github.com/eduardo152030/mailerblend-platform-infra/issues/184).
+
+## LinkedIn Stealth Sourcing — Wave 0 MERGED; Wave 1 revisión local
+
+03/12/2026. PR #237 fusionado con autorización PO y HEAD fijado `fb09967c`; merge
+`06e45713a02c3f1d6829035c815de213809bf7dc`, 25 archivos de auditoría en main.
+Root/Epics #173–#181 permanecen abiertos y producción BLOCKED. #216 sigue OPEN
+superseded pendiente PO; #238 conserva retirement. Gobernanza compartida: #243.
+
+Wave 1 CRM (#195/#196/#200/#201/#203): implementación local con una migración 28,
+lifecycle separado, aprobación JWT/digest transaccional y ledger append-only manual.
+13/13 tests PostgreSQL 16 sintéticos PASS; reconciliación 67/repeat/rollback/reapply
+PASS. Suite API 42 PASS/16 SKIP/2 FAIL preexistentes en base (#246). Sin producción.
+Revisión remedia rollback post-write y metadata ambigua; rollback posterior exige
+forward recovery. PR244 BLOCKED por quality gate/revisión independiente separada.
+Wave 1 CT620 (#230/#231) se entrega en PR independiente; #231 no se cierra antes
+de #218/#238/#235. PRs: [#244](https://github.com/eduardo152030/mailerblend-platform-infra/pull/244)
+y [#245](https://github.com/eduardo152030/mailerblend-platform-infra/pull/245).
+Siguiente: revisión de ambos PR, sin merge ni despliegue.
+
+
+## LinkedIn Stealth Sourcing — decisiones PO registradas; merge PO pendiente
+
+03/12/2026. Ronda `review-01` desde `8cd7f555`: cinco ADR y flujo TO-BE de 17
+etapas reemplazan la propuesta de envío automático. Sistenovo activo, packs
+retenidos, outreach LinkedIn exclusivamente manual, RPO24/RTO4/30 días/diario y
+QA aislado con despliegue separado. Los hallazgos AS-IS y 67 falsos attempts se
+conservan sin cambios de producción.
+
+Backlog verificado tras actualizar bodies/comentarios/dependencias: 48 originales
+(10 KEEP, 37 UPDATE, #216 SUPERSEDED pendiente PO) + #238/#239/#240 nuevos. Hay
+51 abiertos (P0 10, P1 34, P2 7) y 50 activos requeridos (P2 6); #221 baja a P2
+para cuotas API/recordatorios humanos. Sin ciclos ni issues cerrados.
+[Reconciliación](../projects/linkedin-stealth-sourcing/BACKLOG-RECONCILIATION.md) ·
+[Waves](../projects/linkedin-stealth-sourcing/IMPLEMENTATION-WAVES.md).
+Siguiente: revisión independiente/quality gates y aprobación PO de merge #237;
+Wave 1 requiere instrucción de implementación separada.
+
+
+## LinkedIn Stealth Sourcing — auditoría DONE local; producción BLOCKED
+
+03/12/2026 (Europe/Madrid), seguimiento transversal de producto. Auditoría de solo
+lectura sobre snapshot `c0a2f46d`: CT618/619/620 reconciliados, 14 tablas CRM,
+11 workflows inactivos (7 archivados, 0 ejecuciones) y contratos de ambos workers.
+Se verifican 67 leads NEW con 67 intentos `INVITE/COMPLETED` y ninguna fecha de
+invitación; scoring fijo 50/60/70, dos leads sin pack y cero aprobaciones,
+conversaciones u outcomes. No se ejecutaron workflows, providers, migraciones,
+despliegues ni scripts históricos con escrituras.
+
+Root Epic [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173),
+ocho Epics funcionales #174–#181 y 48 issues (#190–#235 más #31/#65 reutilizados)
+tienen padres y dependencias nativas verificadas, sin ciclos: P0=10, P1=32, P2=6.
+[Plan](planes/LINKEDIN-STEALTH-SOURCING-AUDIT.md) ·
+[auditoría](../projects/linkedin-stealth-sourcing/README.md) ·
+[backlog](../projects/linkedin-stealth-sourcing/GITHUB-BACKLOG.md) ·
+[matriz](../projects/linkedin-stealth-sourcing/PRODUCTION-ACCEPTANCE-MATRIX.md).
+[PR #237](https://github.com/eduardo152030/mailerblend-platform-infra/pull/237) en revisión.
+Siguiente: revisión del PR documental y decisiones PO #190/#225/#231; cualquier
+implementación o activación requiere autorización separada. No hay porcentaje de
+completitud ni aceptación E2E/producción declarada.
+
+
+## CT101 — Migración de Docmost a Outline — DONE
+
+03/12/2026 (Europe/Madrid). Cierre editorial y visual de la Fase 7 con 92
+páginas conservadas y verificadas en Chromium, nueve índices en diez
+colecciones privadas, 27 relaciones de jerarquía y seis PNG verificados por
+SHA-256. Los 26 bloques del inventario gráfico corresponden a 21 Draw.io,
+cuatro PlantUML y un bloque vacío conservado. Se eliminaron exclusivamente
+los dos borradores vacíos autorizados. CT101 sigue en servicio.
+[Plan y evidencia](planes/CT101-DOCMOST-OUTLINE-MIGRATION.md) ·
+[PR #172](https://github.com/eduardo152030/mailerblend-platform-infra/pull/172).
+
+## CT633–635 · Rendimiento — piloto gzip CT634 DONE técnico
+
+03/12/2026 (Europe/Madrid), Fase 7. Baseline autenticada sin escrituras:
+documento Outline mediano 873 ms/LCP 964 ms, sin motivo para escalar CT633;
+CT635 render 26 ms. Recreación autorizada solo de `infra-diagrams-gateway-1`:
+`nginx -t`, salud y gzip PASS. Bundle externo 2,88 MB (−74,1%), segunda
+aplicación `Sin cambios Nginx`; Draw.io wall −38,7% y LCP −17,3% en tres
+muestras, no test de carga. `files.create` 200 y ambas figuras editables tras
+recarga. PlantUML `unchanged`, revisión 18, PNG/fuente válidos; línea SHA256
+restaurada tras edición nativa conservando el exterior. Draw.io y cAdvisor
+permanecen `Up 12 days`; no hay otros cambios, probes, recursos ni Terraform.
+[Plan](planes/CT633-635-KNOWLEDGE-PERFORMANCE-PLAN.md) ·
+[runbook](../runbooks/KNOWLEDGE-PLATFORM-PERFORMANCE.md) ·
+[evidencia](evidence/2026-12-03-knowledge-gzip-result.json).
+Siguiente: autorización separada para instrumentación CT633/probes.
+
+
 ## Sistenovo · L4 despliegue comercial DONE · activación pendiente
 
 ## Plataforma de conocimiento — E2E de Outline, Draw.io y PlantUML DONE técnico
@@ -1586,3 +1724,93 @@ La corrección de checkout #120 y el diseño R2 #121 están en revisión.
 30/11/2026, R2 implementado en cuatro PR separadas para revisión. Compose de QA
 probado aislado en CT103, CI de #118 recuperado. Pendiente ruta TLS QA y
 ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
+
+## Fase 7 · Gobernanza de revisión · IN PROGRESS
+
+3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
+
+## Fase 7 · Ensayo infra-auth #186 en Actions — DONE
+
+ADR-INFRA-AUTH-001 registrado en #236 y #184 cerrado. Dos ciclos sintéticos en runners hospedados
+con 76 comprobaciones PASS, revisión reforzada y aceptación. #247 integrado. #185 conserva su dependencia del PASS de
+#186 y #188 conserva los controles de corte productivo.
+[Plan y reproducción](planes/INFRA-AUTH-REHEARSAL-186-PLAN.md).
+
+## Fase 7 · infra-auth #185 — IN PROGRESS
+
+#247 integrado y #186 cerrado con 76 comprobaciones PASS. CT639
+propuesto; plan Terraform acotado con una creación, sin apply. El
+repositorio externo NFS, su bind revisado y las ACL son guardas de
+activación. [Plan #185](planes/INFRA-AUTH-185-PROVISIONING-PLAN.md).
+
+## Fase 7 · infra-auth #185 — despliegue BLOCKED
+
+#248 integrado en `8b7daf46`. Preflight confirma VMID y MAC de CT639
+libres; falta un export externo fuera de PVE y confirmar DHCP/reserva.
+Sin bind, plan final ni apply. [Evidencia y secuencia](planes/INFRA-AUTH-185-DEPLOYMENT-READINESS.md).
+#187 sigue pendiente de la aceptación de #185.
+
+## Fase 7 · CT639 alta aislada #185 — IN PROGRESS
+
+#249 integrado. El propietario autorizó provisionar CT639 con DHCP y
+persistencia local tras aceptar el SHA revisado y el plan. Backup
+externo/PITR diferidos a #250; #188 conserva sus puertas.
+[Alcance y aceptación](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
+## Fase 7 · CT639 creado, servicio pendiente · IN PROGRESS
+
+Apply de #185: un CT añadido; SSH y DHCP verificados. El runtime
+aislado y la aceptación en vivo siguen pendientes. [Evidencia](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). #187 aún no abierto a ejecución.
+
+## Fase 7 · CT639 runtime y monitorización #185 — IN PROGRESS
+
+3 de diciembre de 2026, Europe/Madrid. Despliegue aislado y pruebas de
+autenticación PASS; Prometheus y Grafana Fleet/Details PASS; segunda
+aplicación sin recreaciones ni recargas. El propietario confirmó la
+recepción de las notificaciones Telegram FIRING y RESOLVED.
+Plan de Notes aprobado por el propietario para aplicar solo la descripción
+de CT639, sujeto a verificación del hash y vigencia. #187 se ejecuta tras cerrar #185.
+[Evidencia del alta](planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md).
+
+## Fase 7 · #185 DONE · #187 IN PROGRESS
+
+3 de diciembre de 2026, Europe/Madrid. PR #257 integrado en
+`dad5a41aae87404c34d14560cf24fb2dc63d36b0`. Recepción Telegram confirmada.
+Plan exacto de Notes aplicado con un cambio de descripción. PVE confirmó
+el contenido y Terraform dirigido devolvió cero cambios de recursos y
+outputs. Issue #185 cerrado. En #187 se ejecutaron pruebas sintéticas en
+CT639, CRMAPI, recuperación por Mailpit y sondas de Dex y Outline.
+[Resultados y criterios pendientes](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md).
+
+## Fase 7 · #187 validación de consumidores — IN PROGRESS
+
+4 de diciembre de 2026, Europe/Madrid. Pasaron el proxy candidato en
+CT639, recuperación Mailpit, STARTTLS autenticado y autorización del
+remitente en CT632, regresión Outline con sesión y documento, y el
+harness de ownership/roles de #186. Alerta funcional FIRING/RESOLVED
+confirmada en Telegram por el propietario, que aceptó CRM y Outline.
+Entrega SMTP externa NOT VERIFIED. Pendiente integrar el PR de evidencia.
+[Resultados #187](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md) ·
+[Solicitud de autorización #188](planes/INFRA-AUTH-188-AUTHORIZATION.md).
+
+
+## Fase 7 · #187 DONE · #188 BLOCKED para corte
+
+4 de diciembre de 2026, Europe/Madrid. #187 cerrado tras integrar #258.
+#188 tiene candidatos de proxy, perfil de GoTrue y transferencia reversible.
+Pendientes recuperación aplicable, reserva DHCP y flujos, consumidores
+externos y EVA, aprovisionamiento y sonda privada. La parada selectiva
+de GoTrue legado y la ventana siguen pendientes de aprobación.
+[Preflight y procedimiento](planes/INFRA-AUTH-188-CUTOVER.md).
+
+
+## Fase 7 · #188 ejecución autorizada al pasar las puertas
+
+4 de diciembre de 2026, Europe/Madrid. #265 integrado en
+`cfba2468dc613a0cf4089851b9e095d16870c065`. El propietario autorizó el
+stop acotado, la salvaguarda puntual y ambas direcciones de transferencia,
+con SMTP externo NOT VERIFIED. DHCP de CT639 sin reserva confirmado.
+La sonda y el aprovisionamiento requieren revisión del cambio posterior.
+El corte sigue bloqueado por direccionamiento estable, verificación de
+flujos, dependencias externas y recuperación comprobada.
+[Procedimiento y evidencia](planes/INFRA-AUTH-188-CUTOVER.md).
