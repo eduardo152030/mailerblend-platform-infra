@@ -33,10 +33,9 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq -o Dpkg::Options::=--force-confold postfix dovecot-core libsasl2-modules ca-certificates
+apt-get install -y -qq -o Dpkg::Options::=--force-confold postfix dovecot-core libsasl2-modules ca-certificates python3-milter
 systemctl stop postfix dovecot
 install -d /usr/local/lib/infra-mail
-install -m 0644 "$config/submission-policy.py" /usr/local/lib/infra-mail/
 install -m 0644 "$config/queue-metrics.py" /usr/local/lib/infra-mail/
 install -m 0644 "$config/infra-mail-policy.service" /etc/systemd/system/
 install -m 0644 "$config/infra-mail-queue.service" "$config/infra-mail-queue.timer" /etc/systemd/system/

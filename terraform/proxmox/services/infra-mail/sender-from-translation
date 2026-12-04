@@ -1,3 +1,0 @@
-# Translate the bare From and the named mailbox used by CRMAPI and GoTrue.
-/^From:[[:space:]]*team@nucleotecnologico[.]es[[:space:]]*$/ REPLACE From: info@sistenovo.es
-/^From:[[:space:]]*([^<>]*)<team@nucleotecnologico[.]es>[[:space:]]*$/ REPLACE From: ${1}<info@sistenovo.es>

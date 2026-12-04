@@ -2020,3 +2020,7 @@ upstream. Cambio de traducción preparado. El propietario autorizó ejecutar
 tras revisión y aceptación del SHA. Pendientes ensayo Mailpit, revisión,
 activación acotada y confirmación del From recibido.
 [Plan](planes/CT632-SENDER-TRANSLATION-PLAN.md).
+
+Revisión de #284: se vinculó el From protegido al sobre autenticado y
+se incorporaron pruebas de suplantación y una guarda de reversión.
+Pendientes CI y revisión independiente del SHA corregido.

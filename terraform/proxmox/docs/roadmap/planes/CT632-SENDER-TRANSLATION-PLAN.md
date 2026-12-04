@@ -14,13 +14,20 @@ Los mapas de reescritura estaban vacíos y el filtro saliente solo eliminaba
 trazas de red en Received. La fuente privada y el mapa SASL activo coinciden.
 La sonda desde CT632 obtuvo TLS 1.3, AUTH 235 y MAIL FROM 250 para la cuenta nueva.
 
-El mapa exacto de sobre y la regla de cabecera From actúan en cleanup antes de
-encolar mensajes nuevos. El mapa de autorización SMTP valida el remitente
-interno antes de esa etapa. La cabecera From contempla la dirección sola y el
-formato con nombre que utilizan CRMAPI y GoTrue. Se conservan destinatarios,
-Reply-To, cabeceras de mensajes adjuntos, remitentes ajenos y el sobre nulo.
-Los mensajes ya encolados conservan su sobre y cabeceras. Los nuevos avisos de
-entrega se podrán dirigir al buzón que corresponda al sobre traducido.
+Postfix conserva la autorización SMTP del sobre original. Un Milter local,
+alojado en el servicio de políticas existente y habilitado solo en submission,
+vincula el From protegido al sobre original autenticado antes de autorizar su
+traducción. Rechaza el From nuevo directo, así como el From anterior cuando el
+sobre difiere. El mapa exacto de sobre actúa en cleanup. Se preservan
+destinatarios, Reply-To, cabeceras adjuntas, remitentes ajenos y el sobre nulo.
+Los mensajes ya encolados conservan su sobre y cabeceras. Los nuevos DSN pueden
+dirigirse al buzón nuevo por el cambio del sobre. Las respuestas siguen el
+Reply-To legítimo original si el mensaje lo incluye.
+
+El Milter usa el paquete `python3-milter` y escucha solo en loopback.
+El mismo servicio sigue atendiendo cuotas en su puerto y base existentes.
+La primera activación puede reiniciar ese servicio local para cargar la
+política. Postfix aplica fallo temporal si el Milter no está disponible.
 
 DNS consultado en solo lectura el 04/12/2026. SPF de sistenovo.es incluye
 `spf.webapps.net` con `~all`. DMARC está en `p=none` (monitorización).
@@ -42,7 +49,13 @@ documenta la activación de DKIM por dominio.
 3. Enviar el único mensaje de prueba autorizado. Registrar ID de cola, DSN
    y aceptación upstream. El propietario debe confirmar el nuevo From en
    el buzón. Verificar SPF, DKIM y DMARC con las cabeceras recibidas.
-4. Si hay regresión atribuible al cambio, ejecutar el activador con
-   `--rollback RUTA_DE_COPIA` y comprobar el contrato y la cola. La copia
-   restaura la configuración aplicada, no reescribe mensajes que ya
-   ingresaron a la cola. Conservarla durante la aceptación.
+4. El operador autorizado de CT632 excluye cualquier cambio concurrente de
+   Postfix y conserva el snapshot. Si fallan TLS, AUTH, la entrega, el contrato
+   de consumidores, o aparecen diferidos o alertas atribuibles al cambio,
+   ejecutar el activador con `--rollback RUTA_DE_COPIA`. El activador compara
+   las huellas posteriores de la configuración y del código local. Si hay
+   divergencia o falta la evidencia de aplicación por interrupción abrupta,
+   detenerse e inspeccionar el snapshot y el estado efectivo con el operador
+   antes de restaurar. Verificar Postfix, cuotas, consumidores y cola tras
+   revertir. Los mensajes ya encolados conservan los datos con los que
+   ingresaron. El paquete local puede quedar instalado tras la reversión.

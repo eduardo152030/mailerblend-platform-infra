@@ -1494,3 +1494,7 @@ aceptación del SHA antes del cambio en CT632.
 [Issue #283](https://github.com/eduardo152030/mailerblend-platform-infra/issues/283)
 y [plan](../planes/CT632-SENDER-TRANSLATION-PLAN.md). Cuenta upstream verificada.
 Siguiente paso: ensayo aislado Mailpit, revisión reforzada y aceptación del SHA.
+
+Revisión de #284: se vinculó el From protegido al sobre autenticado y
+se incorporaron pruebas de suplantación y una guarda de reversión.
+Pendientes CI y revisión independiente del SHA corregido.

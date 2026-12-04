@@ -32,7 +32,7 @@ def message(subject, sender):
     return mail
 
 
-def submit(subject, envelope, sender, identity, rejected=()):
+def submit(subject, envelope, sender, identity, rejected=(), reject_header=False):
     ca = ssl.create_default_context(cafile=str(FIXTURE / "tls.crt"))
     with smtplib.SMTP("127.0.0.1", 587, timeout=10) as client:
         client.starttls(context=ca)
@@ -41,7 +41,14 @@ def submit(subject, envelope, sender, identity, rejected=()):
             client.mail(address)
             assert client.rcpt(OLD)[0] == 553, address
             client.rset()
-        client.send_message(message(subject, sender), from_addr=envelope, to_addrs=[OLD])
+        try:
+            client.send_message(message(subject, sender), from_addr=envelope, to_addrs=[OLD])
+        except smtplib.SMTPDataError as error:
+            if not reject_header or error.smtp_code != 550:
+                raise
+            assert b"From header is not authorized" in error.smtp_error
+        else:
+            assert not reject_header, f"From no autorizado aceptado: {subject}"
 
 
 def captured(subject):
@@ -77,6 +84,14 @@ if mode == "active":
     assert_delivery("Migrated GoTrue", NEW, NEW, "CRM")
     submit("Unrelated sender", OTHER, OTHER, "other-migration")
     assert_delivery("Unrelated sender", OTHER, OTHER)
+    for identity, sender in (
+        ("spoof-old", OLD),
+        ("spoof-new", NEW),
+        ("spoof-named-old", f"CRM <{OLD}>"),
+        ("spoof-named-new", f"CRM <{NEW}>"),
+    ):
+        submit(identity, OTHER, sender, identity, reject_header=True)
+    print("PASS: unrelated authorized sender cannot impersonate either protected From")
     subprocess.run(["/usr/sbin/sendmail", "-f", "<>", OLD],
                    input=message("Null envelope DSN", OTHER).as_bytes(), check=True)
     assert_delivery("Null envelope DSN", "", OTHER)
