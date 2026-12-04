@@ -1,5 +1,7 @@
 # Plataforma interna de conocimiento y diagramas
 
+La [regla 16](../../.clinerules/16-centralized-knowledge-documentation.md) establece las responsabilidades y los límites de uso documental.
+
 Ver la [guía de integración para agentes](KNOWLEDGE-PLATFORM-AI-INTEGRATION.md), su [inicio rápido](knowledge-platform/QUICK-START.md) y el [runbook de rendimiento](KNOWLEDGE-PLATFORM-PERFORMANCE.md).
 
 Consultar el [plan](../roadmap/planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md)

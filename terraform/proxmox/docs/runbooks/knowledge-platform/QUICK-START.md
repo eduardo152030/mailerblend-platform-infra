@@ -1,5 +1,7 @@
 # Knowledge Platform — Agent Quick Start
 
+Follow [repository Rule 16](../../../.clinerules/16-centralized-knowledge-documentation.md) for mandatory discovery, publishing scope, and local-only requests.
+
 Outline Community is the wiki. Draw.io is the browser editor, and PlantUML renders text diagrams. Read the [deployment manifest](platform.json), [integration guide](../KNOWLEDGE-PLATFORM-AI-INTEGRATION.md), and [Content Agent prompt and publishing contract](CONTENT-AGENT.md).
 
 1. Reach CT109 through the LAN or an approved private route. Current Outline origin is `https://infra-doc.mailerblend.com`. See the [operator runbook](../KNOWLEDGE-PLATFORM.md). Render access through the CT635 tunnel is typically `http://127.0.0.1:18080`.

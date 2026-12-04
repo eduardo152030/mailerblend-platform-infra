@@ -1,5 +1,7 @@
 # Documentación de un LXC (ficha + Notes) mediante IaC
 
+La [regla 16](../../.clinerules/16-centralized-knowledge-documentation.md) rige la publicación de conocimiento en Outline. Este flujo conserva las fuentes IaC, fichas y Notes de Proxmox.
+
 Estado: **proceso estandarizado** derivado del alta documental real de
 CT619 (infra-pulpo) y CT620 (infra-excraper), 2026-11-15.
 
