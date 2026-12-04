@@ -35,7 +35,8 @@ CREATE INDEX idx_example ON lss_reference.example(id);
         statements = self.module.split_sql("""CREATE SEQUENCE lss_reference.example_seq;
 ALTER SEQUENCE lss_reference.example_seq OWNED BY lss_reference.example.id;
 CREATE TABLE lss_reference.example(id uuid);
-ALTER TABLE ONLY lss_reference.example ADD CONSTRAINT example_pkey PRIMARY KEY(id);
+ALTER TABLE ONLY lss_reference.example
+    ADD CONSTRAINT example_pkey PRIMARY KEY(id);
 CREATE UNIQUE INDEX example_id_idx ON lss_reference.example(id);
 CREATE TRIGGER example_trigger BEFORE UPDATE ON lss_reference.example FOR EACH ROW EXECUTE FUNCTION lss_reference.fn();
 CREATE FUNCTION lss_reference.fn() RETURNS void AS $$ BEGIN PERFORM 1; END; $$ LANGUAGE plpgsql;
