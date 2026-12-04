@@ -1,6 +1,12 @@
 # CT637 — cualificación para LSS QA
 
-**Fecha de evidencia:** 03/12/2026, 14:07–14:20 UTC. **Nivel:** observación de
+> **Reconciliación 04/12/2026:** la expansión ya está aplicada (4 vCPU, 6144 MiB,
+> 2048 MiB swap, 30 GiB), LSS tiene 12 contenedores activos y el aislamiento real
+> pasó. Esto sustituye el bloqueo de recursos histórico, no la cualificación final.
+> PR #286 registra la matriz actual; SIS-03…07/10 y el CRM-13 del OCI antiguo
+> impiden todavía cerrar #240.
+
+**Fecha de evidencia histórica:** 03/12/2026, 14:07–14:20 UTC. **Nivel:** observación de
 solo lectura + preparación local.
 
 **CT637 QUALIFIED SUBJECT TO RESOURCE EXPANSION.** Además son obligatorias las

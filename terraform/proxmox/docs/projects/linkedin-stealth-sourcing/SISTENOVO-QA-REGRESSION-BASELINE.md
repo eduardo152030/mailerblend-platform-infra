@@ -1,6 +1,26 @@
 # Sistenovo QA — contrato de regresión antes/después de LSS
 
-Estado: baseline estático capturado; baseline funcional vivo **NO EJECUTADO** en esta tarea de solo lectura. Ejecutar en ventana autorizada con datos exclusivamente sintéticos.
+Estado inicial: baseline estático capturado; la frase «NO EJECUTADO» corresponde a
+la tarea histórica de solo lectura. La ejecución actual se registra abajo sin
+alterar el criterio de aceptación.
+
+## Resultado actual — 04/12/2026, PR #286
+
+- **SIS-01/02 PASS:** browser real admin/operator, login/logout y permisos.
+- **SIS-03 PARCIAL:** CRM `/` y `/_svc/ready` devuelven HTTPS 200; preview Web
+  responde 401 por diseño. El checker legado `18095` devuelve connection refused
+  y debe reconciliarse en una tarea específica, no mediante un cambio imperativo.
+- **SIS-04…07 BLOCKED para nueva ejecución:** el estado preview no es alcanzable
+  desde este host y las 79 fixtures históricas no están en el checkout. La evidencia
+  6/6 y la equivalencia anterior se conservan como históricas, no como resultado actual.
+- **SIS-08 PASS:** TLS verify 0 en `qa-crm` y `qa-web`; el 401 Web es autenticación.
+- **SIS-09 PASS:** Node Exporter y cAdvisor HTTP 200; cAdvisor healthy.
+- **SIS-10 PARCIAL/PRESERVADO:** 10 contenedores estables, `sistenovo_qa` y
+  `sistenovo-crm-qa_qa_postgres` presentes; falta la comparación byte a byte posterior.
+- **Acciones externas observadas:** 0.
+
+Gate E permanece bloqueado hasta completar los casos y repetir la regresión tras
+el candidato OCI revisado. No se cerrará #240 con resultados parciales.
 
 ## Referencia inmutable
 

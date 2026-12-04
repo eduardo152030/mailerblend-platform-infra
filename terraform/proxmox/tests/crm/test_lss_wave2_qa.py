@@ -152,6 +152,20 @@ class CandidateContractTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_router_strips_the_external_gotrue_prefix(self):
+        router = (LSS / "router.conf").read_text()
+        self.assertIn("location /auth/v1/", router)
+        self.assertIn("proxy_pass http://auth:9999/;", router)
+        self.assertNotIn("proxy_pass http://auth:9999;", router)
+        self.assertIn("location /_svc/", router)
+        self.assertEqual(router.count("proxy_pass http://crm-api:8080/;"), 2)
+        https_runner = (LSS / "https_route_acceptance.py").read_text()
+        self.assertIn("ssl.create_default_context()", https_runner)
+        self.assertNotIn("_create_unverified_context", https_runner)
+        self.assertIn('"/_svc/ready": 200', https_runner)
+        self.assertIn('"/auth/v1/health": 404', https_runner)
+        self.assertIn("UI fallback detected instead of JSON API", https_runner)
+
 
 class LifecycleContractTests(unittest.TestCase):
     @classmethod
