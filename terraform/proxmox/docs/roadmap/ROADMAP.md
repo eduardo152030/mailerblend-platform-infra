@@ -7,6 +7,9 @@ Knowledge Base 500. #295 y #296 integrados. Ejecución manual 3 PASS por HTTPS.
 Gemma y Qwen validados en loopback CT630, Gemma provisional. Siguiente
 paso: candidato CRM de Kimi y transporte seguro CT637→CT630.
 [Plan y handoff](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
+El [transporte CT630](planes/LSS-CT630-TRANSPORT-PLAN.md) y el workflow
+extendido están en revisión. La activación espera la autorización
+específica de la clave SSH dedicada. #297 ya está integrado.
 
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED

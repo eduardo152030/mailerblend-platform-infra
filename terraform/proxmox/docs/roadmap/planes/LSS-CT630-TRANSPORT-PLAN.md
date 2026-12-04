@@ -3,7 +3,7 @@
 4 de diciembre de 2026 (Europe/Madrid). Fase 7 · Wave 4. Base de ronda
 `4ab19bfeefb89499c0e734747d6501bef64db5a8`. Rama
 `feat/lss-local-ai-transport`; worktree
-`/tmp/mailerblend-platform-infra-lss-local-ai`. Seguimiento #218/#219.
+`/tmp/mailerblend-platform-infra-lss-local-ai`. Seguimiento #218/#219 y [PR #298](https://github.com/eduardo152030/mailerblend-platform-infra/pull/298).
 El propietario seleccionó `gemma-4-26b`. Consultar [paridad y
 activación](LSS-PRODUCTION-QA-PARITY-PLAN.md) para el baseline.
 
@@ -44,7 +44,8 @@ desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
   de evidencia, modelo frío y salida con draft indebido. Se validó en
   JavaScript local el resultado y el rechazo de procedencia incorrecta.
   El transporte y workflow extendido están en implementación local,
-  pendientes de revisión y activación en QA.
+  pendientes de revisión y activación en QA. Systemd, Compose y Nginx
+  pasaron validación de sintaxis en CT637 con archivos temporales.
 - CRM desplegado sigue en `9a803d57`, autenticación GoTrue y Leads 200,
   Dashboard y KB 500. [Dependencia comunicada a Kimi](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7419380489).
   El contrato de #289 y migración 30 siguen sin desplegar. Pendientes
