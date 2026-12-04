@@ -1,7 +1,11 @@
-# Runbook candidato — despliegue aislado de LSS QA en CT637
+# Runbook de despliegue aislado de LSS QA en CT637
 
-> **NO EJECUTADO.** Requiere aprobación del plan, artefactos, Profile B, ventana,
-> backup/restauración, firewall y despliegue. Este documento no concede permiso.
+> El runtime inicial ya está desplegado; consulta la
+> [evidencia OCI](../../roadmap/planes/LSS-OCI-DISTRIBUTION.md) y el
+> [runbook compartido](../../runbooks/CT637-SHARED-QA.md). Este procedimiento
+> regula nuevas versiones y no concede permiso para redesplegar. Cada candidato
+> conserva las puertas aplicables de plan, artefactos, capacidad, ventana,
+> backup/restauración, firewall, revisión y despliegue autorizado.
 
 ## 1. Entradas y aborto
 
@@ -59,8 +63,9 @@ El `.env` no se copia a evidencias ni se imprime con `docker compose config`.
 Los comandos concretos usan exclusivamente `services/infra-sistenovo-qa/lss/lifecycle.py`
 y el [runbook de lifecycle](QA-LIFECYCLE-RUNBOOK.md), que fija proyecto, archivo,
 directorio, env, servicios/redes/volúmenes y lock de cargas pesadas. No se autorizan
-comandos SSH imperativos en CT637. `compose.yml` no es por sí mismo un instalador
-ni ha sido validado con engine.
+comandos SSH imperativos en CT637. `compose.yml` no es por sí mismo un instalador;
+el runtime activo no elimina la obligación de validar cada nuevo candidato con engine,
+aislamiento y evidencia.
 
 ## Gates A–E
 

@@ -1,6 +1,10 @@
 # Lifecycle seguro LSS Compose — CT637
 
-Estado: candidato versionado, validado localmente con dry-run/mocks. **NO EJECUTADO en Docker ni CT637.** Todo uso real exige Gates A–D y autorización PO separada.
+Estado actual: runtime `lss-integrated-qa` desplegado y aislado; la evidencia de
+activación está en [LSS OCI Distribution](../../roadmap/planes/LSS-OCI-DISTRIBUTION.md).
+La operación común parte del [runbook compartido CT637](../../runbooks/CT637-SHARED-QA.md).
+Las nuevas versiones y cargas conservan sus gates y autorización; esta evidencia
+no concede permiso para redesplegar ni completa la aceptación funcional/productiva.
 
 ## Contratos obligatorios
 
@@ -57,4 +61,4 @@ No existe borrado de datos del proyecto integrado mediante este wrapper.
 
 Nunca `docker system/volume/network prune`, `docker rm` sin scope, Compose down sin los cuatro identificadores, `down -v` integrado/estable, flush global de firewall, restart Docker, sockets Docker/containerd en aplicaciones, privileged o host networking. Cualquier identidad inesperada, permiso de env inseguro, lock ocupado, nombre protegido o volumen no reconocido aborta antes de Docker.
 
-Validación local: `python3 -m unittest tests.crm.test_lss_wave2_qa -v`; incluye negativos de targeting, borrado y lock. Esto no acredita Docker Engine, redes o idempotencia en CT637.
+Validación local: `python3 -m unittest tests.crm.test_lss_wave2_qa -v`; incluye negativos de targeting, borrado y lock. La validación local por sí sola no acredita Docker Engine, redes o idempotencia; para el runtime se reutiliza la evidencia ejecutada enlazada arriba y se revalida el contexto cuando cambie materialmente.

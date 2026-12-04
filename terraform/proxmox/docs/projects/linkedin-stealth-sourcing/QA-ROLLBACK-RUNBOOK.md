@@ -1,7 +1,9 @@
 # Runbook candidato — rollback y recuperación de LSS QA
 
-> **NO EJECUTADO.** El rollback preserva Sistenovo y los datos necesarios para
-> investigación. No autoriza borrar volúmenes, restaurar la base estable ni reset.
+> El runtime LSS está activo, pero el rollback completo sigue **NO EJECUTADO**.
+> Preserva Sistenovo y los datos necesarios para investigación. No autoriza borrar
+> volúmenes, restaurar la base estable ni reset. Aplica la
+> [política compartida CT637](../../runbooks/CT637-SHARED-QA.md).
 
 ## Estrategia
 

@@ -1,5 +1,12 @@
 # Gateway HTTP privado de Sistenovo QA
 
+CT637 es el **Official Shared QA Environment**. Este documento mantiene el
+procedimiento específico del proyecto persistente `sistenovo-crm-qa`; la política,
+acceso, concurrencia y preservación comunes están en el
+[runbook compartido](../../../docs/runbooks/CT637-SHARED-QA.md). El estado general
+y los proyectos vecinos se consultan en [NOTES](../NOTES.md). Las operaciones
+rutinarias autorizadas no conceden despliegues, migraciones ni cambios estructurales.
+
 Este servicio amplía el Compose de CRM QA y permanece en su red interna.
 Nginx debe enviar la ruta de ingesta desde el preview privado autenticado
 a `lead-gateway:8080`. La conexión directa desde fuera de Compose queda
