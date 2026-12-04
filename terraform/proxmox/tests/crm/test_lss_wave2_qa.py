@@ -155,6 +155,8 @@ class CandidateContractTests(unittest.TestCase):
         self.assertIn("location /auth/v1/", router)
         self.assertIn("proxy_pass http://auth:9999/;", router)
         self.assertNotIn("proxy_pass http://auth:9999;", router)
+        self.assertIn("location /_svc/", router)
+        self.assertEqual(router.count("proxy_pass http://crm-api:8080/;"), 2)
 
 
 class LifecycleContractTests(unittest.TestCase):
