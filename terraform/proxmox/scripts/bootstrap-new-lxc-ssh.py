@@ -29,7 +29,7 @@ class Controller:
   public_source=Path(self.conf['owner_public_key_file']).expanduser();assert public_source.suffix=='.pub'
   # Only OpenSSH consumes the local signing identity. Python never opens/copies it.
   identity=public_source.with_suffix('')
-  args=['ssh']+ssh_options(self.base/'known_hosts')+['-p','22','-o','IdentitiesOnly=yes','-i',str(identity),'-o','PreferredAuthentications=publickey','-o','PasswordAuthentication=no','-o','KbdInteractiveAuthentication=no','root@'+self.conf['ip'],'true']
+  args=['ssh','-F','/dev/null','-o','GlobalKnownHostsFile=none','-o','UpdateHostKeys=no']+ssh_options(self.base/'known_hosts')+['-p','22','-o','IdentitiesOnly=yes','-i',str(identity),'-o','PreferredAuthentications=publickey','-o','PasswordAuthentication=no','-o','KbdInteractiveAuthentication=no','root@'+self.conf['ip'],'true']
   p=self.run(args,capture_output=True,text=True,timeout=60 if self.conf.get("dhcp",False) else 20)
   assert p.returncode==0,'Owner key access not verified; no password fallback; output withheld'
  def execute(self):
@@ -61,8 +61,10 @@ class Controller:
    key,_=public_key(raw);hostkeys.append(c['ip']+' '+key)
   assert hostkeys,'No host identity returned by trusted console'
   known=self.base/'known_hosts';assert not known.is_symlink();body='\n'.join(sorted(set(hostkeys)))+'\n'
-  if not known.exists() or known.read_text()!=body:known.write_text(body);known.chmod(0o600)
   try:
+   if known.exists():
+    if known.read_text()!=body:raise ValueError('Pinned CT host key changed; explicit identity review required')
+   else:known.write_text(body);known.chmod(0o600)
    self.verify_key()
    if stage['stage']!='DONE':
     self.guest('harden',True);self.verify_key();self.guest('confirm',True)

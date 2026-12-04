@@ -5,6 +5,7 @@ import importlib.util
 import fcntl
 import json
 from pathlib import Path
+from lxc_operator_ssh import require_receipt
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlencode
@@ -41,6 +42,7 @@ def main():
     receipt = json.loads(args.receipt.read_text())
     assert receipt["result"] == "PASS" and receipt["ct_id"] == args.ct
     assert receipt["cpu_source"] == "cgroup_v2_textfile"
+    require_receipt(receipt)
     service = receipt["service"]
     import re
     assert re.fullmatch(r"[a-z0-9-]+", service)

@@ -35,6 +35,12 @@ def test_ct639_rollback_preserves_unrelated_targets(tmp_path, monkeypatch):
     receipt = tmp_path / "receipt.json"
     receipt.write_text(json.dumps({
         "result": "PASS", "ct_id": 639, "service": "infra-auth", "cpu_source": "cgroup_v2_textfile",
+        "ssh_operator_access": {
+            "result": "PASS", "ct_id": 639, "hostname": "infra-auth",
+            "direct_public_key": "PASS", "alias_public_key": "PASS",
+            "station": "fixture", "ip": "192.0.2.39", "key_fingerprint": "fixture",
+            "host_pins_sha256": "fixture", "observed_at_utc": "fixture",
+        },
     }))
     original_read = Path.read_text
 
