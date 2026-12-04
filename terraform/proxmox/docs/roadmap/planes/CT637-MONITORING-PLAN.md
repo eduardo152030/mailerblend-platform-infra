@@ -46,3 +46,55 @@ la unidad y la tabla inet ct637_monitoring. Evitar reiniciar Docker.
 El [runbook de alta](../../runbooks/NEW-LXC-PROVISIONING.md) y el
 bundle generado exigen ahora el recibo de cierre de Prometheus y Grafana.
 La concesión DHCP debe permanecer vigente para que 192.168.1.74 siga usable.
+
+## Regresión Profile B · issue #278 · IN PROGRESS
+
+04/12/2026 (Europe/Madrid), Fase 7. Rama `fix/ct637-cpu-contract`, worktree
+`../mailerblend-platform-infra-ct637-cpu-contract`, base e inicio de ronda
+`98e93db33b8b7eab783f33ebe88ac7c14728d430`. La alerta
+`LxcCpuCollectorInvalid` comenzó a las 22:26:51 CET del 03/12/2026.
+
+### Causa raíz y alcance
+
+Profile B dejó CT637 con 4 vCPU, 6144 MiB y 2048 MiB de swap y lo reinició el
+03/12/2026 a las 21:23 UTC. El bundle instalado el 01/12 conservaba 3 vCPU y
+3072 MiB: el helper exigía tres líneas `cpuN` y publicaba capacidad 3. Al ver
+cuatro, `lxc-cpu.service` terminó con status 2 en cada disparo del timer. Node
+Exporter, cgroup v2, identidad y permisos de `nobody` eran correctos; el
+textfile quedó congelado y Prometheus mantuvo `up=1` sin contrato válido.
+
+Solo se corrigen el bundle y el productor CPU de CT637. No se cambian targets,
+reglas, umbrales, aplicaciones, Docker daemon, bases, redes, volúmenes ni otros
+CT. No se usa CPU física ni se convierte ausencia en cero.
+
+### Implementación local
+
+- `install-config.json` y `node-cgroup.sh` se generan con `render_monitoring`
+  desde el inventario vigente, aplicando `monitoring.scrape_ip` solo a la copia.
+- `install.sh` crea un respaldo privado cuando hay diferencias, sincroniza esos
+  dos artefactos y delega en el instalador estándar ya existente.
+- `rollback-cpu-contract.sh` restaura exclusivamente el productor anterior;
+  no contiene operaciones Docker, PVE ni de aplicaciones.
+- Las pruebas comparan los archivos con un render nuevo, ejecutan cgroup v2 con
+  cuatro CPU, exigen fallo cerrado con tres y comprueban las guardas.
+
+### Puertas y verificación de producción
+
+El despliegue está pendiente de PR, revisión independiente y aceptación explícita
+del SHA final de riesgo alto. Tras esa autorización se copiarán únicamente los
+cuatro archivos de `monitoring/` a `/opt/ct637-monitoring/qa/` mediante SSH
+estricto y se ejecutará `install.sh`. No se reiniciará CT637 ni Docker.
+
+Verificar identidad/4 vCPU, un solo conjunto `lxc_cpu_*`, contadores crecientes,
+`collector_success=1`, `node_textfile_scrape_error=0` y frescura <=45 s; después
+`lxc:cpu_contract:valid=1` y `lxc:cpu_usage:percent` en Prometheus, Fleet/Details
+mediante `verify-lxc-grafana.py`, retirada de FIRING en Alertmanager y RESOLVED en
+Telegram. La aceptación API no se presentará como recepción humana. Observar
+600 s/21 muestras, repetir el instalador sin escrituras ni recreaciones y comparar
+salud/identidades de Sistenovo, LSS, rehearsal, cAdvisor y monitorización.
+
+Si falla el productor, ejecutar únicamente `rollback-cpu-contract.sh` con el
+respaldo emitido por el instalador; conservar la alerta y diagnosticar. Si hay
+impacto cruzado, detener el paso, preservar evidencia y no usar restauraciones
+globales. Responsable de ejecución y rollback: propietario o agente expresamente
+autorizado para el SHA y la ventana.

@@ -23,4 +23,25 @@ elif "$changed" || ! nft list table inet ct637_monitoring >/dev/null 2>&1; then
   nft -f /etc/ct637-cadvisor.nft
 fi
 nft list table inet ct637_monitoring >/dev/null
+backup_needed=false
+for file in install-config.json node-cgroup.sh; do
+  cmp -s "$base/$file" "$base/../bundle/$file" || backup_needed=true
+done
+cmp -s "$base/node-cgroup.sh" /opt/lxc-monitoring/node-cgroup.sh || backup_needed=true
+if "$backup_needed"; then
+  backup="$(realpath "$base/..")/.rollback/cpu-$(date -u +%Y%m%dT%H%M%SZ)"
+  install -d -m 0700 "$backup/bundle" "$backup/deployed"
+  cp -a "$base/../bundle/install-config.json" "$base/../bundle/node-cgroup.sh" "$backup/bundle/"
+  if [[ -f /opt/lxc-monitoring/node-cgroup.sh ]]; then
+    cp -a /opt/lxc-monitoring/node-cgroup.sh "$backup/deployed/"
+  else
+    touch "$backup/deployed/node-cgroup.sh.absent"
+  fi
+  printf 'CPU producer rollback: %s\n' "$backup"
+fi
+for file in install-config.json node-cgroup.sh; do
+  if ! cmp -s "$base/$file" "$base/../bundle/$file"; then
+    install -m 0644 "$base/$file" "$base/../bundle/$file"
+  fi
+done
 python3 "$base/../bundle/install-monitoring.py" --confirm-new-ct 637 --approve-containerd-socket
