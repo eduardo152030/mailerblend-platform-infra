@@ -1,4 +1,4 @@
-import type { InviteTemplate, KnowledgeEntry, SourcingDashboard, SourcingLead, SourcingOutcome, SourcingSnapshot } from "./linkedin-contracts";
+import type { InviteTemplate, KnowledgeEntry, SourcingActionEvent, SourcingDashboard, SourcingLead, SourcingOutcome, SourcingSnapshot } from "./linkedin-contracts";
 import { crmFetch } from "./crm-session";
 
 const BASE_URL = "/_svc/v1";
@@ -277,6 +277,10 @@ export const linkedinSourcing = {
   conversations: {
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/conversations`, { method: "POST", body: JSON.stringify(data) }),
+  },
+  actions: {
+    report: (data: Record<string, unknown>) =>
+      request<SourcingActionEvent>(`/linkedin-sourcing/actions/user-reported`, { method: "POST", body: JSON.stringify(data) }),
   },
   // Outcomes
   outcomes: {
