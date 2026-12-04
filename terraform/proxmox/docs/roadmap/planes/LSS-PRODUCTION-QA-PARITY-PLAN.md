@@ -292,7 +292,8 @@ limita rutas de ejecución externas, conserva el overlay en lifecycle y
 exige un alias real y borrador nulo en la fixture Places insuficiente.
 La activación HTTPS y la comprobación que retira temporalmente nft
 usan el mismo lock para evitar una ventana sin ACL. Pasaron 20
-pruebas locales. Sigue pendiente la revisión del nuevo SHA.
+pruebas locales. El resultado histórico de esa ronda se cerró con el
+SHA revisado que consta en la activación siguiente.
 
 ## Activación privada HTTPS
 
