@@ -1,9 +1,37 @@
-# Relay SMTP compartido
+# Relay SMTP compartido · servicio oficial CT632
 
 Fase 7 — [#69](https://github.com/eduardo152030/mailerblend-platform-infra/issues/69).
-Rama `ops/infra-mail`, base `d99463b6`. Estado IN PROGRESS. Esta ronda incorpora
-la configuración de submission y su política de cuota. Inventario del CT,
-provisión, Mailpit, monitorización y activación siguen pendientes.
+CT632 `infra-mail` es el **Official Centralized Email and SMTP Relay Service**
+conforme a la [regla 15](../../.clinerules/15-centralized-email.md). El estado
+operativo fue aceptado en #69; el ensayo aislado y la monitorización constan en
+los PR #73 y #74. La integración posterior de GoTrue en CT639 validó STARTTLS,
+CA, autenticación y remitente en #187/#188, sin enviar correo externo en ese corte.
+
+La [guía oficial de integración y onboarding](../../docs/runbooks/INFRA-MAIL.md)
+es la entrada obligatoria para consumidores. La rama `ops/infra-mail` y la base
+`d99463b6` son referencias históricas de implementación, no instrucciones de
+despliegue actuales. Ningún documento autoriza por sí solo cambios productivos.
+
+## Contrato y evidencia vigentes
+
+El relay usa Postfix y Dovecot SASL en TCP 587 con STARTTLS obligatorio, CA
+interna, identidades y remitentes por consumidor y cuota de destinatarios por
+identidad. La IPv4 `192.168.1.65` y la identidad del certificado fueron
+revalidadas en solo lectura el 04/12/2026; al ser DHCP, deben comprobarse antes
+de cada integración. Node Exporter y Prometheus monitorizan disponibilidad y
+cola; Alertmanager conserva su canal Telegram.
+
+El proveedor upstream queda completamente abstraído de los consumidores. Su
+sustitución debe poder hacerse exclusivamente en CT632 mediante IaC, sin cambios
+ni redespliegues de aplicaciones mientras se conserven el contrato SMTP interno
+y los remitentes autorizados. Este principio no autoriza una sustitución.
+
+En la prueba histórica #69, el upstream aceptó el mensaje con DSN 2.0.0 y el
+propietario confirmó recepción en la bandeja de entrada de Hotmail. Los
+encabezados aportados mostraron SPF `pass`, DMARC `pass` y DKIM `none`, sin
+firma ni selector. Esta evidencia pertenece a aquel mensaje y remitente: no
+garantiza SPF, DKIM, DMARC, bandeja de entrada o entrega para otros mensajes.
+La aceptación SMTP nunca equivale por sí sola a entrega en el buzón.
 
 ## Alta de un consumidor
 
@@ -23,14 +51,17 @@ La cuota cuenta destinatarios autenticados por minuto. El mapa admite varias
 identidades para el mismo remitente. La prueba real requiere verificar recepción
 y autenticación del mensaje en el buzón destino después del ensayo Mailpit.
 
-## Provisión
+## Provisión histórica y mecanismos privados
 
-El plan con destino `proxmox_virtual_environment_container.svc["infra-mail"]`
-debe mostrar únicamente la creación del CT 632. Registra la concesión
-DHCP observada tras el alta y comprueba la resolución antes de activar clientes. Instala y valida Node Exporter con el
-[runbook de provisión](../../docs/runbooks/NEW-LXC-PROVISIONING.md).
-El instalador `install-relay.sh` requiere un CT dedicado y los siguientes
-ficheros en `/etc/infra-mail/private` con acceso solo de root.
+El alta de CT632 con DHCP se completó y aceptó en #69. El antiguo plan dirigido a
+`proxmox_virtual_environment_container.svc["infra-mail"]` y la rama histórica no
+deben reutilizarse como instrucciones para crear otro CT. Todo cambio actual exige
+baseline vigente, plan dirigido, revisión y autorización propios. Node Exporter,
+su target y las reglas de cola ya están activos.
+
+El instalador `install-relay.sh` requiere un CT dedicado y los siguientes ficheros
+en `/etc/infra-mail/private` con acceso solo de root; se conserva como mecanismo
+versionado, no como autorización para ejecutarlo:
 
 | Fichero | Contenido |
 |---|---|
