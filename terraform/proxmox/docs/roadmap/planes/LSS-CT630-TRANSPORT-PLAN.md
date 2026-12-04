@@ -63,3 +63,69 @@ desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
 Siguiente paso: revisión del SHA y activación acotada del transporte,
 luego ejecución autenticada de inferencia, y conexión del import cuando
 Kimi acredite su runtime.
+
+## Resultado de activación en QA
+
+4 de diciembre de 2026, Europe/Madrid. Ronda documental
+`ops/lss-inference-acceptance`, worktree
+`/tmp/mailerblend-platform-infra-lss-inference-acceptance`, base
+`5cb67b6cd312d296adb565e97bb7279790dafea8`. #298 se integró con
+aceptación del propietario del SHA `0b7b3aebdd9af028bbab0b2842030df6e51ce8fc`,
+revisión independiente exacta y checks aprobados. [Evidencia de runtime](https://github.com/eduardo152030/mailerblend-platform-infra/pull/298#issuecomment-7420176528).
+
+- Host CT630 fijado por ED25519. Se añadió una clave SSH dedicada de
+  CT637 con comando forzado, origen `192.168.1.74` y sin forwarding.
+  La clave de llama.cpp permaneció en CT630. Se conservó su archivo de
+  claves anterior en
+  `/opt/infra-llm/lss-qa/authorized-keys.before.ROzVKo`.
+- CT637 habilitó el socket persistente
+  `/opt/lss-qa/inference/socket/llama.sock`. El router LSS lo monta en
+  `/etc/nginx/lss-inference/llama.sock`. TCP 8090 no está publicado.
+  La credencial cifrada n8n **LSS QA CT630 Inference** usa un token QA
+  dedicado con copias root 0600 fuera de Git en los dos hosts.
+- Negativas reales: ruta ajena 404 y petición anónima 401 por el socket
+  SSH. Desde la propia red de n8n, una petición con credencial válida
+  devolvió 503 con la ventana de calentamiento cerrada. La prueba
+  directa del binario fijado confirmó que `autoload=false` rechaza
+  Gemma descargado y no lo carga.
+- Chromium autenticado ejecutó `LssCommercialQa1`, ejecución manual
+  `4`, `success`, ocho nodos y 66,747 s total. Gemma local
+  `gemma-4-26b` tardó 40,641 s. Fixture `synthetic-guardian`,
+  evidencia `places-001`, hash `026a080ea29b1872`,
+  hipótesis `REPUTATION_REVIEW`. Pack y borrador nulos,
+  calificación `PENDING`, cero incremento del contador de acciones
+  externas. Se cerró la ventana después de drenar la conexión. El
+  workflow se conserva inactivo para automatización.
+- Se preservó el workflow anterior en
+  `/opt/lss-qa/inference/workflow-before-ai.json`. La reversión usa
+  el [procedimiento](../../../services/infra-sistenovo-qa/lss/inference/transport/README.md)
+  y restaura la definición con ambas credenciales por referencia.
+  Para repetir una prueba real, el operador CT630 abre otra ventana
+  tras calentamiento coordinado con la guarda de PVE.
+
+## Handoff de acceso y persistencia
+
+| Acceso | Usuario | Referencia privada en CT637 |
+| --- | --- | --- |
+| [n8n QA](https://qa-n8n.mailerblend.com/n8n/) | lss-n8n-owner@example.test | `/opt/lss-qa/n8n-owner-identity.json` |
+| [CRM LSS QA](https://qa-lss.mailerblend.com/linkedin-sourcing) | lss-review@example.test | `/opt/lss-qa/lss-review-identity.json` |
+
+Los dos ficheros son root 0600. Para recuperar una credencial, el
+operador autorizado usa el acceso administrativo estricto a CT637 y
+SFTP o SCP a un destino temporal protegido con modo 0600. Importa el
+JSON en el gestor aprobado y retira la copia temporal tras comprobar
+la importación. Evita imprimir el contenido o introducirlo en
+argumentos, tickets o chats. El navegador usa las URLs HTTPS sin túnel.
+
+El CRM sigue pendiente del candidato revisado de Kimi. El review
+[de paridad #286](https://github.com/eduardo152030/mailerblend-platform-infra/pull/286#issuecomment-7420195628)
+encontró un fallo al verificar el primer apply después del COMMIT,
+un guard insuficiente en la fixture destructiva y ausencia de backup
+y lock previos en la compatibilidad. El review
+[de importación #289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7420188736)
+detectó que la credencial se comparte con intake y que el rollback
+puede competir con una importación ya confirmada. Se mantiene la imagen
+CRM `9a803d57`; GoTrue y Leads 200, Dashboard y KB 500. No existe
+lead persistido ni replay aceptado. Continuar con el endpoint interno
+y una clave idempotente estable solo tras desplegar las correcciones,
+migración 30 y credencial de importación dedicada verificadas por Kimi.
