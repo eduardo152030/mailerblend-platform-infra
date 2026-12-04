@@ -21,11 +21,21 @@ api=pathlib.Path('/opt/healthcheck-d051/crm-api/compose.private.json')
 ui=pathlib.Path('/opt/crm-ui-release/.env')
 auth=pathlib.Path('/opt/crm-auth/docker-compose.yml')
 auth_env=auth.parent/'.env'
+authority_file=pathlib.Path('/etc/crm-auth/cutover-authority')
+authority=authority_file.read_text().strip() if authority_file.exists() else 'ct618'
+if authority == 'frozen':
+    parser.error("CRM release suspended during the identity cutover")
+if authority not in ('ct618', 'ct639'):
+    parser.error("Unknown CRM auth authority")
+legacy_auth=authority == 'ct618'
+
 worker=stage/'compose/crm-notifications'
 worker_env=worker/'.env'
 ca=stage/'ca-bundle.crt'
 backup=pathlib.Path(tempfile.mkdtemp(prefix='before-68.',dir='/opt'))
-files={api:'crm-api.json',ui:'crm-ui.env',auth:'crm-auth.yml',auth_env:'crm-auth.env'}
+files={api:'crm-api.json',ui:'crm-ui.env'}
+if legacy_auth:
+    files.update({auth:'crm-auth.yml',auth_env:'crm-auth.env'})
 for path,name in files.items():
     if path.exists(): shutil.copy2(path,backup/name)
 print(f'Configuration backup {backup}',flush=True)
@@ -67,9 +77,10 @@ try:
     compose(api,'up','-d','--no-deps','--no-build','crm-api',project='d051-crm-api')
     env_append(ui,dict(CRM_UI_IMAGE=f'infra-composable-crm/crm-ui:{options.image_tag}'))
     compose(ui.parent/'docker-compose.yml','up','-d','--no-deps','--no-build','crm-ui')
-    env_append(auth_env,dict(common,CRM_SMTP_USER='gotrue',CRM_SMTP_PASSWORD=(stage/'gotrue.password').read_text().strip()))
-    shutil.copyfile(stage/'compose/crm-auth/docker-compose.yml',auth)
-    compose(auth,'up','-d','--no-deps','--no-build','auth')
+    if legacy_auth:
+        env_append(auth_env,dict(common,CRM_SMTP_USER='gotrue',CRM_SMTP_PASSWORD=(stage/'gotrue.password').read_text().strip()))
+        shutil.copyfile(stage/'compose/crm-auth/docker-compose.yml',auth)
+        compose(auth,'up','-d','--no-deps','--no-build','auth')
     env_append(worker_env,dict(common,CRM_DB_DSN=dsn,CRM_API_IMAGE=service['image'],CRM_SMTP_USER='crm',CRM_SMTP_PASSWORD=(stage/'crm.password').read_text().strip()))
     compose(worker/'docker-compose.yml','up','-d','--no-deps','--no-build')
 except Exception:
@@ -81,6 +92,7 @@ except Exception:
         compose(worker/'docker-compose.yml','stop')
     compose(api,'up','-d','--no-deps','--no-build','crm-api',project='d051-crm-api')
     compose(ui.parent/'docker-compose.yml','up','-d','--no-deps','--no-build','crm-ui')
-    compose(auth,'up','-d','--no-deps','--no-build','auth')
+    if legacy_auth:
+        compose(auth,'up','-d','--no-deps','--no-build','auth')
     raise
-print('CRMAPI, UI, GoTrue and notifications worker started',flush=True)
+print('CRMAPI, UI and notifications worker started. Legacy GoTrue managed: ' + str(legacy_auth),flush=True)

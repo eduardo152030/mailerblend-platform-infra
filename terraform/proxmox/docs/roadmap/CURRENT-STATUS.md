@@ -1856,3 +1856,15 @@ Pendientes recuperación aplicable, reserva DHCP y flujos, consumidores
 externos y EVA, aprovisionamiento y sonda privada. La parada selectiva
 de GoTrue legado y la ventana siguen pendientes de aprobación.
 [Preflight y procedimiento](planes/INFRA-AUTH-188-CUTOVER.md).
+
+
+## Fase 7 · #188 ejecución autorizada al pasar las puertas
+
+4 de diciembre de 2026, Europe/Madrid. #265 integrado en
+`cfba2468dc613a0cf4089851b9e095d16870c065`. El propietario autorizó el
+stop acotado, la salvaguarda puntual y ambas direcciones de transferencia,
+con SMTP externo NOT VERIFIED. DHCP de CT639 sin reserva confirmado.
+La sonda y el aprovisionamiento requieren revisión del cambio posterior.
+El corte sigue bloqueado por direccionamiento estable, verificación de
+flujos, dependencias externas y recuperación comprobada.
+[Procedimiento y evidencia](planes/INFRA-AUTH-188-CUTOVER.md).
