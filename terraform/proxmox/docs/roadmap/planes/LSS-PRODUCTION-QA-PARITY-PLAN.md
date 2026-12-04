@@ -75,3 +75,150 @@ el borrador comercial siguen pendientes.
 [217]: https://github.com/eduardo152030/mailerblend-platform-infra/issues/217
 [218]: https://github.com/eduardo152030/mailerblend-platform-infra/issues/218
 [219]: https://github.com/eduardo152030/mailerblend-platform-infra/issues/219
+
+## Checkpoint operativo para Kimi
+
+Ronda operativa del 04/12/2026. SHA inicial
+`b93b1f103cfd5c82ed326b14b77beaed7133b28f`. Main remoto
+`a657ad06e198aeb6ea2dbc73aa44337cfc54aca9`. PR de aplicación abiertos
+#286, #287, #288, #289, #293 y #294. CRM UI/API desplegados con etiqueta
+OCI `9a803d57d057d8716a65fa79aafcdf66642527c6`. n8n 2.8.3.
+
+### Acceso privado verificado
+
+Desde una estación con acceso administrativo al PVE y clave autorizada en
+CT637, obtener la clave pública desde el canal administrativo previamente
+verificado. Comparar su huella ED25519 con
+`SHA256:aXMgKGX4utwjlRTH0M9BanTyj50Ohwi9n8TNsIsKw5Y`. Ejecutar el
+túnel en otra terminal y mantenerlo abierto.
+
+```bash
+lss_known_hosts=$(mktemp)
+ssh -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+  'pct exec 637 -- cat /etc/ssh/ssh_host_ed25519_key.pub' \
+  | awk '$1 == "ssh-ed25519" { print "192.168.1.74", $1, $2 }' > "$lss_known_hosts"
+ssh-keygen -lf "$lss_known_hosts"
+ssh -NT -o StrictHostKeyChecking=yes -o BatchMode=yes \
+  -o UserKnownHostsFile="$lss_known_hosts" -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:18097:127.0.0.1:18097 \
+  -L 127.0.0.1:15679:127.0.0.1:15679 \
+  -L 127.0.0.1:18098:127.0.0.1:18098 root@192.168.1.74
+```
+
+- CRM `http://127.0.0.1:18097/linkedin-sourcing`. La revisión desplegada
+  carga las pestañas, pero su Nginx de preview devuelve 503 en `/_svc/`.
+  La identidad `lss-review@example.test` tiene permiso
+  `linkedin_sourcing:viewer`. La credencial se recupera mediante un
+  operador autorizado desde `/opt/lss-qa/lss-review-identity.json` (0600)
+  hacia el gestor de secretos aprobado. La prueba directa de GoTrue
+  confirmó login HTTP 200 y el API respondió leads 200, dashboard 500
+  y knowledge-base 500 con token. Las tres rutas devolvieron 401 sin token.
+  Kimi debe integrar el frontend autenticado y los contratos Dashboard y KB.
+- n8n `http://127.0.0.1:15679/n8n/`. Verificado en Chromium hasta
+  `/n8n/setup`. El propietario elige los datos de su cuenta dedicada en
+  **Set up owner account**. El router corregido elimina el prefijo
+  `/n8n/` al reenviar al upstream, donde n8n sirve los recursos.
+- Mailpit `http://127.0.0.1:18098/`.
+- Rollback del router aislado con el backup
+  `/opt/lss-qa/router.conf.pre-parity.ytygkw`. Restaurar los bytes en
+  el archivo montado conservando el inode bajo el lock
+  `/tmp/lss-qa-heavy.lock`, ejecutar `nginx -t` y recargar solo
+  `lss-integrated-qa-router-1`. Revalidar recursos y servicios estables.
+
+### Paridad en navegador
+
+| Pantalla o función | Producción | QA | Equivalente | Diferencia | Acción |
+| --- | --- | --- | --- | --- | --- |
+| Navegación LSS | Dashboard, Leads Pipeline, Configuración | Las tres pestañas abren | Sí, navegación | FUNCTIONAL MATCH | Mantener cobertura |
+| Dashboard | Contadores de leads, invitaciones, conversaciones, reuniones y conversiones | Backend preview 503 en navegador | Bloqueado | AUTHENTICATION OR ROUTING DEFECT | Frontend autenticado y API compatible |
+| Desglose de packs y estado | Tres packs, sin clasificar y distribución visibles | Dashboard sin datos accesibles | Bloqueado | PENDING KIMI APPLICATION DEPLOYMENT | Validar con fixture y API |
+| Leads Pipeline | Pipeline del módulo existente | Error al cargar en navegador | Bloqueado | AUTHENTICATION OR ROUTING DEFECT | Revalidar sesión y ruta API |
+| Configuración | Configuración comercial existente | Pestañas visibles. KB HTTP 503 en navegador | Bloqueado | AUTHENTICATION OR ROUTING DEFECT | Validar KB y permisos con candidato revisado |
+
+Resultado funcional de las cinco filas: 1 PASS, 0 FAIL, 4 BLOCKED.
+Capturas locales sanitizadas en `/tmp/lss-qa-dashboard.png`,
+`/tmp/lss-qa-leads.png` y `/tmp/lss-qa-configuración.png`.
+
+### Identidad central y propuesta HTTPS
+
+CT639 ejecuta GoTrue v2.197.0. CT109 sirve las rutas productivas del CRM
+`/auth/v1/` desde CT639. El contrato de CRMAPI fija issuer, audience
+`authenticated` y HS256. Los tokens del mismo issuer y clave pueden
+validarse en cualquier consumidor configurado con esa misma confianza.
+El proyecto LSS QA mantiene su propia clave/sesión, issuer y permisos.
+El contrato de CT639 no ofrece discovery OIDC o JWKS por rutas aprobadas.
+n8n QA anuncia OIDC deshabilitado. Su integración requiere edición
+Enterprise y un IdP de discovery compatible según la
+[documentación de n8n](https://docs.n8n.io/user-management/oidc/setup/).
+La identidad sintética aprovisionada usa únicamente la API privada de
+GoTrue del proyecto LSS.
+
+DNS resolvió `qa-crm.mailerblend.com` y `qa-web.mailerblend.com` a
+`192.168.1.71`. CT109 tiene vhosts de Sistenovo QA con allowlist LAN y
+certificado wildcard vigente inspeccionado. Los nombres propuestos
+`qa-lss.mailerblend.com` y `qa-n8n.mailerblend.com` no resolvieron.
+La propuesta de despliegue usa dos registros privados en el mecanismo
+DNS existente hacia CT109 y dos vhosts nuevos con la misma política LAN.
+El [borrador de vhosts CT109](../../../services/infra-sistenovo-qa/lss/proposals/ct109-private-https.conf.example)
+reserva sus includes para upstreams dedicados y requiere resolverlos antes
+de cualquier apply. El upstream debe ser un listener TLS dedicado a LSS en CT637,
+con certificado validado por CT109 y firewall que solo permita CT109.
+El router CRM debe publicar únicamente las operaciones de login de la
+UI, con rechazo explícito a `/auth/v1/admin/`, y enrutar `/_svc/`
+al API autenticado. n8n requiere actualizar su URL externa una vez
+acordado el nombre y conservar WebSocket y `/n8n/`. El listener, los
+vhosts, los records Route 53 y cualquier cambio de issuer requieren
+autorización específica antes de aplicar. El túnel sigue operativo.
+
+### IA y aceptación
+
+CT630 publica un servicio interno llama.cpp con API key y controles de
+memoria. Es un candidato de integración sujeto a aprobación de modelo,
+ruta de red desde QA, credencial dedicada, límite de salida y coste.
+El proyecto QA mantiene su red interna. Los prompts de
+[investigación](../../../services/infra-sistenovo-qa/lss/workflows/prompts/research-qualification.md)
+y [borrador](../../../services/infra-sistenovo-qa/lss/workflows/prompts/commercial-draft.md)
+quedan preparados para el futuro contrato estructurado. Toda salida debe
+validarse contra la evidencia y configuración aprobada antes de persistir.
+La aceptación de LLM real y del mock de IA permanece pendiente.
+
+### Ejecución y siguiente integración
+
+- Hito 1, ejecución real por CLI **PASS**. Workflow inactivo
+  `LssCommercialQa1`, ejecución n8n `1` en modo `cli`, seis nodos
+  completados. La credencial cifrada **LSS QA Signals Worker** usa
+  `X-Enrichment-Token` del fichero protegido del candidato. Fixture
+  `lss-synthetic-v1/synthetic-guardian`, mock Places
+  `synthetic-place-001`, hash `026a080ea29b1872`, calificación
+  `PENDING`, cero intentos externos nuevos. Queda la prueba manual
+  autenticada en el editor. Tras el alta, abrir
+  `http://127.0.0.1:15679/n8n/workflow/LssCommercialQa1` y pulsar
+  **Execute workflow**. El flujo ya está importado en el proyecto
+  personal de la instancia. Conservar su estado inactivo.
+- Si se requiere CLI de nuevo, usar `n8n execute --id=LssCommercialQa1`
+  con `N8N_RUNNERS_BROKER_PORT=5680` solo en ese proceso. El broker del
+  editor usa 5679 y permanece operativo. Guardar evidencia saneada.
+- Hito 2 **BLOCKED**. El CRM directo registró `UndefinedTableError` para
+  `linkedin_outcomes` y `linkedin_knowledge_base`. El servicio de
+  importación del PR #289 exige `POST /v1/linkedin-sourcing/leads/import/service`,
+  `X-LinkedIn-Import-Token` e `Idempotency-Key`. Verificar migración 30 e
+  imagen revisada con Kimi. Mantener la misma clave para replay exacto,
+  `auto_classify: false`, y validar persistencia de procedencia,
+  visibilidad y cero duplicados antes de aceptar. ID de lead pendiente.
+- Hito 3 **BLOCKED**. Proveedor candidato interno CT630 llama.cpp, con
+  alias `qwen3.6-35b` y `gemma-4-26b` verificados y un solo modelo
+  grande residente. Health HTTP 200 sin inferencia.
+  Selección de modelo, contrato estructurado y permiso de acceso QA
+  siguen pendientes. La ejecución 1 usa mock Places y `analysis.mode=NONE`.
+- El CI de la base ya falla en la comprobación de frescura de
+  `inventory/generated/lxc-notes.json`. La ronda no altera el inventario.
+  18 pruebas compartidas de QA, check de diff y verificación real de Nginx
+  y navegador ejecutados. Revisión independiente de #295 pendiente.
+
+[Esquema de salida](../../../services/infra-sistenovo-qa/lss/workflows/prompts/output.schema.json)
+y [fixture de evidencia insuficiente](../../../services/infra-sistenovo-qa/lss/workflows/prompts/insufficient-evidence.synthetic.json)
+validados localmente con JSON Schema Draft 7. Una salida con acción `send`
+o pack fuera del enum se rechaza. Antes de integrar el esquema al workflow,
+el consumidor debe verificar referencias, disponibilidad del pack en la
+configuración aprobada y trazabilidad de cada afirmación. Esta prueba local
+no añade un nodo de IA a la ejecución 1.

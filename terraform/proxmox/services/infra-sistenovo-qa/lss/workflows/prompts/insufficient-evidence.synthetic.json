@@ -1,0 +1,24 @@
+{
+  "research": {
+    "facts": [
+      {
+        "statement": "El proveedor Places de QA devolvió un lugar sintético.",
+        "evidence_ids": [
+          "places-001"
+        ]
+      }
+    ],
+    "hypotheses": [],
+    "recommendation": {
+      "pack": null,
+      "reason": "La evidencia sintética disponible no respalda una recomendación comercial.",
+      "evidence_ids": []
+    }
+  },
+  "draft": {
+    "draft": null,
+    "evidence_ids": [],
+    "claim_ids": [],
+    "status": "HUMAN_REVIEW"
+  }
+}

@@ -20,6 +20,27 @@ def load_yaml(name):
 
 
 class CandidateContractTests(unittest.TestCase):
+    def test_manual_commercial_workflow_has_only_qa_upstreams(self):
+        path = LSS / "workflows/commercial-discovery-qa.json"
+        workflow = json.loads(path.read_text())
+        self.assertFalse(workflow["active"])
+        nodes = workflow["nodes"]
+        self.assertEqual(len(nodes), 6)
+        self.assertEqual([node["type"] for node in nodes if node["type"].endswith("Trigger")],
+                         ["n8n-nodes-base.manualTrigger"])
+        requests = [node for node in nodes if node["type"] == "n8n-nodes-base.httpRequest"]
+        self.assertEqual([(node["parameters"].get("method", "GET"), node["parameters"]["url"])
+                          for node in requests],
+                         [("GET", "http://mock-providers:8080/v1/discovery"),
+                          ("POST", "http://signals-worker:3001/enrich/places")])
+        self.assertTrue(all("credentials" not in node for node in nodes))
+        self.assertEqual(requests[1]["parameters"]["genericAuthType"], "httpHeaderAuth")
+        config = load_yaml("compose.yml")
+        prefix = config["services"]["n8n"]["environment"]["N8N_PATH"]
+        router = (LSS / "router.conf").read_text()
+        self.assertIn(f"location {prefix} {{", router)
+        self.assertIn("proxy_pass http://n8n:5678/;", router)
+
     def test_project_service_volume_and_database_boundaries(self):
         data = load_yaml("compose.yml")
         self.assertEqual(data["name"], "lss-integrated-qa")
