@@ -1,4 +1,5 @@
 import asyncio
+import importlib.util
 import json
 import os
 import socket
@@ -32,6 +33,14 @@ ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/28
 ARTIFACTS = Path("/tmp/lss-wave1-test-artifacts")
 KB_MUTATION = PROXMOX / "services/infra-composable-crm/database-schemas/29_knowledge_query_idempotency.sql"
 KB_ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/29_knowledge_query_idempotency.sql"
+PARITY_RUNNER = PROXMOX / "services/infra-sistenovo-qa/lss/reconcile_lss_parity.py"
+
+
+def parity_module():
+    spec = importlib.util.spec_from_file_location("lss_parity_test", PARITY_RUNNER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @pytest.fixture(scope="session")
@@ -75,22 +84,66 @@ async def connect(cluster):
     )
 
 
+def validate_external_identity(identity):
+    expected = ("lss_test", "postgres", "lss-migration-rehearsal", False, "127.0.0.1", 5432)
+    if tuple(identity) != expected:
+        raise RuntimeError("Refusing reset outside the restricted disposable rehearsal role/database/network")
+
+
 @pytest_asyncio.fixture
 async def conn(cluster):
     connection = await connect(cluster)
     if "dsn" in cluster:
         identity = await connection.fetchrow("""SELECT current_user, current_database(),
             current_setting('lss.cluster_identity', true),
-            (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)""")
-        expected = ("lss_test", "postgres", "lss-migration-rehearsal", False)
-        if tuple(identity) != expected:
+            (SELECT rolsuper FROM pg_roles WHERE rolname=current_user),
+            COALESCE(host(inet_server_addr()), ''), inet_server_port()""")
+        try:
+            validate_external_identity(identity)
+        except RuntimeError:
             await connection.close()
-            raise RuntimeError("Refusing reset outside the restricted disposable rehearsal role/database")
+            raise
     await connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
     try:
         yield connection
     finally:
         await connection.close()
+
+
+def test_external_identity_rejects_wrong_target():
+    with pytest.raises(RuntimeError):
+        validate_external_identity(("postgres", "postgres", "lss-migration-rehearsal", True, "192.168.1.75", 5432))
+
+
+@pytest.mark.asyncio
+async def test_parity_validation_failure_rolls_back_all_schema_changes(conn):
+    validation = parity_module().validation_sql({}, {"parity_probe"}, set(), False)
+    with pytest.raises(asyncpg.PostgresError):
+        async with conn.transaction():
+            await conn.execute("CREATE TABLE public.parity_probe(id integer)")
+            await conn.execute("INSERT INTO public.parity_probe VALUES (1)")
+            await conn.execute(validation)
+    assert await conn.fetchval("SELECT to_regclass('public.parity_probe')") is None
+
+
+@pytest.mark.asyncio
+async def test_parity_sequence_ownership_follows_new_table_and_column(conn):
+    module = parity_module()
+    accepted = [
+        "CREATE SEQUENCE public.parity_serial_seq;",
+        "ALTER SEQUENCE public.parity_serial_seq OWNED BY public.parity_serial.value;",
+        "CREATE TABLE IF NOT EXISTS public.parity_serial(id uuid);",
+    ]
+    columns = ["ALTER TABLE public.parity_serial ADD COLUMN IF NOT EXISTS value bigint DEFAULT nextval('public.parity_serial_seq');"]
+    ordered = module.ordered_statements(accepted, columns)
+    assert [statement.split()[0] + " " + statement.split()[1] for statement in ordered] == [
+        "CREATE SEQUENCE", "CREATE TABLE", "ALTER TABLE", "ALTER SEQUENCE"
+    ]
+    async with conn.transaction():
+        for statement in ordered:
+            await conn.execute(statement)
+        assert await conn.fetchval("SELECT pg_get_serial_sequence('public.parity_serial', 'value')") == "public.parity_serial_seq"
+        assert await conn.fetchval("SELECT has_sequence_privilege(current_user, 'public.parity_serial_seq', 'USAGE')") is True
 
 
 def editor():

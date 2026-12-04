@@ -293,6 +293,43 @@ def ensure_extensions(container, database):
     return "\n".join(statements)
 
 
+def ordered_statements(accepted, columns):
+    create_sequences = [statement for statement in accepted if statement.startswith("CREATE SEQUENCE")]
+    ownership = [statement for statement in accepted if statement.startswith("ALTER SEQUENCE")]
+    tables = [statement for statement in accepted if statement.startswith("CREATE TABLE")]
+    other = [statement for statement in accepted if not statement.startswith(("CREATE SEQUENCE", "ALTER SEQUENCE", "CREATE TABLE"))]
+    return create_sequences + tables + columns + ownership + other
+
+
+def lock_statements(tables):
+    return [f'LOCK TABLE public."{table}" IN SHARE ROW EXCLUSIVE MODE;' for table in sorted(tables)]
+
+
+def validation_sql(before_counts, new_tables, required_tables, integrated, sequences=()):
+    lines = ["DO $validation$", "DECLARE observed bigint; BEGIN"]
+    for table, expected in sorted(before_counts.items()):
+        literal = table.replace("'", "''")
+        lines.append(f"EXECUTE format('SELECT count(*) FROM public.%I', '{literal}') INTO observed;")
+        lines.append(f"IF observed <> {expected} THEN RAISE EXCEPTION 'preserved count mismatch: {literal}'; END IF;")
+    for table in sorted(set(new_tables) | set(required_tables)):
+        literal = table.replace("'", "''")
+        lines.append(f"IF to_regclass('public.{literal}') IS NULL THEN RAISE EXCEPTION 'required table missing: {literal}'; END IF;")
+    for table in sorted(new_tables):
+        literal = table.replace("'", "''")
+        lines.append(f"EXECUTE format('SELECT count(*) FROM public.%I', '{literal}') INTO observed;")
+        lines.append(f"IF observed <> 0 THEN RAISE EXCEPTION 'new table is not empty: {literal}'; END IF;")
+    if integrated:
+        for table in sorted(required_tables):
+            literal = table.replace("'", "''")
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                lines.append(f"IF NOT has_table_privilege('lss_crm', 'public.{literal}', '{privilege}') THEN RAISE EXCEPTION 'missing table grant: {literal} {privilege}'; END IF;")
+        for sequence in sorted(sequences):
+            literal = sequence.replace("'", "''")
+            lines.append(f"IF NOT has_sequence_privilege('lss_crm', 'public.{literal}', 'USAGE') THEN RAISE EXCEPTION 'missing sequence grant: {literal}'; END IF;")
+    lines.append("END $validation$;")
+    return "\n".join(lines)
+
+
 def table_counts(container, database):
     tables = [row[0] for row in rows(psql(container, database,
         "SELECT tablename FROM pg_tables WHERE schemaname='public'"))]
@@ -326,6 +363,14 @@ def main():
         columns = missing_columns(container, "postgres", database)
         before_counts = table_counts(container, database)
         changed = bool(accepted or columns)
+        required = {"linkedin_outcomes", "linkedin_knowledge_base", "linkedin_activity_log",
+                    "linkedin_cooldowns", "linkedin_invite_templates", "linkedin_queries_kb",
+                    "linkedin_query_generator_config", "linkedin_query_history",
+                    "linkedin_rate_limits", "linkedin_segments", "contactos"}
+        new_tables = {match[1] for statement in accepted
+                      if (match := re.match(r"CREATE TABLE IF NOT EXISTS public\.([A-Za-z_][\w]*)", statement))}
+        new_sequences = {match[1] for statement in accepted
+                         if (match := re.match(r"CREATE SEQUENCE public\.([A-Za-z_][\w]*)", statement))}
         backup = None
         if changed:
             backup_dir = Path("/opt/lss-qa/backups")
@@ -336,11 +381,8 @@ def main():
                 subprocess.run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", database, "-Fc"],
                                check=True, stdout=target, timeout=180)
             os.chmod(backup, 0o600)
-            sequence_ddl = [statement for statement in accepted if statement.startswith(("CREATE SEQUENCE", "ALTER SEQUENCE"))]
-            table_ddl = [statement for statement in accepted if statement.startswith("CREATE TABLE")]
-            other_ddl = [statement for statement in accepted if not statement.startswith(("CREATE SEQUENCE", "ALTER SEQUENCE", "CREATE TABLE"))]
             payload = "BEGIN;\n" + ensure_extensions(container, database) + "\n"
-            payload += "\n".join(sequence_ddl + table_ddl + columns + other_ddl) + "\n"
+            payload += "\n".join(lock_statements(before_counts) + ordered_statements(accepted, columns)) + "\n"
             if args.target == "integrated":
                 payload += """GRANT USAGE ON SCHEMA public TO lss_crm;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lss_crm;
@@ -350,15 +392,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lss_crm;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 GRANT USAGE, SELECT ON SEQUENCES TO lss_crm;
 """
-            payload += "COMMIT;\n"
+            payload += validation_sql(before_counts, new_tables, required,
+                                      args.target == "integrated", new_sequences) + "\nCOMMIT;\n"
             psql(container, database, input_text=payload)
         after_counts = table_counts(container, database)
         validate_counts(before_counts, after_counts)
         after_tables = existing_objects(container, database)["tables"]
-        required = {"linkedin_outcomes", "linkedin_knowledge_base", "linkedin_activity_log",
-                    "linkedin_cooldowns", "linkedin_invite_templates", "linkedin_queries_kb",
-                    "linkedin_query_generator_config", "linkedin_query_history",
-                    "linkedin_rate_limits", "linkedin_segments", "contactos"}
         missing = sorted(required - after_tables)
         if missing:
             raise RuntimeError("Required LSS tables remain missing: " + ",".join(missing))

@@ -80,6 +80,15 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         self.assertIn("lss.cluster_identity", text)
         self.assertLess(text.index("expected = (\"lss_test\""), text.index("DROP SCHEMA public CASCADE"))
 
+    def test_sequence_ownership_is_ordered_after_new_columns(self):
+        accepted = ["CREATE SEQUENCE public.seq", "ALTER SEQUENCE public.seq OWNED BY public.table.value",
+                    "CREATE TABLE IF NOT EXISTS public.table(id uuid)", "CREATE INDEX idx ON public.table(id)"]
+        columns = ["ALTER TABLE public.table ADD COLUMN value bigint"]
+        ordered = self.module.ordered_statements(accepted, columns)
+        self.assertEqual(ordered, [accepted[0], accepted[2], columns[0], accepted[1], accepted[3]])
+        payload = (ROOT / "services/infra-sistenovo-qa/lss/reconcile_lss_parity.py").read_text()
+        self.assertLess(payload.index("payload += validation_sql"), payload.index('COMMIT;\\n"', payload.index("payload += validation_sql")))
+
     def test_migration_hashes_match_versioned_files(self):
         import hashlib
         root = ROOT / "services/infra-composable-crm/database-schemas"
