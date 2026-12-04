@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Header
 from asyncpg import Connection
 from pydantic import BaseModel, Field
 
+from app.core.crm_access import CRMAccess, require_linkedin_editor
 from app.db import get_db
+from app.linkedin_import import run_import
 
 router = APIRouter(prefix="/v1/linkedin-sourcing/leads", tags=["linkedin-sourcing-leads"])
 
@@ -100,135 +102,34 @@ class LinkedInImport(BaseModel):
     auto_classify: bool = True
 
 
-@service_router.post("/import/service", dependencies=[Depends(require_linkedin_import_token)])
 @router.post("/import")
 async def import_leads(
     payload: LinkedInImport,
     conn: Connection = Depends(get_db),
+    access: CRMAccess = Depends(require_linkedin_editor),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
 ) -> Dict[str, Any]:
-    """
-    Importar leads en batch.
-    
-    Payload esperado:
-    {
-        "leads": [
-            {
-                "linkedin_url": "https://linkedin.com/in/user",
-                "full_name": "Juan Pérez",
-                "title": "CTO",
-                "company": "Acme Corp",
-                "location": "Madrid, Spain",
-                "pack_candidate": "MOTOR",  # Opcional
-                "segment": "Pack2_Services_MAD"  # Opcional
-            }
-        ],
-        "auto_classify": true  # Si true, clasifica automáticamente si no viene pack_candidate
-    }
-    """
-    leads = payload.leads
-    auto_classify = payload.auto_classify
-    
-    if not leads:
-        raise HTTPException(status_code=400, detail="No leads provided")
-    
-    if len(leads) > 100:
-        raise HTTPException(status_code=400, detail="Maximum 100 leads per import")
-    
-    results = {
-        "total_imported": len(leads),
-        "successful": 0,
-        "failed": 0,
-        "duplicates": 0,
-        "errors": [],
-        "imported_ids": []
-    }
-    
-    for idx, lead_item in enumerate(leads):
-        try:
-            linkedin_url = lead_item.get("linkedin_url")
-            full_name = lead_item.get("full_name")
-            
-            if not linkedin_url or not full_name:
-                results["failed"] += 1
-                results["errors"].append({
-                    "index": idx,
-                    "error": "linkedin_url and full_name are required"
-                })
-                continue
-            
-            # Check duplicado
-            exists = await conn.fetchval(
-                "SELECT id FROM linkedin_leads WHERE linkedin_url = $1",
-                linkedin_url
-            )
-            
-            if exists:
-                results["duplicates"] += 1
-                results["errors"].append({
-                    "index": idx,
-                    "linkedin_url": linkedin_url,
-                    "error": "Duplicate - lead already exists",
-                    "existing_id": str(exists)
-                })
-                continue
-            
-            # Auto-clasificar pack si es necesario
-            pack_candidate = lead_item.get("pack_candidate")
-            if auto_classify and not pack_candidate:
-                pack_candidate = _auto_classify_pack(lead_item)
-            
-            # Calcular score
-            score_result = _calculate_lead_score(lead_item, pack_candidate or "NONE")
-            
-            # Insertar lead
-            new_id = await conn.fetchval(
-                """
-                INSERT INTO linkedin_leads (
-                    linkedin_url,
-                    full_name,
-                    title,
-                    company,
-                    location,
-                    pack_candidate,
-                    segment,
-                    status,
-                    lead_score,
-                    score_breakdown,
-                    created_at,
-                    updated_at
-                ) VALUES (
-                    $1, $2, $3, $4, $5, $6, $7, 'NEW', $8, $9::jsonb, NOW(), NOW()
-                ) RETURNING id
-                """,
-                linkedin_url,
-                full_name,
-                lead_item.get("title"),
-                lead_item.get("company"),
-                lead_item.get("location"),
-                pack_candidate,
-                lead_item.get("segment"),
-                score_result["score"],
-                json.dumps(score_result["breakdown"])
-            )
-            
-            # Import is persistence only, never invitation activity.
-            await conn.execute(
-                "INSERT INTO linkedin_lead_lifecycle(linkedin_lead_id) VALUES($1) ON CONFLICT DO NOTHING",
-                new_id,
-            )
+    """Import a complete batch as an authenticated human editor."""
+    return await run_import(
+        conn, leads=payload.leads, auto_classify=payload.auto_classify,
+        idempotency_key=idempotency_key, actor_identity=f"human:{access.subject}",
+        calculate_score=_calculate_lead_score, auto_classify_pack=_auto_classify_pack,
+    )
 
-            results["successful"] += 1
-            results["imported_ids"].append(str(new_id))
-            
-        except Exception as e:
-            results["failed"] += 1
-            results["errors"].append({
-                "index": idx,
-                "linkedin_url": lead_item.get("linkedin_url"),
-                "error": str(e)
-            })
-    
-    return results
+
+@service_router.post("/import/service")
+async def import_leads_service(
+    payload: LinkedInImport,
+    conn: Connection = Depends(get_db),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
+    _token: None = Depends(require_linkedin_import_token),
+) -> Dict[str, Any]:
+    """Use the same atomic contract for the authenticated service identity."""
+    return await run_import(
+        conn, leads=payload.leads, auto_classify=payload.auto_classify,
+        idempotency_key=idempotency_key, actor_identity="service:linkedin-import",
+        calculate_score=_calculate_lead_score, auto_classify_pack=_auto_classify_pack,
+    )
 
 
 @router.get("")

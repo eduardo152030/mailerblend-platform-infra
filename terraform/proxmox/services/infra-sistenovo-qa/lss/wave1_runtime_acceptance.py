@@ -22,10 +22,12 @@ MOCK = "http://mock-providers:8080"
 API = "/api/v1/linkedin-sourcing"
 
 
-def request(method, path, body=None, token=None, base=BASE):
+def request(method, path, body=None, token=None, base=BASE, idempotency_key=None):
     headers = {"Content-Type": "application/json", "Host": "lss-crm.qa.test"}
     if token:
         headers["Authorization"] = "Bearer " + token
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
     data = json.dumps(body).encode() if body is not None else None
     req = Request(base + path, data=data, headers=headers, method=method)
     try:
@@ -104,14 +106,22 @@ def execute(results):
     admin, users, sessions = provision_users(os.environ["CRM_AUTH_JWT_SECRET"], run_id)
     lead_id = None
     try:
-        status, imported = request("POST", API + "/leads/import", {
+        import_payload = {
             "auto_classify": False,
             "leads": [{
                 "linkedin_url": f"https://www.linkedin.com/in/lss-wave1-{run_id}",
                 "full_name": f"LSS Synthetic {run_id}", "pack_candidate": "GUARDIAN",
             }],
-        }, sessions["editor"])
+        }
+        import_key = f"wave1-{run_id}-import"
+        status, imported = request("POST", API + "/leads/import", import_payload,
+                                   sessions["editor"], idempotency_key=import_key)
         expect(status, 200)
+        status, import_replay = request("POST", API + "/leads/import", import_payload,
+                                        sessions["editor"], idempotency_key=import_key)
+        expect(status, 200)
+        if import_replay["batch_id"] != imported["batch_id"] or import_replay["replay"] is not True:
+            raise AssertionError("Exact import replay did not preserve the batch")
         if imported["successful"] != 1:
             raise AssertionError("Synthetic lead import failed")
         lead_id = UUID(imported["imported_ids"][0])
@@ -184,7 +194,7 @@ def execute(results):
                 "linkedin_url": f"https://www.linkedin.com/in/lss-wave1-race-{run_id}",
                 "full_name": f"LSS Race Synthetic {run_id}", "pack_candidate": "GUARDIAN",
             }],
-        }, sessions["editor"])
+        }, sessions["editor"], idempotency_key=f"wave1-{run_id}-race-import")
         expect(status, 200)
         race_lead = UUID(race_import["imported_ids"][0])
         racing = create_draft(f"Concurrent synthetic proposal {run_id}", race_lead)
