@@ -1,10 +1,13 @@
 """Both GoTrue profiles must probe only the verified internal Compose network."""
+import ast
 import ipaddress
 import json
 from pathlib import Path
 import runpy
+import stat
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 PROBE = runpy.run_path(str(Path(__file__).resolve().parents[2] / "services/infra-auth/monitoring/probe.py"))
@@ -47,6 +50,36 @@ class PrivateCutoverProbeTest(unittest.TestCase):
             self.validate("cutover", networks, {"9999/tcp": [{"HostIp": "0.0.0.0", "HostPort": "18090"}]})
         with self.assertRaises(ValueError):
             self.validate("cutover", networks, {"9999/tcp": [{"HostIp": "192.168.1.75", "HostPort": "18090"}]}, False)
+
+
+class CutoverAuthorityTest(unittest.TestCase):
+    def test_ct639_finds_existing_operator_with_other_users(self):
+        path = Path(__file__).resolve().parents[2] / "services/infra-composable-crm/compose/crm-auth/bootstrap.py"
+        lookup = runpy.run_path(str(path))["operator_accounts"]
+        batch = [{"id": "probe", "email": "probe@example.test"}, {"id": "owner", "email": "owner@example.test"}]
+        with patch.dict(lookup.__globals__, {"request": Mock(return_value={"users": batch})}):
+            self.assertEqual(lookup("http://172.20.0.2:9999", "owner@example.test", "synthetic"), [batch[1]])
+            with self.assertRaises(SystemExit):
+                lookup("http://172.20.0.2:9999", "missing@example.test", "synthetic")
+
+    def test_release_authority_modes_and_marker_permissions(self):
+        path = Path(__file__).resolve().parents[2] / "services/infra-composable-crm/compose/crm-notifications/release.py"
+        function = next(node for node in ast.parse(path.read_text()).body
+                        if isinstance(node, ast.FunctionDef) and node.name == "read_auth_authority")
+        namespace = {"stat": stat}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
+        read = namespace["read_auth_authority"]
+        marker = Mock()
+        marker.lstat.side_effect = FileNotFoundError
+        self.assertEqual(read(marker), "ct618")
+        marker.lstat.side_effect = None
+        marker.lstat.return_value = SimpleNamespace(st_mode=stat.S_IFREG | 0o600, st_uid=0)
+        for value in ("ct618", "ct639", "frozen"):
+            marker.read_text.return_value = value
+            self.assertEqual(read(marker), value)
+        marker.lstat.return_value = SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_uid=0)
+        with self.assertRaises(ValueError):
+            read(marker)
 
 
 if __name__ == "__main__":

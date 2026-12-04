@@ -137,7 +137,9 @@ la reconciliación inversa, y aceptó entrega SMTP externa NOT VERIFIED.
   quedan por validar el bridge candidato y los rechazos de red.
 - En CT618, desplegar la versión revisada de `release.py` en la ruta
   operativa y escribir en privado `/etc/crm-auth/cutover-authority` con
-  `frozen` antes de abrir la ventana. Confirmar que no hay lanzamientos en
+  `frozen` antes de abrir la ventana. Serializar ese cambio con el
+  mismo `flock` de `/run/lock/crm-auth-cutover-authority.lock` y verificar
+  que el marcador permanece como archivo regular root:0600. Confirmar que no hay lanzamientos en
   curso ni copias antiguas activas. Con `ct639`, las releases de CRM
   omiten toda gestión de GoTrue legado. Mantener `NOLOGIN` en el rol
   legado como barrera ante versiones antiguas. `bootstrap.py --ct639`
@@ -152,3 +154,9 @@ la reconciliación inversa, y aceptó entrega SMTP externa NOT VERIFIED.
   salvaguarda corresponde a la fuente congelada. Si cambió, capturar y
   verificar la revisión final antes de transferir. El artefacto queda con
   el operador durante la ventana y reversión. No activar un job de backup.
+
+La salvaguarda puntual autorizada se cifró en PVE y se restauró en una
+base temporal del PostgreSQL existente de CT639. Coincidieron huellas
+de datos, secuencias, catálogo, roles y grants con CT618 antes y después
+de la captura. La base temporal fue retirada. Revalidar la misma huella
+con la fuente congelada antes de usarla como punto de recuperación final.

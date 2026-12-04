@@ -1,9 +1,25 @@
 """Release CRM notification containers on CT618 using privately staged inputs."""
 from argparse import ArgumentParser
 from ipaddress import IPv4Address
+import fcntl
+import stat
 import re
 import json, os, pathlib, shutil, subprocess, tempfile
 from urllib.parse import urlsplit, unquote
+
+def read_auth_authority(marker):
+    try:
+        info = marker.lstat()
+    except FileNotFoundError:
+        return "ct618"
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+        raise ValueError("Invalid CRM auth authority marker")
+    authority = marker.read_text().strip()
+    if authority not in ("ct618", "ct639", "frozen"):
+        raise ValueError("Unknown CRM auth authority")
+    return authority
+
+
 os.umask(0o077)
 parser = ArgumentParser(description=__doc__)
 parser.add_argument("--stage", type=pathlib.Path, required=True)
@@ -21,14 +37,22 @@ api=pathlib.Path('/opt/healthcheck-d051/crm-api/compose.private.json')
 ui=pathlib.Path('/opt/crm-ui-release/.env')
 auth=pathlib.Path('/opt/crm-auth/docker-compose.yml')
 auth_env=auth.parent/'.env'
-authority_file=pathlib.Path('/etc/crm-auth/cutover-authority')
-authority=authority_file.read_text().strip() if authority_file.exists() else 'ct618'
-if authority == 'frozen':
+authority_lock = pathlib.Path("/run/lock/crm-auth-cutover-authority.lock").open("a")
+fcntl.flock(authority_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+try:
+    authority = read_auth_authority(pathlib.Path("/etc/crm-auth/cutover-authority"))
+except ValueError as error:
+    parser.error(str(error))
+if authority == "frozen":
     parser.error("CRM release suspended during the identity cutover")
-if authority not in ('ct618', 'ct639'):
-    parser.error("Unknown CRM auth authority")
-legacy_auth=authority == 'ct618'
-
+legacy_auth = authority == "ct618"
+if legacy_auth:
+    admit = subprocess.check_output([
+        "docker", "exec", "supabase-db", "psql", "-XAt", "-U", "postgres", "-d", "postgres",
+        "-v", "ON_ERROR_STOP=1", "-c", "SELECT rolcanlogin FROM pg_roles WHERE rolname='crm_auth'",
+    ], text=True, timeout=10).strip()
+    if admit != "t":
+        parser.error("Legacy GoTrue database admission is closed")
 worker=stage/'compose/crm-notifications'
 worker_env=worker/'.env'
 ca=stage/'ca-bundle.crt'

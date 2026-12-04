@@ -57,10 +57,31 @@ def request(base, path, payload=None, authorization=None):
         return json.load(response)
 
 
+def operator_accounts(base, email, authorization):
+    if base == legacy_base:
+        return request(base, "/admin/users?per_page=2", authorization=authorization)["users"]
+    users = []
+    observed = set()
+    for page in range(1, 1001):
+        batch = request(base, f"/admin/users?per_page=50&page={page}", authorization=authorization)["users"]
+        for user in batch:
+            if user["id"] in observed:
+                raise SystemExit("Unexpected GoTrue pagination")
+            observed.add(user["id"])
+            if user["email"] == email:
+                users.append(user)
+        if len(batch) < 50:
+            if len(users) != 1:
+                raise SystemExit("Expected exactly one migrated operator")
+            return users
+    raise SystemExit("GoTrue operator lookup exceeded the reviewed account range")
+
+
+
 def reconcile(config, *, base=legacy_base, dry_run=False):
     auth = sign(config["CRM_AUTH_JWT_SECRET"], "service_role", 120)
-    users = request(base, "/admin/users?per_page=2", authorization=auth)["users"]
     email = config["email"]
+    users = operator_accounts(base, email, auth)
     if users:
         if len(users) != 1 or users[0]["email"] != email:
             raise SystemExit("Unexpected pre-existing GoTrue accounts")
