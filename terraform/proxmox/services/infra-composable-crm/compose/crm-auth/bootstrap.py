@@ -12,7 +12,6 @@ import time
 import urllib.request
 
 issuer = "https://infra-svc01.mailerblend.com/auth/v1"
-legacy_base = "http://192.168.1.118:18090"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -58,8 +57,6 @@ def request(base, path, payload=None, authorization=None):
 
 
 def operator_accounts(base, email, authorization):
-    if base == legacy_base:
-        return request(base, "/admin/users?per_page=2", authorization=authorization)["users"]
     users = []
     observed = set()
     for page in range(1, 1001):
@@ -78,7 +75,7 @@ def operator_accounts(base, email, authorization):
 
 
 
-def reconcile(config, *, base=legacy_base, dry_run=False):
+def reconcile(config, *, base, dry_run=False):
     auth = sign(config["CRM_AUTH_JWT_SECRET"], "service_role", 120)
     email = config["email"]
     users = operator_accounts(base, email, auth)
@@ -94,18 +91,13 @@ def reconcile(config, *, base=legacy_base, dry_run=False):
     if dry_run:
         print(f"Dry-run: altas={int(not users)}, bajas=0, cambios de rol=0")
         return
-    if not users:
-        request(base, "/admin/users", {
-            "email": email, "password": config["password"], "email_confirm": True,
-            "app_metadata": {"crm_role": "admin"},
-        }, auth)
     result = request(base, "/token?grant_type=password", {"email": email, "password": config["password"]})
     if result["user"]["app_metadata"].get("crm_role") != "admin":
         raise SystemExit("Missing operator grants")
     claims = json.loads(base64.urlsafe_b64decode(result["access_token"].split(".")[1] + "==="))
     if claims.get("iss") != issuer:
         raise SystemExit("Unexpected GoTrue token issuer")
-    print("Single administrator provisioned and login verified.")
+    print("Migrated administrator login verified.")
 
 
 def main():
@@ -117,7 +109,7 @@ def main():
     args = sys.argv[1:]
     if args not in ([], ["--dry-run"], ["--ct639"], ["--ct639", "--dry-run"]):
         raise SystemExit("Unknown bootstrap mode")
-    base = ct639_base() if "--ct639" in args else legacy_base
+    base = ct639_base()
     reconcile(config, base=base, dry_run="--dry-run" in args)
 
 

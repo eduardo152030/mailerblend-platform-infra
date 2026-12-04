@@ -1,12 +1,17 @@
 @startuml estado-actual
-title Despliegue observado
+title Despliegue productivo desde el corte #188
 node "CT109 / Nginx" as edge
 node CT618 {
   component "CRM UI" as ui
   component "CRMAPI" as api
-  component "crm-auth / GoTrue" as auth
-  database "Supabase PostgreSQL / auth" as pg
-  auth --> pg : nucleo_network
+  database "Supabase PostgreSQL de negocio" as business
+  database "Esquema auth legado / NOLOGIN" as legacy
+  api --> business
+}
+node "CT639 / infra-auth" {
+  component "GoTrue" as auth
+  database "PostgreSQL de identidad" as pg
+  auth --> pg : red privada
 }
 node CT633 {
   component Gateway as gw
@@ -18,11 +23,15 @@ node CT633 {
   Dex --> SQLite
 }
 node "CT632 / relay" as smtp
-edge --> auth : cinco rutas CRM
+node "CT610 / Prometheus" as prom
+node "CT622 / EVA" as eva
+edge --> auth : cinco rutas CRM, ACL CT109
 edge --> ui
 edge --> api
 edge --> gw : HTTPS 18444
-auth --> smtp : SMTP configurado
+eva --> edge : contrato /auth/v1/user
+auth --> smtp : STARTTLS autenticado
+prom --> auth : sonda privada mediante Node Exporter
 @enduml
 
 @startuml autenticacion
@@ -50,7 +59,7 @@ Dex --> Outline : respuesta OIDC
 @enduml
 
 @startuml consumidores
-title Consumidores y relaciones pendientes
+title Consumidores de CRM y relación separada de Outline
 component GoTrue
 component Dex
 component "CRM UI" as UI
@@ -70,7 +79,7 @@ Externos ..> GoTrue : consumo sin verificar
 @enduml
 
 @startuml dominios-fallo
-title Dominios de fallo actuales y propuestos
+title Comparación histórica de dominios de fallo
 node "CT618 actual" {
   component "GoTrue" as Old
   database "Auth en Supabase" as Shared
@@ -93,7 +102,7 @@ Edge --> Knowledge
 @enduml
 
 @startuml objetivo
-title Propuesta infra-auth
+title Propuesta histórica infra-auth
 actor "Cliente CRM" as Client
 component "CT109 / origen existente" as Edge
 node "LXC infra-auth" {

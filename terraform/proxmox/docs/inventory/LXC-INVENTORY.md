@@ -35,7 +35,7 @@ No se atribuye un dominio por su nombre. Recursos distintos no se reconcilian aq
 | 636 | infra-eva-ui | UI web de EVA con API y datos en CT622 | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [636-LXC-INVENTORY.md](../../docs/inventory/636-LXC-INVENTORY.md) |
 | 637 | infra-sistenovo-qa | Official Shared QA Environment para proyectos compatibles y autorizados | DHCP | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [637-LXC-INVENTORY.md](../../docs/inventory/637-LXC-INVENTORY.md) |
 | 638 | infra-sistenovo-edge | Serving y Preview de Google Tag Manager Server-Side de Sistenovo | 192.168.1.138 | Sin dominio declarado | Ver ficha | Declarado, no desplegado | [638-LXC-INVENTORY.md](../../docs/roadmap/SISTENOVO-SGTM-DEPLOY.md) |
-| 639 | infra-auth | GoTrue y PostgreSQL de identidad aislados del CRM | 192.168.1.75 | Sin dominio declarado | Ver ficha | Observado RUNNING; aceptación funcional: ver ficha | [639-LXC-INVENTORY.md](../../docs/inventory/639-LXC-INVENTORY.md) |
+| 639 | infra-auth | Autoridad productiva de identidad CRM y EVA con PostgreSQL dedicado | 192.168.1.75 | Sin dominio declarado | Ver ficha | Observado RUNNING; aceptación funcional: ver ficha | [639-LXC-INVENTORY.md](../../docs/inventory/639-LXC-INVENTORY.md) |
 | 61211 | svc01 | Plataforma NocoDB con PostgreSQL | 192.168.1.112 | Not verified | infra-svc01-nocodb, infra-svc01-nocodb-db | Parcial: observación verificada; funcionalidad pendiente | [CT61211-D037-EXECUTION.md](../../docs/roadmap/CT61211-D037-EXECUTION.md) |
 
 ## CT 610 — infra-prom

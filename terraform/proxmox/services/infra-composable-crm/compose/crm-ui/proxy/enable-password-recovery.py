@@ -53,4 +53,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit("Historical #186/#187 route fixture. Production auth is CT639.")

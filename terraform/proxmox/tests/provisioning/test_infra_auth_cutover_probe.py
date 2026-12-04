@@ -71,12 +71,16 @@ class CutoverAuthorityTest(unittest.TestCase):
         read = namespace["read_auth_authority"]
         marker = Mock()
         marker.lstat.side_effect = FileNotFoundError
-        self.assertEqual(read(marker), "ct618")
+        with self.assertRaises(FileNotFoundError):
+            read(marker)
         marker.lstat.side_effect = None
         marker.lstat.return_value = SimpleNamespace(st_mode=stat.S_IFREG | 0o600, st_uid=0)
-        for value in ("ct618", "ct639", "frozen"):
+        marker.read_text.return_value = "ct639"
+        self.assertEqual(read(marker), "ct639")
+        for value in ("ct618", "frozen"):
             marker.read_text.return_value = value
-            self.assertEqual(read(marker), value)
+            with self.assertRaises(ValueError):
+                read(marker)
         marker.lstat.return_value = SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_uid=0)
         with self.assertRaises(ValueError):
             read(marker)

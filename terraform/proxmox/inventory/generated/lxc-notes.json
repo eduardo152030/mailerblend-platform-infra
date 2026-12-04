@@ -236,7 +236,7 @@
   "infra-auth": {
     "title": "infra-auth · CT639",
     "sections": [
-      "Instancia aislada de GoTrue v2.197.0 y PostgreSQL 16.11 con volumen persistente\nlocal. DHCP observado: 192.168.1.75/24. Asignación: 2 vCPU, 2048 MiB RAM,\n512 MiB de swap y 12 GiB en local-lvm.\n\nEl 3 de diciembre de 2026 se comprobaron login sintético, rotación del refresh,\nrevocación y persistencia tras reiniciar. El verificador estándar confirmó CPU\ncgroup y Node Exporter. CT610 recoge Node Exporter y cAdvisor y presenta el CT\nen Grafana Fleet y Details. La aceptación se sigue en #185.\n\n[ADR](../../docs/roadmap/planes/INFRA-AUTH-ADR-PROPOSAL.md) ·\n[Plan #185](../../docs/roadmap/planes/INFRA-AUTH-185-PROVISIONING-PLAN.md) ·\n[Inventario](../../docs/inventory/639-LXC-INVENTORY.md)"
+      "Autoridad productiva de identidad CRM y EVA desde #188. GoTrue v2.197.0\ny PostgreSQL 16.11 con volumen persistente dedicado. IP estática\n192.168.1.75/24, gateway/DNS 192.168.1.254. 2 vCPU, 2048 MiB RAM,\n512 MiB de swap y 12 GiB en local-lvm.\n\nCT109 publica el origen CRM existente mediante cinco rutas hacia\nCT639:18090. El firewall limita el ingreso a CT109. CT632 proporciona\nSMTP autenticado con STARTTLS. La entrega externa queda NOT VERIFIED,\ncon riesgo aceptado. CT610 recoge Node Exporter, cAdvisor y la sonda\nprivada de login. Grafana muestra CT639 en Fleet y Details.\n\n[Operación #188](../../docs/roadmap/planes/INFRA-AUTH-188-EXECUTION.md) ·\n[Retirada #189](../../docs/roadmap/planes/INFRA-AUTH-189-RETIREMENT.md) ·\n[Inventario](../../docs/inventory/639-LXC-INVENTORY.md)"
     ]
   },
   "infra-svc01": {
