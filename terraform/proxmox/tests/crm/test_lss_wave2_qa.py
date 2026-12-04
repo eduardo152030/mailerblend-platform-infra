@@ -198,7 +198,7 @@ class CandidateContractTests(unittest.TestCase):
         migration = ROOT / "services/infra-composable-crm/database-schemas/30_linkedin_atomic_import.sql"
         actual = hashlib.sha256(migration.read_bytes()).hexdigest()
         self.assertEqual(expected, actual)
-        self.assertIn('args.acknowledge != f"{PROJECT}:atomic-import-30"', runner)
+        self.assertIn('args.acknowledge != f"{expected_project}:atomic-import-30"', runner)
         self.assertIn("pg_dump", runner)
         api_environment = load_yaml("compose.yml")["services"]["crm-api"]["environment"]
         self.assertEqual(api_environment["CRM_LINKEDIN_IMPORT_TOKEN"],

@@ -1,29 +1,12 @@
 """Atomic, canonical and idempotent LinkedIn lead ingestion."""
 import hashlib
 import json
-import re
 from typing import Any, Callable
-from urllib.parse import urlsplit
 
 from asyncpg import Connection
 from fastapi import HTTPException
 
-
-def canonical_linkedin_url(value: Any) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > 500:
-        raise ValueError("linkedin_url must be a non-empty string of at most 500 characters")
-    raw = value.strip()
-    if not re.match(r"^https?://", raw, re.IGNORECASE):
-        raw = "https://" + raw
-    parsed = urlsplit(raw)
-    host = (parsed.hostname or "").lower().rstrip(".")
-    if (parsed.scheme.lower() not in {"http", "https"} or parsed.username or parsed.password
-            or not (host == "linkedin.com" or host.endswith(".linkedin.com"))):
-        raise ValueError("linkedin_url must use HTTP(S) and a LinkedIn host")
-    path = re.sub(r"/{2,}", "/", parsed.path).rstrip("/").lower()
-    if not re.fullmatch(r"/in/[^/]+", path):
-        raise ValueError("linkedin_url must identify a public /in/ profile")
-    return f"https://www.linkedin.com{path}"
+from app.linkedin_identity import canonical_linkedin_url
 
 
 def normalized_item(item: Any, index: int) -> dict[str, Any]:

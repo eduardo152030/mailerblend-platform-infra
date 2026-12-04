@@ -95,11 +95,12 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
     def test_atomic_apply_locks_and_restores_before_mutation(self):
         text = (ROOT / "services/infra-sistenovo-qa/lss/apply_atomic_import_qa.py").read_text()
-        self.assertIn("if project_identity() != PROJECT", text)
+        self.assertIn("if compose_project(container) != expected_project", text)
         self.assertIn("fcntl.flock", text)
         self.assertIn("changed = not all(existing) or not consumer_grants_ready", text)
         self.assertIn("restore_target_identity()", text)
-        self.assertIn("canonicalization_preflight()", text)
+        self.assertIn("has_column =", text)
+        self.assertIn("collisions =", text)
         self.assertNotIn("privileges_ready()", text)
         self.assertLess(text.index("verify_isolated_restore(backup)"), text.index("sql(GRANTS)"))
         self.assertIn('"isolated_restore_verified": bool(backup)', text)
