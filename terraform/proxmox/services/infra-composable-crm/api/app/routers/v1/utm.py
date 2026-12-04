@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from typing import Optional, Dict, Any, List
 from uuid import UUID
 
@@ -34,8 +36,8 @@ async def list_utm(
     utm_medium: Optional[str] = Query(None, max_length=100),
     ads_platform: Optional[str] = Query(None, max_length=50),
     device: Optional[str] = Query(None, max_length=50),
-    created_from: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    created_to: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    created_from: Optional[date] = Query(None, description="YYYY-MM-DD"),
+    created_to: Optional[date] = Query(None, description="YYYY-MM-DD"),
 
     conn: Connection = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -153,8 +155,8 @@ async def list_utm(
 @router.get("/stats")
 async def utm_stats(
     group_by: str = Query("campaign", description="campaign|source|medium|device|platform|adgroup|keyword"),
-    created_from: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    created_to: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    created_from: Optional[date] = Query(None, description="YYYY-MM-DD"),
+    created_to: Optional[date] = Query(None, description="YYYY-MM-DD"),
     ads_platform: Optional[str] = Query(None),
     conn: Connection = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -219,8 +221,8 @@ async def utm_stats2(
         "campaign_device",
         description="campaign_device|campaign_platform|source_medium|campaign_source|campaign_adgroup|campaign_keyword",
     ),
-    created_from: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    created_to: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    created_from: Optional[date] = Query(None, description="YYYY-MM-DD"),
+    created_to: Optional[date] = Query(None, description="YYYY-MM-DD"),
     ads_platform: Optional[str] = Query(None),
     conn: Connection = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -283,8 +285,8 @@ async def utm_stats2(
 @router.get("/stats-conversions")
 async def utm_stats_conversions(
     group_by: str = Query("campaign", description="campaign|source|medium|device|platform"),
-    created_from: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    created_to: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    created_from: Optional[date] = Query(None, description="YYYY-MM-DD"),
+    created_to: Optional[date] = Query(None, description="YYYY-MM-DD"),
     conn: Connection = Depends(get_db),
 ) -> Dict[str, Any]:
     """

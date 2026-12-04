@@ -1,11 +1,14 @@
 services:
   linkedin-worker:
+    # LSS-ADR-003: prohibited legacy browser automation is off by default.
+    # Retained only for audited rollback/retirement under #238; never use for outreach.
+    profiles: ["legacy-linkedin"]
     image: mcr.microsoft.com/playwright:v1.41.0-jammy
     restart: unless-stopped
     ipc: host
     working_dir: /app
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - ./linkedin:/app 
       - ./../../data/linkedin_sessions:/app/sessions
@@ -19,22 +22,25 @@ services:
         condition: service_healthy
 
   signals-worker:
-    image: python:3.11-slim
+    image: ${SIGNALS_WORKER_IMAGE:?immutable reviewed signals worker digest required}
     restart: unless-stopped
     working_dir: /app
     ports:
-      - "3001:3001"
-    volumes:
-      - ./signals:/app
+      - "192.168.1.120:3001:3001"
     env_file: .env
-    command: >
-      sh -c "pip install --no-cache-dir -r requirements.txt && 
-             python -u signals_worker.py"
+    environment:
+      ENRICHMENT_API_TOKEN: ${ENRICHMENT_API_TOKEN:?Set the protected enrichment service token}
+      LSS_PROVIDER_MODE: ${LSS_PROVIDER_MODE:-production}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/health', timeout=3)"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
     depends_on:
       - redis
 
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis@sha256:c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

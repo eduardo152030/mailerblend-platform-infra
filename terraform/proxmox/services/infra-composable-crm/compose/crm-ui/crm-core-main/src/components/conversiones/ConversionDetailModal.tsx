@@ -71,8 +71,6 @@ export default function ConversionDetailModal({ id, open, onClose }: Props) {
               <div className="grid grid-cols-2 gap-y-1.5 gap-x-4">
                 <span className="text-muted-foreground">Plataforma</span>
                 <span><StatusBadge value={fmt(data.platform)} /></span>
-                <span className="text-muted-foreground">Click ID</span>
-                <span className="font-mono text-xs break-all">{fmt(data.click_id)}</span>
               </div>
             </div>
 

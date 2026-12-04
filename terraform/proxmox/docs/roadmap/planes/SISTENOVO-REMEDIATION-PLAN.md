@@ -41,10 +41,13 @@ R1 continúa abierta hasta la ejecución con CRMAPI real en QA. Sin deploy.
 [Issue R2](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109) · [Diseño QA PR #121](https://github.com/eduardo152030/mailerblend-platform-infra/pull/121).
 
 - **Problema y evidencia.** Las respuestas HTTP simuladas ocultan el resultado de la ingesta. Ambos canales de avisos están activos.
-- **Componentes y solución.** Frontend de preview con los mismos artefactos, stage API Gateway, Lambda, CRMAPI, PostgreSQL y CRM autenticado de QA. Infraestructura declarativa, BD aislada y datos sintéticos. Correo capturado en buzón de QA y salidas a redes de ads denegadas. Aislar también eventos públicos de analítica. Variables y secretos para QA por configuración de release.
-- **Dependencias.** R1 para reproducir con confianza, repositorio frontend identificado, destino y roles QA autorizados. Puede prepararse el runner y el contrato de evidencia en paralelo.
-- **Aceptación y pruebas.** UUID de ejecución y caso, navegador escritorio/móvil, seis ramas más caso base, todas las opciones de rama, tamaños, fechas, fuentes y casos UTM. Cotejar POST y correlación con contacto, servicio/detalle, tamaño, fecha, fuente, consentimiento, UTMs, score/breakdown, clasificación, prioridad, oportunidad o ausencia esperada, historial, próxima acción y avisos del buzón. Adjuntar captura autenticada redactada y consulta de DB limitada a UUID. Mantener registro de casos negativos, tiempos y fallos.
-- **Rollback.** Retirar stack de QA mediante IaC bajo su propio inventario y política de retención. Conservar evidencia sintética y las bases de producción.
+- **Estrategia aprobada el 30/11/2026.** Sistenovo QA íntegramente en Proxmox. La ronda 4 queda como referencia histórica con 79 envíos reales, 76 oportunidades, 79 avisos del CRM y cinco casos negativos sin persistencia.
+- **Infraestructura.** CT dedicado `infra-sistenovo-qa` mediante Terraform, inventario y Docker Compose. El inventario vivo del 30/11 deja al 637 como candidato. Revalidar VMID, red y capacidad al aplicar. Dimensionamiento inicial de 3 vCPU, 3 GiB de RAM, 1 GiB de swap y 15 GiB en `local-lvm`. Reusar migraciones, fixtures, usuarios sintéticos, Mailpit y Playwright de CT103. Aprovisionar una base vacía y preservar CT618, CT9618 y otros servicios de CT103.
+- **Runtime y acceso.** Ejecutar el handler real del backend en Node con un adaptador HTTP a eventos REST API Gateway v1. Mantener CORS, autenticación QA y red privada, 5 solicitudes/s con ráfaga de 10, plazo de 15 s, política de reintentos, códigos y correlación. Servir el build prerenderizado del sitio con Nginx, CSP hacia QA, noindex/nofollow, analítica aislada e integraciones comerciales desactivadas. Resolver DNS y TLS privados con los servicios existentes. Configurar secretos fuera de Git y aprovechar Prometheus/Grafana y el destino central de logs si está disponible.
+- **Aceptación.** Repetir en navegador real los tres casos iniciales, la matriz de 76 y los cinco negativos con UUID nuevos. Comparar clasificación, puntuación, preguntas dinámicas, UTM, historial, consentimiento y próximas acciones. Confirmar registros y avisos en PostgreSQL, CRM y Mailpit. Documentar diferencias con AWS y conservar las pruebas específicas de IAM, API Gateway, CloudFormation y runtime AWS en el ciclo de release productivo.
+- **Cierre funcional.** CT637 operativo y aislado. La matriz real reprodujo 79 envíos, 76 oportunidades y 79 avisos. Cinco negativos quedaron sin persistencia y la procedencia ausente persistió como NULL. El entorno temporal anterior fue retirado con su volumen conservado.
+- **Reconstrucción.** La receta de #130 separa el aprovisionamiento Terraform, el paquete por revisiones, los secretos y el ciclo de vida Compose. El ensayo desde un volumen vacío arrancó los diez servicios y comprobó salud, prerender y permisos del recibo. La excepción AppArmor se limita al CT637 autorizado y conserva un respaldo para reversión.
+- **Entrega.** Preparar la integración de #130. Mantener el relay y API Gateway AWS de QA solo en las evidencias históricas. La monitorización detallada en Grafana queda como mejora independiente del cierre funcional.
 
 ### R3 · Integridad, idempotencia y contrato de errores
 
@@ -191,3 +194,110 @@ el CI verde y pasó recuperación HTTPS, aunque el dashboard del operador
 todavía consulta módulos ajenos a su grant. Seguimiento en #114.
 WEB-01 se validó en la preview y conserva una PR independiente; las reglas
 de Amplify productivo permanecen intactas.
+## Release productivo del CRM · 01/12/2026
+
+Las seis PR del candidato de CT637 se integraron mediante squash en el
+orden #133, #134, #135, #136, #137 y #131. El árbol resultante de
+`c51598d62eb5b73bc0986e53d68dd995b2bff06a` coincide con el árbol
+`4fb02e1aa3541041e86eea5b44a28f8c5e30382e` probado en QA.
+
+CT618 pasó preflight, backup lógico verificable y corte aditivo. Migración
+18 aplicada con SELECT e INSERT del rol de ejecución. CRMAPI y CRM UI
+promovidas y verificadas por HTTP. Se preservaron los recibos y los
+servicios de captación. El registro sintético de la ronda 11 conserva
+contacto, formulario, oportunidad, historial y recibo. Tratándose de un
+formulario anterior a la migración, carece de evaluación estructurada.
+El propietario confirmó la comprobación de visibilidad solicitada.
+La revisión de permisos por ambos roles en producción se registra aparte.
+
+R1, R2, R3, R4 y R8 constan cerradas. R5 y R9 están desplegadas, con
+evidencia de ambos roles en CT637. R6 continúa abierta. Las conversiones
+se guardan en la cola y la atribución puede seleccionar una campaña
+posterior del mismo contacto. Ocho transiciones concurrentes dieron una
+fila en el caso probado. Se conserva pendiente la garantía transaccional
+y la verificación de exportación, consentimiento y reintentos.
+R7 tiene auditoría funcional de los once módulos. Presupuestos y
+persistencia de perfiles se trataron en PR separadas del release.
+Recordatorios y procedencia de Facturas tienen seguimiento independiente.
+
+## Cierre de la iniciativa · 01/12/2026
+
+El propietario dio por finalizada la iniciativa principal tras la ronda 18.
+El CRM queda operativo para captación y gestión comercial. R1, R2, R3, R4,
+R7 como auditoría, R8 y R9 están cerradas. Presupuestos dispone de alta y
+edición por rol. Contactos conserva los campos editables y «Cómo funciona»
+quedó aceptado en producción con el enlace al final del menú. El hotfix
+#146 conserva la caché, la revisión pública y la verificación de siete rutas.
+
+### Revisiones productivas
+
+| Componente | Revisión y evidencia |
+|---|---|
+| Web pública · Amplify | Build 83 `SUCCEED` para `7cfbbcb3a00b8fae7cc14581ee6c05f340f486b6`. El build 82 `196f403a4635e23142373f2b4c35b49f4d6800ce` fue el del smoke, con los rewrites verificados en la ronda 11. |
+| CRM UI · CT618 | `e80a69bc0ff1654b87abef24f7a8f9a653e0ae66`, imagen `sha256:e77e51358bdabd9b3affccbfd16cd90c33dd2462b1d030adfb643410395d4325`. |
+| CRMAPI · CT618 | #144, squash `22852020d950aae946f95ebf4059e8455429dfb5`, imagen `sha256:55fb91480e408d0aa9ffdd9e1876de7f52fd41225664053d3ed8c051ae9afea9`. |
+| Worker CRM · CT618 | #145, squash `e486d321e6687f14836ba4a53fe3cf4186d5b574`, imagen `sha256:13d5b79381efafa7803e4161643c821a59c87b2373737774940a1062c2ca1a85`. Recordatorios desactivados, con destinatario ausente. |
+| Lambda y API Gateway | Candidato backend `abb1e491ddfcce9f0ae3cbcc603edf64c2113fb8`, integrado como `f42c1a999cc3d1e31ef701b6791d296931563a49`. Change Set `sistenovo-release-20261201-abb1e49`, Deployment `12njau`, stage `prod`. SHA-256 de `index.mjs` `5fa1519b6fd2f8fac8adad8a7f3ce83cceb3915e44f9ce47a64fe5d345318228`. |
+
+Los SHA de CT618 y la revisión pública de la UI se comprobaron en lectura al
+cierre. Las revisiones AWS corresponden a la evidencia de promoción de la
+ronda 11. La revisión de main de cada repositorio se registra por separado.
+
+### Migraciones PostgreSQL aplicadas en esta iniciativa
+
+| Migración | Resultado |
+|---|---|
+| [15](../../../services/infra-composable-crm/database-schemas/15_webform_intake_receipts.sql) | Recibos de idempotencia. |
+| [16](../../../services/infra-composable-crm/database-schemas/16_contactos_email_canonico.sql) | Unicidad canónica de correo. |
+| [17](../../../services/infra-composable-crm/database-schemas/17_form_notifications.sql) | Outbox de avisos de formulario. |
+| [18](../../../services/infra-composable-crm/database-schemas/18_form_qualification.sql) | Cualificación por formulario y última del contacto, sin backfill. |
+| [19](../../../services/infra-composable-crm/database-schemas/19_opportunity_attribution.sql) | Captura de atribución de origen por oportunidad. |
+| [20](../../../services/infra-composable-crm/database-schemas/20_task_reminders.sql) | Registro de entregas programadas por tarea y vencimiento. |
+
+### Continuidad operativa
+
+- **Producción.** CT109 conserva el proxy del CRM y cabeceras de #146.
+  CT618 aloja GoTrue, CRMAPI, UI, PostgreSQL y el worker. Los avisos de
+  captación trabajan con su lista independiente. La migración 20 y el worker
+  están desplegados; el recordatorio permanece inactivo sin
+  `CRM_TASK_REMINDER_RECIPIENT`. La cola publicitaria se conserva local.
+- **Reconstrucción.** Fijar primero el commit de esta tabla y su digest de
+  imagen. Recuperar la configuración privada del servicio por el cauce
+  operativo, con GoTrue y su emisor vigentes. Para ensayos y datos
+  sintéticos, usar el [runtime QA de CT637](../../../services/infra-sistenovo-qa/runtime/README.md).
+  Conservar las fuentes editables de los diagramas junto a sus exportaciones
+  en `compose/crm-ui/crm-core-main/src/assets/manual/`.
+- **Despliegue.** Usar el [procedimiento CRM](../../../services/infra-composable-crm/scripts/promote-sistenovo-crm.py),
+  el [procedimiento de UI](../../../services/infra-composable-crm/scripts/promote-sistenovo-ui.py)
+  o el [procedimiento independiente de API y worker](../../../services/infra-composable-crm/scripts/promote-sistenovo-independent.py),
+  según alcance. El último conserva la copia exacta utilizada en ronda 18.
+  Usar el [verificador de UI](../../../services/infra-composable-crm/scripts/verify-sistenovo-ui.py)
+  y mantener HTML y revisión con no-store, recursos con hash immutable,
+  API y GoTrue con private, no-store, CSP y HSTS.
+- **Rollback.** Las configuraciones privadas y backups de CRM del release
+  comercial se conservan en CT618 bajo
+  `/opt/sistenovo-crm-release/<commit>`. Ronda 18 conserva copias por
+  servicio en `/opt/sistenovo-independent/<commit>`. Restaurar imagen y
+  configuración del servicio afectado; en un corte coordinado revertir
+  primero UI y después CRMAPI si procede. Conservar las migraciones
+  aditivas y las escrituras. Para Lambda, Gateway y Amplify, consultar
+  artefactos, orden y reversión en ronda 10 y ronda 11.
+- **Evidencias.** El archivo local `terraform/sistenovo-auditoria/` conserva
+  las 18 rondas. Punto de entrada `remediacion/ronda-18/INVENTARIO-FINAL.md`.
+  La evidencia original de la primera ronda está en la raíz de la auditoría.
+  Los informes, diffs, fuentes y logs históricos permanecen en sus rutas.
+  El manifiesto de cierre permite comprobar la integridad. Mantener el
+  archivo local y las copias privadas fuera de los cambios publicados.
+
+### Seguimiento fuera del cierre principal
+
+| Issue | Condición pendiente |
+|---|---|
+| [#112](https://github.com/eduardo152030/mailerblend-platform-infra/issues/112) | Verificar la siguiente evaluación estructurada de un lead real. |
+| [#113](https://github.com/eduardo152030/mailerblend-platform-infra/issues/113) | Seleccionar plataformas publicitarias y autorizar una integración específica. |
+| [#141](https://github.com/eduardo152030/mailerblend-platform-infra/issues/141) | Confirmar el buzón compartido antes de activar recordatorios. |
+| [#142](https://github.com/eduardo152030/mailerblend-platform-infra/issues/142) | Definir responsable y origen de Facturas. El módulo permanece en consulta. |
+
+Las PR históricas de QA conservan sus ramas. La #126 de infraestructura,
+#1 y #4 de frontend y #4 de backend siguen abiertas en GitHub. El cierre
+productivo no requiere integrarlas ni reactivar QA en AWS.

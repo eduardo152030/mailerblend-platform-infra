@@ -8,7 +8,7 @@ import { crmSession } from "@/lib/crm-session";
 import { cn } from "@/lib/utils";
 
 const MODULES = [
-  { id: "form_entries", label: "NT_Crm_FormEntries", icon: Users, route: "/dashboard" },
+  { id: "form_entries", label: "Sistenovo CRM", icon: Users, route: "/dashboard" },
   { id: "gestion_inteligente", label: "Gestión inteligente", icon: Kanban, route: "/gastos" },
   { id: "linkedin_stealth", label: "NT_LinkedIn Stealth Sourcing", icon: Linkedin, route: "/linkedin-sourcing" },
 ];
@@ -19,6 +19,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [moduleId, setModuleId] = useState(MODULES[0].id);
+  const isSistenovo = moduleId === "form_entries";
   const navigate = useNavigate();
   const location = useLocation();
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -41,10 +42,10 @@ export default function LoginPage() {
         {/* Brand */}
         <div className="mb-5 flex items-center justify-center gap-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-            N
+            {isSistenovo ? "S" : "N"}
           </span>
           <span className="text-sm font-semibold tracking-wide text-foreground/80">
-            NovaTech Solutions
+            {isSistenovo ? "Sistenovo CRM" : "NovaTech Solutions"}
           </span>
         </div>
 
@@ -72,7 +73,10 @@ export default function LoginPage() {
             }
             const contact = location.state?.contact;
             const returnsToContact = typeof contact === "string" && /^\?contacto=[a-f0-9-]{36}$/i.test(contact);
-            navigate(returnsToContact ? "/contactos" + contact : target.route, { replace: true });
+            const returnRoute = location.state?.manual === true
+              ? "/como-funciona"
+              : returnsToContact ? "/contactos" + contact : target.route;
+            navigate(returnRoute, { replace: true });
           }}
           className="login-card rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8"
         >

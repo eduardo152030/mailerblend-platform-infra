@@ -1,5 +1,10 @@
 # Sistenovo R2-D · Ciclo de vida QA
 
+La topología CT103/AWS QA descrita aquí es evidencia histórica de R2. Para
+Attribution V1, CT637 es el entorno integrado oficial según el
+[plan vigente](SISTENOVO-ATTRIBUTION-PLAN.md#qa-oficial-y-niveles-de-evidencia)
+y el [PR #130 integrado](https://github.com/eduardo152030/mailerblend-platform-infra/pull/130).
+
 30/11/2026 Europe/Madrid. [Issue R2 #109](https://github.com/eduardo152030/mailerblend-platform-infra/issues/109).
 La automatización depende del Compose R2-B. Operar en CT103 solo después
 de verificar capacidad, revisar los cambios IaC y autorizar el destino QA.

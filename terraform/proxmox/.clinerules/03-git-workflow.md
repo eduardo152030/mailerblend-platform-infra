@@ -19,6 +19,20 @@ git worktree list
 git status --short --branch
 ```
 
+Antes de interpretar las reglas del repositorio o evaluar la elegibilidad de
+un PR, ejecuta `git fetch origin main`. Si las reglas del checkout difieren de
+`origin/main`, utiliza la versión de `origin/main` para la evaluación y
+registra la diferencia. Esta actualización de referencias no modifica el
+checkout ni autoriza sincronizarlo; evita aplicar una gobernanza local obsoleta.
+
+El worktree dedicado es obligatorio para cualquier escritura, generación de
+artefactos, staging o commit. El checkout principal solo se usa para
+consultas de lectura, operaciones GitHub sin edición local, merges remotos que
+no requieran reconciliación y sincronización segura de `main`. Nunca edites ni
+hagas commits directamente en `main`. Si un PR requiere resolver conflictos,
+utiliza su worktree existente o crea uno para esa rama; esa intervención forma
+parte de la implementación de integración.
+
 1. Identifica el plan o issue existente. Si falta, define la ruta del plan
    breve según la [regla 05](05-implementation-plans.md).
 2. Para una tarea nueva, ejecuta `git fetch origin main` y crea la rama y el
@@ -97,14 +111,13 @@ gh pr view <número-o-rama> --json state,reviewDecision,isDraft,mergeStateStatus
 gh pr checks <número-o-rama> --required
 ```
 
-- **Abierto o en borrador**. Conserva el estado pendiente hasta tener una
-  aprobación válida para el cambio actual.
-- **Cambios solicitados**. Revisa el feedback, registra las correcciones en la
-  referencia de la tarea y actualiza la misma rama y PR según el alcance.
-- **Aprobado**. Cline entrega el enlace y se detiene. El propietario decide
-  la aprobación y la integración desde GitHub.
-- **Integrado**. Registra el cierre con el PR y el commit de integración.
-  Si se solicita actualizar `main`, inspecciona primero su estado, preserva
+- **Abierto o en borrador**. Reúne revisión independiente, verificaciones y
+  autorización de integración según la [regla 06](06-task-commit-closeout.md).
+- **Cambios solicitados o revisión bloqueada**. Atiende los hallazgos y
+  vuelve a revisar el SHA resultante antes de integrar.
+- **Elegible**. El propietario o su agente autorizado integra el SHA
+  revisado sujeto a todos los controles de GitHub aplicables.
+- **Integrado**. Registra el cierre con el PR y el commit de integración. Si se solicita actualizar `main`, inspecciona primero su estado, preserva
   cambios ajenos y verifica el resultado contra `origin/main`.
 
 Conserva el worktree mientras haya cambios pendientes o trabajo por retomar.

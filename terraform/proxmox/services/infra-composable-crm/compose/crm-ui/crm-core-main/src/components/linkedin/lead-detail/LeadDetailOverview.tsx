@@ -1,3 +1,4 @@
+import type { SourcingLead, SourcingAttempt, SourcingConversation, SourcingApproval, SourcingOutcome } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -17,11 +18,11 @@ function Field({ label, children }: { label: string; children?: React.ReactNode 
 }
 
 interface Props {
-  lead: Record<string, any>;
-  attempts: Record<string, any>[];
-  conversations: Record<string, any>[];
-  approvals: Record<string, any>[];
-  outcome?: Record<string, any> | null;
+  lead: SourcingLead;
+  attempts: SourcingAttempt[];
+  conversations: SourcingConversation[];
+  approvals: SourcingApproval[];
+  outcome?: SourcingOutcome | null;
 }
 
 export default function LeadDetailOverview({ lead, attempts, conversations, approvals, outcome }: Props) {

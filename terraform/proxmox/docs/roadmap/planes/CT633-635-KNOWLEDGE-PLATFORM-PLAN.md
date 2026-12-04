@@ -298,3 +298,104 @@ No se cambiaron sus identidades ni se enviaron mensajes en esta ronda.
 [Guía de integración para agentes](../../runbooks/KNOWLEDGE-PLATFORM-AI-INTEGRATION.md).
 
 [PR #89](https://github.com/eduardo152030/mailerblend-platform-infra/pull/89).
+
+## Prueba E2E autorizada — 2026-12-02
+
+Ronda `implementation`, base `047b852e50fbe65a7d1fca6999f48bbf201278ab`,
+rama `ops/knowledge-platform-e2e`, worktree
+`../mailerblend-platform-infra-knowledge-e2e`. Plan vivo
+`docs/roadmap/planes/CT633-635-KNOWLEDGE-PLATFORM-PLAN.md`, versión de la
+presente ronda. El propietario autorizó ejecutar la prueba en producción.
+
+### Alcance y límites
+
+Crear o reutilizar únicamente «Prueba de integración — Outline, Draw.io y
+PlantUML» en la colección Welcome. Usar datos sintéticos, la identidad agente,
+el token de publicación y el acceso privado ya custodiados. No modificar
+permisos, otras páginas, infraestructura ni los issues #94–97. Mantener TLS y
+SSH estrictos y excluir credenciales, cookies y URLs firmadas de la evidencia.
+
+### Criterios de aceptación y pruebas
+
+- Login Dex de la identidad agente termina en `/home`.
+- El popup nativo usa `infra-diagrams.mailerblend.com`; rectángulo y elipse
+  sobreviven a guardado, segunda edición, recarga y reapertura.
+- CT635 renderiza SVG y PNG de `prueba-topologia` mediante el túnel local.
+- `publish.py` conserva el texto exterior y el Draw.io, y adjunta PNG y fuente
+  `.puml` recuperables y byte a byte iguales a los artefactos originales.
+- La segunda publicación idéntica no cambia revisión, contenido ni adjuntos.
+
+Estado inicial: IN PROGRESS. Resultado, URL, UUID, revisiones y bloqueos se
+registrarán al terminar; la aceptación se basa solo en evidencia observada.
+
+
+### Resultado E2E — DONE técnico
+
+02/12/2026 Europe/Madrid. Login Dex PASS con llegada a `/home`. Se creó el
+documento sintético en Welcome, UUID
+`14b33e83-3218-402a-bad1-4d298264e459`. El popup nativo usó
+`https://infra-diagrams.mailerblend.com/`; los dos guardados esperaron
+`/api/files.create` 2xx. Rectángulo y elipse persistieron tras recarga y
+reapertura, y el SVG final conserva XML editable.
+
+CT635 renderizó SVG (4012 bytes) y PNG (6957 bytes) por el túnel SSH estricto.
+La primera publicación actualizó revisión 2→3; la segunda devolvió `unchanged`,
+mantuvo revisión 3 y no cambió texto ni adjuntos. PNG y `.puml` se recuperaron
+con hashes verificados. La publicación final tras Draw.io también fue
+`unchanged`, revisión 15→15.
+
+Las sondas de automatización dejaron ocho nodos Draw.io vacíos dentro del bloque
+gestionado. Dos patches localizados devolvieron 404 al no encontrar el texto
+serializado. Se reparó únicamente este documento sintético mediante una
+sustitución completa en revisión 14→15, conservando byte a byte el exterior y
+el diagrama real; después se repitieron con éxito reapertura Draw.io, lectura de
+adjuntos e idempotencia. No quedan sondas ni páginas adicionales.
+
+Documento conservado para revisión:
+[Prueba de integración](https://infra-doc.mailerblend.com/doc/prueba-de-integracion-outline-drawio-y-plantuml-nqJGWm0hfn).
+[Evidencia no sensible](../evidence/2026-12-02-knowledge-e2e-result.json).
+Sin cambios de permisos, infraestructura, otras páginas ni issues #94–97.
+
+[PR #166](https://github.com/eduardo152030/mailerblend-platform-infra/pull/166).
+
+## Ronda review-01 — Content Agent y naming de pruebas
+
+03/12/2026 Europe/Madrid. Base de revisión
+`f2d09ccaf1e66770f3890dea3ec8c28ced0d99d9`; misma rama, worktree y PR #166.
+El propietario solicita un nombre más descriptivo para el script y un prompt
+completo que facilite el uso frecuente de Outline, Draw.io y PlantUML.
+
+Alcance: renombrar `e2e-browser.py` a `e2e-browser-docs.py`, crear una guía
+operativa reutilizable para el Content Agent, incluir preguntas previas,
+plantillas profesionales, taxonomía de colecciones/proyectos, separación de
+decisiones y criterios verificados para elegir API o navegador. No crear ni
+modificar colecciones productivas ni permisos en esta ronda.
+
+Aceptación: ninguna referencia operativa conserva el nombre anterior; la guía enlaza el
+publicador y el script, protege revisiones/secretos y exige lectura posterior.
+Sintaxis, ayuda del script, JSON, enlaces locales y `git diff --check` PASS.
+La creación real de proyectos y su taxonomía requerirá alcance y aprobación.
+
+### Resultado review-01 — DONE local
+
+Script renombrado a `scripts/knowledge-platform/e2e-browser-docs.py` sin cambios
+de comportamiento. La guía
+`docs/runbooks/knowledge-platform/CONTENT-AGENT.md` contiene el prompt maestro,
+31 preguntas previas, matriz API/navegador basada en la E2E, flujo híbrido,
+taxonomía de proyectos, ocho dominios de decisión, plantillas y checklists.
+QUICK-START, integración, ROADMAP y CURRENT-STATUS enlazan la guía. No se crearon
+colecciones ni permisos productivos. Sintaxis, ayuda, JSON y enlaces PASS.
+
+## Ronda review-02 — Preparación del documento mediante API
+
+03/12/2026 Europe/Madrid. Base `b9040ecf7ebe8311e88b354aebde9bbdb492164c`,
+rama `ops/knowledge-platform-e2e`, worktree
+`../mailerblend-platform-infra-knowledge-e2e` y PR #166. El propietario autorizó
+corregir `prepare` tras el HTTP 403 observado al crear con la sesión web.
+Migrar la búsqueda, lectura, creación y actualización de Welcome a la clave
+REST. Validar creación y reutilización del UUID con respuestas simuladas.
+
+Resultado local: creación desde cero, reutilización sin escrituras, patch con
+revisión y diagnóstico por endpoint ante HTTP 403 verificados con REST
+simulado. `prepare` prescinde del estado Playwright. No se repitió la E2E
+productiva. Siguiente paso: revisión del propietario en el PR #166.

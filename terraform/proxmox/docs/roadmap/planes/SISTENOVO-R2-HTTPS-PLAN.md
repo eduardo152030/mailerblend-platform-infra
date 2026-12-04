@@ -70,3 +70,23 @@ fuera de su permiso y recibe 403, observación de R7 #114. La base vacía
 también omitía las tablas para la consulta de estado de LinkedIn. La
 migración 16 instala solo las dependencias de lectura en QA. La migración
 histórica 10 falló en PostgreSQL 16 al crear un índice con DATE(timestamptz).
+
+## Reconciliación de integración · 04/12/2026
+
+Ronda `reconciliation`; HEAD original `fcd3ad8c16ed440b40752a9eaf01cb28590dfba8`;
+base actual `de5bbe8703b7248518497d5c83e5b19b7a6a88ce`; worktree
+`/home/jainer/work/mailerblend-platform-infra-sistenovo-r2-https`.
+Se conservaron ambas partes de los tres conflictos documentales en orden
+cronológico, incluido el cierre #147 ya integrado. Código, SQL y plantillas del
+PR permanecen sin cambios.
+
+Validación local: `git diff --check`, `py_compile`, `bash -n`, guards/transacciones
+SQL, YAML de Compose y enlaces relativos PASS. No se ejecutaron AWS,
+CloudFormation, migraciones, Docker ni runtime. La evidencia de aceptación
+histórica se conserva y no sustituye la revisión del contexto actual.
+
+Siguiente paso: revisión independiente de otra sesión sobre el SHA reconciliado
+y posterior aceptación exacta del Product Owner antes del merge. La resolución
+realizada en esta sesión es implementación de integración, no revisión
+independiente. Reversión del merge mediante revert PR bajo la política vigente;
+la reversión de recursos QA ya desplegados requiere su propia autorización.

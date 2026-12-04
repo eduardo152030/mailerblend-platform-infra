@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Users, Target, CheckSquare, FileText, Receipt, Truck,
-  LayoutDashboard, Menu, ChevronRight, Link2, RefreshCw,
+  LayoutDashboard, BookOpen, Menu, ChevronRight, Link2, RefreshCw,
   X, Moon, Sun, ChevronDown, Linkedin, Kanban, Settings,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ const crmNavItems = [
   { to: "/conversiones", icon: RefreshCw, label: "Conversiones" },
 ];
 
+const manualNavItem = { to: "/como-funciona", icon: BookOpen, label: "Cómo funciona" };
+
 const gestionNavItems = [
   { to: "/gastos", icon: Receipt, label: "Gastos" },
   { to: "/proveedores", icon: Truck, label: "Proveedores" },
@@ -36,7 +38,7 @@ const linkedinNavItems = [
 ];
 
 const crmOptions = [
-  { id: "form_entries", label: "NT_Crm_FormEntries", defaultRoute: "/dashboard", navItems: crmNavItems },
+  { id: "form_entries", label: "Sistenovo CRM", defaultRoute: "/dashboard", navItems: crmNavItems },
   { id: "gestion_inteligente", label: "Gestión inteligente", defaultRoute: "/gastos", navItems: gestionNavItems },
   { id: "linkedin_stealth", label: "NT_LinkedIn Stealth Sourcing", defaultRoute: "/linkedin-sourcing", navItems: linkedinNavItems },
 ];
@@ -71,9 +73,19 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
   const { dark, toggle: toggleTheme } = useTheme();
 
   const activeCrm = detectActiveCrm(location.pathname);
-  const navItems = showNotificationSettings
-    ? [...activeCrm.navItems, { to: "/configuracion/notificaciones", icon: Settings, label: "Configuración · Notificaciones" }]
-    : activeCrm.navItems;
+  const navItems = [
+    ...activeCrm.navItems,
+    ...(showNotificationSettings ? [{ to: "/configuracion/notificaciones", icon: Settings, label: "Configuración · Notificaciones" }] : []),
+    ...(activeCrm.id === "form_entries" ? [manualNavItem] : []),
+  ];
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = activeCrm.id === "form_entries" ? activeCrm.label : "NovaTech CRM";
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [activeCrm]);
 
   // Close mobile nav on route change
   useEffect(() => {
@@ -158,7 +170,10 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
               <Link
                 key={item.to}
                 to={item.to}
+                aria-label={collapsed ? item.label : undefined}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors
+                  ${item === manualNavItem ? "relative !mt-3 before:absolute before:-top-1.5 before:inset-x-2 before:border-t before:border-sidebar-border" : ""}
                   ${active
                     ? "bg-sidebar-accent text-sidebar-primary font-medium"
                     : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -188,7 +203,7 @@ export default function CRMLayout({ children, showNotificationSettings }: { chil
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Mobile header */}
         <div className="flex items-center gap-3 px-4 h-14 border-b lg:hidden shrink-0">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMobileOpen(true)}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Abrir navegación" onClick={() => setMobileOpen(true)}>
             <Menu size={20} />
           </Button>
           <CrmDropdown className="text-primary max-w-[200px]" />

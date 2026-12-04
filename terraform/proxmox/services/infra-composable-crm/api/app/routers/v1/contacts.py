@@ -1,12 +1,14 @@
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Literal
 from uuid import UUID
 import json
 
 from fastapi import APIRouter, Depends, Query, HTTPException
-from asyncpg import Connection
-from pydantic import BaseModel, EmailStr, Field
+from asyncpg import Connection, UniqueViolationError
+from pydantic import AnyHttpUrl, BaseModel, EmailStr, Field, field_validator
 
+from app.attribution.presentation import for_forms
 from app.db import get_db
+from app.db.contact_identity import lock_contact_email, normalize_contact_email
 from app.notifications.outbox import enqueue_contact
 
 router = APIRouter(prefix="/v1/contacts", tags=["contacts"])
@@ -72,7 +74,35 @@ class ContactCreate(BaseModel):
     cargo: Optional[str] = Field(None, max_length=100)
     ciudad: Optional[str] = Field(None, max_length=100)
     pais: Optional[str] = Field("ES", max_length=2)
-    tipo_empresa: Optional[str] = Field(None, max_length=50)
+    tipo_empresa: Literal["Pyme", "Agencia", "Emprendedor", "Startup"] | None = None
+
+    @field_validator("tipo_empresa", mode="before")
+    @classmethod
+    def normalize_empty_company_type(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    company_size: str | None = Field(None, max_length=50)
+    industry: str | None = Field(None, max_length=100)
+    website: AnyHttpUrl | None = None
+    linkedin_url: AnyHttpUrl | None = None
+    direccion: str | None = None
+    notas: str | None = None
+
+    @field_validator("company_size", "industry", "website", "linkedin_url", "direccion", "notas", mode="before")
+    @classmethod
+    def normalize_empty_profile_value(cls, value):
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("website", "linkedin_url")
+    @classmethod
+    def check_profile_url_length(cls, value):
+        if value is not None and len(str(value)) > 500:
+            raise ValueError("URL must not exceed 500 characters")
+        return value
 
     # opcionales "crm"
     origen: str = Field("MANUAL", max_length=50)  # debe cumplir contactos_origen_check
@@ -353,11 +383,13 @@ async def contact_snapshot(
         contact_id,
     )
 
+    attribution = await for_forms(conn, [row["id"] for row in submissions])
     return {
         "contact": dict(contact),
         "related": {
             "parametros_utm": [dict(r) for r in utm],
-            "formulario_web": [dict(r) for r in submissions],
+            "formulario_web": [{**dict(r), "attribution_v1": attribution[r["id"]]}
+                               if r["id"] in attribution else dict(r) for r in submissions],
             "oportunidades": [dict(r) for r in oportunidades],
             "historial": [dict(r) for r in historial],
             "pendientes": [dict(r) for r in pendientes],
@@ -365,6 +397,24 @@ async def contact_snapshot(
             "facturas": [dict(r) for r in facturas],
         },
     }
+
+
+async def save_profile_fields(conn: Connection, contact: Any, payload: ContactCreate) -> dict:
+    fields = {"company_size", "industry", "website", "linkedin_url", "direccion", "notas"}
+    updates = payload.model_dump(mode="json", include=fields, exclude_unset=True)
+    if not updates:
+        return dict(contact)
+    columns = ", ".join(f"{key} = ${index}" for index, key in enumerate(updates, 2))
+    try:
+        updated = await conn.fetchrow(
+            f"UPDATE contactos SET {columns} WHERE id = $1 RETURNING *",
+            contact["id"], *updates.values(),
+        )
+    except UniqueViolationError as exc:
+        if exc.constraint_name != "contactos_linkedin_url_key":
+            raise
+        raise HTTPException(409, "LinkedIn profile already belongs to another contact") from exc
+    return dict(updated)
 
 
 @router.post("")
@@ -381,65 +431,61 @@ async def create_contact(
     
     IMPORTANTE: Para cumplir GDPR, gdpr_consent debe ser True.
     """
-    # Verificar si existe contacto con ese email
-    row = await conn.fetchrow(
-        "SELECT id FROM contactos WHERE email = $1",
-        str(payload.email),
-    )
-
-    if row:
-        # UPDATE: contacto existente
-        contacto_id = row["id"]
-        updated = await conn.fetchrow(
-            """
-            UPDATE contactos
-            SET
-              nombre = $2,
-              telefono = COALESCE($3, telefono),
-              company_name = COALESCE($4, company_name),
-              cargo = COALESCE($5, cargo),
-              ciudad = COALESCE($6, ciudad),
-              pais = COALESCE($7, pais),
-              tipo_empresa = COALESCE($8, tipo_empresa),
-              origen = $9,
-              estado = $10,
-              pack_asignado = $11,
-              gdpr_consent = $12,
-              marketing_consent = $13,
-              updated_at = NOW()
-            WHERE id = $1
-            RETURNING *
-            """,
-            contacto_id,
-            payload.nombre,
-            payload.telefono,
-            payload.company_name,
-            payload.cargo,
-            payload.ciudad,
-            payload.pais,
-            payload.tipo_empresa,
-            payload.origen,
-            payload.estado,
-            payload.pack_asignado,
-            payload.gdpr_consent,
-            payload.marketing_consent,
-        )
-        
-        # Log evento de actualización
-        await log_event(
-            conn,
-            contacto_id=contacto_id,
-            event_key="CONTACT_UPDATED",
-            payload={
-                "email": str(payload.email),
-                "source": "api",
-            },
-            created_by="api",
-        )
-        
-        return dict(updated)
-
+    email = normalize_contact_email(str(payload.email))
     async with conn.transaction():
+        row = await lock_contact_email(conn, email)
+        if row:
+            # UPDATE: contacto existente
+            contacto_id = row["id"]
+            updated = await conn.fetchrow(
+                """
+                UPDATE contactos
+                SET
+                  nombre = $2,
+                  telefono = COALESCE($3, telefono),
+                  company_name = COALESCE($4, company_name),
+                  cargo = COALESCE($5, cargo),
+                  ciudad = COALESCE($6, ciudad),
+                  pais = COALESCE($7, pais),
+                  tipo_empresa = COALESCE($8, tipo_empresa),
+                  origen = $9,
+                  estado = $10,
+                  pack_asignado = $11,
+                  gdpr_consent = $12,
+                  marketing_consent = $13,
+                  updated_at = NOW()
+                WHERE id = $1
+                RETURNING *
+                """,
+                contacto_id,
+                payload.nombre,
+                payload.telefono,
+                payload.company_name,
+                payload.cargo,
+                payload.ciudad,
+                payload.pais,
+                payload.tipo_empresa,
+                payload.origen,
+                payload.estado,
+                payload.pack_asignado,
+                payload.gdpr_consent,
+                payload.marketing_consent,
+            )
+        
+            # Log evento de actualización
+            await log_event(
+                conn,
+                contacto_id=contacto_id,
+                event_key="CONTACT_UPDATED",
+                payload={
+                    "email": email,
+                    "source": "api",
+                },
+                created_by="api",
+            )
+        
+            return await save_profile_fields(conn, updated, payload)
+
         # INSERT: nuevo contacto
         created = await conn.fetchrow(
             """
@@ -457,7 +503,7 @@ async def create_contact(
             RETURNING *
             """,
             payload.nombre,
-            str(payload.email),
+            email,
             payload.telefono,
             payload.company_name,
             payload.cargo,
@@ -479,10 +525,10 @@ async def create_contact(
             contacto_id=created["id"],
             event_key="CONTACT_CREATED",
             payload={
-                "email": str(payload.email),
+                "email": email,
                 "source": "api",
             },
             created_by="api",
         )
 
-    return dict(created)
+        return await save_profile_fields(conn, created, payload)

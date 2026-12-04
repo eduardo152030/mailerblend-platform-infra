@@ -9,13 +9,17 @@ herramientas al entorno de la sesión, manteniendo los mismos controles y
 criterios de entrega. Para registrar trabajo en GitHub, aplicar la
 [regla 11](.clinerules/11-issue-workflow.md).
 
+- Para cualquier operación en AWS, aplica la [regla 12](.clinerules/12-aws-resource-authorization.md): crear, modificar o destruir recursos exige siempre una autorización expresa y específica en el chat.
+- Para aceptación con componentes reales, aplica la [regla 13](.clinerules/13-ct637-qa-acceptance.md) y el [runbook compartido](docs/runbooks/CT637-SHARED-QA.md): CT637 es el **Official Shared QA Environment** para proyectos compatibles y autorizados, con Mailpit como único destino ordinario de correos de prueba.
+
 Vincula cada tarea con su plan o issue, worktree, rama y PR. Antes de editar,
 verifica la ruta y la rama y registra el SHA de inicio de la ronda. En tareas
 con cambios, aplica el [cierre 06](.clinerules/06-task-commit-closeout.md)
 y el [diff diferencial 10](.clinerules/10-review-diff-artifact.md). La respuesta
 de entrega empieza con el enlace al PR verificado de ese worktree e incluye
 el diff local de la ronda. Si falta el PR o el diff, comunica que la entrega
-queda pendiente e indica el motivo. El propietario aprueba e integra el PR.
+queda pendiente e indica el motivo. La [regla 06](.clinerules/06-task-commit-closeout.md)
+regula la revisión independiente y la integración autorizada.
 
 ## Gestión del proyecto
 

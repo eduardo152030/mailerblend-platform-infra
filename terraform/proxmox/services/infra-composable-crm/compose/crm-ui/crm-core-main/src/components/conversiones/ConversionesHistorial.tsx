@@ -20,7 +20,7 @@ export default function ConversionesHistorial() {
   const [eventFilter, setEventFilter] = useState("__all__");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data, isLoading } = useConversionesOffline({
+  const { data, isLoading, isError } = useConversionesOffline({
     sync_status: statusFilter === "__all__" ? undefined : statusFilter,
     platform: platformFilter === "__all__" ? undefined : platformFilter,
     event_name: eventFilter === "__all__" ? undefined : eventFilter,
@@ -77,7 +77,9 @@ export default function ConversionesHistorial() {
       </div>
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? (
+        <p role="alert" className="text-destructive">No se pudo cargar el historial de conversiones.</p>
+      ) : isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-12">Sin conversiones para los filtros seleccionados</p>
@@ -90,7 +92,6 @@ export default function ConversionesHistorial() {
                 <TableHead className="text-xs">Evento</TableHead>
                 <TableHead className="text-xs">Plataforma</TableHead>
                 <TableHead className="text-xs text-right">Valor</TableHead>
-                <TableHead className="text-xs">Click ID</TableHead>
                 <TableHead className="text-xs">Estado</TableHead>
                 <TableHead className="text-xs text-center">Reintentos</TableHead>
               </TableRow>
@@ -110,7 +111,6 @@ export default function ConversionesHistorial() {
                   <TableCell className="text-xs text-right font-medium">
                     {item.conversion_value ? `€${Number(item.conversion_value).toLocaleString("es-ES")}` : "—"}
                   </TableCell>
-                  <TableCell className="text-xs font-mono truncate max-w-[120px]">{String(item.click_id ?? "—").substring(0, 20)}</TableCell>
                   <TableCell><StatusBadge value={String(item.sync_status ?? "")} /></TableCell>
                   <TableCell className="text-xs text-center">{String(item.retry_count ?? 0)}</TableCell>
                 </TableRow>

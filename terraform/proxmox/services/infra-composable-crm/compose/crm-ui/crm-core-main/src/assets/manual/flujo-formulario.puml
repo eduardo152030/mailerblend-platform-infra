@@ -1,0 +1,13 @@
+@startuml
+title Del formulario al seguimiento
+start
+:Enviar solicitud;
+:Validar y guardar el formulario;
+:Vincular al contacto;
+if (¿Se crea oportunidad?) then (Sí)
+  :Revisar oportunidad y próxima acción;
+else (No)
+  :Consultar contacto y solicitud;
+endif
+stop
+@enduml

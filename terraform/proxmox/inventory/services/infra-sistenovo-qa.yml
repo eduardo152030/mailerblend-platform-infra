@@ -1,0 +1,63 @@
+service:
+  name: infra-sistenovo-qa
+  vmid: 637
+resources:
+  # Profile B proposal for isolated LSS QA; apply requires separate PO authorization.
+  cpu: 4
+  memory: 6144
+  swap: 2048
+  disk_gb: 30
+os:
+  template_file_id: local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst
+  name: Debian 12
+network:
+  gateway: 192.168.1.254
+  dns:
+  - 192.168.1.254
+  bridge: vmbr0
+  dhcp: true
+  mac_address: 02:4D:42:00:06:37
+storage:
+  name: local-lvm
+tags:
+- internal
+- qa
+monitoring:
+  docker: true
+  node_exporter: true
+  scrape_ip: 192.168.1.74/24
+provisioning:
+  unprivileged: true
+  environment: internal
+  purpose: Official Shared QA Environment para proyectos compatibles y autorizados
+  owner: eduardo152030
+  applications:
+  - name: Sistenovo QA (sistenovo-crm-qa)
+    runtime: docker
+    ports:
+    - HTTPS mediante proxy privado
+  - name: LSS QA (lss-integrated-qa)
+    runtime: docker
+    ports:
+    - Loopback según Compose y runbook LSS
+  - name: LSS Migration Rehearsal (lss-migration-rehearsal)
+    runtime: docker
+    ports:
+    - Sin publicación externa
+  - name: Monitorización CT637 (lxc-monitoring)
+    runtime: docker
+    ports:
+    - Conservar configuración existente
+  dependencies:
+  - DNS y TLS privados
+  domains: []
+  backup: 'PENDING VERIFICATION: respaldo programado/off-host y restauración vigente'
+  known_issues:
+  - Revalidar capacidad y concurrencia antes de cargas intensivas
+  - '04/12/2026: lifecycle.sh check devolvió Connection refused; sin reinicio ni cambios'
+  ssh:
+    enabled: true
+    method: pve-pct-exec
+    state: VERIFIED
+documentation:
+  notes_file: services/infra-sistenovo-qa/NOTES.md

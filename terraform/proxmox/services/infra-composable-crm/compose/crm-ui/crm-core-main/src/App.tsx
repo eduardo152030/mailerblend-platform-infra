@@ -1,3 +1,4 @@
+import UiUpdateNotice from "@/components/UiUpdateNotice";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,6 +11,7 @@ import UpdatePasswordPage from "@/pages/UpdatePasswordPage";
 import LoginPage from "./pages/LoginPage";
 import FormEntriesListPage from "./pages/FormEntriesListPage";
 import DashboardPage from "./pages/Index";
+import ComoFuncionaPage from "./pages/ComoFuncionaPage";
 import ContactosPage from "./pages/ContactosPage";
 import OportunidadesPage from "./pages/OportunidadesPage";
 import PendientesPage from "./pages/PendientesPage";
@@ -37,6 +39,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <UiUpdateNotice />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LoginPage />} />
@@ -45,6 +48,7 @@ const App = () => (
           <Route element={<CRMPrivateLayout />}>
             <Route path="/configuracion/notificaciones" element={<NotificationSettingsPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/como-funciona" element={<ComoFuncionaPage />} />
             <Route path="/contactos" element={<ContactosPage />} />
             <Route path="/oportunidades" element={<OportunidadesPage />} />
             <Route path="/pendientes" element={<PendientesPage />} />

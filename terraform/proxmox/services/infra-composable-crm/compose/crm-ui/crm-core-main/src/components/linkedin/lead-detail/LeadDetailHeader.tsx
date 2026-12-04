@@ -1,3 +1,4 @@
+import type { SourcingLead, SourcingOutcome } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -5,8 +6,8 @@ import { linkedinProfileUrl, PACK_COLORS, STATUS_COLORS } from "@/lib/linkedin-p
 import { ExternalLink } from "lucide-react";
 
 interface Props {
-  lead: Record<string, any>;
-  outcome?: Record<string, any> | null;
+  lead: SourcingLead;
+  outcome?: SourcingOutcome | null;
 }
 
 export default function LeadDetailHeader({ lead, outcome }: Props) {

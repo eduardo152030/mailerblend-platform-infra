@@ -1,0 +1,62 @@
+name: infra-auth synthetic rehearsal
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/infra-auth-rehearsal.yml
+      - terraform/proxmox/services/infra-composable-crm/compose/crm-auth/rehearsal/**
+      - terraform/proxmox/services/infra-composable-crm/api/app/core/crm_access.py
+permissions:
+  contents: read
+concurrency:
+  group: infra-auth-rehearsal-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REHEARSAL_PROJECT_PREFIX: auth186-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.cycle }}-
+    strategy:
+      fail-fast: false
+      matrix:
+        cycle: [1, 2]
+    defaults:
+      run:
+        working-directory: terraform/proxmox/services/infra-composable-crm/compose/crm-auth/rehearsal
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Validate runner and install CRM authorization harness dependencies
+        run: |
+          docker version
+          docker compose version
+          python3 -m venv "$RUNNER_TEMP/infra-auth-venv"
+          "$RUNNER_TEMP/infra-auth-venv/bin/pip" install 'fastapi==0.115.0' 'PyJWT==2.15.1' 'httpx==0.28.1' 'asyncpg==0.29.0'
+      - name: Execute isolated migration and rollback
+        env:
+          PYTHONPATH: ../../../api
+        run: |
+          "$RUNNER_TEMP/infra-auth-venv/bin/python" migration.py "$RUNNER_TEMP/infra-auth-result.json"
+      - name: Clean up project resources after interruption
+        if: always()
+        run: |
+          set -euo pipefail
+          for suffix in src dst crm; do
+            label="label=com.docker.compose.project=${REHEARSAL_PROJECT_PREFIX}${suffix}"
+            docker ps -aq --filter "$label" | xargs -r docker rm -f
+            docker network ls -q --filter "$label" | xargs -r docker network rm
+            docker volume ls -q --filter "$label" | xargs -r docker volume rm
+          done
+      - name: Publish redacted results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: infra-auth-rehearsal-${{ matrix.cycle }}
+          path: ${{ runner.temp }}/infra-auth-result.json
+          retention-days: 7
+          if-no-files-found: warn

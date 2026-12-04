@@ -1,4 +1,5 @@
 # Fictional TEST-NET-2, never apply/reserve.
+# Close each real deployment with Prometheus activation and verify-lxc-grafana.py per the runbook.
 service:
   name: example-native
   vmid: 9991

@@ -1,9 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ElementType } from "react";
 import { useContacts, useOportunidades, usePendientes, usePresupuestos, useGastos, useGastosTimeseries, useLSSDashboard } from "@/hooks/use-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Users, Target, CheckSquare, FileText, Receipt, Loader2, TrendingUp, TrendingDown, ArrowRight, Calendar, Linkedin, CalendarCheck, Zap, MessageSquare } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line, PieChart, Pie, Cell } from "recharts";
 import { format, subDays, subMonths, startOfDay, startOfWeek, startOfMonth, startOfYear, endOfDay } from "date-fns";
@@ -59,7 +59,7 @@ function TrendBadge({ current, previous }: { current: number; previous: number }
 }
 
 function StatCard({ title, value, prevValue, icon: Icon, href, loading, accent }: {
-  title: string; value: number; prevValue?: number; icon: any; href: string; loading?: boolean; accent?: string;
+  title: string; value: number; prevValue?: number; icon: ElementType; href: string; loading?: boolean; accent?: string;
 }) {
   return (
     <Link to={href}>
@@ -106,11 +106,11 @@ const ESTADO_LABELS: Record<string, string> = {
 
 function LinkedInSourcingCard() {
   const { data, isLoading } = useLSSDashboard({ days: 30 });
-  const d = (data ?? {}) as Record<string, any>;
-  const byStatus = (d.by_status ?? {}) as Record<string, number>;
-  const converted = byStatus["CONVERTED"] ?? 0;
-  const booked = d.booked_calls ?? 0;
-  const totalLeads = d.total_leads ?? 0;
+  const byStatus = data?.by_status;
+  const converted = byStatus && typeof byStatus === "object" && "CONVERTED" in byStatus &&
+    typeof byStatus.CONVERTED === "number" ? byStatus.CONVERTED : 0;
+  const booked = typeof data?.booked_calls === "number" ? data.booked_calls : 0;
+  const totalLeads = typeof data?.total_leads === "number" ? data.total_leads : 0;
 
   return (
     <Link to="/linkedin-sourcing">
@@ -152,6 +152,7 @@ function LinkedInSourcingCard() {
 }
 
 export default function DashboardPage() {
+  const { expenses, linkedin } = useOutletContext<{ expenses: boolean; linkedin: boolean }>();
   const [range, setRange] = useState<TimeRange>("month");
   const { from, to, prevFrom, prevTo } = useMemo(() => getDateRange(range), [range]);
   const fromStr = fmt(from);
@@ -164,7 +165,7 @@ export default function DashboardPage() {
   const oportunidades = useOportunidades({ limit: 1 });
   const pendientes = usePendientes({ limit: 1 });
   const presupuestos = usePresupuestos({ limit: 1 });
-  const gastos = useGastos({ limit: 1 });
+  const gastos = useGastos({ limit: 1 }, expenses);
 
   // Filtered counts for comparison (using created dates where possible)
   const pendientesActivas = usePendientes({ limit: 1, status: "TODO" });
@@ -174,14 +175,14 @@ export default function DashboardPage() {
   const opAll = useOportunidades({ limit: 200 });
 
   // Gastos timeseries for line chart
-  const gastosTs = useGastosTimeseries({ bucket: "month", from: fmt(startOfYear(new Date())), to: toStr });
+  const gastosTs = useGastosTimeseries({ bucket: "month", from: fmt(startOfYear(new Date())), to: toStr }, expenses);
 
   // Oportunidades distribution
   const estadoDist = useMemo(() => {
     if (!opAll.data?.items) return [];
     const counts: Record<string, number> = {};
-    (opAll.data.items as any[]).forEach((op) => {
-      const e = op.estado ?? "Otro";
+    opAll.data.items.forEach((op) => {
+      const e = typeof op.estado === "string" ? op.estado : "Otro";
       counts[e] = (counts[e] ?? 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({
@@ -195,8 +196,8 @@ export default function DashboardPage() {
   const pendDist = useMemo(() => {
     if (!pendAll.data?.items) return [];
     const counts: Record<string, number> = {};
-    (pendAll.data.items as any[]).forEach((p) => {
-      const s = p.status ?? "Otro";
+    pendAll.data.items.forEach((p) => {
+      const s = typeof p.status === "string" ? p.status : "Otro";
       counts[s] = (counts[s] ?? 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
@@ -205,8 +206,8 @@ export default function DashboardPage() {
   // Gastos timeseries data
   const gastosChartData = useMemo(() => {
     if (!gastosTs.data?.items) return [];
-    return (gastosTs.data.items as any[]).map((item) => ({
-      month: item.bucket_start ? format(new Date(item.bucket_start as string), "MMM", { locale: es }) : "",
+    return gastosTs.data.items.map((item) => ({
+      month: typeof item.bucket_start === "string" ? format(new Date(item.bucket_start), "MMM", { locale: es }) : "",
       total: Number(item.sum_total ?? 0),
       count: Number(item.count ?? 0),
     }));
@@ -284,14 +285,14 @@ export default function DashboardPage() {
           loading={presupuestos.isLoading}
           accent="bg-primary"
         />
-        <StatCard
+        {expenses && <StatCard
           title="Gastos"
           value={gastos.data?.total ?? 0}
           icon={Receipt}
           href="/gastos"
           loading={gastos.isLoading}
           accent="bg-destructive"
-        />
+        />}
       </div>
 
       {/* Highlight cards */}
@@ -320,13 +321,13 @@ export default function DashboardPage() {
             <p className="text-xs text-muted-foreground mt-1">Requieren acción</p>
           </CardContent>
         </Card>
-        <LinkedInSourcingCard />
+        {linkedin && <LinkedInSourcingCard />}
       </div>
 
       {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Gastos evolution - Line chart */}
-        <Card className="lg:col-span-2">
+        {expenses && <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium">Evolución de Gastos ({new Date().getFullYear()})</CardTitle>
           </CardHeader>
@@ -349,11 +350,13 @@ export default function DashboardPage() {
               </ChartContainer>
             ) : (
               <div className="h-[250px] flex items-center justify-center text-muted-foreground text-sm">
-                <Loader2 className="h-5 w-5 animate-spin mr-2" /> Cargando datos…
+                {gastosTs.isLoading ? (
+                  <><Loader2 className="h-5 w-5 animate-spin mr-2" /> Cargando datos…</>
+                ) : gastosTs.isError ? "No se pudieron cargar los gastos." : "Sin gastos en este período."}
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card>}
 
         {/* Oportunidades donut */}
         <Card>

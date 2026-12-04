@@ -115,9 +115,23 @@ El CT106 legado ya incluye ambas opciones, pero es una plantilla Ubuntu
 privilegiada de 50 GiB. Para un alta Debian sin privilegios, mantener las
 opciones y recursos declarados del CT candidato.
 
-Con autorización explícita, el acceso root existente por SSH estricto puede
-emitir una sesión corta mediante `PVE::AccessControl` en el nodo, siguiendo
-el [mecanismo del proveedor](https://github.com/bpg/terraform-provider-proxmox/blob/main/proxmox/api/root_ticket_auth.go).
+El propietario autoriza de forma permanente la sesión efímera `root@pam`
+para salvar esta guarda en altas Docker previamente aprobadas. La autorización
+del mecanismo se acredita aquí. Cada alta conserva su aprobación de CT, IP,
+recursos y plan dirigido. No se extiende a CT existentes, sockets, discovery
+ni recargas de servicios compartidos.
+
+Reutilizar [new-lxc-root-session.sh](../../scripts/new-lxc-root-session.sh):
+
+```bash
+bash scripts/new-lxc-root-session.sh --approved-create \
+  "$SERVICE" /ruta/terraform.tfstate /ruta/terraform.tfvars "$PLAN_DIR"
+```
+
+El wrapper exige el bundle validado, comprueba el CTID libre, crea la sesión
+mediante `PVE::AccessControl` por SSH estricto y valida el plan binario con
+TLS verificado. Solo aplica si encuentra un único `create` del CT autorizado
+y el recurso conserva `nesting`, `keyctl` y modo sin privilegios.
 En bpg/proxmox 0.94.0 se entrega esa sesión por
 `PROXMOX_VE_AUTH_TICKET` y `PROXMOX_VE_CSRF_PREVENTION_TOKEN`, según
 [la documentación de la versión fijada](https://registry.terraform.io/providers/bpg/proxmox/0.94.0/docs/index).
@@ -134,34 +148,38 @@ posterior y el bootstrap. Cerrar el proceso que contiene la sesión al terminar.
 Si falla el bootstrap después de crear el CT, inspeccionar primero PVE y el
 estado Terraform. Conservar el CT y sus discos antes de decidir cómo continuar.
 
-### Excepción AppArmor aprobada para CT633–635
+### Recuperación AppArmor en el primer arranque Docker
 
-En PVE 8.3 con `lxc-pve 6.0.0-1`, Docker puede iniciar el daemon y
-fallar al crear contenedores en `runc` con
-`open sysctl net.ipv4.ip_unprivileged_port_start ... permission denied`.
-En CT635 la excepción `lxc.apparmor.profile: unconfined` permitió arrancar
-PlantUML y renderizar SVG y PNG. Desactiva el confinamiento AppArmor exterior
-en esos CT y conserva el modo LXC sin privilegios. Su autorización alcanza
-solo CT633–635 y sus reinicios. El perfil global del nodo queda fuera.
+El propietario autoriza de forma permanente la excepción gestionada para el
+primer arranque de un LXC Docker cuyo alta y arranque ya estén aprobados.
+El flujo la aplica automáticamente ante el fallo confirmado de runc
+`OCI runtime create failed` y `permission denied` en
+`net.ipv4.ip_unprivileged_port_start`. Los CT633–635 y CT637 conservan
+sus autorizaciones históricas. CT638 es el primer caso del flujo automático.
 
 El [script versionado](../../scripts/knowledge-platform/apparmor-exception.py)
-comprueba VMID, hostname, `unprivileged`, `nesting` y `keyctl`. Conserva
-la configuración original en `/var/lib/knowledge-platform-apparmor/<VMID>.before.conf`
-dentro del nodo PVE, reinicia solo el CT seleccionado y verifica el resultado.
-La segunda aplicación devuelve `no changes` sin reiniciar. Para aplicar en
-un CT autorizado, desde el módulo y con su VMID explícito:
+comprueba VMID, hostname, modo sin privilegios, nesting y keyctl. Para el
+remedio automático exige que el contenedor fallido esté en estado Created
+con el error exacto y que el CT no tenga cargas Docker en ejecución.
+Conserva el original en `/var/lib/knowledge-platform-apparmor/<VMID>.before.conf`,
+pone `lxc.apparmor.profile: unconfined` solo en ese CT y lo reinicia. El modo
+LXC sin privilegios se conserva. El perfil global de PVE y otros CT quedan
+fuera de la autorización. Ante otro fallo de Docker, no se modifica AppArmor.
 
-```sh
-ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-  -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-  'umask 077; python3 - apply 635' \
+El script de arranque del servicio debe llamar al remedio una sola vez tras
+un fallo y repetir el arranque solo si el remedio termina correctamente:
+
+```bash
+ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+  "umask 077; python3 - recover-docker $CTID --hostname $SERVICE --container $FAILED_CONTAINER" \
   < scripts/knowledge-platform/apparmor-exception.py
 ```
 
-Para revertir la excepción administrada, usar `rollback` en lugar de
-`apply` con el mismo VMID. Esto elimina la directiva y reinicia el CT,
-preservando otras ediciones de configuración. Confirmar el servicio en
-loopback y su prueba funcional antes de habilitar acceso de red.
+CT638 integra este paso en `services/infra-sistenovo-edge/provision/run.sh`.
+Una aplicación repetida con respaldo devuelve `no changes` sin reiniciar.
+El modo `rollback` elimina la directiva gestionada y reinicia el CT conservando
+las demás ediciones. Para un CT sin entrada histórica, pasar también
+`--hostname`. Verificar salud por loopback y la prueba funcional del servicio.
 
 ## 4. Creación y exporters: autorización necesaria
 
@@ -401,24 +419,41 @@ D063:16testsprovisioning/15inventarioPASS, segundaaplicación0/0/0, estabilidad6
 web/API/TTS/persistencia/restoreaislado yGrafanadinámicoPASS. Las autorizaciones de
 627 no seextienden aotrosCT, exposiciónWAN, pipeline ni fases7.2/7.3.
 
-## Último paso del alta · confirmar visibilidad operativa
+## Último paso del alta · Prometheus y Grafana
 
-Tras publicar los targets y completar las verificaciones anteriores, cerrar
-el alta con una comprobación en los sistemas reales. Registrar fecha, VMID,
-servicio y enlaces a la evidencia.
+Todo servicio nuevo permanece IN PROGRESS hasta completar este paso; un alta
+Terraform correcta por sí sola no acredita visibilidad. El inventario debe
+declarar Node Exporter, Docker cuando corresponda y sondas funcionales reales
+si existen. Para DHCP, registrar la dirección observada y comprobar que el
+scraper llega a esa IP. Confirmar ambos sockets exactos del bundle Docker antes
+de empezarlo y restringir TCP 8085 al scraper autorizado.
 
-1. En Prometheus, verificar un target Node Exporter `UP` con
-   `job=node_exporter` y el `vmid` correcto. Consultar las series del
-   contrato CPU cgroup y comprobar que son válidas y frescas.
-2. En CT con Docker, verificar un target cAdvisor `UP` y series por
-   contenedor. En un CT nativo, comprobar `lxc:cadvisor:required=0` y
-   registrar N/A.
-3. En Grafana, confirmar la fila del CT en Fleet Overview. Abrir su ficha
-   Details desde el enlace de esa fila y comprobar la identidad y el
-   estado de los exporters. Un panel cargado y un scrape UP acreditan
-   visibilidad. La salud de negocio sigue su propia prueba funcional.
-4. Registrar el resultado en el plan y en CURRENT-STATUS. Si falta
-   alguna vista, dejar observabilidad pendiente y corregir inventario,
-   target o etiquetas antes de cerrar.
+1. Instalar exporters con los permisos aprobados y ejecutar
+   `scripts/verify-new-lxc.py`. Usar `--cadvisor-via-prom` si 8085 está
+   restringido a CT610. Conservar su recibo PASS y los candidatos en activation/.
+2. Versionar filas en los catálogos existentes y `rules/ct<CTID>-inventory.yml`
+   a partir del candidato. Conservar un respaldo externo de los catálogos vivos.
+   Desde CT610, ejecutar el activador con los catálogos versionados y el recibo
+   validado. Incluir el helper `activate-monitoring-632-635.py` junto al script.
 
-Caso verificado: [CT632–635](../roadmap/planes/CT632-635-MONITORING-PLAN.md).
+   ```bash
+   python3 activate-lxc-monitoring.py /ruta/config /ruta/verification.json --ct "$CTID" --docker
+   ```
+
+   Omitir `--docker` para un CT nativo. Completar previamente cualquier módulo
+   Blackbox nuevo. El activador valida Prometheus, recarga si cambia el
+   catálogo, conserva sus targets anteriores y revierte si falla la aceptación.
+3. Ejecutar el cierre automático desde el módulo. `--probes` indica el número
+   de sondas publicadas para el servicio, y `--docker` corresponde al inventario.
+
+   ```bash
+   python3 scripts/verify-lxc-grafana.py --ct "$CTID" --service "$SERVICE" --docker --probes "$PROBES"
+   ```
+
+   Exige Fleet y Details provisionados en Grafana, una entrada de inventario,
+   todos los targets previstos UP, capacidad CPU, RAM, cAdvisor individual
+   cuando aplica y cada sonda UP a través del datasource real de Grafana.
+   Registrar el recibo con la fecha y el plan. Si falla, mantener el alta
+   IN PROGRESS y corregir el catálogo antes de declararla operativa.
+
+Caso verificado: [CT637](../roadmap/planes/CT637-MONITORING-PLAN.md).

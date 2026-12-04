@@ -1,19 +1,42 @@
 from __future__ import annotations
 
+import json
 import os
 import secrets
 from typing import Any, Dict, Optional
-from uuid import UUID
-from datetime import datetime
+from uuid import UUID, uuid4
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Header
-from pydantic import BaseModel, Field
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, Field, model_validator
 from asyncpg import Connection
 
+from app.attribution import authority
+from app.attribution.validation import sanitize, scoreable_click
+from app.core.lead_catalog import invalid_catalog_field
+from app.core.lead_identity import normalize_professional_email, normalize_spanish_phone
 from app.db import get_db
-from app.notifications.outbox import enqueue_contact
+from app.db.contact_identity import lock_contact_email, normalize_contact_email
+from app.notifications.outbox import enqueue_contact, enqueue_form
 
-router = APIRouter(prefix="/v1/intake", tags=["intake"])
+class SafeIntakeRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def route(request):
+            try:
+                return await handler(request)
+            except RequestValidationError:
+                return JSONResponse(status_code=422, content={"detail": {"code": "INVALID_INTAKE_PAYLOAD"}})
+
+        return route
+
+
+router = APIRouter(prefix="/v1/intake", tags=["intake"], route_class=SafeIntakeRoute)
 
 
 # ----------------------------
@@ -151,6 +174,14 @@ class LeadIntakeRequest(BaseModel):
 
     # Tracking + Form
     utm: Optional[UTM] = None
+    attribution: Any = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def no_legacy_fallback(cls, data):
+        if isinstance(data, dict) and "attribution" in data:
+            return {**data, "utm": None}
+        return data
     form: WebForm
 
     # para auditoría
@@ -160,7 +191,7 @@ class LeadIntakeRequest(BaseModel):
 # ----------------------------
 # Triage (MVP, portable)
 # ----------------------------
-def compute_triage(payload: LeadIntakeRequest) -> Dict[str, Any]:
+def compute_triage(payload: LeadIntakeRequest, *, verified_click: bool = False) -> Dict[str, Any]:
     """
     Devuelve:
       lead_tag: Cold/Warm/Hot/Qualified/Unqualified
@@ -216,7 +247,7 @@ def compute_triage(payload: LeadIntakeRequest) -> Dict[str, Any]:
     # Tracking fuerte (click id)
     utm = payload.utm
     has_click_id = False
-    if utm and (utm.gclid or utm.msclkid or utm.li_fat_id or utm.fbclid):
+    if verified_click or (utm and (utm.gclid or utm.msclkid or utm.li_fat_id or utm.fbclid)):
         score += 10
         breakdown["click_id_present"] = 10
         has_click_id = True
@@ -274,6 +305,111 @@ def compute_triage(payload: LeadIntakeRequest) -> Dict[str, Any]:
     }
 
 
+def normalize_request(req: LeadIntakeRequest, idempotency_key: UUID | None):
+    # ✅ Validación defensiva de urgencia (antes de compute_triage + DB)
+    if idempotency_key is None:
+        req.form.urgencia = validate_urgencia_value(req.form.urgencia)
+
+    req.email = normalize_contact_email(req.email)
+    if idempotency_key is not None:
+        invalid_field = invalid_catalog_field(req)
+        if invalid_field:
+            raise HTTPException(status_code=422, detail={"field": invalid_field, "code": "INVALID_CATALOG_VALUE"})
+        email = normalize_professional_email(req.email)
+        if email is None:
+            raise HTTPException(status_code=422, detail={"field": "email", "code": "PROFESSIONAL_EMAIL_REQUIRED"})
+        req.email = email
+        if req.telefono is not None:
+            phone = normalize_spanish_phone(req.telefono)
+            if phone is None:
+                raise HTTPException(status_code=422, detail={"field": "telefono", "code": "SPANISH_PHONE_REQUIRED"})
+            req.telefono = phone
+        req.form.mensaje = req.form.mensaje.strip()
+        if not 20 <= len(req.form.mensaje) <= 4000:
+            raise HTTPException(status_code=422, detail={"field": "mensaje", "code": "MESSAGE_LENGTH"})
+
+
+class AttemptRequest(BaseModel):
+    submission_id: UUID
+    capability: str = Field(max_length=128)
+
+
+class ClaimRequest(AttemptRequest):
+    input_digest: str = Field(max_length=64)
+    commercial_digest: str = Field(max_length=64)
+    commercial_payload_digest: str = Field(max_length=64)
+    attributed_payload_digest: str | None = Field(default=None, max_length=64)
+    commercial: LeadIntakeRequest
+    attributed: LeadIntakeRequest | None = None
+
+
+def require_attribution_authority(
+    supplied: str | None = Header(default=None, alias="X-Attribution-Authority-Secret"),
+):
+    expected = os.getenv("CRM_ATTRIBUTION_AUTHORITY_SECRET")
+    if not authority.enabled() or not authority.scope() or not expected or not supplied or not secrets.compare_digest(
+        expected.encode(), supplied.encode()
+    ):
+        raise HTTPException(404, "Not found")
+
+
+@router.post("/internal/attribution/bootstrap")
+async def attribution_bootstrap(_: None = Depends(require_attribution_authority),
+                                conn: Connection = Depends(get_db)):
+    for _ in range(3):
+        key = uuid4()
+        now = datetime.now(timezone.utc)
+        try:
+            capability = await authority.issue_attempt(conn, key, authority.scope(), now)
+        except HTTPException as error:
+            if error.status_code != 409:
+                raise
+            continue
+        return {"submission_id": key, "capability": capability, "expires_at": now + authority.CAPABILITY_TTL}
+    raise HTTPException(503, "Bootstrap unavailable")
+
+
+@router.post("/internal/attribution/receipt")
+async def attribution_receipt(req: AttemptRequest, _: None = Depends(require_attribution_authority),
+                              conn: Connection = Depends(get_db)):
+    return {"kind": await authority.receipt_status(
+        conn, req.submission_id, authority.scope(), req.capability, datetime.now(timezone.utc)
+    )}
+
+
+@router.post("/internal/attribution/withdraw")
+async def attribution_withdraw(req: AttemptRequest, _: None = Depends(require_attribution_authority),
+                               conn: Connection = Depends(get_db)):
+    accepted = await authority.withdraw_known(
+        conn, req.submission_id, authority.scope(), req.capability, datetime.now(timezone.utc),
+    )
+    return {"kind": "SUPPRESSED" if accepted else "NOT_CONCLUSIVE"}
+
+
+@router.post("/internal/attribution/claim")
+async def attribution_claim(req: ClaimRequest, _: None = Depends(require_attribution_authority),
+                            conn: Connection = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    commercial = req.commercial
+    commercial.utm = commercial.attribution = None
+    normalize_request(commercial, req.submission_id)
+    attributed = req.attributed
+    if attributed:
+        attributed.utm = None
+        attributed.attribution = sanitize(
+            attributed.attribution, now, origins=authority.supported_origins(),
+            provider_days=authority.retention_limits(), consent_version=authority.consent_version(),
+        )
+        normalize_request(attributed, req.submission_id)
+        projection = attributed.model_copy(update={"attribution": None})
+        if authority.fingerprint(projection) != authority.fingerprint(commercial):
+            return {"kind": "CONFLICT"}
+    return await authority.reserve(conn, req.submission_id, authority.scope(), req.capability, {
+        "input": req.input_digest, "commercial": req.commercial_digest,
+        "base": req.commercial_payload_digest, "attributed": req.attributed_payload_digest,
+    }, commercial, attributed, now)
+
+
 # ----------------------------
 # Endpoint
 # ----------------------------
@@ -282,6 +418,8 @@ async def intake_webform(
     req: LeadIntakeRequest,
     _: bool = Depends(get_ingest_secret),  # ✅ auth gate (secret)
     conn: Connection = Depends(get_db),
+    idempotency_key: UUID | None = Header(default=None),
+    attribution_claim: str | None = Header(default=None, alias="X-Attribution-Claim"),
 ) -> Dict[str, Any]:
     """
     Inserta/Upsert:
@@ -292,37 +430,65 @@ async def intake_webform(
       - historial (EVENT::LEAD_CREATED + EVENT::LEAD_QUALIFIED)
     """
 
-    # ✅ Validación defensiva de urgencia (antes de compute_triage + DB)
-    req.form.urgencia = validate_urgencia_value(req.form.urgencia)
-
-    triage = compute_triage(req)
+    normalize_request(req, idempotency_key)
+    now = datetime.now(timezone.utc)
+    if "attribution" in req.model_fields_set and not attribution_claim:
+        req.attribution = None
+    if attribution_claim:
+        req.utm = None
+        if "attribution" not in req.model_fields_set:
+            req.attribution = None
+    if attribution_claim and (not authority.enabled() or idempotency_key is None):
+        raise HTTPException(409, "Reconciliation required")
 
     async with conn.transaction():
-        # 1) contacto (upsert MANUAL por email - sin ON CONFLICT)
-        existing_contact = await conn.fetchrow(
-            "SELECT id FROM contactos WHERE email = $1",
-            req.email,
-        )
+        claimed_ads = False
+        if idempotency_key is not None:
+            await authority.lock(conn, idempotency_key)
+            now = datetime.now(timezone.utc)
+            if attribution_claim:
+                req.attribution = sanitize(
+                    req.attribution, now, origins=authority.supported_origins(),
+                    provider_days=authority.retention_limits(), consent_version=authority.consent_version(),
+                )
+            if authority.enabled():
+                claimed_ads = await authority.accept_claim(conn, idempotency_key, attribution_claim, req, now)
+            elif await authority.has_reservation(conn, idempotency_key):
+                raise HTTPException(409, "Reconciliation required")
+            if "attribution" in req.model_fields_set and not claimed_ads and not attribution_claim:
+                # Match the historical fingerprint for equivalent commercial payloads.
+                req.model_fields_set.discard("attribution")
+            fingerprint = authority.fingerprint(req)
+            previous = await conn.fetchrow(
+                "SELECT fingerprint, response::text AS response FROM webform_intake_receipts WHERE submission_id = $1",
+                idempotency_key,
+            )
+            if previous:
+                if not secrets.compare_digest(previous["fingerprint"], fingerprint):
+                    raise HTTPException(status_code=409, detail="Idempotency key already used")
+                return {**json.loads(previous["response"]), "replayed": True}
+        triage = compute_triage(req, verified_click=claimed_ads and scoreable_click(req.attribution))
+        existing_contact = await lock_contact_email(conn, req.email)
 
         if existing_contact:
             # UPDATE contacto existente
             contact = await conn.fetchrow(
                 """
                 UPDATE contactos SET
-                  nombre = $2,
-                  telefono = $3,
-                  company_name = $4,
-                  company_size = $5, 
-                  cargo = $6,
-                  ciudad = $7,
-                  pais = $8,
-                  tipo_empresa = $9,
-                  gdpr_consent = $10,
+                  nombre = COALESCE($2, nombre),
+                  telefono = COALESCE($3, telefono),
+                  company_name = COALESCE($4, company_name),
+                  company_size = COALESCE($5, company_size),
+                  cargo = COALESCE($6, cargo),
+                  ciudad = COALESCE($7, ciudad),
+                  pais = COALESCE($8, pais),
+                  tipo_empresa = COALESCE($9, tipo_empresa),
+                  gdpr_consent = COALESCE($10, gdpr_consent),
                   gdpr_consent_date = CASE
                     WHEN $10 AND gdpr_consent_date IS NULL THEN now()
                     ELSE gdpr_consent_date
                   END,
-                  marketing_consent = $11,
+                  marketing_consent = COALESCE($11, marketing_consent),
                   updated_at = now(),
                   created_by = COALESCE(created_by, $12)
                 WHERE id = $1
@@ -337,8 +503,8 @@ async def intake_webform(
                 req.ciudad,
                 req.pais,
                 req.tipo_empresa,
-                req.gdpr_consent,
-                req.marketing_consent,
+                req.gdpr_consent if "gdpr_consent" in req.model_fields_set else None,
+                req.marketing_consent if "marketing_consent" in req.model_fields_set else None,
                 req.source,
             )
         else:
@@ -570,6 +736,21 @@ async def intake_webform(
         oportunidad_id = None
         if triage["lead_tag"] in ("Cold", "Warm", "Hot", "Qualified"):
             deal_name = f"{form.servicio_relacionado} - {req.company_name or req.nombre}"
+            attribution = None
+            if req.utm and utm_id:
+                platform = (req.utm.ads_platform or "").strip().upper()
+                fields = {"GOOGLE": "gclid", "BING": "msclkid", "LINKEDIN": "li_fat_id", "FACEBOOK": "fbclid"}
+                field = fields.get(platform)
+                click_id = (getattr(req.utm, field) or "").strip() if field else ""
+                if 0 < len(click_id) <= 255:
+                    attribution = {
+                        "utm_id": utm_id,
+                        "platform": platform,
+                        "click_id": click_id,
+                        "utm_campaign": req.utm.utm_campaign,
+                        "utm_source": req.utm.utm_source,
+                        "utm_medium": req.utm.utm_medium,
+                    }
             oportunidad = await conn.fetchrow(
                 """
                 INSERT INTO oportunidades (
@@ -583,6 +764,7 @@ async def intake_webform(
                   next_action,
                   probabilidad,
                   pack,
+                  conversion_attribution,
                   created_at,
                   updated_at
                 )
@@ -591,6 +773,7 @@ async def intake_webform(
                   'Nuevo',
                   $4,$5,$6,$7,$8,
                   'NO_ASIGNADO',
+                  $9::jsonb,
                   now(), now()
                 )
                 RETURNING id
@@ -603,6 +786,7 @@ async def intake_webform(
                 form.urgencia,
                 triage["next_action"],
                 triage["probabilidad"],
+                attribution,
             )
             oportunidad_id = UUID(str(oportunidad["id"])) if oportunidad else None
 
@@ -647,10 +831,38 @@ async def intake_webform(
             req.source,
         )
 
-    return {
-        "contact_id": str(contacto_id),
-        "formulario_id": str(formulario_id) if formulario_id else None,
-        "utm_id": utm_id,
-        "oportunidad_id": str(oportunidad_id) if oportunidad_id else None,
-        "triage": triage,
-    }
+        if claimed_ads:
+            await authority.save_snapshot(conn, formulario_id, idempotency_key, req.attribution, req.email, now)
+
+        if formulario_id:
+            await conn.execute(
+                """
+                INSERT INTO webform_qualification (
+                    formulario_id, policy_version, score, lead_tag, prioridad,
+                    next_action, probabilidad, breakdown
+                ) VALUES ($1, 'commercial-v1', $2, $3, $4, $5, $6, $7::text::jsonb)
+                """,
+                formulario_id, triage["score"], triage["lead_tag"], triage["prioridad"],
+                triage["next_action"], triage["probabilidad"], json.dumps(triage["breakdown"]),
+            )
+
+        form_notification_queued = False
+        if formulario_id and os.environ.get("CRM_FORM_NOTIFICATIONS_ENABLED") == "1":
+            form_notification_queued = await enqueue_form(conn, formulario_id)
+
+        response = {
+            "contact_id": str(contacto_id),
+            "formulario_id": str(formulario_id) if formulario_id else None,
+            "utm_id": utm_id,
+            "oportunidad_id": str(oportunidad_id) if oportunidad_id else None,
+            "triage": triage,
+            "form_notification_queued": form_notification_queued,
+        }
+        if idempotency_key is not None:
+            await conn.execute(
+                "INSERT INTO webform_intake_receipts (submission_id, fingerprint, response) VALUES ($1, $2, $3::text::jsonb)",
+                idempotency_key,
+                fingerprint,
+                json.dumps(jsonable_encoder(response)),
+            )
+    return response

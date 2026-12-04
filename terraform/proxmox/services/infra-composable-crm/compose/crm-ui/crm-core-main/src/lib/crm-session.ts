@@ -1,6 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 
-const anonKey = import.meta.env.VITE_CRM_AUTH_ANON_KEY;
+const runtimeAuth = import.meta.env.VITE_CRM_UI_RUNTIME_AUTH === "1";
+const qaWindow = window as Window & { sistenovoQaAnon?: string };
+const anonKey = runtimeAuth && window.location.origin === "https://qa-crm.mailerblend.com"
+  ? qaWindow.sistenovoQaAnon
+  : import.meta.env.VITE_CRM_AUTH_ANON_KEY;
+if (runtimeAuth && !anonKey) throw new Error("Falta configuración pública de autenticación QA");
 
 export const crmSession = anonKey
   ? createClient(window.location.origin, anonKey, {

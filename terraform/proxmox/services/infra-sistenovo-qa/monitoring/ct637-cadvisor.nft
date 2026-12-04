@@ -1,0 +1,9 @@
+add table inet ct637_monitoring
+delete table inet ct637_monitoring
+table inet ct637_monitoring {
+    chain ingress {
+        type filter hook prerouting priority -150; policy accept;
+        iifname != "lo" ip saddr 192.168.1.110 tcp dport 8085 accept
+        iifname != "lo" tcp dport 8085 counter drop
+    }
+}

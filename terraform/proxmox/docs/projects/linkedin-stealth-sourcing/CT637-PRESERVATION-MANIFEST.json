@@ -1,0 +1,1471 @@
+{
+  "backup_recovery_observation": {
+    "archive_mode": "off",
+    "gate": "#193 must pass before resize or deployment",
+    "isolated_timed_restore_proven": false,
+    "manual_artifacts_exist": true,
+    "off_host_copy_proven": false,
+    "schedule_proven": false
+  },
+  "candidate_invariants": [
+    "LSS uses only lss-integrated-qa and lss-migration-rehearsal",
+    "no stable QA schema/configuration/credential/runtime change",
+    "no Docker or containerd socket in LSS application containers",
+    "no privileged or host-network LSS application container",
+    "one heavy E2E/rehearsal workload at a time",
+    "no global prune, unscoped down, firewall flush or Docker restart"
+  ],
+  "capture_mode": "READ ONLY; strict SSH; no environment variables, credentials, payloads or customer records",
+  "captured_at_utc": "2026-12-03T16:01:02.083579Z",
+  "current_resources": {
+    "memory_mib": 3072,
+    "root_disk_free_bytes": 9529909248,
+    "root_disk_gib": 15,
+    "swap_mib": 1024,
+    "vcpu": 3
+  },
+  "database": {
+    "archive_mode": "off",
+    "auth_schema_migrations": [
+      "00",
+      "20210710035447",
+      "20210722035447",
+      "20210730183235",
+      "20210909172000",
+      "20210927181326",
+      "20211122151130",
+      "20211124214934",
+      "20211202183645",
+      "20220114185221",
+      "20220114185340",
+      "20220224000811",
+      "20220323170000",
+      "20220429102000",
+      "20220531120530",
+      "20220614074223",
+      "20220811173540",
+      "20221003041349",
+      "20221003041400",
+      "20221011041400",
+      "20221020193600",
+      "20221021073300",
+      "20221021082433",
+      "20221027105023",
+      "20221114143122",
+      "20221114143410",
+      "20221125140132",
+      "20221208132122",
+      "20221215195500",
+      "20221215195800",
+      "20221215195900",
+      "20230116124310",
+      "20230116124412",
+      "20230131181311",
+      "20230322519590",
+      "20230402418590",
+      "20230411005111",
+      "20230508135423",
+      "20230523124323",
+      "20230818113222",
+      "20230914180801",
+      "20231027141322",
+      "20231114161723",
+      "20231117164230",
+      "20240115144230",
+      "20240214120130",
+      "20240306115329",
+      "20240314092811",
+      "20240427152123",
+      "20240612123726",
+      "20240729123726",
+      "20240802193726",
+      "20240806073726",
+      "20241009103726",
+      "20250717082212",
+      "20250731150234",
+      "20250804100000",
+      "20250901200500",
+      "20250903112500",
+      "20250904133000",
+      "20250925093508",
+      "20251007112900",
+      "20251104100000",
+      "20251111201300",
+      "20251201000000",
+      "20260115000000",
+      "20260121000000",
+      "20260219120000",
+      "20260302000000",
+      "20260625000000",
+      "20260821000000",
+      "20260821010000",
+      "20260824000000",
+      "20260824000001",
+      "20260831180000"
+    ],
+    "crm_schema_migrations_table": null,
+    "database": "sistenovo_qa",
+    "database_size_bytes": 16006167,
+    "preservation_constraints": [
+      {
+        "definition": "CHECK (((servicio_relacionado)::text = ANY ((ARRAY['No lo tengo claro'::character varying, 'Desarrollo web y software a medida'::character varying, 'Cloud y DevOps'::character varying, 'SRE / Observabilidad'::character varying, 'Infraestructura gestionada'::character varying, 'Integraciones / Automatizaci\u00f3n'::character varying, 'Outsourcing IT / CAU'::character varying])::text[])))",
+        "name": "formulario_web_servicio_relacionado_check"
+      },
+      {
+        "definition": "CHECK ((state = ANY (ARRAY['VERIFIED'::text, 'SNAPSHOT_VALIDATED'::text, 'NOT_VERIFIABLE'::text, 'DENIED'::text, 'REVOKED'::text, 'EXPIRED'::text, 'SUPPRESSED'::text])))",
+        "name": "webform_ads_evidence_state_check"
+      }
+    ],
+    "schemas": [
+      "auth",
+      "crm_notifications",
+      "public"
+    ],
+    "server_version": "16.16",
+    "tables": [
+      {
+        "name": "audit_log_entries",
+        "schema": "auth"
+      },
+      {
+        "name": "custom_oauth_providers",
+        "schema": "auth"
+      },
+      {
+        "name": "flow_state",
+        "schema": "auth"
+      },
+      {
+        "name": "identities",
+        "schema": "auth"
+      },
+      {
+        "name": "instances",
+        "schema": "auth"
+      },
+      {
+        "name": "mfa_amr_claims",
+        "schema": "auth"
+      },
+      {
+        "name": "mfa_challenges",
+        "schema": "auth"
+      },
+      {
+        "name": "mfa_factors",
+        "schema": "auth"
+      },
+      {
+        "name": "mfa_recovery_code_sets",
+        "schema": "auth"
+      },
+      {
+        "name": "mfa_recovery_codes",
+        "schema": "auth"
+      },
+      {
+        "name": "oauth_authorizations",
+        "schema": "auth"
+      },
+      {
+        "name": "oauth_client_states",
+        "schema": "auth"
+      },
+      {
+        "name": "oauth_clients",
+        "schema": "auth"
+      },
+      {
+        "name": "oauth_consents",
+        "schema": "auth"
+      },
+      {
+        "name": "one_time_tokens",
+        "schema": "auth"
+      },
+      {
+        "name": "refresh_tokens",
+        "schema": "auth"
+      },
+      {
+        "name": "saml_providers",
+        "schema": "auth"
+      },
+      {
+        "name": "saml_relay_states",
+        "schema": "auth"
+      },
+      {
+        "name": "schema_migrations",
+        "schema": "auth"
+      },
+      {
+        "name": "scim_tokens",
+        "schema": "auth"
+      },
+      {
+        "name": "scim_users",
+        "schema": "auth"
+      },
+      {
+        "name": "sessions",
+        "schema": "auth"
+      },
+      {
+        "name": "sso_domains",
+        "schema": "auth"
+      },
+      {
+        "name": "sso_providers",
+        "schema": "auth"
+      },
+      {
+        "name": "users",
+        "schema": "auth"
+      },
+      {
+        "name": "webauthn_challenges",
+        "schema": "auth"
+      },
+      {
+        "name": "webauthn_credentials",
+        "schema": "auth"
+      },
+      {
+        "name": "contact_delivery",
+        "schema": "crm_notifications"
+      },
+      {
+        "name": "delivery_attempt",
+        "schema": "crm_notifications"
+      },
+      {
+        "name": "form_delivery",
+        "schema": "crm_notifications"
+      },
+      {
+        "name": "preferences",
+        "schema": "crm_notifications"
+      },
+      {
+        "name": "task_reminder_delivery",
+        "schema": "crm_notifications"
+      },
+      {
+        "name": "contactos",
+        "schema": "public"
+      },
+      {
+        "name": "conversiones_offline",
+        "schema": "public"
+      },
+      {
+        "name": "facturas",
+        "schema": "public"
+      },
+      {
+        "name": "formulario_web",
+        "schema": "public"
+      },
+      {
+        "name": "gastos",
+        "schema": "public"
+      },
+      {
+        "name": "historial",
+        "schema": "public"
+      },
+      {
+        "name": "linkedin_approvals",
+        "schema": "public"
+      },
+      {
+        "name": "linkedin_attempts",
+        "schema": "public"
+      },
+      {
+        "name": "linkedin_conversations",
+        "schema": "public"
+      },
+      {
+        "name": "linkedin_leads",
+        "schema": "public"
+      },
+      {
+        "name": "linkedin_outcomes",
+        "schema": "public"
+      },
+      {
+        "name": "offline_manual_actions",
+        "schema": "public"
+      },
+      {
+        "name": "offline_manual_batches",
+        "schema": "public"
+      },
+      {
+        "name": "oportunidades",
+        "schema": "public"
+      },
+      {
+        "name": "parametros_utm",
+        "schema": "public"
+      },
+      {
+        "name": "pendientes",
+        "schema": "public"
+      },
+      {
+        "name": "presupuestos",
+        "schema": "public"
+      },
+      {
+        "name": "proveedores",
+        "schema": "public"
+      },
+      {
+        "name": "webform_ads_evidence",
+        "schema": "public"
+      },
+      {
+        "name": "webform_ads_suppression",
+        "schema": "public"
+      },
+      {
+        "name": "webform_attribution",
+        "schema": "public"
+      },
+      {
+        "name": "webform_attribution_attempts",
+        "schema": "public"
+      },
+      {
+        "name": "webform_intake_receipts",
+        "schema": "public"
+      },
+      {
+        "name": "webform_original_identity",
+        "schema": "public"
+      },
+      {
+        "name": "webform_qualification",
+        "schema": "public"
+      }
+    ]
+  },
+  "dns_tls_routes": [
+    {
+      "listen": "443 ssl",
+      "proxy_ssl_name": "sistenovo-qa.internal",
+      "server_name": "qa-web.mailerblend.com",
+      "trusted_ca_path": "/etc/nginx/sistenovo-qa/ct637-ca.pem",
+      "upstream": "https://192.168.1.74:18443"
+    },
+    {
+      "listen": "443 ssl",
+      "proxy_ssl_name": "sistenovo-qa.internal",
+      "server_name": "qa-crm.mailerblend.com",
+      "trusted_ca_path": "/etc/nginx/sistenovo-qa/ct637-ca.pem",
+      "upstream": "https://192.168.1.74:18443"
+    }
+  ],
+  "docker": {
+    "compose_projects": [
+      "lxc-monitoring",
+      "sistenovo-crm-qa"
+    ],
+    "containers": [
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "preview",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T18:23:37.433369739Z",
+        "health": null,
+        "id": "af779d6cbd5c33648b5305b4391b6fb95fedbb9c5e26ee6811da2d71f1cafff5",
+        "image_config_reference": "nginx:1.28.0-alpine",
+        "image_id": "sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284",
+        "memory_bytes": 67108864,
+        "mounts": [
+          {
+            "destination": "/etc/nginx/conf.d/default.conf",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/preview.conf",
+            "type": "bind"
+          },
+          {
+            "destination": "/usr/share/nginx/html",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/preview",
+            "type": "bind"
+          }
+        ],
+        "name": "sistenovo-crm-qa-preview-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.11",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:39.621717342Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "proxy",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T18:23:37.26554115Z",
+        "health": null,
+        "id": "db5c0b335f6abf8cdc14b596c309fe39c73f922cb59a4d238647644e668a00a1",
+        "image_config_reference": "nginx:1.28.0-alpine",
+        "image_id": "sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284",
+        "memory_bytes": 67108864,
+        "mounts": [
+          {
+            "destination": "/etc/nginx/qa-public-auth.js",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/qa-public-auth.js",
+            "type": "bind"
+          },
+          {
+            "destination": "/etc/nginx/conf.d/default.conf",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/services/infra-composable-crm/compose/sistenovo-qa/proxy.conf",
+            "type": "bind"
+          }
+        ],
+        "name": "sistenovo-crm-qa-proxy-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.9",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:39.307580571Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "lead-gateway",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T18:23:37.091978428Z",
+        "health": null,
+        "id": "58220f6ed0a38ee22cdfc4f2031ee2ba985471710ab27cf7042e3d1b60ba479b",
+        "image_config_reference": "node:20-alpine",
+        "image_id": "sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293",
+        "memory_bytes": 201326592,
+        "mounts": [
+          {
+            "destination": "/app",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime",
+            "type": "bind"
+          }
+        ],
+        "name": "sistenovo-crm-qa-lead-gateway-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.7",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": true,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:38.460255938Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "worker",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T18:23:36.397647342Z",
+        "health": null,
+        "id": "e0d2cb7f8b12674002b467284b6dd83400d0811a953ad89803dfc688569cd7db",
+        "image_config_reference": "sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa",
+        "image_id": "sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa",
+        "memory_bytes": 201326592,
+        "mounts": [],
+        "name": "sistenovo-crm-qa-worker-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.5",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:37.948859135Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "ui",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T18:23:36.394622789Z",
+        "health": null,
+        "id": "f00c987186cd08ccd47abd01d8128bcdab9acae488c971e082b69e8aa14d63dd",
+        "image_config_reference": "sha256:7c663121554e59389c7ec43de265a2e5e33edb8444179bf7ec69e425baf492b9",
+        "image_id": "sha256:7c663121554e59389c7ec43de265a2e5e33edb8444179bf7ec69e425baf492b9",
+        "memory_bytes": 134217728,
+        "mounts": [],
+        "name": "sistenovo-crm-qa-ui-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.8",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:38.783047145Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "api",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T18:23:36.392875208Z",
+        "health": null,
+        "id": "ed3f893b1701ba1c67de2ebceee6d10b443bc0ac3cd002ee986d6b9631d7fae0",
+        "image_config_reference": "sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa",
+        "image_id": "sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa",
+        "memory_bytes": 402653184,
+        "mounts": [],
+        "name": "sistenovo-crm-qa-api-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.6",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:38.195201341Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "tls-upstream",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T12:32:12.145378518Z",
+        "health": null,
+        "id": "637cb5fb864234d747d23c4bff851ae961ce7295917b5f217f99593383c196c7",
+        "image_config_reference": "nginx:1.28.0-alpine",
+        "image_id": "sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284",
+        "memory_bytes": 67108864,
+        "mounts": [
+          {
+            "destination": "/etc/nginx/qa-tls",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/tls",
+            "type": "bind"
+          },
+          {
+            "destination": "/etc/nginx/conf.d/default.conf",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/upstream.conf",
+            "type": "bind"
+          }
+        ],
+        "name": "sistenovo-crm-qa-tls-upstream-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_candidate-edge",
+        "networks": [
+          {
+            "ip_address": "172.21.0.2",
+            "name": "sistenovo-crm-qa_candidate-edge",
+            "network_id": "cb1f0d8fe2c76f10ab835f5263697fd701e0ba9d5881e83a564499768da0988a"
+          },
+          {
+            "ip_address": "172.19.0.10",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [
+          {
+            "container_port": "8443/tcp",
+            "host_ip": "192.168.1.74",
+            "host_port": "18443"
+          }
+        ],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T12:32:12.455125915Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "postgres",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-02T12:29:20.409031008Z",
+        "health": "healthy",
+        "id": "be9dcefaa86d8067f29d19d8523e7054d5f113f663b608ba42e50397960ba5bf",
+        "image_config_reference": "postgres:16-alpine",
+        "image_id": "sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d",
+        "memory_bytes": 536870912,
+        "mounts": [
+          {
+            "destination": "/schema",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/services/infra-composable-crm/database-schemas",
+            "type": "bind"
+          },
+          {
+            "destination": "/docker-entrypoint-initdb.d/10-sistenovo.sh",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/services/infra-composable-crm/compose/sistenovo-qa/initialize.sh",
+            "type": "bind"
+          },
+          {
+            "destination": "/docker-entrypoint-initdb.d/15-webform-receipts.sql",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/15_webform_intake_receipts.sql",
+            "type": "bind"
+          },
+          {
+            "destination": "/docker-entrypoint-initdb.d/20-qa-receipt-grants.sql",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/20-qa-receipt-grants.sql",
+            "type": "bind"
+          },
+          {
+            "destination": "/docker-entrypoint-initdb.d/25-qa-webform-cloud-label.sql",
+            "name": null,
+            "read_only": true,
+            "source": "/opt/sistenovo-qa/runtime/25-qa-webform-cloud-label.sql",
+            "type": "bind"
+          },
+          {
+            "destination": "/var/lib/postgresql/data",
+            "name": "sistenovo-crm-qa_qa_postgres",
+            "read_only": false,
+            "source": "/var/lib/docker/volumes/sistenovo-crm-qa_qa_postgres/_data",
+            "type": "volume"
+          }
+        ],
+        "name": "sistenovo-crm-qa-postgres-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.4",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T12:29:22.132369758Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "lxc-monitoring",
+        "compose_service": "cadvisor",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-12-01T14:53:04.673431511Z",
+        "health": "healthy",
+        "id": "ea98114abd9a220f9de12e8edf33d58fa3ae1f5f14053bd0ac60e85c7e7733d4",
+        "image_config_reference": "ghcr.io/google/cadvisor@sha256:b8e7d1093144fd088f425ff003d75a4aa405de075db78dae3bc563730b1bd07a",
+        "image_id": "sha256:b8e7d1093144fd088f425ff003d75a4aa405de075db78dae3bc563730b1bd07a",
+        "memory_bytes": 0,
+        "mounts": [
+          {
+            "destination": "/rootfs",
+            "name": null,
+            "read_only": true,
+            "source": "/",
+            "type": "bind"
+          },
+          {
+            "destination": "/sys",
+            "name": null,
+            "read_only": true,
+            "source": "/sys",
+            "type": "bind"
+          },
+          {
+            "destination": "/run/containerd/containerd.sock",
+            "name": null,
+            "read_only": true,
+            "source": "/run/containerd/containerd.sock",
+            "type": "bind"
+          },
+          {
+            "destination": "/var/lib/containerd",
+            "name": null,
+            "read_only": true,
+            "source": "/var/lib/containerd",
+            "type": "bind"
+          },
+          {
+            "destination": "/var/lib/docker",
+            "name": null,
+            "read_only": true,
+            "source": "/var/lib/docker",
+            "type": "bind"
+          },
+          {
+            "destination": "/var/run/docker.sock",
+            "name": null,
+            "read_only": true,
+            "source": "/var/run/docker.sock",
+            "type": "bind"
+          }
+        ],
+        "name": "cadvisor",
+        "nano_cpus": 0,
+        "network_mode": "lxc-monitoring_default",
+        "networks": [
+          {
+            "ip_address": "172.20.0.2",
+            "name": "lxc-monitoring_default",
+            "network_id": "e0418037665e825dd569f14fd4c62c2a31a198d36ab1eab3bf40f4a6a01ad58a"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": true,
+        "published_ports": [
+          {
+            "container_port": "8080/tcp",
+            "host_ip": "192.168.1.74",
+            "host_port": "8085"
+          }
+        ],
+        "read_only_rootfs": false,
+        "restart_policy": "unless-stopped",
+        "running": true,
+        "security_opt": [
+          "label=disable"
+        ],
+        "started_at": "2026-12-01T14:53:04.886026676Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "auth",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-11-30T19:10:37.313763049Z",
+        "health": null,
+        "id": "ac3fad92dfa18bf05e61dba3dd0ebc5efe071d6e3677f79c4270c1c00dce986d",
+        "image_config_reference": "supabase/gotrue:v2.197.0",
+        "image_id": "sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b",
+        "memory_bytes": 201326592,
+        "mounts": [],
+        "name": "sistenovo-crm-qa-auth-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.2",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-02T18:23:35.896406143Z",
+        "status": "running"
+      },
+      {
+        "cap_add": null,
+        "compose_project": "sistenovo-crm-qa",
+        "compose_service": "mailpit",
+        "cpu_period": 0,
+        "cpu_quota": 0,
+        "created": "2026-11-30T19:10:36.950063654Z",
+        "health": "healthy",
+        "id": "c90397e3bdd1d5c4ac5c6f636d37010aa8669cb193d65ad6c5c565f64b4403ce",
+        "image_config_reference": "axllent/mailpit:v1.26.0",
+        "image_id": "sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e",
+        "memory_bytes": 100663296,
+        "mounts": [],
+        "name": "sistenovo-crm-qa-mailpit-1",
+        "nano_cpus": 0,
+        "network_mode": "sistenovo-crm-qa_default",
+        "networks": [
+          {
+            "ip_address": "172.19.0.3",
+            "name": "sistenovo-crm-qa_default",
+            "network_id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101"
+          }
+        ],
+        "pids_limit": null,
+        "privileged": false,
+        "published_ports": [],
+        "read_only_rootfs": false,
+        "restart_policy": "no",
+        "running": true,
+        "security_opt": null,
+        "started_at": "2026-12-01T14:55:42.830040396Z",
+        "status": "running"
+      }
+    ],
+    "disk": {
+      "docker": {
+        "free": 9529909248,
+        "total": 15744311296,
+        "used": 5392318464
+      },
+      "root": {
+        "free": 9529909248,
+        "total": 15744311296,
+        "used": 5392318464
+      }
+    },
+    "docker": {
+      "compose_version": "Docker Compose version v5.7.1",
+      "server_version": "29.9.3"
+    },
+    "firewall": {
+      "docker_user_rules": [
+        "-N DOCKER-USER"
+      ],
+      "ip6_forward_policy": [
+        "-P FORWARD ACCEPT",
+        "-A FORWARD -j DOCKER-USER",
+        "-A FORWARD -j DOCKER-FORWARD"
+      ],
+      "tables": [
+        {
+          "chains": [
+            {
+              "hook": "input",
+              "name": "input",
+              "policy": "accept",
+              "type": "filter"
+            },
+            {
+              "hook": "forward",
+              "name": "forward",
+              "policy": "accept",
+              "type": "filter"
+            },
+            {
+              "hook": "output",
+              "name": "output",
+              "policy": "accept",
+              "type": "filter"
+            }
+          ],
+          "family": "inet",
+          "name": "filter"
+        },
+        {
+          "chains": [
+            {
+              "hook": "prerouting",
+              "name": "PREROUTING",
+              "policy": "accept",
+              "type": "nat"
+            },
+            {
+              "hook": "output",
+              "name": "OUTPUT",
+              "policy": "accept",
+              "type": "nat"
+            },
+            {
+              "hook": "postrouting",
+              "name": "POSTROUTING",
+              "policy": "accept",
+              "type": "nat"
+            },
+            {
+              "hook": null,
+              "name": "DOCKER",
+              "policy": null,
+              "type": null
+            }
+          ],
+          "family": "ip",
+          "name": "nat"
+        },
+        {
+          "chains": [
+            {
+              "hook": null,
+              "name": "DOCKER-FORWARD",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": "forward",
+              "name": "FORWARD",
+              "policy": "drop",
+              "type": "filter"
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-USER",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-BRIDGE",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-CT",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-INTERNAL",
+              "policy": null,
+              "type": null
+            }
+          ],
+          "family": "ip",
+          "name": "filter"
+        },
+        {
+          "chains": [
+            {
+              "hook": "prerouting",
+              "name": "PREROUTING",
+              "policy": "accept",
+              "type": "nat"
+            },
+            {
+              "hook": "output",
+              "name": "OUTPUT",
+              "policy": "accept",
+              "type": "nat"
+            },
+            {
+              "hook": null,
+              "name": "DOCKER",
+              "policy": null,
+              "type": null
+            }
+          ],
+          "family": "ip6",
+          "name": "nat"
+        },
+        {
+          "chains": [
+            {
+              "hook": null,
+              "name": "DOCKER-FORWARD",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": "forward",
+              "name": "FORWARD",
+              "policy": "accept",
+              "type": "filter"
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-USER",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-BRIDGE",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-CT",
+              "policy": null,
+              "type": null
+            },
+            {
+              "hook": null,
+              "name": "DOCKER-INTERNAL",
+              "policy": null,
+              "type": null
+            }
+          ],
+          "family": "ip6",
+          "name": "filter"
+        },
+        {
+          "chains": [
+            {
+              "hook": "prerouting",
+              "name": "PREROUTING",
+              "policy": "accept",
+              "type": "filter"
+            }
+          ],
+          "family": "ip",
+          "name": "raw"
+        },
+        {
+          "chains": [
+            {
+              "hook": "prerouting",
+              "name": "ingress",
+              "policy": "accept",
+              "type": "filter"
+            }
+          ],
+          "family": "inet",
+          "name": "ct637_monitoring"
+        },
+        {
+          "chains": [
+            {
+              "hook": "input",
+              "name": "input",
+              "policy": "accept",
+              "type": "filter"
+            },
+            {
+              "hook": "forward",
+              "name": "forward",
+              "policy": "accept",
+              "type": "filter"
+            }
+          ],
+          "family": "inet",
+          "name": "sistenovo_qa_candidate_edge"
+        }
+      ]
+    },
+    "images": {
+      "sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b": {
+        "architecture": "amd64",
+        "created": "2026-09-09T15:34:47.361073768Z",
+        "id": "sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b",
+        "os": "linux",
+        "repo_digests": [
+          "supabase/gotrue@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b"
+        ],
+        "repo_tags": [
+          "supabase/gotrue:v2.197.0"
+        ],
+        "source_revision": null,
+        "source_version": null
+      },
+      "sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284": {
+        "architecture": "amd64",
+        "created": "2025-04-23T18:00:49Z",
+        "id": "sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284",
+        "os": "linux",
+        "repo_digests": [
+          "nginx@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284"
+        ],
+        "repo_tags": [
+          "nginx:1.28.0-alpine"
+        ],
+        "source_revision": null,
+        "source_version": null
+      },
+      "sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa": {
+        "architecture": "amd64",
+        "created": "2026-11-24T05:02:20.803590292Z",
+        "id": "sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa",
+        "os": "linux",
+        "repo_digests": [
+          "sistenovo-ct637-crm-api@sha256:64c3da9019aac7c7d0cca5ce6c2de8e46b55eda1501fdc4cda5c229c7ce1c0fa"
+        ],
+        "repo_tags": [
+          "sistenovo-ct637-crm-api:l4-consent"
+        ],
+        "source_revision": "c8def932302c865477c46b399dc8cc40d34f5bc8",
+        "source_version": null
+      },
+      "sha256:7c663121554e59389c7ec43de265a2e5e33edb8444179bf7ec69e425baf492b9": {
+        "architecture": "amd64",
+        "created": "2025-04-23T18:00:49Z",
+        "id": "sha256:7c663121554e59389c7ec43de265a2e5e33edb8444179bf7ec69e425baf492b9",
+        "os": "linux",
+        "repo_digests": [
+          "sistenovo-ct637-crm-ui@sha256:7c663121554e59389c7ec43de265a2e5e33edb8444179bf7ec69e425baf492b9"
+        ],
+        "repo_tags": [
+          "sistenovo-ct637-crm-ui:l4-consent"
+        ],
+        "source_revision": "c8def932302c865477c46b399dc8cc40d34f5bc8",
+        "source_version": null
+      },
+      "sha256:b8e7d1093144fd088f425ff003d75a4aa405de075db78dae3bc563730b1bd07a": {
+        "architecture": "amd64",
+        "created": "2026-09-18T22:46:43.181321764Z",
+        "id": "sha256:b8e7d1093144fd088f425ff003d75a4aa405de075db78dae3bc563730b1bd07a",
+        "os": "linux",
+        "repo_digests": [
+          "ghcr.io/google/cadvisor@sha256:b8e7d1093144fd088f425ff003d75a4aa405de075db78dae3bc563730b1bd07a"
+        ],
+        "repo_tags": [
+          "ghcr.io/google/cadvisor@sha256:b8e7d1093144fd088f425ff003d75a4aa405de075db78dae3bc563730b1bd07a"
+        ],
+        "source_revision": "5bf5d43ac6f60d7ee36a13b4d5b4a78ad2d0abc7",
+        "source_version": "0.60.6"
+      },
+      "sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e": {
+        "architecture": "amd64",
+        "created": "2025-06-06T07:12:55.863048971Z",
+        "id": "sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e",
+        "os": "linux",
+        "repo_digests": [
+          "axllent/mailpit@sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e"
+        ],
+        "repo_tags": [
+          "axllent/mailpit:v1.26.0"
+        ],
+        "source_revision": null,
+        "source_version": null
+      },
+      "sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d": {
+        "architecture": "amd64",
+        "created": "2026-11-18T21:32:50.659168288Z",
+        "id": "sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d",
+        "os": "linux",
+        "repo_digests": [
+          "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+        ],
+        "repo_tags": [
+          "postgres:16-alpine"
+        ],
+        "source_revision": null,
+        "source_version": null
+      },
+      "sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293": {
+        "architecture": "amd64",
+        "created": "2026-04-15T20:46:50.697160849Z",
+        "id": "sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293",
+        "os": "linux",
+        "repo_digests": [
+          "node@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293"
+        ],
+        "repo_tags": [
+          "node:20-alpine"
+        ],
+        "source_revision": null,
+        "source_version": null
+      }
+    },
+    "networks": [
+      {
+        "driver": "bridge",
+        "id": "35d8a98d42091dea29db0c2984b64f7291d083be478a2826c8f6a4107022c9de",
+        "internal": false,
+        "ipam": [
+          {
+            "Gateway": "172.17.0.1",
+            "Subnet": "172.17.0.0/16"
+          }
+        ],
+        "ipv6_enabled": false,
+        "labels": {},
+        "name": "bridge",
+        "scope": "local"
+      },
+      {
+        "driver": "host",
+        "id": "be1a735cab55b46967d71440133bd50b791b952178fb47bbc368e25b88aa5920",
+        "internal": false,
+        "ipam": [],
+        "ipv6_enabled": false,
+        "labels": {},
+        "name": "host",
+        "scope": "local"
+      },
+      {
+        "driver": "bridge",
+        "id": "e0418037665e825dd569f14fd4c62c2a31a198d36ab1eab3bf40f4a6a01ad58a",
+        "internal": false,
+        "ipam": [
+          {
+            "Gateway": "172.20.0.1",
+            "Subnet": "172.20.0.0/16"
+          }
+        ],
+        "ipv6_enabled": false,
+        "labels": {
+          "com.docker.compose.config-hash": "a41fe4f228400739bae0f6c6130efce08a26e495be67bb987981c2f73e499b8a",
+          "com.docker.compose.network": "default",
+          "com.docker.compose.project": "lxc-monitoring",
+          "com.docker.compose.version": "5.7.1"
+        },
+        "name": "lxc-monitoring_default",
+        "scope": "local"
+      },
+      {
+        "driver": "null",
+        "id": "98e4c1ef492a7554ece31091cc3d8d40bef535f82ab3b89975be7c354ba922d5",
+        "internal": false,
+        "ipam": [],
+        "ipv6_enabled": false,
+        "labels": {},
+        "name": "none",
+        "scope": "local"
+      },
+      {
+        "driver": "bridge",
+        "id": "cb1f0d8fe2c76f10ab835f5263697fd701e0ba9d5881e83a564499768da0988a",
+        "internal": false,
+        "ipam": [
+          {
+            "Gateway": "172.21.0.1",
+            "Subnet": "172.21.0.0/16"
+          }
+        ],
+        "ipv6_enabled": false,
+        "labels": {
+          "com.docker.compose.config-hash": "1fc1c6779412302a66b846770702f42595b6b3c3b4f1bc74734c30915066927b",
+          "com.docker.compose.network": "candidate-edge",
+          "com.docker.compose.project": "sistenovo-crm-qa",
+          "com.docker.compose.version": "5.7.1"
+        },
+        "name": "sistenovo-crm-qa_candidate-edge",
+        "scope": "local"
+      },
+      {
+        "driver": "bridge",
+        "id": "6a42916413f22115a04d6f21f07e41a1103427ff206ced6725ddf50bff183101",
+        "internal": true,
+        "ipam": [
+          {
+            "Gateway": "172.19.0.1",
+            "Subnet": "172.19.0.0/16"
+          }
+        ],
+        "ipv6_enabled": false,
+        "labels": {
+          "com.docker.compose.config-hash": "b6ae0ee7979b0ecd7367e5c8d08396bfe0923d5d1fb61adb5ee231a603544360",
+          "com.docker.compose.network": "default",
+          "com.docker.compose.project": "sistenovo-crm-qa",
+          "com.docker.compose.version": "5.7.1"
+        },
+        "name": "sistenovo-crm-qa_default",
+        "scope": "local"
+      },
+      {
+        "driver": "bridge",
+        "id": "af1a3d842c1aeb854c23327caba9758bd51e1abdcb18a68ac1a0218257f1c86d",
+        "internal": true,
+        "ipam": [
+          {
+            "Gateway": "172.18.0.1",
+            "Subnet": "172.18.0.0/16"
+          }
+        ],
+        "ipv6_enabled": false,
+        "labels": {
+          "com.docker.compose.config-hash": "3ad5c29fb296b85fac3fa8466562c69d2c0cc71ae15a4cb270d02af5e3917785",
+          "com.docker.compose.network": "ingress",
+          "com.docker.compose.project": "sistenovo-crm-qa",
+          "com.docker.compose.version": "5.7.1"
+        },
+        "name": "sistenovo-crm-qa_ingress",
+        "scope": "local"
+      }
+    ],
+    "os": "Debian GNU/Linux 12 (bookworm)",
+    "volumes": [
+      {
+        "driver": "local",
+        "labels": {
+          "com.docker.compose.config-hash": "49d4974e5ed9c41736e84e0af9b45cc002da7ed8161a917aa131b7b8572f16ea",
+          "com.docker.compose.project": "sistenovo-crm-qa",
+          "com.docker.compose.version": "5.7.1",
+          "com.docker.compose.volume": "qa_postgres"
+        },
+        "mountpoint": "/var/lib/docker/volumes/sistenovo-crm-qa_qa_postgres/_data",
+        "name": "sistenovo-crm-qa_qa_postgres"
+      }
+    ]
+  },
+  "functional_regression_contract": {
+    "comparison": [
+      "test result and duration",
+      "new failures and unexpected state",
+      "availability and resource consumption",
+      "image/container identity",
+      "database and volume identity"
+    ],
+    "current_capture": "Container/health metadata and Prometheus UP only; write-producing synthetic functional tests were NOT rerun in this read-only task.",
+    "existing_evidence_references": [
+      "docs/roadmap/planes/SISTENOVO-CRM-INTEGRATION-V1.md",
+      "services/infra-sistenovo-qa/runtime/README.md"
+    ],
+    "required_before_and_after": [
+      "CRM login and JWT authentication",
+      "project permissions",
+      "web lead submission and lead gateway",
+      "lead persistence",
+      "attribution and consent v2",
+      "Google and Microsoft synthetic offline conversions",
+      "notification routing to Mailpit",
+      "CRM UI and API health/readiness",
+      "existing DNS/TLS endpoints",
+      "existing monitoring targets"
+    ],
+    "static_checks_are_not_functional_acceptance": true
+  },
+  "identity": {
+    "dhcp_reservation_proven": false,
+    "features": [
+      "keyctl=1",
+      "nesting=1"
+    ],
+    "hostname": "infra-sistenovo-qa",
+    "observed_ipv4": "192.168.1.74/24",
+    "os": "Debian 12",
+    "unprivileged": true,
+    "vmid": 637
+  },
+  "monitoring_targets": [
+    {
+      "instance": "192.168.1.74:8085",
+      "job": "cadvisor",
+      "up": 1,
+      "vmid": "637"
+    },
+    {
+      "cpu_contract": "lxc_cgroup_v1",
+      "instance": "192.168.1.74:9100",
+      "job": "node_exporter",
+      "up": 1,
+      "vmid": "637"
+    }
+  ],
+  "repository_base": "d9d5cf739b007c989cd090fc159ad36002756830",
+  "schema_version": "ct637-preservation-v1",
+  "static_preservation_checks": {
+    "authorized_exceptions": "Only top-level CT637 resources may move to an independently approved Profile B update plan. Existing Docker container limits and every stable application property remain unchanged. Capture a new post-Gate-C baseline before LSS installation.",
+    "comparison": "BYTE-EQUAL for identities/configuration metadata after future LSS installation, except timestamps and explicitly dynamic health fields",
+    "protected_projects": [
+      "sistenovo-crm-qa",
+      "lxc-monitoring"
+    ],
+    "protected_volume": "sistenovo-crm-qa_qa_postgres",
+    "required": [
+      "compose project names",
+      "container names and IDs",
+      "image IDs, repo digests and source revisions",
+      "network names, IDs, internal/IPv6/IPAM properties",
+      "volume name, driver and mount destination",
+      "mount source/destination/read-only flags",
+      "published host/IP port bindings",
+      "CPU/memory/PIDs/privileged/network-mode/capability limits",
+      "database name, schemas, table identities and preservation constraints",
+      "GoTrue migration version list; absence of CRM schema_migrations ledger",
+      "CT637 vCPU/RAM/swap/root disk before approved expansion",
+      "firewall table/chain ownership and existing policies",
+      "CT109 DNS/TLS server names, upstream and private CA identity",
+      "existing backup/recovery artifact identifiers and checksums"
+    ]
+  }
+}

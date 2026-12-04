@@ -1,0 +1,1574 @@
+[
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "AWS",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "AWS",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "2-5",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "No lo tengo claro",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "",
+      "Servicio": "No lo tengo claro",
+      "numero_empleados": "2-5",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "MVP para validar idea",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "MVP para validar idea",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "101+",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "Otro",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Otro",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "1",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "2-5",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Mantenimiento de equipos/sistemas",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "Mantenimiento de equipos/sistemas",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "51-100",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "CRM o sistema interno",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "CRM o sistema interno",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "11-25",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Varios proveedores mezclados",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "Varios proveedores mezclados",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "101+",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Refuerzo temporal del equipo IT",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Refuerzo temporal del equipo IT",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "1",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "parte_infraestructura": "Hosting / servidores",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "Hosting / servidores",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "6-10",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "parte_infraestructura": "Todo lo anterior",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Todo lo anterior",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "101+",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "Web profesional / landing",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "Web profesional / landing",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "6-10",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "parte_infraestructura": "Otro",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "Otro",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "1",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "problema_fiabilidad": "Caídas frecuentes sin saber por qué",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Caídas frecuentes sin saber por qué",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "6-10",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Servidor tradicional (sin cloud)",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Servidor tradicional (sin cloud)",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "6-10",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "problema_fiabilidad": "Rendimiento lento sin diagnóstico",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Rendimiento lento sin diagnóstico",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "26-50",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Otro",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "Otro",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "6-10",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Externalización completa IT",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Externalización completa IT",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "2-5",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "problema_fiabilidad": "No tenemos alertas o llegan tarde",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "No tenemos alertas o llegan tarde",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "11-25",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Cloud y DevOps",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "2-5",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "No lo sé / lo gestiona otro",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "No lo sé / lo gestiona otro",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "1",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "problema_fiabilidad": "No sabemos qué pasa en producción",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "No sabemos qué pasa en producción",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "51-100",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "2-5",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "11-25",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Azure",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "Azure",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "26-50",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "AWS",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "AWS",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "11-25",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "No lo sé / lo gestiona otro",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "No lo sé / lo gestiona otro",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "1",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Google Cloud",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "Google Cloud",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "51-100",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "problema_fiabilidad": "Caídas frecuentes sin saber por qué",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Caídas frecuentes sin saber por qué",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "6-10",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "Otro",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Otro",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "1",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "herramientas_conectar": "Detalle de prueba",
+        "servicio_relacionado": "Integraciones / Automatización",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "Detalle de prueba",
+      "Servicio": "Integraciones / Automatización",
+      "numero_empleados": "6-10",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "problema_fiabilidad": "Queremos definir SLOs/SLAs",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "Queremos definir SLOs/SLAs",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "101+",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Varios proveedores mezclados",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "Varios proveedores mezclados",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "101+",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "parte_infraestructura": "Backups y recuperación",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Backups y recuperación",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "51-100",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "AWS",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "AWS",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "11-25",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "App móvil o PWA",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "App móvil o PWA",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "26-50",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "Web profesional / landing",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "Web profesional / landing",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "6-10",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "parte_infraestructura": "Certificados SSL",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Certificados SSL",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "26-50",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Servidor tradicional (sin cloud)",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Servidor tradicional (sin cloud)",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "6-10",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Soporte a usuarios (incidencias)",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "Soporte a usuarios (incidencias)",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "26-50",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "parte_infraestructura": "Backups y recuperación",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Backups y recuperación",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "51-100",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "problema_fiabilidad": "No sabemos qué pasa en producción",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "No sabemos qué pasa en producción",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "51-100",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Mantenimiento de equipos/sistemas",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "Mantenimiento de equipos/sistemas",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "51-100",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "2-5",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "E-commerce / tienda online",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "E-commerce / tienda online",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "51-100",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Refuerzo temporal del equipo IT",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Refuerzo temporal del equipo IT",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "1",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "servicio_relacionado": "Integraciones / Automatización",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "",
+      "Servicio": "Integraciones / Automatización",
+      "numero_empleados": "2-5",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "parte_infraestructura": "Todo lo anterior",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Todo lo anterior",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "101+",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "No lo tengo claro",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "",
+      "Servicio": "No lo tengo claro",
+      "numero_empleados": "1",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "parte_infraestructura": "Otro",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "Otro",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "1",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "problema_fiabilidad": "Queremos definir SLOs/SLAs",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "Queremos definir SLOs/SLAs",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "101+",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "herramientas_conectar": "Detalle de prueba",
+        "servicio_relacionado": "Integraciones / Automatización",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "Detalle de prueba",
+      "Servicio": "Integraciones / Automatización",
+      "numero_empleados": "6-10",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "CRM o sistema interno",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "CRM o sistema interno",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "11-25",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "App móvil o PWA",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "App móvil o PWA",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "26-50",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Google Cloud",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "Google Cloud",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "51-100",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "2-5",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "parte_infraestructura": "Dominios y DNS",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "Dominios y DNS",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "11-25",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "parte_infraestructura": "Hosting / servidores",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "Hosting / servidores",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "6-10",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Cloud y DevOps",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "2-5",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "servicio_relacionado": "Integraciones / Automatización",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "",
+      "Servicio": "Integraciones / Automatización",
+      "numero_empleados": "2-5",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Recomendación",
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "Azure",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Recomendación",
+      "Extra Información": "Azure",
+      "Servicio": "Cloud y DevOps",
+      "numero_empleados": "26-50",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Cobertura fuera de horario",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Cobertura fuera de horario",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "101+",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Externalización completa IT",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Externalización completa IT",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "2-5",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "2-5",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Cobertura fuera de horario",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Cobertura fuera de horario",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "101+",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "problema_fiabilidad": "Otro",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "Otro",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "1",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "51-100",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "E-commerce / tienda online",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "E-commerce / tienda online",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "51-100",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Evento / Conferencia",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Soporte a usuarios (incidencias)",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Evento / Conferencia",
+      "Extra Información": "Soporte a usuarios (incidencias)",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "26-50",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "problema_fiabilidad": "Caídas frecuentes sin saber por qué",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Caídas frecuentes sin saber por qué",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "2-5",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "LinkedIn",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "LinkedIn",
+      "Extra Información": "",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "11-25",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "parte_infraestructura": "Dominios y DNS",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": "Aún no lo sé"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "Dominios y DNS",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "11-25",
+      "urgencia": "Aún no lo sé"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "101+",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "servicio_relacionado": "Desarrollo web y software a medida",
+        "tipo_solucion": "MVP para validar idea",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "MVP para validar idea",
+      "Servicio": "Desarrollo web y software a medida",
+      "numero_empleados": "101+",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "6-10",
+      "form": {
+        "como_nos_conociste": "Google / Buscador",
+        "servicio_relacionado": "Outsourcing IT / CAU",
+        "tipo_soporte": "Otro",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Google / Buscador",
+      "Extra Información": "Otro",
+      "Servicio": "Outsourcing IT / CAU",
+      "numero_empleados": "6-10",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "11-25",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "problema_fiabilidad": "No tenemos alertas o llegan tarde",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Durante este mes"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "No tenemos alertas o llegan tarde",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "11-25",
+      "urgencia": "Durante este mes"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "servicio_relacionado": "No lo tengo claro",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "",
+      "Servicio": "No lo tengo claro",
+      "numero_empleados": "1",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "1",
+      "form": {
+        "como_nos_conociste": "Redes sociales",
+        "problema_fiabilidad": "Otro",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "Lo antes posible"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Redes sociales",
+      "Extra Información": "Otro",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "1",
+      "urgencia": "Lo antes posible"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Otro",
+        "problema_fiabilidad": "Rendimiento lento sin diagnóstico",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": "En los próximos 2-3 meses"
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Otro",
+      "Extra Información": "Rendimiento lento sin diagnóstico",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "26-50",
+      "urgencia": "En los próximos 2-3 meses"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "2-5",
+      "form": {
+        "como_nos_conociste": "Prensa / Blog",
+        "servicio_relacionado": "SRE / Observabilidad",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Prensa / Blog",
+      "Extra Información": "",
+      "Servicio": "SRE / Observabilidad",
+      "numero_empleados": "2-5",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "company_size": "26-50",
+      "form": {
+        "como_nos_conociste": "Cliente existente",
+        "parte_infraestructura": "Certificados SSL",
+        "servicio_relacionado": "Infraestructura gestionada",
+        "urgencia": null
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": "Cliente existente",
+      "Extra Información": "Certificados SSL",
+      "Servicio": "Infraestructura gestionada",
+      "numero_empleados": "26-50",
+      "urgencia": null
+    }
+  },
+  {
+    "crm": {
+      "form": {
+        "servicio_relacionado": "inventado"
+      }
+    },
+    "expected": "servicio",
+    "frontend": {
+      "Servicio": "inventado"
+    }
+  },
+  {
+    "crm": {
+      "company_size": "999",
+      "form": {
+        "servicio_relacionado": "No lo tengo claro"
+      }
+    },
+    "expected": "numeroEmpleados",
+    "frontend": {
+      "numero_empleados": "999"
+    }
+  },
+  {
+    "crm": {
+      "form": {
+        "servicio_relacionado": "No lo tengo claro",
+        "urgencia": "ayer"
+      }
+    },
+    "expected": "urgencia",
+    "frontend": {
+      "urgencia": "ayer"
+    }
+  },
+  {
+    "crm": {
+      "form": {
+        "como_nos_conociste": "inventado",
+        "servicio_relacionado": "No lo tengo claro"
+      }
+    },
+    "expected": "comoNosConociste",
+    "frontend": {
+      "Cómo nos conociste": "inventado"
+    }
+  },
+  {
+    "crm": {
+      "form": {
+        "servicio_relacionado": "No lo tengo claro"
+      },
+      "utm": {
+        "ads_platform": "META"
+      }
+    },
+    "expected": "ads_platform",
+    "frontend": {
+      "ads_platform": "META"
+    }
+  },
+  {
+    "crm": {
+      "form": {
+        "servicio_relacionado": "Cloud y DevOps",
+        "situacion_infraestructura": "inventado"
+      }
+    },
+    "expected": "preguntaExtra",
+    "frontend": {
+      "Extra Información": "inventado",
+      "Servicio": "Cloud y DevOps"
+    }
+  },
+  {
+    "crm": {
+      "form": {
+        "como_nos_conociste": null,
+        "servicio_relacionado": ""
+      }
+    },
+    "expected": null,
+    "frontend": {
+      "Cómo nos conociste": null
+    }
+  }
+]

@@ -1,3 +1,4 @@
+import SubmissionAttribution from "@/components/SubmissionAttribution";
 import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useContacts, useContactSnapshot, useCreateContact } from "@/hooks/use-api";
@@ -126,7 +127,7 @@ export default function ContactosPage() {
   };
   const sr = scoreRanges[filterScoreRange] ?? {};
 
-  const { data, isLoading } = useContacts({
+  const { data, isLoading, isError } = useContacts({
     q: debouncedQ || undefined,
     offset,
     limit: 50,
@@ -235,6 +236,7 @@ export default function ContactosPage() {
         onPageChange={setOffset}
         onRowClick={(row) => setSnapshotId(row.id as string)}
         loading={isLoading}
+        loadError={isError ? "No se pudo cargar los contactos." : undefined}
       />
 
       {/* Snapshot drawer */}
@@ -452,6 +454,7 @@ function SnapshotDrawer({ contactId, onClose, onEdit }: {
                     <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Field label="Servicio" value={f.servicio_relacionado} />
                       <Field label="Cómo nos conociste" value={f.como_nos_conociste} />
+                      <div className="sm:col-span-2"><SubmissionAttribution value={f.attribution_v1} /></div>
                       <Field label="Tipo solución" value={f.tipo_solucion} />
                       <Field label="Situación infra." value={f.situacion_infraestructura} />
                       <Field label="Problema fiabilidad" value={f.problema_fiabilidad} />

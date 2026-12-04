@@ -142,7 +142,7 @@ export default function PendientesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createData, setCreateData] = useState<Record<string, unknown>>({ status: "TODO" });
 
-  const { data, isLoading } = usePendientes({
+  const { data, isLoading, isError } = usePendientes({
     q: search || undefined,
     status: statusFilter || undefined,
     priority: priorityFilter || undefined,
@@ -375,6 +375,7 @@ export default function PendientesPage() {
         offset={offset}
         onPageChange={setOffset}
         loading={isLoading}
+        loadError={isError ? "No se pudo cargar las tareas pendientes." : undefined}
       />
 
       {/* ── Drawer Detalle ── */}
