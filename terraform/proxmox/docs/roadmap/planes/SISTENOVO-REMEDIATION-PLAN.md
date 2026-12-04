@@ -176,6 +176,24 @@ Después ejecutar la matriz real y registrar SQL, CRM autenticado y Mailpit.
 
 R5: [fixtures #125](https://github.com/eduardo152030/mailerblend-platform-infra/pull/125) de las reglas vigentes, cuatro grupos PASS en Python 3.12 sin red. Sin cambios de scoring.
 
+## Ronda 4 · Aceptación R2 en HTTPS
+
+Se integraron #124, #125, #122 y #123 con los SHA autorizados. La [entrada
+HTTPS QA #126](https://github.com/eduardo152030/mailerblend-platform-infra/pull/126)
+está desplegada en CT103 con relay dedicado. Gateway y Lambda de QA usan
+[#4](https://github.com/eduardo152030/nucleotecnologico-leads-backend/pull/4)
+sobre #2. La preview usa la rama QA del repositorio confirmado y el build
+spec QA servido por Nginx. Los change sets y las huellas de producción
+confirman que las pilas productivas conservaron sus artefactos.
+
+Aceptación: 79 envíos reales correlacionados (3 probes y 76 casos), 5
+negativos sin persistencia. Evidencia por UUID en la carpeta local
+sistenovo-auditoria/remediacion/ronda-4. #109 sigue abierta para revisión
+del flujo reproducible. #2 y #4 permanecen independientes. #118 conservó
+el CI verde y pasó recuperación HTTPS, aunque el dashboard del operador
+todavía consulta módulos ajenos a su grant. Seguimiento en #114.
+WEB-01 se validó en la preview y conserva una PR independiente; las reglas
+de Amplify productivo permanecen intactas.
 ## Release productivo del CRM · 01/12/2026
 
 Las seis PR del candidato de CT637 se integraron mediante squash en el
