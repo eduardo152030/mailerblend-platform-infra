@@ -161,7 +161,8 @@ class CandidateContractTests(unittest.TestCase):
         self.assertIn("ssl.create_default_context()", https_runner)
         self.assertNotIn("_create_unverified_context", https_runner)
         self.assertIn('"/_svc/ready": 200', https_runner)
-        self.assertIn('"/auth/v1/health": 200', https_runner)
+        self.assertIn('"/auth/v1/health": 404', https_runner)
+        self.assertIn("UI fallback detected instead of JSON API", https_runner)
 
 
 class LifecycleContractTests(unittest.TestCase):
