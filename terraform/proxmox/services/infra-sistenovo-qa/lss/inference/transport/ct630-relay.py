@@ -6,6 +6,7 @@ import hmac
 import json
 import re
 import signal
+import stat
 import sys
 import time
 from http import HTTPStatus
@@ -19,6 +20,7 @@ MODEL = "gemma-4-26b"
 MAX_BODY = 4096
 MAX_REPLY = 24 * 1024
 TIMEOUT = 390
+WINDOW_SECONDS = 900
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -87,13 +89,25 @@ def validate_evidence(body):
                              "company", "rating", "review_count"}
             or item["id"] != "places-001" or item["provider"] != "QA_PLACES_MOCK"
             or item["place_id"] != "synthetic-place-001"
-            or item["company"] not in ("Clinica Sintetica Uno", "Clínica Sintética Uno")
-            or type(item["rating"]) not in (int, float) or not 0 <= item["rating"] <= 5
-            or type(item["review_count"]) is not int or not 0 <= item["review_count"] <= 10000
-            or not isinstance(item["signal_hash"], str)
-            or not re.fullmatch(r"[a-f0-9]{16}", item["signal_hash"])):
+            or item["company"] != "Clinica Sintetica Uno"
+            or item["rating"] != 4.8 or type(item["review_count"]) is not int
+            or item["review_count"] != 42
+            or item["signal_hash"] != "026a080ea29b1872"):
         raise Reject(422, "invalid_evidence")
     return item
+
+
+def require_guarded_window(window, now):
+    try:
+        mode = window.lstat()
+        if (not stat.S_ISREG(mode.st_mode) or mode.st_uid != 0
+                or stat.S_IMODE(mode.st_mode) != 0o600):
+            raise ValueError
+        started = int(window.read_text())
+        if not started <= now <= started + WINDOW_SECONDS:
+            raise ValueError
+    except (OSError, ValueError):
+        raise Reject(503, "guarded_window_closed") from None
 
 
 def require_warm_model(opener, authorization):
@@ -126,7 +140,7 @@ def infer(evidence, prompt, upstream_key):
     authorization = "Bearer " + upstream_key
     opener = build_opener(ProxyHandler({}), NoRedirect())
     require_warm_model(opener, authorization)
-    request = Request("http://127.0.0.1:8080" + PATH, json.dumps(payload).encode(),
+    request = Request("http://127.0.0.1:8080" + PATH + "?autoload=false", json.dumps(payload).encode(),
                       {"Content-Type": "application/json", "Authorization": authorization})
     start = time.monotonic()
     try:
@@ -184,6 +198,7 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise Reject(429, "inference_busy") from None
+            require_guarded_window(BASE / "guarded-window", time.time())
             prompt = (BASE / "places-inference.md").read_text()
             upstream_key = Path("/etc/llama/api.key").read_text().strip()
             reply(200, infer(evidence, prompt, upstream_key))

@@ -1,8 +1,10 @@
 import importlib.util
 import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,8 +45,23 @@ class TransportTests(unittest.TestCase):
             with self.assertRaises(relay.Reject) as result:
                 relay.read_request(self.request(**kwargs), b"synthetic")
             self.assertEqual(result.exception.status, status)
-        with self.assertRaises(relay.Reject):
-            relay.validate_evidence({**data, "evidence": {**EVIDENCE, "company": "Untrusted input"}})
+        for forged in ({"company": "Untrusted input"}, {"rating": 5},
+                       {"review_count": 43}, {"signal_hash": "0000000000000000"}):
+            with self.assertRaises(relay.Reject):
+                relay.validate_evidence({**data, "evidence": {**EVIDENCE, **forged}})
+
+    def test_expired_or_unsafe_guarded_window_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            window = Path(temporary) / "guarded-window"
+            window.write_text("1000")
+            window.chmod(0o644)
+            with self.assertRaises(relay.Reject):
+                relay.require_guarded_window(window, 1010)
+            window.chmod(0o600)
+            with patch.object(Path, "lstat", return_value=SimpleNamespace(st_mode=0o100600, st_uid=0)):
+                relay.require_guarded_window(window, 1010)
+                with self.assertRaises(relay.Reject):
+                    relay.require_guarded_window(window, 1901)
 
     def test_only_warm_gemma_with_accepted_output(self):
         hot = {"data": [{"id": relay.MODEL, "status": {"value": "loaded"}}]}
@@ -71,7 +88,7 @@ class TransportTests(unittest.TestCase):
                         relay.infer(EVIDENCE, "synthetic prompt", "synthetic token")
                     self.assertEqual(result.exception.status, 502)
             request = open_request.call_args.args[0]
-            self.assertEqual(request.full_url, "http://127.0.0.1:8080/v1/chat/completions")
+            self.assertEqual(request.full_url, "http://127.0.0.1:8080/v1/chat/completions?autoload=false")
             self.assertEqual(json.loads(request.data)["model"], relay.MODEL)
 
     def test_extended_workflow_retains_the_original_graph_and_private_upstream(self):

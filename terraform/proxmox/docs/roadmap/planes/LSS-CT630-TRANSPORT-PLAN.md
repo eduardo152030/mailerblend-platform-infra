@@ -46,6 +46,14 @@ desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
   El transporte y workflow extendido están en implementación local,
   pendientes de revisión y activación en QA. Systemd, Compose y Nginx
   pasaron validación de sintaxis en CT637 con archivos temporales.
+- La revisión pidió cerrar la carrera de carga de modelos, fijar los
+  valores y el hash de la fixture y explicitar el cierre de conexiones
+  al revertir. El relay usa `autoload=false` y requiere una ventana
+  root de 15 minutos tras el calentamiento con guarda. La prueba
+  negativa del binario CT630 `b1b770d` devolvió HTTP 400 para Gemma
+  descargado y confirmó que siguió descargado. Los valores canónicos
+  de Places y el hash quedan fijados y se rechazan discrepancias.
+  La fase de reversión identifica los responsables y el drenaje.
 - CRM desplegado sigue en `9a803d57`, autenticación GoTrue y Leads 200,
   Dashboard y KB 500. [Dependencia comunicada a Kimi](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7419380489).
   El contrato de #289 y migración 30 siguen sin desplegar. Pendientes
