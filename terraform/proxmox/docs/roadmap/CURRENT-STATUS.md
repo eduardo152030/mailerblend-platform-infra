@@ -1,3 +1,14 @@
+## Fase 7 · LSS · recuperación n8n IN PROGRESS
+
+4 de diciembre de 2026 (Europe/Madrid). CT619 conserva 11 workflows inactivos
+y CT637 tiene n8n operativo con inventario vacío. Dos grafos históricos y el
+candidato manual sintético quedan versionados en el
+[plan de paridad](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
+Aceptación BLOCKED por el acceso privado al editor, la cuenta y credencial QA,
+y la integración de los contratos de persistencia y calificación. Siguiente
+paso: acceso verificado y ventana coordinada con Wave 1.
+
+
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
 
 4 de diciembre de 2026 (Europe/Madrid). Profile B dejó 4 vCPU/6 GiB, pero el

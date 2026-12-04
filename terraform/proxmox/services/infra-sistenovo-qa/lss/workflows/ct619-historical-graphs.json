@@ -1,0 +1,563 @@
+[
+  {
+    "id": "1lbacmAUQ2Hne7Fc",
+    "name": "1. LinkedIn Search & Invite - 3 PACKS",
+    "active": false,
+    "archived": false,
+    "connections": {
+      "Delay": [
+        [
+          [
+            "Loop Queries",
+            0
+          ]
+        ]
+      ],
+      "Loop Packs": [
+        [],
+        [
+          [
+            "Current Pack",
+            0
+          ]
+        ]
+      ],
+      "Send Invite": [
+        [
+          [
+            "Update Lead",
+            0
+          ]
+        ]
+      ],
+      "Split Leads": [
+        [
+          [
+            "Get Lead Details",
+            0
+          ]
+        ]
+      ],
+      "Track Stats": [
+        [
+          [
+            "Log Activity",
+            0
+          ]
+        ]
+      ],
+      "Update Lead": [
+        [
+          [
+            "Track Stats",
+            0
+          ]
+        ]
+      ],
+      "Current Pack": [
+        [
+          [
+            "Get Knowledge Base",
+            0
+          ]
+        ]
+      ],
+      "Get Template": [
+        [
+          [
+            "Select Random Template (A/B)",
+            0
+          ]
+        ]
+      ],
+      "Import Leads": [
+        [
+          [
+            "Split Leads",
+            0
+          ]
+        ]
+      ],
+      "Loop Queries": [
+        [
+          [
+            "Loop Packs",
+            0
+          ]
+        ],
+        [
+          [
+            "LinkedIn Search People",
+            0
+          ]
+        ]
+      ],
+      "Delay Invites": [
+        [
+          [
+            "Consume Invite Budget",
+            0
+          ]
+        ]
+      ],
+      "Set All Packs": [
+        [
+          [
+            "Loop Packs",
+            0
+          ]
+        ]
+      ],
+      "Render Message": [
+        [
+          [
+            "Delay Invites",
+            0
+          ]
+        ]
+      ],
+      "Extract Queries": [
+        [
+          [
+            "Flatten Queries",
+            0
+          ]
+        ]
+      ],
+      "Flatten Queries": [
+        [
+          [
+            "Loop Queries",
+            0
+          ]
+        ]
+      ],
+      "Get Lead Details": [
+        [
+          [
+            "Get Template",
+            0
+          ]
+        ]
+      ],
+      "Check Rate Limits": [
+        [
+          [
+            "Init Invite Budget",
+            0
+          ]
+        ]
+      ],
+      "Get Knowledge Base": [
+        [
+          [
+            "Extract Queries",
+            0
+          ]
+        ]
+      ],
+      "IF Can Send Invite": [
+        [
+          [
+            "Send Invite",
+            0
+          ]
+        ],
+        [
+          [
+            "Stop Invites (Cap Reached)",
+            0
+          ]
+        ]
+      ],
+      "Init Invite Budget": [
+        [
+          [
+            "Set All Packs",
+            0
+          ]
+        ]
+      ],
+      "Schedule 9 AM Madrid": [
+        [
+          [
+            "Check Rate Limits",
+            0
+          ]
+        ]
+      ],
+      "Attach Search Context": [
+        [
+          [
+            "Import Leads",
+            0
+          ],
+          [
+            "Delay",
+            0
+          ]
+        ]
+      ],
+      "Consume Invite Budget": [
+        [
+          [
+            "IF Can Send Invite",
+            0
+          ]
+        ]
+      ],
+      "LinkedIn Search People": [
+        [
+          [
+            "Attach Search Context",
+            0
+          ]
+        ]
+      ],
+      "Adapt Template Variables": [
+        [
+          [
+            "Render Message",
+            0
+          ]
+        ]
+      ],
+      "Select Random Template (A/B)": [
+        [
+          [
+            "Adapt Template Variables",
+            0
+          ]
+        ]
+      ]
+    },
+    "nodes": [
+      [
+        "📋 WORKFLOW MULTI-PACK",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Schedule 9 AM Madrid",
+        "n8n-nodes-base.scheduleTrigger",
+        1
+      ],
+      [
+        "⏰ Timezone",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Set All Packs",
+        "n8n-nodes-base.set",
+        3.4
+      ],
+      [
+        "📦 3 Packs",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Check Rate Limits",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "🛡️ Rate Limits",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Loop Packs",
+        "n8n-nodes-base.splitInBatches",
+        3
+      ],
+      [
+        "🔄 Loop Packs",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Current Pack",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "Get Knowledge Base",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "📚 Knowledge Base",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Extract Queries",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "🔍 Extract (FIXED)",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Loop Queries",
+        "n8n-nodes-base.splitInBatches",
+        3
+      ],
+      [
+        "Delay",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "⏱️ Human Delay",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "🔷 LinkedIn (FALTA)",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Import Leads",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "📥 Import",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Split Leads",
+        "n8n-nodes-base.splitOut",
+        1
+      ],
+      [
+        "Get Template",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "🎲 A/B por Pack",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Render Message",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Delay Invites",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "⏱️ Safety 2-5min",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Send Invite",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "🔷 Send (OK)",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Update Lead",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Track Stats",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Log Activity",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "✅ MULTI-PACK OK",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "LinkedIn Search People",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Get Lead Details",
+        "n8n-nodes-base.httpRequest",
+        4.4
+      ],
+      [
+        "Select Random Template (A/B)",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "Adapt Template Variables",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "Flatten Queries",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "Attach Search Context",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "Init Invite Budget",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "Consume Invite Budget",
+        "n8n-nodes-base.code",
+        2
+      ],
+      [
+        "IF Can Send Invite",
+        "n8n-nodes-base.if",
+        2
+      ],
+      [
+        "Stop Invites (Cap Reached)",
+        "n8n-nodes-base.code",
+        2
+      ]
+    ]
+  },
+  {
+    "id": "4C4d7KFmUd5md3J5",
+    "name": "2. Lead Enrichment",
+    "active": false,
+    "archived": true,
+    "connections": {
+      "Split Leads": [
+        [
+          [
+            "Enrich with Places",
+            0
+          ]
+        ]
+      ],
+      "Update Lead": [
+        [
+          [
+            "Score >= 70?",
+            0
+          ]
+        ]
+      ],
+      "Score >= 70?": [
+        [
+          [
+            "Mark for Draft",
+            0
+          ]
+        ]
+      ],
+      "Prepare Update": [
+        [
+          [
+            "Update Lead",
+            0
+          ]
+        ]
+      ],
+      "Enrich with Places": [
+        [
+          [
+            "Prepare Update",
+            0
+          ]
+        ]
+      ],
+      "Schedule (Every 6h)": [
+        [
+          [
+            "Get Unenriched Leads",
+            0
+          ]
+        ]
+      ],
+      "Get Unenriched Leads": [
+        [
+          [
+            "Split Leads",
+            0
+          ]
+        ]
+      ]
+    },
+    "nodes": [
+      [
+        "Schedule (Every 6h)",
+        "n8n-nodes-base.scheduleTrigger",
+        1
+      ],
+      [
+        "Get Unenriched Leads",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Split Leads",
+        "n8n-nodes-base.splitOut",
+        1
+      ],
+      [
+        "Enrich with Places",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Prepare Update",
+        "n8n-nodes-base.set",
+        3.4
+      ],
+      [
+        "Update Lead",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Score >= 70?",
+        "n8n-nodes-base.if",
+        2
+      ],
+      [
+        "Mark for Draft",
+        "n8n-nodes-base.httpRequest",
+        4.2
+      ],
+      [
+        "Success",
+        "n8n-nodes-base.stickyNote",
+        1
+      ],
+      [
+        "Low Score",
+        "n8n-nodes-base.stickyNote",
+        1
+      ]
+    ]
+  }
+]

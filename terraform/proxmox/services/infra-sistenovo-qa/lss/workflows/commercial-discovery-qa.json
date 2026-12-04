@@ -1,0 +1,177 @@
+{
+  "name": "LSS — Commercial Discovery and Qualification — QA",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c7d812ad-4b54-4b96-a906-1a0a9a5260db",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8fbd8b28-bb53-4ab0-98ab-570483dcbd2a",
+      "name": "Select Fixture Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { pack: 'GUARDIAN' } }];"
+      }
+    },
+    {
+      "id": "36a2811a-1df4-4d80-8c11-259eb020fc58",
+      "name": "Synthetic Discovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "url": "http://mock-providers:8080/v1/discovery",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pack",
+              "value": "={{ $json.pack }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "c49be2e2-3062-4818-af5a-c164ec2e0a27",
+      "name": "Attach Search Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { pack } = $('Select Fixture Pack').first().json;\nconst { fixture_version, leads } = $input.first().json;\nconst [lead] = Array.isArray(leads) ? leads : [];\nif (fixture_version !== 'lss-synthetic-v1' || !lead ||\n    lead.id !== 'synthetic-' + pack.toLowerCase() ||\n    lead.pack !== pack || lead.source !== 'SYNTHETIC' ||\n    lead.verification !== 'UNVERIFIED' || typeof lead.company !== 'string' ||\n    lead.company.trim().length === 0 || lead.company.length > 256) {\n  throw new Error('Invalid synthetic discovery response');\n}\nreturn [{ json: { fixture_version, lead } }];"
+      }
+    },
+    {
+      "id": "7a68bc05-6290-4bbb-b091-d81a5e00d485",
+      "name": "Enrich with Places",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://signals-worker:3001/enrich/places",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ company: $json.lead.company, pack: $json.lead.pack }) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "4f3c38ed-d7ab-4592-9b77-de1d01b2ba2f",
+      "name": "Prepare Review Evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { fixture_version, lead } = $('Attach Search Context').first().json;\nconst { found, place_id, data, signal_hash } = $input.first().json;\nif (found !== true || typeof place_id !== 'string' || !place_id.startsWith('synthetic-') ||\n    typeof signal_hash !== 'string' || !signal_hash || typeof data?.name !== 'string') {\n  throw new Error('Invalid synthetic Places evidence');\n}\nreturn [{ json: {\n  fixture_version,\n  lead,\n  research: {\n    provider: 'QA_PLACES_MOCK',\n    place_id,\n    signal_hash,\n    company: data.name,\n    rating: data.rating,\n    review_count: data.user_ratings_total,\n  },\n  analysis: {\n    mode: 'NONE',\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n  execution_id: $execution.id,\n} }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Select Fixture Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Fixture Pack": {
+      "main": [
+        [
+          {
+            "node": "Synthetic Discovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic Discovery": {
+      "main": [
+        [
+          {
+            "node": "Attach Search Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Search Context": {
+      "main": [
+        [
+          {
+            "node": "Enrich with Places",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich with Places": {
+      "main": [
+        [
+          {
+            "node": "Prepare Review Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 60
+  }
+}
