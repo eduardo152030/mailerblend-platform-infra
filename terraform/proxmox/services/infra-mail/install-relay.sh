@@ -67,6 +67,7 @@ postconf -e 'inet_protocols = ipv4' 'inet_interfaces = all' \
     'smtp_sasl_security_options = noanonymous' \
     'smtp_sasl_password_maps = hash:/etc/postfix/relay-password' \
     'disable_vrfy_command = yes'
+"$config/activate-sender-translation.sh" --configure
 postfix check
 doveconf -n >/dev/null
 systemctl daemon-reload

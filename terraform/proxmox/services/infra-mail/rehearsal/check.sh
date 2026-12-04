@@ -22,3 +22,25 @@ printf '%s\n' '[Service]' 'Environment=RELAY_RECIPIENTS_PER_MINUTE=1' > /etc/sys
 "$relay/install-mailpit.sh"
 "$relay/install-relay.sh" --mailpit
 python3 "$relay/rehearsal/check.py"
+
+# La prueba del remitente usa solo Mailpit y credenciales sintéticas de esta VM.
+printf '%s\n' 'team@nucleotecnologico.es crm,gotrue' 'other@example.test gotrue' >> "$fixture/sender-login"
+install -m 0600 "$fixture/sender-login" /etc/postfix/sender-login
+postmap hash:/etc/postfix/sender-login
+printf '%s\n' '[Service]' 'Environment=RELAY_RECIPIENTS_PER_MINUTE=30' > /etc/systemd/system/infra-mail-policy.service.d/quota.conf
+systemctl daemon-reload
+systemctl restart infra-mail-policy
+postconf -X sender_canonical_maps sender_canonical_classes header_checks mime_header_checks nested_header_checks
+postfix reload
+unshare --uts bash -eu -c '
+    hostname infra-mail
+    activation=$1/activate-sender-translation.sh
+    output=$("$activation")
+    printf "%s\n" "$output"
+    backup=$(sed -n "s/^Copia para reversión: //p" <<< "$output")
+    test -n "$backup"
+    test "$("$activation")" = "Traducción vigente. Sin recarga."
+    python3 "$1/rehearsal/check-sender-translation.py" active
+    "$activation" --rollback "$backup"
+    python3 "$1/rehearsal/check-sender-translation.py" rolled-back
+' _ "$relay"

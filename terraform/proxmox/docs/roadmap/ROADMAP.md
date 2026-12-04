@@ -1926,3 +1926,11 @@ propietario autoriza la operación en CT632. Pendientes revisión independiente,
 aceptación del SHA, ensayo Mailpit y verificación productiva. La prueba
 externa requiere un destinatario controlado autorizado.
 [Plan](planes/CT632-UPSTREAM-ROTATION-PLAN.md).
+
+## Fase 7 · Traducción de remitente externo CT632 · IN PROGRESS
+
+04/12/2026 Europe/Madrid. AUTH y el nuevo MAIL FROM fueron aceptados por el
+upstream. Cambio de traducción preparado. El propietario autorizó ejecutar
+tras revisión y aceptación del SHA. Pendientes ensayo Mailpit, revisión,
+activación acotada y confirmación del From recibido.
+[Plan](planes/CT632-SENDER-TRANSLATION-PLAN.md).

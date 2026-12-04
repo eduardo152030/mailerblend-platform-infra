@@ -105,3 +105,12 @@ El saludo SMTP usa el dominio de negocio. El proveedor puede registrar
 en su propia cabecera la IP pública de la conexión que recibe.
 `activate-outbound-headers.sh` guarda un respaldo de Postfix, verifica la
 regla y recarga el servicio.
+
+## Traducción del remitente externo
+
+El [plan de CT632](../../docs/roadmap/planes/CT632-SENDER-TRANSLATION-PLAN.md)
+mantiene el remitente autorizado de CRMAPI y GoTrue en submission. Después
+de la aceptación interna, cleanup sustituye su dirección de sobre y su
+cabecera From para mensajes nuevos. Reply-To y los destinatarios se
+conservan. Para activar o revertir la política, usa el script versionado
+del plan. El instalador completo aplica los mismos mapas al provisionar.
