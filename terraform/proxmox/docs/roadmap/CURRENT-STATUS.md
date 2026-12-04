@@ -5,7 +5,8 @@ oficialización de CT637 como entorno QA compartido y el
 [runbook único](../runbooks/CT637-SHARED-QA.md). La lectura estricta verificó
 Sistenovo, LSS integrado, rehearsal y monitorización activos; no acredita por sí
 sola aceptación funcional. [Plan](planes/CT637-SHARED-QA-OFFICIALIZATION.md).
-PR pendiente. Siguiente paso: revisión independiente y aceptación exacta del SHA
+[PR #269](https://github.com/eduardo152030/mailerblend-platform-infra/pull/269).
+Siguiente paso: revisión independiente y aceptación exacta del SHA
 final antes de integrar. Sin cambios de runtime, AWS, CT637 ni Wave 3.
 
 

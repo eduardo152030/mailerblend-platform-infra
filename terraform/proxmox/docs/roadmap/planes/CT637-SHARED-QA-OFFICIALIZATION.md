@@ -3,7 +3,7 @@
 4 de diciembre de 2026, Europe/Madrid. Fase 7. Estado: **PROPUESTA**.
 Ronda `implementation`; base `14379a201f6f1ed02e10cf1ed498682ac8d2392e`;
 rama `docs/ct637-shared-qa-governance`; worktree
-`/home/jainer/work/mailerblend-platform-infra-ct637-shared-qa`. PR pendiente.
+`/home/jainer/work/mailerblend-platform-infra-ct637-shared-qa`. [PR #269](https://github.com/eduardo152030/mailerblend-platform-infra/pull/269).
 
 ## Alcance
 
