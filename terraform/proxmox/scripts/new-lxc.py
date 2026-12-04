@@ -2,7 +2,7 @@
 """Prepare an isolated copy of the SAME Terraform inventory module; never apply or reserve IPs."""
 import argparse,copy,hashlib,json,os,shutil,subprocess,sys,re
 from pathlib import Path
-from lxc_operator_ssh import require_receipt
+from lxc_operator_ssh import bundle_lock, current_receipt
 import yaml
 from lxc_provisioning import validate,render_monitoring,inventory_document
 from lxc_ssh import render as render_ssh
@@ -105,13 +105,16 @@ def validate_bundle(output):
  result={'result':'PASS','ct_id':manifest['ct_id'],'status':'READY FOR FIRST REAL PROVISIONING TEST','terraform_test':'mock_provider, command=plan','plan':'1 LXC add; 0 change/destroy (mock)','production_calls':False,'infrastructure_created':False,'real_first_test':'NOT PERFORMED','log':'validation.log','reviewable_plan':'plan.mock.txt'}
  (output/'validation.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))
 def refresh_docs(output,receipt_path):
- manifest=json.loads((output/'manifest.json').read_text());receipt=json.loads(receipt_path.read_text());data=manifest['declared'];s=data['service']
+ with bundle_lock(output,exclusive=True):
+  refresh_verified_docs(output,current_receipt(output,receipt_path))
+
+def refresh_verified_docs(output,receipt):
+ manifest=json.loads((output/'manifest.json').read_text());data=manifest['declared'];s=data['service']
  assert not manifest['fixture'],'No live observation can be attached to a TEST-NET fixture'
  assert receipt['result']=='PASS' and receipt['ct_id']==s['vmid'] and receipt['service']==s['name']
  assert receipt['cpu_source']=='cgroup_v2_textfile' and receipt['allocated_cores']==data['resources']['cpu'] and receipt['memory_mib']==data['resources']['memory']
- require_receipt(receipt)
  # Keep workstation identity, personal paths and backup metadata in the private bundle.
- data['provisioning']['verification']={k:v for k,v in receipt.items() if k!='ssh_operator_access'}
+ data['provisioning']['verification']={k:v for k,v in receipt.items() if k not in {'ssh_operator_access','attempt','bundle'}}
  data['provisioning']['verification']['ssh_operator_access_result']='PASS'
  module=output/'terraform';key=manifest['service_key']
  (module/f'inventory/services/{key}.yml').write_text(yaml.safe_dump(data,sort_keys=False))

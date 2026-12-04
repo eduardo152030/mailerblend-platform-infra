@@ -1,9 +1,12 @@
+import datetime
+import io
 import importlib.util
 import json
 import runpy
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -55,15 +58,58 @@ class OperatorSSHTest(unittest.TestCase):
         self.assertFalse(fragment.exists())
         self.assertEqual(self.personal, self.config.read_text())
 
-    def test_personal_include_alias_preserved(self):
+    def personal_include(self):
+        pin = self.root / 'personal.hosts'
         with patch.object(gate, 'connect'):
             first = self.install()
-            personal_alias = self.root / 'personal.conf'
-            personal_alias.write_bytes((self.managed / (ALIAS + '.conf')).read_bytes())
-            gate.rollback_alias(Path(first['backup']))
-            self.config.write_text(f'Include {personal_alias}\n' + self.personal)
+        fragment = self.managed / (ALIAS + '.conf')
+        personal_alias = self.root / 'personal.conf'
+        personal_alias.write_text(fragment.read_text().replace(
+            str(self.managed / (ALIAS + '.hosts')), str(pin)))
+        gate.rollback_alias(Path(first['backup']))
+        self.config.write_text(f'Include {personal_alias}\n' + self.personal)
+        return pin
+
+    def test_personal_include_alias_preserved(self):
+        pin = self.personal_include()
+        pin.write_bytes(self.pins)
+        before = self.config.read_bytes()
+        real_command = gate.command
+        calls = []
+
+        def command(args, **kwargs):
+            if '-vvG' in args:
+                return real_command(args, **kwargs)
+            calls.append(args)
+            return SimpleNamespace(returncode=0, stderr='Authenticated to fixture using "publickey".')
+
+        with patch.object(gate, 'command', side_effect=command):
             self.assertFalse(self.install()['changed'])
-        self.assertTrue(personal_alias.exists())
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(any('KnownHosts' in item or 'HostKeyDNS' in item for item in calls[0]))
+        self.assertEqual(before, self.config.read_bytes())
+        self.assertEqual(self.pins, pin.read_bytes())
+
+    def test_personal_alias_missing_or_wrong_persistent_pin(self):
+        pin = self.personal_include()
+        with patch.object(gate, 'connect') as connect:
+            with self.assertRaisesRegex(gate.GateError, 'HOST_KEY_MISSING'):
+                self.install()
+            pin.write_bytes(b'wrong key')
+            with self.assertRaisesRegex(gate.GateError, 'HOST_KEY_MISMATCH'):
+                self.install()
+            connect.assert_not_called()
+
+    def test_trusted_pve_excludes_other_host_key_sources(self):
+        self.config.write_bytes(self.pins)
+        with patch.object(gate, 'command', return_value=SimpleNamespace(
+                returncode=0, stdout='{}')) as command:
+            gate.pve('pve', ['true'], self.config)
+        args = command.call_args.args[0]
+        self.assertIn('-oGlobalKnownHostsFile=none', args)
+        self.assertIn('-oKnownHostsCommand=none', args)
+        self.assertIn('-oVerifyHostKeyDNS=no', args)
+        self.assertIn('-oUserKnownHostsFile=' + str(self.config), args)
 
     def test_conflicts_and_wrong_ip(self):
         self.config.write_text(self.personal + f'\nHost {ALIAS}\n    HostName 192.0.2.11\n')
@@ -100,7 +146,7 @@ class OperatorSSHTest(unittest.TestCase):
         ]) as pve, patch.object(gate.socket, 'socket') as route:
             route.return_value.__enter__.return_value.getsockname.return_value = ('192.0.2.5', 0)
             self.assertEqual(gate.observe('pve', 'pve', 9001, key, self.root, CT_IP),
-                             (CT_IP, guest))
+                             (CT_IP, {**guest, 'interface': 'ens18'}))
             payload = json.loads(pve.call_args.args[-1])
             self.assertEqual(payload[:2], [key, 'ens18'])
         with self.assertRaisesRegex(gate.GateError, 'KEY_MISSING'):
@@ -147,6 +193,74 @@ class OperatorSSHTest(unittest.TestCase):
         self.assertEqual(failure.exception.code, 1)
         self.assertFalse((self.root / 'verification.json').exists())
         self.assertFalse((self.root / 'activation').exists())
+
+    def test_ens18_pass_then_failure_revokes_both_consumers(self):
+        def load(name):
+            spec = importlib.util.spec_from_file_location(name, SCRIPTS / f'{name}.py')
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+
+        verifier, activator, provision = map(load, ('verify-new-lxc', 'activate-lxc-monitoring', 'new-lxc'))
+        for folder in ('ssh', 'monitoring'):
+            (self.root / folder).mkdir()
+        for name in ('cadvisor.json', 'blackbox.json', 'expected-inventory.yml'):
+            (self.root / 'monitoring' / name).write_text('[]')
+        (self.root / 'monitoring/node-exporter.json').write_text('[{"labels": {}}]')
+        service = dict(vmid=9001, name=ALIAS, ip=CT_IP+'/24')
+        manifest = dict(fixture=False, files={}, operator_station='operator',
+                        declared=dict(service=service, network={'dhcp': True},
+                                      resources=dict(cpu=2, memory=512),
+                                      monitoring=dict(docker=False)))
+        (self.root / 'manifest.json').write_text(json.dumps(manifest))
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        ssh = dict(result='PASS', ct_id=9001, hostname=ALIAS, station='operator',
+                   ip=CT_IP, interface='ens18', direct_public_key='PASS', alias_public_key='PASS',
+                   key_fingerprint='fixture', host_pins_sha256='fixture', observed_at_utc=now)
+        actual = dict(hostname=ALIAS, cores=2, memory=512, net0='ip=dhcp,name=ens18',
+                      status='running', uptime=100, cpu_seconds=5,
+                      guest_addresses=[{'addr_info': [{'local': CT_IP}]}])
+        metrics = (f'lxc_cpu_capacity_cores{{ct_id="9001"}} 2\n'
+                   f'lxc_cpu_collector_timestamp_seconds {time.time()}\n'
+                   'lxc_cpu_collector_success 1\nlxc_cpu_usage_seconds_total 5\n'
+                   'node_memory_MemTotal_bytes 536870912\n').encode()
+        receipt_path = self.root / 'verification.json'
+        argv = ['verify', '--bundle', str(self.root), '--node', 'pve', '--operator-station', 'operator']
+        with patch.object(sys, 'argv', argv), patch.object(verifier, 'operator_gate', return_value=ssh):
+            with patch.object(verifier, 'pve', return_value=actual) as pve:
+                with patch.object(verifier.urllib.request, 'urlopen', return_value=io.BytesIO(metrics)):
+                    verifier.main()
+                    self.assertEqual(pve.call_args.args[1][-1], 'ens18')
+                    self.assertIn("'dev',interface", pve.call_args.args[1][2])
+        original = receipt_path.read_bytes()
+        with patch.object(gate.socket, 'gethostname', return_value='operator'):
+            gate.current_receipt(self.root, receipt_path)
+            with patch.object(gate, 'RECEIPT_MAX_AGE', -1):
+                with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_EXPIRED'):
+                    gate.current_receipt(self.root, receipt_path)
+            with patch.object(sys, 'argv', ['activate', '/fixture/config', str(receipt_path),
+                                           '--ct', '9001', '--prom-host', 'fixture-prom']):
+                with patch.object(activator, 'trusted_ssh', return_value='') as remote:
+                    activator.main()
+                    self.assertIn('-', remote.call_args.args[1])
+                    self.assertEqual(json.loads(remote.call_args.args[3]), json.loads(original))
+        with patch.object(gate.socket, 'gethostname', return_value='other-workstation'):
+            with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_BUNDLE_MISMATCH'):
+                gate.current_receipt(self.root, receipt_path)
+        with patch.object(sys, 'argv', argv):
+            with patch.object(verifier, 'operator_gate', side_effect=gate.GateError('HOST_KEY_MISMATCH')):
+                with self.assertRaises(SystemExit):
+                    verifier.main()
+        for path in ('verification.json', 'ssh/operator-verified.json', 'activation'):
+            self.assertFalse((self.root / path).exists(), path)
+        receipt_path.write_bytes(original)
+        with patch.object(sys, 'argv', ['activate', str(self.root), str(receipt_path), '--ct', '9001']):
+            with patch.object(activator, 'trusted_ssh') as remote:
+                with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_NOT_CURRENT'):
+                    activator.main()
+                remote.assert_not_called()
+        with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_NOT_CURRENT'):
+            provision.refresh_docs(self.root, receipt_path)
 
     def test_connection_must_authenticate_via_public_key(self):
         with patch.object(gate, 'command', return_value=SimpleNamespace(

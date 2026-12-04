@@ -243,7 +243,11 @@ Por defecto el directorio es `~/.ssh/lxc-provisioning`. Para otra ruta usa
 `--managed-dir`; para otro cliente configurado usa `--ssh-config`. La automatización
 escribe exclusivamente el fragmento del servicio y sus host keys públicas dentro
 del Include. El alias es el nombre del inventario. Si ya hay un alias con la
-configuración efectiva requerida, se conserva. Ante varios bloques explícitos,
+configuración efectiva requerida, se conserva. Debe usar un almacén persistente
+dedicado con los mismos pins verificados por D062, sin confianza global, DNS
+ni comando alternativo de host keys. La conexión por alias usa ese almacén tal
+como lo resuelve OpenSSH. Si falta o no coincide, el operador debe reconciliar
+su alias explícitamente. Ante varios bloques explícitos,
 una IP, usuario, puerto o identidad incompatible, o una política insegura,
 detenerse y resolver el conflicto mediante una revisión del operador. `ssh -G`
 interpreta Includes y precedencia. Los patrones que alteren la configuración
@@ -279,10 +283,20 @@ los pins que ya existían. Si cambió un archivo desde la instalación, se bloqu
 para revisión. Nunca reemplaces un pin ante una host key cambiada sin verificar
 la identidad y revisar el cambio explícitamente.
 
-El recibo privado `ssh/operator-verified.json` se guarda al pasar el gate, incluso
-si la comprobación posterior de exporters falla. `verification.json` incorpora `ssh_operator_access` con estación, CTID,
-hostname, IP, huella de clave pública, digest de los pins, pruebas directa y por
-alias y hora UTC. Conserva el recibo completo en el bundle privado. Si el agente
+Cada verificación completa toma un bloqueo del bundle y marca un intento nuevo
+como IN_PROGRESS antes de retirar los recibos y candidatos anteriores. Un fallo
+deja el intento FAILED. Solo tras verificar SSH y exporters, el último paso
+publica el marcador PASS con el identificador de intento y los hashes del recibo
+y de los candidatos. Una interrupción anterior a ese paso deja la evidencia
+inutilizable. El dry-run es diagnóstico de solo lectura y no renueva el PASS.
+
+`verification.json` incorpora `ssh_operator_access` con estación, CTID, hostname,
+IP, interfaz de gestión, huella de clave pública, digest de los pins, pruebas
+directa y por alias y hora UTC. Conserva el recibo y los candidatos en el bundle
+privado original. Activación y actualización de Notes exigen el intento vigente
+y un máximo de 15 minutos desde la comprobación SSH. Si caduca, cambia la IP,
+la clave, el alias o la configuración, vuelve a ejecutar la verificación completa
+desde la estación designada. Si el agente
 carece de acceso a la estación, entrega el bundle y deja el alta IN PROGRESS o
 BLOCKED hasta recibir evidencia. **DONE, COMPLETE y OPERATIONAL requieren este
 gate en PASS**, además de los gates de monitorización, alertas, estabilidad,
@@ -505,14 +519,18 @@ de empezarlo y restringir TCP 8085 al scraper autorizado.
    restringido a CT610. Conservar su recibo PASS y los candidatos en activation/.
 2. Versionar filas en los catálogos existentes y `rules/ct<CTID>-inventory.yml`
    a partir del candidato. Conservar un respaldo externo de los catálogos vivos.
-   Desde CT610, ejecutar el activador con los catálogos versionados y el recibo
-   validado. Incluir los helpers `activate-monitoring-632-635.py`,
+   Instalar el activador revisado en CT610 con los catálogos versionados. Incluir los helpers `activate-monitoring-632-635.py`,
    `lxc_operator_ssh.py` y `lxc_ssh.py` junto al script.
 
    ```bash
-   python3 activate-lxc-monitoring.py /ruta/config /ruta/verification.json --ct "$CTID" --docker
+   python3 scripts/activate-lxc-monitoring.py "$PROM_CONFIG" "$PLAN_DIR/verification.json" \
+     --ct "$CTID" --docker --prom-host "$PROM_HOST" --prom-script "$PROM_ACTIVATOR"
    ```
 
+   Ejecutar desde la estación designada. `PROM_CONFIG` y `PROM_ACTIVATOR` son
+   rutas absolutas en CT610. El cliente valida y mantiene bloqueado el bundle
+   original mientras transmite el recibo vigente por SSH con pins de CT610.
+   No transferir recibos o marcadores a CT610 para activarlos por separado.
    Omitir `--docker` para un CT nativo. Completar previamente cualquier módulo
    Blackbox nuevo. El activador valida Prometheus, recarga si cambia el
    catálogo, conserva sus targets anteriores y revierte si falla la aceptación.

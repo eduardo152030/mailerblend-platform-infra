@@ -15,6 +15,19 @@ histórico. Outline pendiente de credencial de alcance acotado y revisión del
 procedimiento. Próximo paso: revisión independiente y autorización separada
 para un alta de ensayo y su aceptación desde la estación designada.
 
+5 de diciembre de 2026 (Europe/Madrid), ronda `review-01` sobre
+`4e0595a5d3a2193336ff29bb5c40a5f6953a014e`.
+[Revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302#pullrequestreview-6198031313).
+Correcciones locales para revocar intentos obsoletos, verificar los pins
+persistentes del alias y reutilizar la interfaz de gestión de `net0`.
+89 pruebas PASS y una omitida por falta de binarios desechables PostgreSQL 16.
+Dos planes mock PASS, ambos 1 alta, 0 cambios y 0 destrucciones. Sin acceso a PVE,
+apply, cambios de CT ni escrituras en el SSH real. El issue permanece abierto
+hasta el ensayo autorizado desde la estación, la auditoría viva y la aceptación
+documental en Outline. Retirar la copia de entrada no versionada tras la
+aceptación. Próximo paso: revisión independiente del nuevo SHA.
+
+
 ## Fase 7 · LSS · recuperación n8n IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). HTTPS privado activo para LSS

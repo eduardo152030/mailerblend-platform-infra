@@ -4,8 +4,10 @@ import argparse
 import importlib.util
 import fcntl
 import json
+import sys
 from pathlib import Path
-from lxc_operator_ssh import require_receipt
+from lxc_operator_ssh import (bundle_lock, current_receipt, require,
+                              require_fresh_receipt, trusted_ssh)
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlencode
@@ -37,12 +39,34 @@ def main():
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--ct", type=int, required=True)
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--prom-host")
+    parser.add_argument("--prom-script", type=Path, default=Path(__file__).resolve())
+    parser.add_argument("--prom-known-hosts", type=Path, default=Path.home() / ".ssh/known_hosts")
     args = parser.parse_args()
+    if args.receipt != Path("-"):
+        # The station owns the authoritative bundle. Keep its verification
+        # locked while the existing CT610 transaction consumes it over SSH.
+        with bundle_lock(args.receipt.parent):
+            receipt = current_receipt(args.receipt.parent, args.receipt)
+            require(args.prom_host and args.prom_script.is_absolute()
+                    and args.repo_config.is_absolute(), "PROM_REMOTE_DESTINATION_REQUIRED")
+            require(receipt["ct_id"] == args.ct, "VERIFICATION_BUNDLE_MISMATCH")
+            command = ["python3", str(args.prom_script), str(args.repo_config), "-", "--ct", str(args.ct)]
+            if args.docker:
+                command.append("--docker")
+            print(trusted_ssh(args.prom_host, command, args.prom_known_hosts,
+                              json.dumps(receipt), timeout=300), end="")
+        return
+    require(not args.prom_host, "INVALID_PROM_RECEIPT_SOURCE")
+    receipt = json.load(sys.stdin)
+    require_fresh_receipt(receipt)
+    activate(args, receipt)
+
+
+def activate(args, receipt):
     ct = str(args.ct)
-    receipt = json.loads(args.receipt.read_text())
-    assert receipt["result"] == "PASS" and receipt["ct_id"] == args.ct
+    assert receipt["ct_id"] == args.ct
     assert receipt["cpu_source"] == "cgroup_v2_textfile"
-    require_receipt(receipt)
     service = receipt["service"]
     import re
     assert re.fullmatch(r"[a-z0-9-]+", service)
@@ -68,6 +92,10 @@ def main():
                 probes = len(rows)
             else:
                 assert len(rows) == 1
+            if file in {"node-exporter.json", "cadvisor.json"}:
+                port = "9100" if file == "node-exporter.json" else "8085"
+                require(rows[0]["targets"] == [f'{receipt["ssh_operator_access"]["ip"]}:{port}'],
+                        "VERIFICATION_TARGET_IP_MISMATCH")
             if file == "node-exporter.json":
                 assert rows[0]["labels"]["cpu_contract"] == "lxc_cgroup_v1"
             count += len(rows)

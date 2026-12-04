@@ -2,6 +2,8 @@
 
 import importlib.util
 import json
+import io
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 from unittest.mock import Mock
@@ -33,14 +35,15 @@ def test_ct639_rollback_preserves_unrelated_targets(tmp_path, monkeypatch):
 
     rule = "rules/ct639-inventory.yml"
     (candidate / rule).write_text("groups: []\n")
-    receipt = tmp_path / "receipt.json"
-    receipt.write_text(json.dumps({
+    timestamp = datetime.now(timezone.utc).isoformat()
+    receipt = io.StringIO(json.dumps({
+        "attempt": "fixture", "bundle": "fixture", "observed_at_utc": timestamp,
         "result": "PASS", "ct_id": 639, "service": "infra-auth", "cpu_source": "cgroup_v2_textfile",
         "ssh_operator_access": {
             "result": "PASS", "ct_id": 639, "hostname": "infra-auth",
             "direct_public_key": "PASS", "alias_public_key": "PASS",
             "station": "fixture", "ip": "192.0.2.39", "key_fingerprint": "fixture",
-            "host_pins_sha256": "fixture", "observed_at_utc": "fixture",
+            "host_pins_sha256": "fixture", "observed_at_utc": timestamp,
         },
     }))
     original_read = Path.read_text
@@ -52,7 +55,8 @@ def test_ct639_rollback_preserves_unrelated_targets(tmp_path, monkeypatch):
 
     existing = ("node_exporter", "existing", "192.0.2.10:9100")
     monkeypatch.setattr(Path, "read_text", read_text)
-    monkeypatch.setattr(sys, "argv", [str(script), str(candidate), str(receipt), "--ct", "639", "--docker"])
+    monkeypatch.setattr(sys, "argv", [str(script), str(candidate), "-", "--ct", "639", "--docker"])
+    monkeypatch.setattr(sys, "stdin", receipt)
     monkeypatch.setattr(module, "ROOT", deployed)
     monkeypatch.setattr(module, "accepted", lambda *_: True)
     monkeypatch.setattr(module.activation, "health", Mock(side_effect=[{existing: "up"}, {existing: "down"}]))

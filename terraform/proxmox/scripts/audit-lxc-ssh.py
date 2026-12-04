@@ -94,12 +94,12 @@ def audit(entries, resources, args, key, identity):
             pin_file = args.managed_dir / (alias + '.hosts')
             existing = read_private(pin_file)
             require(existing in (None, body), 'HOST_KEY_MISMATCH')
-            alias_status(alias, args.ssh_config, ip, identity, pin_file if existing else None)
+            alias_status(alias, args.ssh_config, ip, identity, body, pin_file if existing else None)
             with tempfile.TemporaryDirectory() as directory:
                 pins = Path(directory) / 'hosts'
                 atomic(pins, body)
                 connect(ip, pins, identity)
-                connect(alias, pins, config=args.ssh_config)
+                connect(alias, config=args.ssh_config)
             row['result'] = 'PASS'
         except (GateError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
             row['result'] = str(exc) if isinstance(exc, GateError) else 'NOT_VERIFIED'
