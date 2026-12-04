@@ -1,3 +1,12 @@
+## Fase 7 · Output local reasoning-content · PROPUESTA
+
+4 de diciembre de 2026 (Europe/Madrid). [PR #272](https://github.com/eduardo152030/mailerblend-platform-infra/pull/272)
+amplía `terraform/proxmox/.gitignore` para ignorar todo `reasoning-content/`,
+conservando evidencias y worktrees. Patrones anidados, ausencia de archivos
+rastreados y documentación normal no ignorada: PASS. [Plan](planes/REASONING-CONTENT-GITIGNORE.md).
+Siguiente: revisión independiente antes de integrar. Sin cambios de runtime.
+
+
 ## Fase 7 · CT637 Official Shared QA Environment · PROPUESTA
 
 4 de diciembre de 2026 (Europe/Madrid). El propietario autorizó preparar la

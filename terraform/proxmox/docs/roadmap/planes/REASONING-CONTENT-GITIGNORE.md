@@ -3,7 +3,7 @@
 4 de diciembre de 2026, Europe/Madrid. Fase 7. Estado: **PROPUESTA**.
 Ronda `implementation`; base `3c83eb5810bee7694395ecc267dbdb0402944c49`;
 rama `chore/ignore-reasoning-content`; worktree
-`/home/jainer/work/mailerblend-platform-infra-ignore-reasoning`. PR pendiente.
+`/home/jainer/work/mailerblend-platform-infra-ignore-reasoning`. [PR #272](https://github.com/eduardo152030/mailerblend-platform-infra/pull/272).
 
 ## Alcance
 
