@@ -79,3 +79,24 @@ El bootstrap privado aprobado en #266 quedó instalado en CT639 y su
 `--ct639 --dry-run` comprobó al operador migrado con cero altas, bajas
 o cambios de rol. El marcador de CT618 señala CT639. El dry-run de
 Compose informó PostgreSQL y GoTrue ejecutándose y sanos, sin recrearlos.
+
+## Resultado de la observación
+
+Ventana 07:21:44–07:51:44 CET, 30 minutos completos. El supervisor
+registró diez y veinte controles antes de terminar su sesión con código
+143, sin ejecutar rollback. La comprobación posterior reconstruyó la
+ventana íntegra en Prometheus: 60 muestras de Node Exporter, 60 de
+cAdvisor y 60 de login sintético, todas en 1. Cero muestras del contenedor
+GoTrue legado y cero alertas FIRING de CT639 en la ventana. Hubo 19
+muestras públicas de solo lectura como cobertura adicional. La sonda
+privada mide GoTrue directamente. Se verificó el contrato de CT109 al
+inicio y al final, con login, CRM UI/API, EVA, JWT, refresh y logout
+PASS en ambos extremos. Al cierre CT618 seguía `exited no` y NOLOGIN.
+CT639 conservaba LOGIN y el proxy aprobado.
+
+Plan dirigido post-corte sin cambios. Grafana Fleet y Details PASS,
+con dos scrapes y cuatro contenedores observados. Salvaguarda cifrada
+de la ventana conservada bajo custodia privada de PVE. Los cambios de
+CT610 quedan reproducibles desde los archivos de este PR. Resultado
+técnico PASS. La aceptación final del propietario y la integración de
+la evidencia siguen pendientes antes de cerrar #188.
