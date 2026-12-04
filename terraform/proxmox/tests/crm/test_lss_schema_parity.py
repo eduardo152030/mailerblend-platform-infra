@@ -32,7 +32,9 @@ CREATE INDEX idx_example ON lss_reference.example(id);
         self.assertIn("PERFORM 1;", statements[1])
 
     def test_filter_is_additive_and_idempotent(self):
-        statements = self.module.split_sql("""CREATE TABLE lss_reference.example(id uuid);
+        statements = self.module.split_sql("""CREATE SEQUENCE lss_reference.example_seq;
+ALTER SEQUENCE lss_reference.example_seq OWNED BY lss_reference.example.id;
+CREATE TABLE lss_reference.example(id uuid);
 ALTER TABLE ONLY lss_reference.example ADD CONSTRAINT example_pkey PRIMARY KEY(id);
 CREATE UNIQUE INDEX example_id_idx ON lss_reference.example(id);
 CREATE TRIGGER example_trigger BEFORE UPDATE ON lss_reference.example FOR EACH ROW EXECUTE FUNCTION lss_reference.fn();
@@ -40,12 +42,12 @@ CREATE FUNCTION lss_reference.fn() RETURNS void AS $$ BEGIN PERFORM 1; END; $$ L
 CREATE VIEW lss_reference.example_view AS SELECT 1;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 """)
-        empty = {key: set() for key in ("tables", "columns", "constraints", "indexes", "triggers", "routines", "views", "extensions")}
+        empty = {key: set() for key in ("tables", "sequences", "columns", "constraints", "indexes", "triggers", "routines", "views", "extensions")}
         accepted, counts = self.module.filter_statements(statements, empty)
-        self.assertEqual(len(accepted), 7)
-        self.assertEqual(counts, {"tables": 1, "constraints": 1, "indexes": 1, "triggers": 1, "functions": 1, "views": 1})
+        self.assertEqual(len(accepted), 9)
+        self.assertEqual(counts, {"tables": 1, "sequences": 1, "constraints": 1, "indexes": 1, "triggers": 1, "functions": 1, "views": 1})
         populated = {
-            "tables": {"example"}, "columns": set(), "constraints": {("example", "example_pkey")},
+            "tables": {"example"}, "sequences": {"example_seq"}, "columns": set(), "constraints": {("example", "example_pkey")},
             "indexes": {"example_id_idx"}, "triggers": {("example", "example_trigger")},
             "routines": {"fn"}, "views": {"example_view"}, "extensions": {"uuid-ossp"},
         }
@@ -56,7 +58,27 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
     def test_unsupported_create_fails_closed(self):
         with self.assertRaises(ValueError):
             self.module.filter_statements(["CREATE ROLE unsafe"], {key: set() for key in (
-                "tables", "columns", "constraints", "indexes", "triggers", "routines", "views", "extensions")})
+                "tables", "sequences", "columns", "constraints", "indexes", "triggers", "routines", "views", "extensions")})
+
+    def test_counts_preserve_existing_and_reject_unexpected_new_rows(self):
+        self.module.validate_counts({"linkedin_leads": 2}, {"linkedin_leads": 2, "linkedin_outcomes": 0})
+        with self.assertRaises(RuntimeError):
+            self.module.validate_counts({"linkedin_leads": 2}, {"linkedin_leads": 1})
+        with self.assertRaises(RuntimeError):
+            self.module.validate_counts({"linkedin_leads": 2}, {"linkedin_leads": 2, "linkedin_outcomes": 1})
+
+    def test_wave1_apply_locks_and_backs_up_before_compatibility(self):
+        text = (ROOT / "services/infra-sistenovo-qa/lss/apply_wave1_qa.py").read_text()
+        self.assertLess(text.index("fcntl.flock"), text.index("if project_identity() != PROJECT"))
+        self.assertLess(text.index("backup = backup_dir"), text.index('sql("BEGIN;\\n" + COMPATIBILITY + GRANTS'))
+        self.assertIn("changed = not complete or not privileges_ready() or not columns_ready()", text)
+
+    def test_external_sql_fixture_requires_restricted_identity(self):
+        text = (ROOT / "services/infra-composable-crm/api/tests/test_linkedin_wave1.py").read_text()
+        self.assertIn("lss-migration-rehearsal:postgres:lss_test", text)
+        self.assertIn("rolsuper", text)
+        self.assertIn("lss.cluster_identity", text)
+        self.assertLess(text.index("expected = (\"lss_test\""), text.index("DROP SCHEMA public CASCADE"))
 
     def test_migration_hashes_match_versioned_files(self):
         import hashlib

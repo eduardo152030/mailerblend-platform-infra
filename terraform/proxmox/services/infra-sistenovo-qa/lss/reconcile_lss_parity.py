@@ -165,6 +165,7 @@ def existing_objects(container, database):
         return rows(psql(container, database, sql))
     return {
         "tables": {row[0] for row in query("SELECT tablename FROM pg_tables WHERE schemaname='public'")},
+        "sequences": {row[0] for row in query("SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S'")},
         "columns": {tuple(row[:2]) for row in query("SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'")},
         "constraints": {tuple(row[:2]) for row in query("SELECT conrelid::regclass::text,conname FROM pg_constraint")},
         "indexes": {row[0] for row in query("SELECT indexname FROM pg_indexes WHERE schemaname='public'")},
@@ -176,7 +177,8 @@ def existing_objects(container, database):
 
 
 def filter_statements(statements, objects):
-    accepted, counts = [], {key: 0 for key in ("tables", "constraints", "indexes", "triggers", "functions", "views")}
+    accepted, counts = [], {key: 0 for key in ("tables", "sequences", "constraints", "indexes", "triggers", "functions", "views")}
+    new_sequences = set()
     for statement in statements:
         normalized = statement.lstrip()
         while normalized.startswith(("--", "/*")):
@@ -184,7 +186,19 @@ def filter_statements(statements, objects):
                 normalized = normalized.split("\n", 1)[1].lstrip() if "\n" in normalized else ""
             else:
                 normalized = normalized.split("*/", 1)[1].lstrip()
-        if not normalized or normalized.startswith(("SET ", "SELECT ", "COMMENT ", "ALTER SEQUENCE ", "GRANT ", "REVOKE ", "CREATE SCHEMA ", "\\")):
+        if not normalized or normalized.startswith(("SET ", "SELECT ", "COMMENT ", "GRANT ", "REVOKE ", "CREATE SCHEMA ", "\\")):
+            continue
+        sequence = re.match(r"CREATE SEQUENCE lss_reference\.([A-Za-z_][\w]*)", normalized)
+        if sequence:
+            if sequence[1] not in objects["sequences"]:
+                accepted.append(normalized.replace("lss_reference.", "public."))
+                new_sequences.add(sequence[1])
+                counts["sequences"] += 1
+            continue
+        alter_sequence = re.match(r"ALTER SEQUENCE lss_reference\.([A-Za-z_][\w]*)", normalized)
+        if alter_sequence:
+            if alter_sequence[1] in new_sequences:
+                accepted.append(normalized.replace("lss_reference.", "public."))
             continue
         table = re.match(r"CREATE TABLE (?:IF NOT EXISTS )?lss_reference\.([A-Za-z_][\w]*)", normalized)
         if table:
@@ -255,6 +269,18 @@ def missing_columns(container, database, target_database):
     return statements
 
 
+def validate_counts(before_counts, after_counts):
+    preserved_after = {table: after_counts.get(table) for table in before_counts}
+    if before_counts != preserved_after:
+        differences = {table: (before, preserved_after[table])
+                       for table, before in before_counts.items()
+                       if before != preserved_after[table]}
+        raise RuntimeError("Preserved row counts changed during additive reconciliation: " + str(differences))
+    new_table_counts = {table: count for table, count in after_counts.items() if table not in before_counts}
+    if any(new_table_counts.values()):
+        raise RuntimeError("New tables unexpectedly contain rows: " + str(new_table_counts))
+
+
 def ensure_extensions(container, database):
     statements = []
     for extension in ("uuid-ossp", "pg_trgm"):
@@ -310,24 +336,24 @@ def main():
                 subprocess.run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", database, "-Fc"],
                                check=True, stdout=target, timeout=180)
             os.chmod(backup, 0o600)
+            sequence_ddl = [statement for statement in accepted if statement.startswith(("CREATE SEQUENCE", "ALTER SEQUENCE"))]
             table_ddl = [statement for statement in accepted if statement.startswith("CREATE TABLE")]
-            other_ddl = [statement for statement in accepted if not statement.startswith("CREATE TABLE")]
+            other_ddl = [statement for statement in accepted if not statement.startswith(("CREATE SEQUENCE", "ALTER SEQUENCE", "CREATE TABLE"))]
             payload = "BEGIN;\n" + ensure_extensions(container, database) + "\n"
-            payload += "\n".join(table_ddl + columns + other_ddl) + "\n"
+            payload += "\n".join(sequence_ddl + table_ddl + columns + other_ddl) + "\n"
             if args.target == "integrated":
                 payload += """GRANT USAGE ON SCHEMA public TO lss_crm;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lss_crm;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO lss_crm;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lss_crm;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+GRANT USAGE, SELECT ON SEQUENCES TO lss_crm;
 """
             payload += "COMMIT;\n"
             psql(container, database, input_text=payload)
         after_counts = table_counts(container, database)
-        if before_counts != after_counts:
-            differences = {table: (before_counts.get(table), after_counts.get(table))
-                           for table in set(before_counts) | set(after_counts)
-                           if before_counts.get(table) != after_counts.get(table)}
-            raise RuntimeError("Existing row counts changed during additive reconciliation: " + str(differences))
+        validate_counts(before_counts, after_counts)
         after_tables = existing_objects(container, database)["tables"]
         required = {"linkedin_outcomes", "linkedin_knowledge_base", "linkedin_activity_log",
                     "linkedin_cooldowns", "linkedin_invite_templates", "linkedin_queries_kb",
@@ -339,7 +365,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lss_crm;
         evidence = {
             "schema_version": "lss-schema-parity-v1", "target": args.target,
             "database": database, "changed": changed,
-            "created_tables": counts["tables"], "added_columns": len(columns),
+            "created_tables": counts["tables"], "created_sequences": counts["sequences"],
+            "added_columns": len(columns),
             "created_constraints": counts["constraints"], "created_indexes": counts["indexes"],
             "created_triggers": counts["triggers"], "created_functions": counts["functions"],
             "created_views": counts["views"], "table_count": len(after_tables),

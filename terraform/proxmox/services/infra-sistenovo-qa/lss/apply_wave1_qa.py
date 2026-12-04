@@ -2,6 +2,7 @@
 """Apply the reviewed empty-schema Wave 1 migrations only to integrated LSS QA."""
 import argparse
 from datetime import datetime, timezone
+import fcntl
 import hashlib
 import json
 import os
@@ -107,6 +108,11 @@ def main():
     args = parser.parse_args()
     if socket.gethostname() != "infra-sistenovo-qa" or args.acknowledge != f"{PROJECT}:wave1-empty-schema":
         raise SystemExit("Refusing migration outside the acknowledged empty LSS QA schema")
+    lock = Path("/tmp/lss-qa-heavy.lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("Another LSS QA operation is active") from None
     if project_identity() != PROJECT:
         raise SystemExit("Unexpected CRM PostgreSQL project")
     identity = sql("SELECT current_database(), current_user").stdout.strip().split("|")
@@ -114,19 +120,16 @@ def main():
         raise SystemExit("Unexpected migration database or role")
     existing = sql("SELECT to_regclass('public.linkedin_leads'), to_regclass('public.linkedin_action_events'), "
                    "to_regclass('public.linkedin_query_mutation_requests')").stdout.strip().split("|")
-    if all(existing):
-        changed = not privileges_ready() or not columns_ready()
-        sql(COMPATIBILITY)
-        sql(GRANTS)
-        if not privileges_ready() or not columns_ready():
-            raise SystemExit("Wave 1 compatibility verification failed")
-        evidence = {"project": PROJECT, "changed": changed,
+    complete = all(existing)
+    if any(existing) and not complete:
+        raise SystemExit("Partial Wave 1 schema requires reconciliation; no migration was attempted")
+    changed = not complete or not privileges_ready() or not columns_ready()
+    if not changed:
+        evidence = {"project": PROJECT, "changed": False,
                     "reason": "Wave 1 schema complete; LSS runtime privileges verified"}
         args.evidence.write_text(json.dumps(evidence, sort_keys=True) + "\n")
         print(json.dumps(evidence, sort_keys=True))
         return
-    if any(existing):
-        raise SystemExit("Partial Wave 1 schema requires reconciliation; no migration was attempted")
     for name, expected in MIGRATIONS.items():
         if digest(ROOT / name) != expected:
             raise SystemExit(f"Migration hash mismatch: {name}")
@@ -141,17 +144,17 @@ def main():
     if backup.stat().st_size == 0:
         raise SystemExit("Empty backup; migration aborted")
     try:
-        for name in MIGRATIONS:
-            sql(None, ROOT / name)
-        found = sql("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'linkedin_%'").stdout.splitlines()
-        missing = sorted(set(TABLES) - set(found))
-        if missing:
-            raise RuntimeError("Missing expected tables: " + ",".join(missing))
-        trigger = sql("SELECT count(*) FROM pg_trigger WHERE tgname='linkedin_action_events_append_only'").stdout.strip()
-        if trigger != "1":
-            raise RuntimeError("Append-only trigger missing")
-        sql(COMPATIBILITY)
-        sql(GRANTS)
+        if not complete:
+            for name in MIGRATIONS:
+                sql(None, ROOT / name)
+            found = sql("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'linkedin_%'").stdout.splitlines()
+            missing = sorted(set(TABLES) - set(found))
+            if missing:
+                raise RuntimeError("Missing expected tables: " + ",".join(missing))
+            trigger = sql("SELECT count(*) FROM pg_trigger WHERE tgname='linkedin_action_events_append_only'").stdout.strip()
+            if trigger != "1":
+                raise RuntimeError("Append-only trigger missing")
+        sql("BEGIN;\n" + COMPATIBILITY + GRANTS + "\nCOMMIT;")
         if not privileges_ready() or not columns_ready():
             raise RuntimeError("LSS runtime privileges or columns missing")
     except Exception:

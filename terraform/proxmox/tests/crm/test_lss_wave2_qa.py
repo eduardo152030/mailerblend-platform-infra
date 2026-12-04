@@ -157,6 +157,11 @@ class CandidateContractTests(unittest.TestCase):
         self.assertNotIn("proxy_pass http://auth:9999;", router)
         self.assertIn("location /_svc/", router)
         self.assertEqual(router.count("proxy_pass http://crm-api:8080/;"), 2)
+        https_runner = (LSS / "https_route_acceptance.py").read_text()
+        self.assertIn("ssl.create_default_context()", https_runner)
+        self.assertNotIn("_create_unverified_context", https_runner)
+        self.assertIn('"/_svc/ready": 200', https_runner)
+        self.assertIn('"/auth/v1/health": 200', https_runner)
 
 
 class LifecycleContractTests(unittest.TestCase):

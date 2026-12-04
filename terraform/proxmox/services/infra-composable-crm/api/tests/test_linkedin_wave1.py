@@ -38,7 +38,7 @@ KB_ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback
 def cluster():
     external_dsn = os.getenv("LSS_TEST_PG_DSN")
     if external_dsn:
-        if os.getenv("LSS_TEST_PG_RESET_ACK") != "lss-migration-rehearsal":
+        if os.getenv("LSS_TEST_PG_RESET_ACK") != "lss-migration-rehearsal:postgres:lss_test":
             raise RuntimeError("External PostgreSQL requires the exact disposable rehearsal acknowledgment")
         yield {"dsn": external_dsn}
         return
@@ -78,6 +78,14 @@ async def connect(cluster):
 @pytest_asyncio.fixture
 async def conn(cluster):
     connection = await connect(cluster)
+    if "dsn" in cluster:
+        identity = await connection.fetchrow("""SELECT current_user, current_database(),
+            current_setting('lss.cluster_identity', true),
+            (SELECT rolsuper FROM pg_roles WHERE rolname=current_user)""")
+        expected = ("lss_test", "postgres", "lss-migration-rehearsal", False)
+        if tuple(identity) != expected:
+            await connection.close()
+            raise RuntimeError("Refusing reset outside the restricted disposable rehearsal role/database")
     await connection.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
     try:
         yield connection
