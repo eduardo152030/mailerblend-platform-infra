@@ -7,6 +7,8 @@ acciones externas nuevas. Ventana cerrada tras drenar el socket.
 CRM HTTPS con login GoTrue y Leads 200, Dashboard y Knowledge Base 500.
 #295–#298 integrados. Siguiente paso: persistencia y replay tras corregir
 los hallazgos de #286 y #289 entregados a Kimi.
+Acceso final: cuenta propietaria compartida de QA en n8n y cuenta
+personal editora en CRM; credenciales entregadas fuera de Git.
 [Evidencia del transporte y handoff](planes/LSS-CT630-TRANSPORT-PLAN.md).
 
 

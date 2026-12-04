@@ -108,8 +108,8 @@ revisión independiente exacta y checks aprobados. [Evidencia de runtime](https:
 
 | Acceso | Usuario | Referencia privada en CT637 |
 | --- | --- | --- |
-| [n8n QA](https://qa-n8n.mailerblend.com/n8n/) | lss-n8n-owner@example.test | `/opt/lss-qa/n8n-owner-identity.json` |
-| [CRM LSS QA](https://qa-lss.mailerblend.com/linkedin-sourcing) | lss-review@example.test | `/opt/lss-qa/lss-review-identity.json` |
+| [n8n QA](https://qa-n8n.mailerblend.com/n8n/) | qa-user-testing-n8n@example.test | `/opt/lss-qa/n8n-owner-identity.json` |
+| [CRM LSS QA](https://qa-lss.mailerblend.com/linkedin-sourcing) | qa-user-testing-crm@example.test | `/opt/lss-qa/qa-user-testing-crm.json` |
 
 Los dos ficheros son root 0600. Para recuperar una credencial, el
 operador autorizado usa el acceso administrativo estricto a CT637 y
@@ -130,3 +130,31 @@ CRM `9a803d57`; GoTrue y Leads 200, Dashboard y KB 500. No existe
 lead persistido ni replay aceptado. Continuar con el endpoint interno
 y una clave idempotente estable solo tras desplegar las correcciones,
 migración 30 y credencial de importación dedicada verificadas por Kimi.
+
+### Cuentas y aceptación final de acceso
+
+4 de diciembre de 2026 (Europe/Madrid). El propietario aprobó usar una cuenta
+compartida en n8n QA. La instancia Community informa `sharing=False`.
+La API nativa de n8n actualizó el nombre a QA User Testing y el email de la
+cuenta propietaria existente, conservando su UUID. Un nuevo login HTTPS
+verificó acceso al editor de `LssCommercialQa1` y a la ejecución manual
+`4` (200, success). Se preservaron el workflow, historial y credenciales
+cifradas. La cuenta CRM es personal, con rol `linkedin_sourcing:editor`
+en GoTrue aislado. El acceso personal en Chromium comprobó token 200 y
+Leads 200. Dashboard y Knowledge Base respondieron 500. La raíz CRM
+devuelve la aplicación con HTTP 200 y no redirige. Configuración y
+detalle con lead sintético quedan pendientes del candidato de Kimi.
+Captura local saneada `/tmp/lss-final-qa-evidence.qocPH5/dashboard.png`.
+Se entregaron las credenciales mediante `/tmp/details.txt` con modo
+0600, fuera de Git.
+
+El botón Execute solo invoca Gemma si Kimi abre una ventana protegida.
+Antes de calentar el modelo, verificar al menos 22.020.096 KiB disponibles
+en PVE y que CT630 esté libre para la prueba. Calentar por loopback con
+la operación sintética autorizada y constatar que Gemma está cargado.
+Guardar inmediatamente la época del calentamiento en
+`/opt/infra-llm/lss-qa/guarded-window` en CT630, root 0600. No prolongar
+la marca más allá de los 900 segundos desde el calentamiento. Al
+terminar, esperar cero conexiones en `lss-qa-inference.socket` y retirar
+la marca. El relay devuelve 503 con la ventana cerrada y mantiene
+`autoload=false`. [Procedimiento del transporte](../../../services/infra-sistenovo-qa/lss/inference/transport/README.md)
