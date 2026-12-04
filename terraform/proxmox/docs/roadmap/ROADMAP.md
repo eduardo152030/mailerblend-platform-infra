@@ -19,7 +19,8 @@ Activación HTTPS aplicada en CT637/CT109 y Route 53 INSYNC. n8n abre
 autenticado en Chromium por el nombre definitivo y el owner ya está
 configurado. CRM por HTTPS con login GoTrue y Leads 200, Dashboard y
 Knowledge Base 500. #295 y #296 integrados. Ejecución manual 3 PASS por HTTPS.
-Siguiente paso: candidato CRM de Kimi e inferencia aislada.
+Gemma y Qwen validados en loopback CT630, Gemma provisional. Siguiente
+paso: candidato CRM de Kimi y transporte seguro CT637→CT630.
 
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED

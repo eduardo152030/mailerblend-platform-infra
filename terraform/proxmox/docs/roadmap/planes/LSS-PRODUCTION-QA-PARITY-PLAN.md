@@ -297,7 +297,8 @@ pruebas locales. Sigue pendiente la revisión del nuevo SHA.
 ## Activación privada HTTPS
 
 4 de diciembre de 2026, Europe/Madrid. Ronda `ops/lss-https-activation`,
-worktree `/tmp/mailerblend-platform-infra-lss-https-activation`, base
+worktree `/tmp/mailerblend-platform-infra-lss-https-activation`.
+[PR #297](https://github.com/eduardo152030/mailerblend-platform-infra/pull/297). Base de implementación
 `4ab19bfeefb89499c0e734747d6501bef64db5a8`. Fase 7 · Wave 4.
 El PR #296 quedó integrado en `ba8d89e785b0e764b4b7af4e282b7d37e734bc27`;
 la frescura de inventario pasó. El propietario autorizó el SHA exacto
@@ -350,3 +351,41 @@ los tres checks aprobados. [Revisión independiente](https://github.com/eduardo1
   `PENDING`, cero incremento del contador de acciones externas.
   Workflow inactivo para automatización. No hay lead CRM ni replay
   aceptado, a falta del contrato desplegado por Kimi.
+- Gemma CT630 por loopback, respuesta real validada en 250,521 s,
+  642 tokens de entrada y 238 de salida, 3,386 tokens/s de generación
+  según el servidor. Citó el registro sintético de 42 reseñas y 4,8,
+  separó una hipótesis condicional y dejó pack y borrador nulos. Memoria
+  al final 18.637.852.672 bytes y swap 123.887.616 bytes. La comparación
+  detuvo Qwen al inicio con 20.881.280 KiB disponibles. Verificados los
+  dos slots Gemma inactivos, se descargó únicamente ese modelo y Qwen
+  inició con 24.662.716 KiB libres, por encima de la guarda.
+- [Coordinación con Kimi en #289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7419380489).
+  El contrato actualizado especifica actor `service:linkedin-import`,
+  endpoint interno `POST /v1/linkedin-sourcing/leads/import/service`
+  y una clave fija por ejecución lógica. Falta su imagen y migración 30
+  desplegadas. El fallo ci de #289 se sigue reproduciendo por la base
+  anterior a #296 y se comunicó en el PR. No se modificó esa rama.
+- El host CT637 alcanza el listener SSH existente de CT630 y la clave
+  ED25519 de CT630 se verificó por PVE y por SSH estricto. Para la
+  conexión posterior de n8n se propone un reenvío persistente a socket
+  Unix entre hosts, con identidad SSH de servicio restringida al relay
+  loopback y sin acceso shell. El relay deberá aceptar únicamente POST
+  de completions, validar la credencial LSS dedicada y usar la clave
+  de llama.cpp dentro de CT630. El workflow permanece en la red
+  backend aislada hasta validar ese contrato, concurrencia uno,
+  controles negativos y reversión. No se habilitó salida de contenedores
+  ni se compartió la clave de CT630.
+- Qwen CT630 por loopback, respuesta real validada en 242,924 s,
+  646 tokens de entrada y 249 de salida, 2,893 tokens/s de generación.
+  Citó el mismo registro sintético y separó la conjetura de marketing
+  local de los hechos. Pack y borrador nulos. Memoria al final
+  19.339.132.928 bytes y swap 96.346.112 bytes. Sin OOM observado.
+  Se liberó Qwen al comprobar que sus slots ya estaban inactivos.
+- Para esta fixture se elige provisionalmente `gemma-4-26b`. Ambos
+  modelos entregaron JSON válido y mantuvieron los hechos, referencias
+  y calificación pendiente. Gemma formuló una hipótesis más acotada,
+  generó más tokens/s y terminó con menos memoria en CT630. Qwen
+  tardó 7,597 s menos de extremo a extremo en esta única comparación,
+  con carga fría variable. El menor uso de memoria y el contenido
+  más contenido favorecen Gemma para continuar el ensayo. Esta
+  selección se limita a la prueba local. n8n todavía no invoca CT630.
