@@ -4,7 +4,14 @@ import argparse
 import importlib.util
 import fcntl
 import json
+import sys
+import re
+import secrets
+import select
+import subprocess
 from pathlib import Path
+from lxc_operator_ssh import (bundle_lock, current_evidence, digest, require,
+                              require_fresh_receipt, trusted_ssh_command)
 import time
 from datetime import datetime, timezone
 from urllib.parse import urlencode
@@ -30,42 +37,119 @@ def accepted(ct, service, count, probes):
     return all(len(query(expr)) == expected for expr, expected in expressions)
 
 
+TARGET_FILES = ("node-exporter.json", "cadvisor.json", "blackbox.json")
+
+
+def catalogue_digest(rows):
+    # The published catalogue includes unrelated rows and formatting.
+    return digest(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode())
+
+
+def activate_over_ssh(command, receipt_path, ct):
+    with bundle_lock(receipt_path.parent):
+        # Fail before connecting if this attempt no longer authorizes activation.
+        current_evidence(receipt_path.parent, receipt_path)
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as remote:
+            try:
+                require(select.select([remote.stdout], [], [], 30)[0], "PROM_SESSION_TIMEOUT")
+                challenge = remote.stdout.readline(128).decode().strip()
+                require(re.fullmatch(r"[a-f0-9]{64}", challenge), "INVALID_PROM_SESSION")
+                receipt, candidates = current_evidence(receipt_path.parent, receipt_path)
+                require(receipt["ct_id"] == ct, "VERIFICATION_BUNDLE_MISMATCH")
+                request = {
+                    "challenge": challenge,
+                    "receipt": receipt,
+                    "targets": {name: catalogue_digest(json.loads(candidates[name]))
+                                for name in TARGET_FILES},
+                    "rule": digest(candidates["expected-inventory.yml"]),
+                }
+                output, _ = remote.communicate(json.dumps(request).encode() + b"\n", timeout=300)
+                require(remote.returncode == 0, "PROM_ACTIVATION_FAILED")
+                print(output.decode(), end="")
+            finally:
+                if remote.poll() is None:
+                    remote.kill()
+
+
+def receive(args):
+    # This challenge lives only in this SSH process. A saved receipt or previous
+    # request cannot start a supported transaction in a different process.
+    require(Path("/etc/hostname").read_text().strip() == "infra-prom", "INVALID_PROM_HOST")
+    challenge = secrets.token_hex(32)
+    print(challenge, flush=True)
+    try:
+        request = json.loads(sys.stdin.readline(65536))
+    except ValueError:
+        require(False, "INVALID_PROM_SESSION")
+    require(isinstance(request, dict) and request.get("challenge") == challenge,
+            "INVALID_PROM_SESSION")
+    receipt = request["receipt"]
+    require_fresh_receipt(receipt)
+    activate(args, receipt, request)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo_config", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--ct", type=int, required=True)
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--prom-host")
+    parser.add_argument("--prom-script", type=Path, default=Path(__file__).resolve())
+    parser.add_argument("--prom-known-hosts", type=Path, default=Path.home() / ".ssh/known_hosts")
     args = parser.parse_args()
+    if args.receipt == Path("-"):
+        require(not args.prom_host, "INVALID_PROM_RECEIPT_SOURCE")
+        receive(args)
+        return
+    require(args.prom_host and args.prom_script.is_absolute()
+            and args.repo_config.is_absolute(), "PROM_REMOTE_DESTINATION_REQUIRED")
+    command = ["python3", str(args.prom_script), str(args.repo_config), "-", "--ct", str(args.ct)]
+    if args.docker:
+        command.append("--docker")
+    activate_over_ssh(trusted_ssh_command(args.prom_host, command, args.prom_known_hosts),
+                      args.receipt, args.ct)
+
+
+def activate(args, receipt, request):
     ct = str(args.ct)
-    receipt = json.loads(args.receipt.read_text())
-    assert receipt["result"] == "PASS" and receipt["ct_id"] == args.ct
+    assert receipt["ct_id"] == args.ct
     assert receipt["cpu_source"] == "cgroup_v2_textfile"
     service = receipt["service"]
-    import re
     assert re.fullmatch(r"[a-z0-9-]+", service)
-    filenames = ["node-exporter.json", "blackbox.json"]
-    if args.docker:
-        filenames.append("cadvisor.json")
+    catalogues = {}
+    for name in TARGET_FILES:
+        source = json.loads((args.repo_config / "targets" / name).read_bytes())
+        rows = [row for row in source if row["labels"].get("vmid") == ct]
+        require(catalogue_digest(rows) == request["targets"].get(name),
+                f"VERIFICATION_CATALOGUE_MISMATCH: {name}")
+        catalogues[name] = rows
+    require(bool(catalogues["cadvisor.json"]) == args.docker, "VERIFICATION_DOCKER_MISMATCH")
+    rule = Path(f"rules/ct{ct}-inventory.yml")
+    candidate = (args.repo_config / rule).read_bytes()
+    require(digest(candidate) == request["rule"], "VERIFICATION_INVENTORY_RULE_MISMATCH")
     count = probes = 0
-    assert Path("/etc/hostname").read_text().strip() == "infra-prom"
     parent = ROOT.parent / ".rollback"
     parent.mkdir(mode=0o700, exist_ok=True)
     with (parent / "lxc-monitoring.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         baseline = activation.health()
         changes = {}
-        for file in filenames:
+        for file, rows in catalogues.items():
+            if file == "cadvisor.json" and not args.docker:
+                continue
             dest = ROOT / "targets" / file
             old = json.loads(dest.read_bytes())
-            source = json.loads((args.repo_config / "targets" / file).read_bytes())
-            rows = [r for r in source if r["labels"].get("vmid") == ct]
             assert all(len(r["targets"]) == 1 and r["labels"]["service"] == service for r in rows)
             assert len({r["targets"][0] for r in rows}) == len(rows)
             if file == "blackbox.json":
                 probes = len(rows)
             else:
                 assert len(rows) == 1
+            if file in {"node-exporter.json", "cadvisor.json"}:
+                port = "9100" if file == "node-exporter.json" else "8085"
+                require(rows[0]["targets"] == [f'{receipt["ssh_operator_access"]["ip"]}:{port}'],
+                        "VERIFICATION_TARGET_IP_MISMATCH")
             if file == "node-exporter.json":
                 assert rows[0]["labels"]["cpu_contract"] == "lxc_cgroup_v1"
             count += len(rows)
@@ -75,9 +159,7 @@ def main():
                     assert not collisions, f"Existing target differs: {row['targets'][0]}"
                     old.append(row)
                     changes[dest] = (json.dumps(old, indent=2) + "\n").encode()
-        rule = Path(f"rules/ct{ct}-inventory.yml")
         dest = ROOT / rule
-        candidate = (args.repo_config / rule).read_bytes()
         if dest.exists():
             assert dest.read_bytes() == candidate
         else:

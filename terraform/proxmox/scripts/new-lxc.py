@@ -2,6 +2,7 @@
 """Prepare an isolated copy of the SAME Terraform inventory module; never apply or reserve IPs."""
 import argparse,copy,hashlib,json,os,shutil,subprocess,sys,re
 from pathlib import Path
+from lxc_operator_ssh import bundle_lock, current_receipt
 import yaml
 from lxc_provisioning import validate,render_monitoring,inventory_document
 from lxc_ssh import render as render_ssh
@@ -14,10 +15,15 @@ def run(args,cwd):
   raise RuntimeError('Validation failed: '+args[0]+' '+args[1]+'; output stored only in bundle')
  return p.stdout+p.stderr
 
-def prepare(spec,output,public_key_file=Path.home()/".ssh/id_ed25519.pub"):
+def prepare(spec,output,public_key_file=Path.home()/".ssh/id_ed25519.pub",operator_station=None):
  data=validate(yaml.safe_load(spec.read_text()));s=data['service'];key=s['name'];output=output.resolve()
+ if operator_station is not None and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*',operator_station):
+  raise ValueError('Invalid operator station hostname')
  if not s.get('ip'):
   raise ValueError('An observed IP is required to build the SSH and monitoring bundle')
+ fixture=s['ip'].startswith(('192.0.2.','198.51.100.','203.0.113.'))
+ if not fixture and operator_station is None:
+  raise ValueError('Real provisioning requires a designated --operator-station')
  assert not output.exists(),'Output must be new; do not overwrite prior bundles'
  assert not output.is_relative_to(ROOT.resolve()),'Use a private staging path outside the working module'
  for f in (ROOT/'inventory/services').glob('*.yml'):
@@ -74,7 +80,7 @@ run "new_ct_plan" {
 }
 '''.replace('KEY',key).replace('CT',str(s['vmid'])).replace('CORES',str(data['resources']['cpu'])).replace('DOCKER',str(data['monitoring']['docker']).lower()))
  run(['terraform','fmt','-recursive'],module)
- manifest={'schema':1,'status':'PREPARED_NOT_DEPLOYED','service_key':key,'ct_id':s['vmid'],'hostname':s['name'],'declared':data,'provider_version':re.search(r'provider "registry.terraform.io/bpg/proxmox" \{.*?version\s*=\s*"([^"]+)"',(ROOT/'.terraform.lock.hcl').read_text(),re.S).group(1),'same_module_source_hashes':{p.name:sha(p) for p in ROOT.glob('*.tf')},'files':{str(p.relative_to(output)):sha(p) for p in output.rglob('*') if p.is_file() and '__pycache__' not in str(p)},'fixture':s['ip'].startswith(('192.0.2.','198.51.100.','203.0.113.')),'no_production_state_copied':True}
+ manifest={'schema':1,'status':'PREPARED_NOT_DEPLOYED','service_key':key,'ct_id':s['vmid'],'hostname':s['name'],'declared':data,'provider_version':re.search(r'provider "registry.terraform.io/bpg/proxmox" \{.*?version\s*=\s*"([^"]+)"',(ROOT/'.terraform.lock.hcl').read_text(),re.S).group(1),'same_module_source_hashes':{p.name:sha(p) for p in ROOT.glob('*.tf')},'files':{str(p.relative_to(output)):sha(p) for p in output.rglob('*') if p.is_file() and '__pycache__' not in str(p)},'fixture':fixture,'no_production_state_copied':True,'operator_station':operator_station}
  (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n');print('PREPARED',output,'CT',s['vmid'],'(not deployed)')
 
 def validate_bundle(output):
@@ -99,11 +105,17 @@ def validate_bundle(output):
  result={'result':'PASS','ct_id':manifest['ct_id'],'status':'READY FOR FIRST REAL PROVISIONING TEST','terraform_test':'mock_provider, command=plan','plan':'1 LXC add; 0 change/destroy (mock)','production_calls':False,'infrastructure_created':False,'real_first_test':'NOT PERFORMED','log':'validation.log','reviewable_plan':'plan.mock.txt'}
  (output/'validation.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))
 def refresh_docs(output,receipt_path):
- manifest=json.loads((output/'manifest.json').read_text());receipt=json.loads(receipt_path.read_text());data=manifest['declared'];s=data['service']
+ with bundle_lock(output,exclusive=True):
+  refresh_verified_docs(output,current_receipt(output,receipt_path))
+
+def refresh_verified_docs(output,receipt):
+ manifest=json.loads((output/'manifest.json').read_text());data=manifest['declared'];s=data['service']
  assert not manifest['fixture'],'No live observation can be attached to a TEST-NET fixture'
  assert receipt['result']=='PASS' and receipt['ct_id']==s['vmid'] and receipt['service']==s['name']
  assert receipt['cpu_source']=='cgroup_v2_textfile' and receipt['allocated_cores']==data['resources']['cpu'] and receipt['memory_mib']==data['resources']['memory']
- data['provisioning']['verification']=receipt
+ # Keep workstation identity, personal paths and backup metadata in the private bundle.
+ data['provisioning']['verification']={k:v for k,v in receipt.items() if k not in {'ssh_operator_access','attempt','bundle'}}
+ data['provisioning']['verification']['ssh_operator_access_result']='PASS'
  module=output/'terraform';key=manifest['service_key']
  (module/f'inventory/services/{key}.yml').write_text(yaml.safe_dump(data,sort_keys=False))
  (module/f'docs/inventory/{s["vmid"]}-LXC-INVENTORY.md').write_text(inventory_document(data,key))
@@ -114,9 +126,10 @@ def refresh_docs(output,receipt_path):
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='action',required=True)
  a=sub.add_parser('prepare');a.add_argument('--spec',type=Path,required=True);a.add_argument('--output',type=Path,required=True);a.add_argument('--ssh-public-key',type=Path,default=Path.home()/'.ssh/id_ed25519.pub')
+ a.add_argument('--operator-station',help='Designated administration workstation hostname')
  a=sub.add_parser('validate');a.add_argument('--bundle',type=Path,required=True)
  a=sub.add_parser('refresh-docs');a.add_argument('--bundle',type=Path,required=True);a.add_argument('--receipt',type=Path,required=True)
  args=p.parse_args()
- if args.action=='prepare':prepare(args.spec,args.output,args.ssh_public_key)
+ if args.action=='prepare':prepare(args.spec,args.output,args.ssh_public_key,args.operator_station)
  elif args.action=='validate':validate_bundle(args.bundle)
  else:refresh_docs(args.bundle,args.receipt)
