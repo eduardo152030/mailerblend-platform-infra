@@ -91,6 +91,15 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(request.full_url, "http://127.0.0.1:8080/v1/chat/completions?autoload=false")
             self.assertEqual(json.loads(request.data)["model"], relay.MODEL)
 
+    def test_router_socket_mount_avoids_the_runtime_tmpfs(self):
+        transport = LSS / "inference/transport"
+        overlay = (transport / "compose.yml").read_text()
+        proxy = (transport / "router.conf").read_text()
+        destination = "/etc/nginx/lss-inference"
+        self.assertIn(f":{destination}:ro", overlay)
+        self.assertIn(f"unix:{destination}/llama.sock:", proxy)
+        self.assertNotIn("ports:", overlay)
+
     def test_extended_workflow_retains_the_original_graph_and_private_upstream(self):
         workflows = LSS / "workflows"
         original = json.loads((workflows / "commercial-discovery-qa.json").read_text())
