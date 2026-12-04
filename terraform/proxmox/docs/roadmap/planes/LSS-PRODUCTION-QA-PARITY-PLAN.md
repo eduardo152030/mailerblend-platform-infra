@@ -2,7 +2,7 @@
 
 4 de diciembre de 2026 (Europe/Madrid). Fase 7 del roadmap central,
 Wave 4 de LSS. Candidato local IN PROGRESS, aceptación integrada BLOCKED.
-Seguimiento [#217][217], [#218][218] y [#219][219]. Rama
+Seguimiento [#217][217], [#218][218] y [#219][219]. [PR #295](https://github.com/eduardo152030/mailerblend-platform-infra/pull/295). Rama
 `feat/lss-production-qa-parity`, worktree
 `/tmp/mailerblend-platform-infra-lss-production-qa-parity`. Base de la
 ronda implementation `a657ad06e198aeb6ea2dbc73aa44337cfc54aca9`.
