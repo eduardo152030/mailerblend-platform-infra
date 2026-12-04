@@ -9,6 +9,12 @@ el alta del propietario de n8n, la prueba manual desde el editor, la aplicación
 CRM revisada y la persistencia idempotente. El acceso HTTPS dedicado queda
 propuesto. [Plan y handoff](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
 
+La ronda de HTTPS permanente tiene IaC y validación de sintaxis en CT109
+y CT637. Despliegue BLOCKED por revisión, TLS dedicado y autorización
+Route 53. CT630 confirmó modelos y autenticación sin inferencia. Siguiente
+paso: aprobar el perímetro y coordinar ventana con Kimi. El workflow CLI 1
+sigue siendo la última ejecución válida.
+
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
 

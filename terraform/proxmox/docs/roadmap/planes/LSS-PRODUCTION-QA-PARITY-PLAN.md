@@ -159,7 +159,7 @@ certificado wildcard vigente inspeccionado. Los nombres propuestos
 `qa-lss.mailerblend.com` y `qa-n8n.mailerblend.com` no resolvieron.
 La propuesta de despliegue usa dos registros privados en el mecanismo
 DNS existente hacia CT109 y dos vhosts nuevos con la misma política LAN.
-El [borrador de vhosts CT109](../../../services/infra-sistenovo-qa/lss/proposals/ct109-private-https.conf.example)
+El [configuración de vhosts CT109](../../../services/infra-sistenovo-qa/lss/private-https/ct109.conf)
 reserva sus includes para upstreams dedicados y requiere resolverlos antes
 de cualquier apply. El upstream debe ser un listener TLS dedicado a LSS en CT637,
 con certificado validado por CT109 y firewall que solo permita CT109.
@@ -222,3 +222,52 @@ o pack fuera del enum se rechaza. Antes de integrar el esquema al workflow,
 el consumidor debe verificar referencias, disponibilidad del pack en la
 configuración aprobada y trazabilidad de cada afirmación. Esta prueba local
 no añade un nodo de IA a la ejecución 1.
+
+## Ronda de HTTPS permanente e inferencia local
+
+Base de la ronda `443423e68eda39e830fa6e141bca80e65264e93c`. Fase 7,
+Wave 4 de LSS. El propietario aprobó los nombres privados
+`qa-lss.mailerblend.com` y `qa-n8n.mailerblend.com`, GoTrue propio y
+autenticación nativa n8n. La [implementación versionada](../../../services/infra-sistenovo-qa/lss/private-https/README.md)
+incluye overlay Compose, Nginx CT109 y CT637, nft y lotes Route 53 de
+alta y reversión. Pasaron en los hosts de destino `docker compose config
+--quiet`, `nft -c` y `nginx -t` aislado con certificados de prueba en
+CT637 y validación de sintaxis en CT109. No se cargaron las configuraciones.
+Faltan revisión independiente, material TLS aprobado, ventana con Kimi,
+confirmación de cuenta/zona Route 53 y autorización de la regla 12.
+El cambio AWS se limita a dos CREATE de registros A de TTL 300 hacia
+`192.168.1.71` en la zona existente. No solicita zona ni otro recurso.
+El coste incremental depende de consultas DNS y de la tarifa aplicable.
+
+CT630 confirmado en `192.168.1.67:8080`. La prueba de loopback a
+`GET /v1/models` dio 401 anónimo, 200 autenticado. Gemma estaba en
+`sleeping`, Qwen en `unloaded`, PVE tenía 21,34 GiB disponibles
+(mínimo operativo 21 GiB antes de cada carga). El comparador
+[compare.py](../../../services/infra-sistenovo-qa/lss/inference/compare.py)
+prepara una petición sintética idéntica por modelo, máximo 384 tokens,
+sin herramientas. La prueba local con transporte simulado confirmó
+peticiones equivalentes y rechazo de referencias, packs o claims
+ajenos. En ventana coordinada, ejecutar una vez por modelo con el
+transporte loopback cifrado y recoger CPU, memoria, swap y latencia
+bajo los controles de [CT630](../../../services/infra-llm/README.md).
+Revisar manualmente hechos, referencias, afirmaciones, propuesta y
+español antes de seleccionar. No se ha cargado un modelo en esta ronda.
+
+La ruta de inferencia propuesta permite únicamente
+`POST /v1/chat/completions` desde n8n LSS, mediante un relay autenticado
+con cifrado hasta CT630 y credencial QA independiente. Quedan por revisar
+el transporte concreto, la validación del cliente, el límite de una
+solicitud activa y el destino exacto de red. La API nativa de CT630
+escucha HTTP y su clave actual no debe cruzar la LAN en claro ni copiarse
+al workflow. El relay deberá rechazar otras rutas, destinos y conexiones.
+Las reglas de salida siguen pendientes de autorización exacta.
+
+Kimi: la revisión desplegada todavía es
+`9a803d57d057d8716a65fa79aafcdf66642527c6`. El frontend responde 503 en
+`/_svc/`, faltan `linkedin_outcomes` y `linkedin_knowledge_base`,
+y el PR #289 sigue abierto. La prueba final exige la revisión y migración
+correctas, contrato de importación verificado, lead visible y replay.
+El último workflow válido sigue siendo `LssCommercialQa1`, ejecución CLI
+`1`. Falta el alta nativa del propietario para la ejecución de editor.
+El fallo heredado de CI por inventario generado está cubierto por #296,
+abierto al verificar la base. No se replica el cambio en este PR.

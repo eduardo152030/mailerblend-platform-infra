@@ -41,6 +41,23 @@ class CandidateContractTests(unittest.TestCase):
         self.assertIn(f"location {prefix} {{", router)
         self.assertIn("proxy_pass http://n8n:5678/;", router)
 
+    def test_private_https_batches_only_change_lss_names(self):
+        path = LSS / "private-https"
+        create = json.loads((path / "route53-create.json").read_text())["Changes"]
+        rollback = json.loads((path / "route53-rollback.json").read_text())["Changes"]
+        records = [{"Name": hostname, "Type": "A", "TTL": 300,
+                    "ResourceRecords": [{"Value": "192.168.1.71"}]}
+                   for hostname in ("qa-lss.mailerblend.com.", "qa-n8n.mailerblend.com.")]
+        self.assertEqual(create, [{"Action": "CREATE", "ResourceRecordSet": record}
+                                  for record in records])
+        self.assertEqual(rollback, [{"Action": "DELETE", "ResourceRecordSet": record}
+                                    for record in records])
+        overlay = yaml.safe_load((path / "compose.yml").read_text())["services"]
+        self.assertEqual(set(overlay), {"router", "auth", "crm-api", "n8n"})
+        self.assertEqual(overlay["router"]["ports"], ["192.168.1.74:18497:8443"])
+        self.assertNotIn("GOTRUE_JWT_ISSUER", overlay["auth"]["environment"])
+        self.assertNotIn("CRM_AUTH_ISSUER", overlay["crm-api"]["environment"])
+
     def test_project_service_volume_and_database_boundaries(self):
         data = load_yaml("compose.yml")
         self.assertEqual(data["name"], "lss-integrated-qa")
