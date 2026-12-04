@@ -16,10 +16,14 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
    nombres y la dirección RFC1918. Confirmar las IP vigentes de CT109/637 y ventana de LSS. Obtener revisión del
    SHA y autorizaciones de la regla 12 y CT637. Validar la imagen CRM
    autenticada y verificar que su cliente usa el origen aprobado.
+   Antes de aplicar el overlay, el propietario debe completar el alta
+   nativa mediante el túnel administrativo loopback ya verificado.
+   Confirmar `showSetupOnFirstLoad=false` y acceso con esa cuenta.
+   Detener la publicación si el alta sigue disponible.
 2. Emitir para el router un certificado de CA interna con SAN
    `qa-lss.mailerblend.com` y `qa-n8n.mailerblend.com`, guardar
    `server.crt` y `server.key` en la ruta protegida
-   `LSS_HTTPS_TLS_DIR`. Instalar solo su CA en la ruta
+   `/opt/lss-qa/private-https/tls`. Instalar solo su CA en la ruta
    `/etc/nginx/lss-qa/upstream-ca.pem` de CT109. Preservar el
    wildcard y la CA de Sistenovo QA.
 3. En CT637, bajo `/tmp/lss-qa-heavy.lock`, capturar los servicios
@@ -31,10 +35,12 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
    recrear exclusivamente los cuatro servicios del overlay. No cambiar
    los volúmenes o la clave de cifrado de n8n.
 
-   Desde el directorio LSS, con `LSS_HTTPS_TLS_DIR` en el entorno de la
-   operación y el env protegido del proyecto:
+   Desde el directorio LSS, con el env protegido del proyecto:
 
    ```bash
+   set -euo pipefail
+   curl -fsS http://127.0.0.1:15679/n8n/rest/settings \
+     | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["data"]["userManagement"]["showSetupOnFirstLoad"] is not False)'
    docker compose --project-name lss-integrated-qa \
      --env-file /opt/lss-qa/lss-integrated.env \
      -f compose.yml -f private-https/compose.yml config --quiet
@@ -44,7 +50,13 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
      --env-file /opt/lss-qa/lss-integrated.env \
      -f compose.yml -f private-https/compose.yml \
      up --detach --no-build --no-deps router auth crm-api n8n
+   install -m 0600 /dev/null /opt/lss-qa/private-https/enabled
    ```
+
+   El marcador conserva el overlay en las operaciones de `lifecycle.py`.
+   Tras reiniciar CT637, restaurar primero el lote nft; el lifecycle
+   bloquea `up` si falta la excepción. La prueba `runtime_isolation.sh`
+   que retira la tabla temporalmente queda bloqueada con el marcador.
 
 4. Desde CT109 comprobar TLS al upstream para ambos nombres y verificar
    que otra estación LAN no alcanza el puerto 18497. Instalar
@@ -55,20 +67,26 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
 5. Verificar en navegador CRM, autenticación GoTrue y redirects a
    `https://qa-lss.mailerblend.com`. Los issuer y clave JWT internos
    conservan la confianza aislada. Verificar 401 sin sesión en endpoints
-   privados, rechazo de `/auth/v1/admin/`, y acceso solo por LAN. En
-   `https://qa-n8n.mailerblend.com/n8n/`, el propietario crea su cuenta
-   nativa inicialmente y conserva la contraseña en su gestor. Verificar
-   que la sesión HTTPS, WebSocket y ejecución manual funcionan. Confirmar
-   que webhooks y formularios externos siguen cerrados. Verificar
+   privados, rechazo de `/auth/v1/admin/`, y acceso solo por LAN.
+   Validar el enlace `/auth/v1/verify` desde Mailpit con una cuenta
+   sintética y confirmar que los logs de acceso no registran su token. En
+   `https://qa-n8n.mailerblend.com/n8n/`, verificar que el inicio de
+   sesión con la cuenta nativa ya creada, WebSocket y la ejecución
+   manual funcionan. Confirmar que el POST de alta del propietario,
+   webhooks y formularios externos siguen cerrados por HTTPS. Verificar
    Sistenovo QA y monitorización antes y después y comparar la identidad
    de sus contenedores.
 
 ## Reversión
 
+El operador de CT109/CT637 responsable de la ventana revierte ante un
+fallo de TLS, acceso desde otra red, pérdida de autenticación o regresión
+de Sistenovo QA. El operador Route 53 ejecuta la reversión autorizada.
 Quitar el vhost LSS de CT109 y recargar tras `nginx -t`. Usar el lote
 `route53-rollback.json` solo si los dos registros coinciden exactamente
 con el lote creado y la reversión está autorizada. En CT637, restaurar
-la tabla LSS base con `isolation.nft`, y ejecutar la misma operación
+la tabla LSS base con `isolation.nft`, retirar el marcador después de
+quitar el vhost y ejecutar la misma operación
 Compose solo con `compose.yml` para los cuatro servicios afectados.
 Conservar los volúmenes y validar los listeners loopback. Los ensayos
 que restauran la tabla nft base retiran el acceso HTTPS y se coordinan

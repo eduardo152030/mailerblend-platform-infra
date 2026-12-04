@@ -2,6 +2,10 @@
 # Live CT637 LSS isolation proof; never flushes or deletes non-LSS rules.
 set -euo pipefail
 [ "$(hostname)" = infra-sistenovo-qa ]
+if [ -f /opt/lss-qa/private-https/enabled ]; then
+  printf '%s\n' 'Refusing temporary LSS isolation removal while private HTTPS is enabled.' >&2
+  exit 1
+fi
 base=/opt/lss-qa/source/terraform/proxmox/services/infra-sistenovo-qa/lss
 restore() { nft -f "$base/isolation.nft" >/dev/null; }
 trap restore EXIT

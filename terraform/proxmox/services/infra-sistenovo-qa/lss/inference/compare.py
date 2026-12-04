@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from jsonschema import Draft7Validator
+from jsonschema import Draft7Validator, ValidationError
 
 PROMPTS = Path(__file__).resolve().parents[1] / "workflows/prompts"
 MODELS = ("gemma-4-26b", "qwen3.6-35b")
@@ -42,6 +42,8 @@ def validate_output(content, schema):
         raise ValueError("Unknown evidence reference")
     if research["recommendation"]["pack"] is not None or draft["claim_ids"]:
         raise ValueError("Fixture carries no approved pack or commercial claims")
+    if draft["draft"] is not None and not draft["evidence_ids"]:
+        raise ValueError("Draft requires at least one evidence reference")
 
 
 def compare(model, port, key, schema):
@@ -72,6 +74,8 @@ def compare(model, port, key, schema):
     with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=300) as response:
         body = json.load(response)
     elapsed = round(time.monotonic() - start, 3)
+    if body.get("model") != model:
+        raise ValueError("Provider returned an unexpected model alias")
     choice, = body["choices"]
     if choice["finish_reason"] != "stop" or choice["message"].get("tool_calls"):
         raise ValueError("Incomplete output or unexpected tool call")
@@ -101,5 +105,5 @@ if __name__ == "__main__":
         main()
     except HTTPError as error:
         raise SystemExit(f"Inference declined with HTTP {error.code}") from None
-    except (OSError, URLError, ValueError, KeyError) as error:
+    except (OSError, URLError, ValueError, KeyError, ValidationError) as error:
         raise SystemExit(f"Inference not accepted: {type(error).__name__}") from None

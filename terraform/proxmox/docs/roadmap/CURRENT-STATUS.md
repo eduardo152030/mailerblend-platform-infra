@@ -10,8 +10,8 @@ CRM revisada y la persistencia idempotente. El acceso HTTPS dedicado queda
 propuesto. [Plan y handoff](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
 
 La ronda de HTTPS permanente tiene IaC y validación de sintaxis en CT109
-y CT637. Despliegue BLOCKED por revisión, TLS dedicado y autorización
-Route 53. CT630 confirmó modelos y autenticación sin inferencia. Siguiente
+y CT637. Route 53 autorizado para dos CREATE y pendiente de aplicación.
+Despliegue BLOCKED por revisión, alta nativa n8n y TLS dedicado. CT630 confirmó modelos y autenticación sin inferencia. Siguiente
 paso: aprobar el perímetro y coordinar ventana con Kimi. El workflow CLI 1
 sigue siendo la última ejecución válida.
 

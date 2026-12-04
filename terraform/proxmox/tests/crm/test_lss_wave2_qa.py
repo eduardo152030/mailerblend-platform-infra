@@ -2,9 +2,11 @@ import importlib.util
 import json
 import subprocess
 import tempfile
+from argparse import Namespace
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -185,6 +187,17 @@ class LifecycleContractTests(unittest.TestCase):
         self.assertNotIn("--volumes", command)
         for forbidden in ("prune", "system", "--all", "docker.sock"):
             self.assertNotIn(forbidden, command)
+
+    def test_private_https_lifecycle_retains_overlay_only_when_enabled(self):
+        marker = Path(self.temporary.name) / "enabled"
+        with patch.object(self.module, "PRIVATE_HTTPS_STATE", marker):
+            args = Namespace(project="lss-integrated-qa", profile="e2e", action="up")
+            command = lambda: self.module.command(args, {}, LSS / "compose.yml", self.env)
+            self.assertNotIn(str(LSS / "private-https/compose.yml"), command())
+            marker.touch()
+            self.assertIn(str(LSS / "private-https/compose.yml"), command())
+            args.project = "lss-migration-rehearsal"
+            self.assertNotIn(str(LSS / "private-https/compose.yml"), command())
 
     def test_protected_projects_paths_and_integrated_data_deletion_fail(self):
         protected = self.invoke(project="sistenovo-crm-qa")

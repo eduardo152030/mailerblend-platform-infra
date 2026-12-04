@@ -233,8 +233,10 @@ incluye overlay Compose, Nginx CT109 y CT637, nft y lotes Route 53 de
 alta y reversión. Pasaron en los hosts de destino `docker compose config
 --quiet`, `nft -c` y `nginx -t` aislado con certificados de prueba en
 CT637 y validación de sintaxis en CT109. No se cargaron las configuraciones.
-Faltan revisión independiente, material TLS aprobado, ventana con Kimi,
-autorización de la regla 12. CT103 confirmó el perfil CLI `default`,
+Quedan pendientes la revisión del SHA corregido, el alta inicial de
+n8n por el propietario mediante loopback, el material TLS dedicado y
+la ventana con Kimi. El propietario autorizó los dos CREATE descritos
+conforme a la regla 12 una vez satisfechos los controles de revisión y TLS. CT103 confirmó el perfil CLI `default`,
 cuenta `321875578069` y zona pública global `mailerblend.com`
 `Z03441451AKGUYYSZDKVX`, con permisos de lectura comprobados.
 El cambio AWS se limita a dos CREATE de registros A de TTL 300 hacia
@@ -279,3 +281,13 @@ El último workflow válido sigue siendo `LssCommercialQa1`, ejecución CLI
 `1`. Falta el alta nativa del propietario para la ejecución de editor.
 El fallo heredado de CI por inventario generado está cubierto por #296,
 abierto al verificar la base. No se replica el cambio en este PR.
+
+La revisión independiente inicial solicitó cambios en
+`92b6e671ec2313679a3d96ce71e85c20707001a4`. La revisión señaló el riesgo
+de alta abierta en n8n, registro de enlaces de recuperación, rutas
+insensibles a mayúsculas, preservación del overlay y validación de
+borradores. La remediación exige alta previa en loopback y deniega el
+POST de alta por HTTPS. Protege logs de recuperación en ambos saltos,
+limita rutas de ejecución externas, conserva el overlay en lifecycle y
+exige un alias real y evidencia para cualquier borrador. Pasaron 20
+pruebas locales. Sigue pendiente la revisión del nuevo SHA.

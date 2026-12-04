@@ -2,7 +2,7 @@ services:
   router:
     volumes:
       - ./private-https/ct637.conf:/etc/nginx/conf.d/lss-private-https.conf:ro
-      - ${LSS_HTTPS_TLS_DIR:?absolute path to protected LSS-only TLS assets}:/etc/nginx/lss-tls:ro
+      - /opt/lss-qa/private-https/tls:/etc/nginx/lss-tls:ro
     ports:
       - "192.168.1.74:18497:8443"
 
@@ -18,6 +18,7 @@ services:
   auth:
     environment:
       API_EXTERNAL_URL: https://qa-lss.mailerblend.com/auth/v1
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_SITE_URL: https://qa-lss.mailerblend.com
       GOTRUE_URI_ALLOW_LIST: https://qa-lss.mailerblend.com/restablecer
 
