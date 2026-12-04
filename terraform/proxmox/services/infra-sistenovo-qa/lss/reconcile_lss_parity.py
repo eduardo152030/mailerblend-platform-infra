@@ -341,20 +341,25 @@ def table_counts(container, database):
 
 
 def consumer_grants_ready(container, database):
-    result = psql(container, database, """SELECT
+    result = psql(container, database, """WITH public_tables AS MATERIALIZED (
+            SELECT tablename FROM pg_tables WHERE schemaname='public'
+        ), public_sequences AS MATERIALIZED (
+            SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relkind='S'
+        )
+        SELECT
         has_schema_privilege('lss_crm', 'public', 'USAGE')
         AND NOT EXISTS (
-            SELECT 1 FROM pg_tables WHERE schemaname='public' AND (
-                NOT has_table_privilege('lss_crm', tablename, 'SELECT') OR
-                NOT has_table_privilege('lss_crm', tablename, 'INSERT') OR
-                NOT has_table_privilege('lss_crm', tablename, 'UPDATE') OR
-                NOT has_table_privilege('lss_crm', tablename, 'DELETE')
+            SELECT 1 FROM public_tables WHERE (
+                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'SELECT') OR
+                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'INSERT') OR
+                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'UPDATE') OR
+                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'DELETE')
             )
         )
         AND NOT EXISTS (
-            SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-            WHERE n.nspname='public' AND c.relkind='S'
-              AND NOT has_sequence_privilege('lss_crm', c.relname, 'USAGE')
+            SELECT 1 FROM public_sequences
+              WHERE NOT has_sequence_privilege('lss_crm', format('public.%I', relname), 'USAGE')
         )""").strip()
     return result == "t"
 

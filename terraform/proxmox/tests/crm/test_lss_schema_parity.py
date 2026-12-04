@@ -86,6 +86,11 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         self.assertNotIn("\n        validate_counts(before_counts, after_counts)\n", text)
         self.assertIn("lock_statements(before_counts)", text)
         self.assertIn("payload += validation_sql", text)
+        self.assertIn("format('public.%I', tablename)", text)
+        self.assertIn("format('public.%I', relname)", text)
+        self.assertNotIn("has_table_privilege('lss_crm', tablename", text)
+        self.assertIn("public_tables AS MATERIALIZED", text)
+        self.assertIn("public_sequences AS MATERIALIZED", text)
 
     def test_wave1_apply_locks_and_backs_up_before_compatibility(self):
         text = (ROOT / "services/infra-sistenovo-qa/lss/apply_wave1_qa.py").read_text()
