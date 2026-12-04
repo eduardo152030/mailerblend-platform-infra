@@ -66,6 +66,12 @@ postconf -e 'inet_protocols = ipv4' 'inet_interfaces = all' \
     'smtp_sasl_security_options = noanonymous' \
     'smtp_sasl_password_maps = hash:/etc/postfix/relay-password' \
     'disable_vrfy_command = yes'
+# El instalador completo ya detuvo Postfix. Si cambia la política, cárgala
+# antes de que la nueva configuración de submission vuelva a recibir correo.
+if systemctl is-active --quiet infra-mail-policy &&
+    ! cmp -s "$config/submission-policy.py" /usr/local/lib/infra-mail/submission-policy.py; then
+    systemctl stop infra-mail-policy
+fi
 "$config/activate-sender-translation.sh" --configure
 postfix check
 doveconf -n >/dev/null
