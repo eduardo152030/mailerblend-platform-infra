@@ -19,6 +19,20 @@ git worktree list
 git status --short --branch
 ```
 
+Antes de interpretar las reglas del repositorio o evaluar la elegibilidad de
+un PR, ejecuta `git fetch origin main`. Si las reglas del checkout difieren de
+`origin/main`, utiliza la versión de `origin/main` para la evaluación y
+registra la diferencia. Esta actualización de referencias no modifica el
+checkout ni autoriza sincronizarlo; evita aplicar una gobernanza local obsoleta.
+
+El worktree dedicado es obligatorio para cualquier escritura, generación de
+artefactos, staging o commit. El checkout principal solo se usa para
+consultas de lectura, operaciones GitHub sin edición local, merges remotos que
+no requieran reconciliación y sincronización segura de `main`. Nunca edites ni
+hagas commits directamente en `main`. Si un PR requiere resolver conflictos,
+utiliza su worktree existente o crea uno para esa rama; esa intervención forma
+parte de la implementación de integración.
+
 1. Identifica el plan o issue existente. Si falta, define la ruta del plan
    breve según la [regla 05](05-implementation-plans.md).
 2. Para una tarea nueva, ejecuta `git fetch origin main` y crea la rama y el

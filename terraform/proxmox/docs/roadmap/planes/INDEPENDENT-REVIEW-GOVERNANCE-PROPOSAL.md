@@ -40,3 +40,40 @@ en ese momento. Verificar la adopción y su SHA en origin/main, registrar
 el resultado en #241 y solo entonces desbloquear la revisión de #182
 en una sesión independiente.
 #236 y #186 conservan sus dependencias de integración y aceptación.
+
+## Enmienda propuesta · independencia tras reconciliación y worktree obligatorio
+
+4 de diciembre de 2026, Europe/Madrid. El propietario autorizó preparar la
+enmienda, no integrarla. Estado: **PROPUESTA**. Ronda `implementation`; base
+`7bafdfe676df640d110bbea26d7dff863d1047a3`; rama
+`docs/review-independence-worktree-clarification`; worktree
+`/home/jainer/work/mailerblend-platform-infra-review-independence`. PR pendiente.
+
+La retrospectiva de #164 y de las reconciliaciones #171/#166/#152 mostró que
+una misma sesión resolvió conflictos y después calificó su propio resultado
+como revisión independiente. Aunque no se identificaron defectos funcionales,
+la separación exigida por la regla 06 no era inequívoca. La enmienda lo
+corrige sin reabrir #241 ni revertir automáticamente los merges históricos.
+
+### Alcance y criterios
+
+- La regla 06 invalida la independencia tras crear commits, resolver
+  conflictos, actualizar base, regenerar contenido o remediar el PR.
+- La aceptación exacta del propietario no sustituye una revisión independiente
+  válida. Los PR de riesgo alto con conflictos siguen una única secuencia de
+  reconciliación, validación, revisión, aceptación del SHA final y merge.
+- La regla 03 exige worktree para toda escritura, artefacto, staging o commit;
+  limita el checkout principal a lectura, GitHub sin edición, merges remotos
+  sin reconciliación y sincronización segura de `main`.
+- La gobernanza se evalúa desde `origin/main` actualizado cuando difiere del
+  checkout, sin modificar este último.
+
+### Pruebas y adopción
+
+`git diff --check`, enlaces locales y comprobación del contenido obligatorio.
+Sin pruebas de runtime ni operaciones AWS/CT637 por ser documentación. Al ser
+una reforma de gobernanza, requiere revisión independiente de otra sesión y
+aceptación posterior del propietario para el SHA final conforme a la regla 06
+vigente en `main`; este texto no habilita su propia integración. Reversión:
+revert del merge mediante PR bajo la política vigente, sin recuperación de
+infraestructura.
