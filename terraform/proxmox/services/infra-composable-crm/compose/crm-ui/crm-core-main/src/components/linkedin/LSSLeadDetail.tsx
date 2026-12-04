@@ -82,6 +82,7 @@ export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; o
 
                 <TabsContent value="approvals" className="mt-0">
                   <LeadDetailApprovals
+                    lead={leadData}
                     approvals={approvals}
                   />
                 </TabsContent>

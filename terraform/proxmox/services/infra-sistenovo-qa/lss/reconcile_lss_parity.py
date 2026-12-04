@@ -206,7 +206,7 @@ def filter_statements(statements, objects):
                 accepted.append("CREATE TABLE IF NOT EXISTS public." + normalized.split("lss_reference.", 1)[1].replace("lss_reference.", "public."))
                 counts["tables"] += 1
             continue
-        constraint = re.match(r"ALTER TABLE (?:ONLY )?lss_reference\.([A-Za-z_][\w]*) ADD CONSTRAINT ([A-Za-z_][\w]*)", normalized)
+        constraint = re.match(r"ALTER TABLE (?:ONLY\s+)?lss_reference\.([A-Za-z_][\w]*)\s+ADD CONSTRAINT\s+([A-Za-z_][\w]*)", normalized)
         if constraint:
             if (constraint[1], constraint[2]) not in objects["constraints"]:
                 accepted.append(normalized.replace("lss_reference.", "public."))
