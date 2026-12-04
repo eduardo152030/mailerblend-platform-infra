@@ -30,14 +30,38 @@ ALTER TABLE linkedin_leads ADD COLUMN IF NOT EXISTS canonical_url varchar(500);
 ALTER TABLE linkedin_leads ADD COLUMN IF NOT EXISTS source_payload_hash varchar(64);
 ALTER TABLE linkedin_leads ADD COLUMN IF NOT EXISTS created_import_batch_id uuid REFERENCES linkedin_import_batches(id) ON DELETE RESTRICT;
 
+CREATE OR REPLACE FUNCTION canonical_linkedin_identity(value text)
+RETURNS text LANGUAGE plpgsql IMMUTABLE AS $canonical$
+DECLARE
+    normalized text;
+    scheme text;
+    remainder text;
+BEGIN
+    normalized := lower(btrim(value));
+    IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
+        RAISE EXCEPTION 'Invalid LinkedIn identity length';
+    END IF;
+    IF normalized !~ '^https?://' THEN
+        normalized := 'https://' || normalized;
+    END IF;
+    scheme := substring(normalized from '^(https?://)');
+    IF scheme IS NULL THEN
+        RAISE EXCEPTION 'LinkedIn identity must use HTTP(S)';
+    END IF;
+    remainder := substring(normalized from char_length(scheme) + 1);
+    remainder := regexp_replace(remainder, '/{2,}', '/', 'g');
+    remainder := split_part(remainder, '?', 1);
+    remainder := split_part(remainder, '#', 1);
+    remainder := regexp_replace(remainder, '/+$', '');
+    IF remainder !~ '^([a-z0-9-]+\.)?linkedin\.com/in/[^/]+$' THEN
+        RAISE EXCEPTION 'Invalid LinkedIn public profile identity: %', value;
+    END IF;
+    RETURN 'https://www.' || substring(remainder from 'linkedin\.com.*$');
+END
+$canonical$;
+
 UPDATE linkedin_leads
-SET canonical_url = lower(regexp_replace(
-    regexp_replace(
-        regexp_replace(btrim(linkedin_url), '^https?://([^/]+\.)?linkedin\.com', 'https://www.linkedin.com', 'i'),
-        '[?#].*$', ''
-    ),
-    '/+$', ''
-))
+SET canonical_url = canonical_linkedin_identity(linkedin_url)
 WHERE canonical_url IS NULL;
 
 ALTER TABLE linkedin_leads ALTER COLUMN canonical_url SET NOT NULL;

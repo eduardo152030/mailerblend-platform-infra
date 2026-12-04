@@ -1,5 +1,7 @@
 BEGIN;
 
+LOCK TABLE public.linkedin_import_batches, public.linkedin_import_items IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM linkedin_import_batches) THEN

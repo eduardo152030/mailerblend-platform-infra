@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Header
 from asyncpg import Connection
+from asyncpg.exceptions import ForeignKeyViolationError
 from pydantic import BaseModel, Field
 
 from app.core.crm_access import CRMAccess, require_linkedin_editor
@@ -494,10 +495,13 @@ async def delete_lead(
     ADVERTENCIA: Esto eliminará en cascada attempts, approvals, conversations, outcomes.
     Considera usar status=ARCHIVED en su lugar.
     """
-    deleted = await conn.fetchval(
-        "DELETE FROM linkedin_leads WHERE id = $1 RETURNING id",
-        lead_id
-    )
+    try:
+        deleted = await conn.fetchval(
+            "DELETE FROM linkedin_leads WHERE id = $1 RETURNING id",
+            lead_id
+        )
+    except ForeignKeyViolationError:
+        raise HTTPException(status_code=409, detail="Lead has audited history; archive it instead")
     if not deleted:
         raise HTTPException(status_code=404, detail="Lead not found")
     

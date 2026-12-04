@@ -93,6 +93,14 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         self.assertIn("public_tables AS MATERIALIZED", text)
         self.assertIn("public_sequences AS MATERIALIZED", text)
 
+    def test_atomic_apply_locks_and_restores_before_mutation(self):
+        text = (ROOT / "services/infra-sistenovo-qa/lss/apply_atomic_import_qa.py").read_text()
+        self.assertIn("if project_identity() != PROJECT", text)
+        self.assertIn("fcntl.flock", text)
+        self.assertIn("changed = not all(existing) or not privileges_ready()", text)
+        self.assertLess(text.index("verify_isolated_restore(backup)"), text.index("sql(GRANTS)"))
+        self.assertIn('"isolated_restore_verified": bool(backup)', text)
+
     def test_wave1_apply_locks_and_backs_up_before_compatibility(self):
         text = (ROOT / "services/infra-sistenovo-qa/lss/apply_wave1_qa.py").read_text()
         self.assertLess(text.index("fcntl.flock"), text.index("if project_identity() != PROJECT"))

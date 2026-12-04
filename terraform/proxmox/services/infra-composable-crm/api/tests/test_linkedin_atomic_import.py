@@ -1,5 +1,7 @@
 import asyncio
+import os
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -45,6 +47,29 @@ def test_canonical_linkedin_identity_variants():
                   "https://user@linkedin.com/in/person", "https://linkedin.com/in/"):
         with pytest.raises(ValueError):
             canonical_linkedin_url(value)
+
+
+@pytest.mark.asyncio
+async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
+    await prepare(conn)
+    expected = "https://www.linkedin.com/in/historical-person"
+    for value in (
+        "linkedin.com/in/Historical-Person",
+        "HTTPS://es.linkedin.com//in//Historical-Person/?utm_source=synthetic#about",
+        "http://www.linkedin.com/in/Historical-Person/",
+    ):
+        assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", value) == expected
+    for value in ("https://example.test/in/person", "https://user@linkedin.com/in/person",
+                  "https://linkedin.com/company/person"):
+        with pytest.raises(Exception):
+            await conn.fetchval("SELECT canonical_linkedin_identity($1)", value)
+    await conn.execute("INSERT INTO linkedin_leads(linkedin_url,full_name,canonical_url) VALUES($1::text,$2,canonical_linkedin_identity($1::text))",
+                       "linkedin.com/in/Historical-Person", "First")
+    with pytest.raises(Exception):
+        await conn.execute("INSERT INTO linkedin_leads(linkedin_url,full_name,canonical_url) VALUES($1::text,$2,canonical_linkedin_identity($1::text))",
+                           "https://www.linkedin.com//in//Historical-Person/", "Second")
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_leads WHERE canonical_url IS NOT NULL") == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_leads") == 1
 
 
 @pytest.mark.asyncio
@@ -152,6 +177,47 @@ async def test_migration_30_repeat_and_audited_rollback_guard(conn):
 
 
 @pytest.mark.asyncio
+async def test_rollback_waits_for_writer_and_preserves_confirmed_audit(conn, cluster):
+    await prepare(conn)
+    writer = await connect(cluster)
+    rollback_conn = await connect(cluster)
+    try:
+        transaction = writer.transaction()
+        await transaction.start()
+        await writer.execute("""INSERT INTO linkedin_import_batches(actor_identity,idempotency_key,request_hash)
+            VALUES($1,$2,$3)""", "service:linkedin-import", "rollback-race-key", "a" * 64)
+        rollback_task = asyncio.create_task(rollback_conn.execute(ROLLBACK.read_text()))
+        await asyncio.sleep(0.1)
+        assert not rollback_task.done(), "Rollback did not wait for the active writer"
+        await transaction.commit()
+        with pytest.raises(Exception):
+            await rollback_task
+        assert await conn.fetchval("SELECT count(*) FROM linkedin_import_batches") == 1
+        assert await conn.fetchval("SELECT to_regclass('public.linkedin_import_batches')") is not None
+    finally:
+        await writer.close()
+        await rollback_conn.close()
+
+
+@pytest.mark.asyncio
+async def test_delete_audited_lead_returns_409_and_preserves_history(conn):
+    from app.routers.v1.linkedin_leads import delete_lead
+    await prepare(conn)
+    imported = await import_leads(payload("https://linkedin.com/in/delete-audited"), conn,
+                                  editor(), "delete-audited-key")
+    lead_id = imported["imported_ids"][0]
+    with pytest.raises(HTTPException) as conflict:
+        await delete_lead(lead_id, conn)
+    assert conflict.value.status_code == 409
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_leads WHERE id=$1", lead_id) == 1
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_import_items") == 1
+    untracked = await import_leads(payload("https://linkedin.com/in/delete-untracked"), conn,
+                                   editor(), "delete-untracked-key")
+    # The batch itself is audit history; removing it first is not a supported bypass.
+    assert untracked["successful"] == 1
+
+
+@pytest.mark.asyncio
 async def test_import_openapi_requires_identity_and_idempotency():
     from app.main import app
     for path, dependency_name in (
@@ -163,3 +229,21 @@ async def test_import_openapi_requires_identity_and_idempotency():
         parameter = next(p for p in app.openapi()["paths"][path]["post"]["parameters"]
                          if p["name"] == "Idempotency-Key")
         assert parameter["required"] is True
+
+
+def test_dedicated_import_credential_rejects_generic_and_missing_tokens():
+    from app.routers.v1.linkedin_leads import require_linkedin_import_token
+    from app.routers.v1.intake import get_ingest_secret
+    with patch.dict(os.environ, {"CRM_LINKEDIN_IMPORT_TOKEN": "dedicated-lss-token",
+                                 "CRM_INGEST_SECRET": "generic-intake-token"}, clear=False):
+        assert require_linkedin_import_token("dedicated-lss-token") is None
+        with pytest.raises(HTTPException) as cross_service:
+            require_linkedin_import_token("generic-intake-token")
+        assert cross_service.value.status_code == 401
+        with pytest.raises(HTTPException) as missing:
+            require_linkedin_import_token(None)
+        assert missing.value.status_code == 401
+        assert get_ingest_secret("generic-intake-token") is True
+        with pytest.raises(HTTPException) as cross_generic:
+            get_ingest_secret("dedicated-lss-token")
+        assert cross_generic.value.status_code == 401

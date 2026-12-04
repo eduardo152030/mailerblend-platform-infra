@@ -10,8 +10,9 @@ aceptación runtime. No usar este documento como evidencia de despliegue actual.
 - **URL interna n8n/Compose:** `http://crm-api:8080/v1/linkedin-sourcing/leads/import/service`
 - **Método:** `POST`.
 - **Autenticación:** token de servicio en `X-LinkedIn-Import-Token`.
-- **Referencia de credencial:** `LSS_CRM_INGEST_SECRET`, ya provisionada en el env
-  privado QA. Compose la expone a CRMAPI como `CRM_LINKEDIN_IMPORT_TOKEN`.
+- **Referencia de credencial:** `LSS_CRM_LINKEDIN_IMPORT_SECRET`, independiente del
+  secreto genérico `LSS_CRM_INGEST_SECRET`. Compose la expone a CRMAPI como
+  `CRM_LINKEDIN_IMPORT_TOKEN`.
 - **Nunca** incluir el valor en workflows, logs, issues, PRs o ejemplos.
 - **Actor persistido:** `service:linkedin-import`.
 - **No es una ruta humana ni permite acciones externas en LinkedIn.**
