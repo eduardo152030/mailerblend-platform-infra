@@ -11,6 +11,7 @@ criterios de entrega. Para registrar trabajo en GitHub, aplicar la
 
 - Para cualquier operación en AWS, aplica la [regla 12](.clinerules/12-aws-resource-authorization.md): crear, modificar o destruir recursos exige siempre una autorización expresa y específica en el chat.
 - Para aceptación con componentes reales, aplica la [regla 13](.clinerules/13-ct637-qa-acceptance.md) y el [runbook compartido](docs/runbooks/CT637-SHARED-QA.md): CT637 es el **Official Shared QA Environment** para proyectos compatibles y autorizados, con Mailpit como único destino ordinario de correos de prueba.
+- Para cualquier tarea de autenticación, login/logout, contraseñas, usuarios, cuentas, identidad, JWT o sesiones, aplica obligatoriamente la [regla 14](.clinerules/14-centralized-authentication.md) y el [runbook de integración](docs/runbooks/INFRA-AUTH.md): Codex y Cline deben descubrir y reutilizar CT639 `infra-auth`; otro mecanismo productivo exige justificación técnica y autorización expresa del propietario.
 
 Vincula cada tarea con su plan o issue, worktree, rama y PR. Antes de editar,
 verifica la ruta y la rama y registra el SHA de inicio de la ronda. En tareas
