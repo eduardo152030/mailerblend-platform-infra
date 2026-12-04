@@ -12,7 +12,7 @@ No forma parte de `sistenovo-crm-qa` ni utiliza su base persistente.
 
 Las descripciones históricas de «candidato no instalado» quedan superadas por esa
 evidencia, sin alterar los documentos históricos. El smoke/E2E y aislamiento PASS
-no completan la matriz UI/Wave 1 ni la aceptación productiva.
+no completan CRM-01…13, WRK-01…07 ni SIS-01…10 ni la aceptación productiva.
 
 - `compose.yml`: proyecto `lss-integrated-qa`, redes/volúmenes/credenciales propios,
   imágenes obligatorias por digest y puertos solo loopback.
