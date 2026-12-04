@@ -59,6 +59,8 @@ class CandidateContractTests(unittest.TestCase):
         self.assertEqual(overlay["router"]["ports"], ["192.168.1.74:18497:8443"])
         self.assertNotIn("GOTRUE_JWT_ISSUER", overlay["auth"]["environment"])
         self.assertNotIn("CRM_AUTH_ISSUER", overlay["crm-api"]["environment"])
+        self.assertEqual(overlay["n8n"]["environment"]["N8N_DIAGNOSTICS_ENABLED"], "false")
+        self.assertEqual(overlay["n8n"]["environment"]["DB_POSTGRESDB_POOL_SIZE"], "4")
 
     def test_project_service_volume_and_database_boundaries(self):
         data = load_yaml("compose.yml")

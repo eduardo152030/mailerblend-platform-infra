@@ -15,6 +15,12 @@ Despliegue BLOCKED por revisión, alta nativa n8n y TLS dedicado. CT630 confirm�
 paso: aprobar el perímetro y coordinar ventana con Kimi. El workflow CLI 1
 sigue siendo la última ejecución válida.
 
+Activación HTTPS aplicada en CT637/CT109 y Route 53 INSYNC. n8n abre
+autenticado en Chromium por el nombre definitivo y el owner ya está
+configurado. CRM por HTTPS con login GoTrue y Leads 200, Dashboard y
+Knowledge Base 500. #295 y #296 integrados. Ejecución manual 3 PASS por HTTPS.
+Siguiente paso: candidato CRM de Kimi e inferencia aislada.
+
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
 

@@ -293,3 +293,60 @@ exige un alias real y borrador nulo en la fixture Places insuficiente.
 La activación HTTPS y la comprobación que retira temporalmente nft
 usan el mismo lock para evitar una ventana sin ACL. Pasaron 20
 pruebas locales. Sigue pendiente la revisión del nuevo SHA.
+
+## Activación privada HTTPS
+
+4 de diciembre de 2026, Europe/Madrid. Ronda `ops/lss-https-activation`,
+worktree `/tmp/mailerblend-platform-infra-lss-https-activation`, base
+`4ab19bfeefb89499c0e734747d6501bef64db5a8`. Fase 7 · Wave 4.
+El PR #296 quedó integrado en `ba8d89e785b0e764b4b7af4e282b7d37e734bc27`;
+la frescura de inventario pasó. El propietario autorizó el SHA exacto
+`5875802256a54b87896e0bf01c7076804aed5648` de #295 y se integró con
+los tres checks aprobados. [Revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/295#issuecomment-7419003281).
+
+- TLS en CT637 usa CA dedicada y SAN de los dos nombres. El certificado
+  vence el 04/03/2027. CT109 recibió solo la CA pública en
+  `/etc/nginx/lss-qa/upstream-ca.pem`. Las claves residen fuera de Git
+  en los directorios protegidos `/opt/lss-qa/private-https/tls` y
+  `/opt/lss-qa/private-https/ca`. La huella SHA256 de la hoja es
+  `E2:6C:47:8C:74:52:6E:00:3F:D3:B9:63:10:1E:D1:95:9A:98:75:69:EC:9F:19:BD:82:10:DB:55:18:14:88:51`.
+- El overlay LSS se aplicó bajo el lock de CT637. El recibo
+  `/opt/lss-qa/private-https/deploy.IzGP9J` contiene la regla anterior
+  y la comprobación de identidades. La conexión al upstream
+  `192.168.1.74:18497` solo se permitió desde CT109 en la prueba
+  realizada. Los IDs de Sistenovo QA y monitorización coincidieron
+  antes y después. Los sitios estables devolvieron 200 y 401,
+  respectivamente.
+- Route 53 se modificó desde CT103 mediante el lote de dos CREATE
+  autorizado. Cambio `C04915573N8IK9GRO7NQ0` en estado `INSYNC`. Los
+  nombres `qa-lss.mailerblend.com` y `qa-n8n.mailerblend.com`
+  resuelven desde la LAN a CT109 y retornan HTTP 200 con TLS verificado.
+  El [runbook de reversión](../../../services/infra-sistenovo-qa/lss/private-https/README.md)
+  sigue siendo el procedimiento aplicable. La reversión DNS requiere
+  permiso independiente.
+- El alta nativa de n8n 2.8.3 se hizo en el endpoint del editor desde
+  loopback, con suscripción opcional desactivada. Usuario
+  `lss-n8n-owner@example.test`. Contraseña única generada y conservada
+  en `/opt/lss-qa/n8n-owner-identity.json`, propietario root, modo 0600.
+  Recuperación mediante operador autorizado de CT637 hacia el gestor
+  aprobado, sin logs ni chat. Chromium en CT637 inició sesión y abrió
+  el workflow por la URL HTTPS definitiva.
+- La prevalidación para Gemma se detuvo con 21.913.964 KiB libres en
+  PVE, por debajo de los 22.020.096 KiB exigidos antes de cargar un
+  modelo. No hubo llamada de inferencia en ese intento. La ruta CT637
+  hacia CT630 sigue sin activar.
+- Chromium autenticado verificó el token nativo de GoTrue por HTTPS
+  (200). El API publicado devolvió 200 para Leads y 500 para Dashboard
+  y Knowledge Base. La UI desplegada sigue en `9a803d57`. Los
+  cambios de Kimi y #289 siguen siendo dependencias antes de aceptar
+  persistencia, visibilidad y replay. El botón del editor n8n inició
+  la ejecución manual `2`, que quedó en `crashed` tras un timeout
+  de conexiones de PostgreSQL. Se recreó solo n8n bajo el lock,
+  desactivando diagnósticos y ampliando el pool de 2 a 4. Backup del
+  overlay anterior en `/opt/lss-qa/private-https/n8n-pool.VD4nL5.before`.
+- El editor HTTPS ejecutó `LssCommercialQa1`, ejecución `3` en modo
+  `manual`, estado `success`, seis nodos. Fixture `synthetic-guardian`,
+  Places `synthetic-place-001`, hash `026a080ea29b1872`, calificación
+  `PENDING`, cero incremento del contador de acciones externas.
+  Workflow inactivo para automatización. No hay lead CRM ni replay
+  aceptado, a falta del contrato desplegado por Kimi.
