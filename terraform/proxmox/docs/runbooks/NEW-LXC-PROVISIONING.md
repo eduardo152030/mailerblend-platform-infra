@@ -528,9 +528,19 @@ de empezarlo y restringir TCP 8085 al scraper autorizado.
    ```
 
    Ejecutar desde la estación designada. `PROM_CONFIG` y `PROM_ACTIVATOR` son
-   rutas absolutas en CT610. El cliente valida y mantiene bloqueado el bundle
-   original mientras transmite el recibo vigente por SSH con pins de CT610.
-   No transferir recibos o marcadores a CT610 para activarlos por separado.
+   rutas absolutas en CT610. La activación usa el acceso SSH administrativo
+   autorizado y la host key verificada de CT610. El receptor emite un desafío
+   nuevo en esa sesión. La estación comprueba de nuevo el intento con el bundle
+   bloqueado y responde por la misma sesión. Un recibo archivado o una respuesta
+   de otra sesión se rechazan. Este control evita el reuso accidental mediante
+   el activador y presupone que los administradores autorizados operan el flujo
+   documentado.
+
+   Antes de modificar el catálogo, CT610 compara las filas del CT para Node
+   Exporter, cAdvisor y Blackbox con los candidatos verificados. Compara los
+   bytes de `rules/ct<CTID>-inventory.yml` con `activation/expected-inventory.yml`.
+   Las demás filas y el formato JSON del catálogo pueden diferir. El activador
+   aplica únicamente las filas y la regla que ha comprobado.
    Omitir `--docker` para un CT nativo. Completar previamente cualquier módulo
    Blackbox nuevo. El activador valida Prometheus, recarga si cambia el
    catálogo, conserva sus targets anteriores y revierte si falla la aceptación.

@@ -46,12 +46,16 @@ STRICT = [
 PIN_ONLY = ['-oGlobalKnownHostsFile=none', '-oKnownHostsCommand=none', '-oVerifyHostKeyDNS=no']
 
 
-def trusted_ssh(host, args, known, body=None, timeout=30):
+def trusted_ssh_command(host, args, known):
     require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.@_-]*', host), 'INVALID_SSH_HOST')
     known = known.expanduser().absolute()
     require(known.is_file(), 'HOST_KEY_MISSING')
-    result = command(['ssh', *STRICT, *PIN_ONLY, '-oUserKnownHostsFile=' + path_token(known),
-                      '--', host, shlex.join(args)], input=body, timeout=timeout)
+    return ['ssh', '-T', *STRICT, *PIN_ONLY, '-oUserKnownHostsFile=' + path_token(known),
+            '--', host, shlex.join(args)]
+
+
+def trusted_ssh(host, args, known, body=None, timeout=30):
+    result = command(trusted_ssh_command(host, args, known), input=body, timeout=timeout)
     require(result.returncode == 0, 'TRUSTED_SSH_COMMAND_FAILED')
     return result.stdout
 
@@ -400,21 +404,6 @@ def clear_evidence(root):
 
 @contextlib.contextmanager
 def verification_attempt(root):
-    with bundle_lock(root, exclusive=True):
-        marker = root / 'verification-attempt.json'
-        attempt = uuid.uuid4().hex
-        write_json(marker, {'attempt': attempt, 'state': 'IN_PROGRESS'})
-        try:
-            clear_evidence(root)
-            yield attempt
-        except BaseException:
-            clear_evidence(root)
-            write_json(marker, {'attempt': attempt, 'state': 'FAILED'})
-            raise
-
-
-@contextlib.contextmanager
-def verification_attempt(root):
     attempt = uuid.uuid4().hex
     marker = root / 'verification-attempt.json'
     write_json(marker, {'state': 'IN_PROGRESS', 'attempt': attempt})
@@ -466,7 +455,7 @@ def require_fresh_receipt(receipt):
     require(valid, 'VERIFICATION_EXPIRED')
 
 
-def current_receipt(root, path):
+def current_evidence(root, path):
     root = root.resolve()
     require(path.absolute() == root / 'verification.json' and not path.is_symlink(),
             'VERIFICATION_PATH_MISMATCH')
@@ -480,10 +469,11 @@ def current_receipt(root, path):
             and state.get('attempt') == receipt.get('attempt'), 'VERIFICATION_NOT_CURRENT')
     activation = root / 'activation'
     operator = root / 'ssh/operator-verified.json'
-    require(activation.is_dir() and operator.is_file()
-            and json.loads(operator.read_text()) == receipt.get('ssh_operator_access')
+    require(activation.is_dir() and operator.is_file(), 'VERIFICATION_NOT_CURRENT')
+    candidates = {file.name: file.read_bytes() for file in sorted(activation.iterdir())}
+    require(json.loads(operator.read_text()) == receipt.get('ssh_operator_access')
             and state.get('activation') == {
-                file.name: digest(file.read_bytes()) for file in sorted(activation.iterdir())
+                name: digest(content) for name, content in candidates.items()
             }, 'VERIFICATION_NOT_CURRENT')
     manifest = json.loads((root / 'manifest.json').read_text())
     service = manifest['declared']['service']
@@ -494,6 +484,11 @@ def current_receipt(root, path):
             and gate['ip'] == str(ipaddress.IPv4Interface(service['ip']).ip),
             'VERIFICATION_BUNDLE_MISMATCH')
     require_fresh_receipt(receipt)
+    return receipt, candidates
+
+
+def current_receipt(root, path):
+    receipt, _ = current_evidence(root, path)
     return receipt
 
 

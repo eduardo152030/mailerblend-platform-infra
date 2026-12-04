@@ -1,3 +1,4 @@
+import contextlib
 import datetime
 import io
 import importlib.util
@@ -238,12 +239,19 @@ class OperatorSSHTest(unittest.TestCase):
             with patch.object(gate, 'RECEIPT_MAX_AGE', -1):
                 with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_EXPIRED'):
                     gate.current_receipt(self.root, receipt_path)
-            with patch.object(sys, 'argv', ['activate', '/fixture/config', str(receipt_path),
-                                           '--ct', '9001', '--prom-host', 'fixture-prom']):
-                with patch.object(activator, 'trusted_ssh', return_value='') as remote:
-                    activator.main()
-                    self.assertIn('-', remote.call_args.args[1])
-                    self.assertEqual(json.loads(remote.call_args.args[3]), json.loads(original))
+            peer = (
+                "import json, sys; print('a' * 64, flush=True); "
+                "print(json.dumps(json.load(sys.stdin)))"
+            )
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                activator.activate_over_ssh([sys.executable, '-c', peer], receipt_path, 9001)
+            request = json.loads(output.getvalue())
+            self.assertEqual(request['receipt'], json.loads(original))
+            self.assertEqual(request['challenge'], 'a' * 64)
+            self.assertEqual(set(request['targets']), {
+                'node-exporter.json', 'cadvisor.json', 'blackbox.json',
+            })
         with patch.object(gate.socket, 'gethostname', return_value='other-workstation'):
             with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_BUNDLE_MISMATCH'):
                 gate.current_receipt(self.root, receipt_path)
@@ -254,11 +262,16 @@ class OperatorSSHTest(unittest.TestCase):
         for path in ('verification.json', 'ssh/operator-verified.json', 'activation'):
             self.assertFalse((self.root / path).exists(), path)
         receipt_path.write_bytes(original)
-        with patch.object(sys, 'argv', ['activate', str(self.root), str(receipt_path), '--ct', '9001']):
-            with patch.object(activator, 'trusted_ssh') as remote:
-                with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_NOT_CURRENT'):
-                    activator.main()
-                remote.assert_not_called()
+        with patch.object(activator.subprocess, 'Popen') as remote:
+            with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_NOT_CURRENT'):
+                activator.activate_over_ssh(['fixture'], receipt_path, 9001)
+            remote.assert_not_called()
+        with patch.object(sys, 'stdin', io.StringIO(original.decode())), patch.object(
+                Path, 'read_text', return_value='infra-prom'):
+            with patch.object(activator, 'activate') as transaction:
+                with self.assertRaisesRegex(gate.GateError, 'INVALID_PROM_SESSION'):
+                    activator.receive(SimpleNamespace())
+                transaction.assert_not_called()
         with self.assertRaisesRegex(gate.GateError, 'VERIFICATION_NOT_CURRENT'):
             provision.refresh_docs(self.root, receipt_path)
 

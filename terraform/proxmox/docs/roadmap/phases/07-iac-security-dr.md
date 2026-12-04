@@ -27,6 +27,17 @@ hasta el ensayo autorizado desde la estación, la auditoría viva y la aceptaci�
 documental en Outline. Retirar la copia de entrada no versionada tras la
 aceptación. Próximo paso: revisión independiente del nuevo SHA.
 
+5 de diciembre de 2026 (Europe/Madrid), ronda `review-02` sobre
+`b6bde169a03d6fee88194ff9bcc31440b210d6a8`.
+[Segunda revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302#pullrequestreview-6198146091).
+El activador de CT610 exige una respuesta de la sesión SSH en curso y coteja
+los targets del CT y la regla con los candidatos del intento vigente.
+92 pruebas locales PASS y una omitida por falta de binarios PostgreSQL 16
+desechables. Regresiones de recibo revocado, replay, Blackbox, regla y rollback
+PASS. La prueba de sesión usó un proceso local. Sin acceso a CT610/PVE,
+apply ni cambios de SSH. Siguiente paso: revisión independiente del nuevo SHA.
+El issue #301 sigue abierto para la aceptación operativa.
+
 
 ## Fase 7 · Plataforma de conocimiento — Regla 16 DONE
 
