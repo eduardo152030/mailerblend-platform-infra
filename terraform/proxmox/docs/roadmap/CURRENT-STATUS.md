@@ -1846,3 +1846,13 @@ confirmada en Telegram por el propietario, que aceptó CRM y Outline.
 Entrega SMTP externa NOT VERIFIED. Pendiente integrar el PR de evidencia.
 [Resultados #187](planes/INFRA-AUTH-187-CONSUMER-VALIDATION.md) ·
 [Solicitud de autorización #188](planes/INFRA-AUTH-188-AUTHORIZATION.md).
+
+
+## Fase 7 · #187 DONE · #188 BLOCKED para corte
+
+4 de diciembre de 2026, Europe/Madrid. #187 cerrado tras integrar #258.
+#188 tiene candidatos de proxy, perfil de GoTrue y transferencia reversible.
+Pendientes recuperación aplicable, reserva DHCP y flujos, consumidores
+externos y EVA, aprovisionamiento y sonda privada. La parada selectiva
+de GoTrue legado y la ventana siguen pendientes de aprobación.
+[Preflight y procedimiento](planes/INFRA-AUTH-188-CUTOVER.md).

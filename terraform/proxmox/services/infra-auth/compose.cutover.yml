@@ -1,0 +1,37 @@
+# #188 candidate only. Load the reviewed nft policy before starting this profile.
+services:
+  auth:
+    entrypoint: ["/bin/sh", "/opt/infra-auth/start-auth-cutover.sh"]
+    volumes:
+      - ./start-auth-cutover.sh:/opt/infra-auth/start-auth-cutover.sh:ro
+      - ${CRM_SMTP_CA_BUNDLE:?Supply the approved CT632 CA bundle}:/etc/ssl/certs/infra-mail-ca-bundle.pem:ro
+    secrets:
+      - smtp_password
+    environment:
+      API_EXTERNAL_URL: https://infra-svc01.mailerblend.com/auth/v1
+      GOTRUE_JWT_ISSUER: https://infra-svc01.mailerblend.com/auth/v1
+      GOTRUE_SITE_URL: https://infra-svc01.mailerblend.com
+      GOTRUE_URI_ALLOW_LIST: https://infra-svc01.mailerblend.com/restablecer
+      GOTRUE_SMTP_HOST: ${CRM_SMTP_HOST:?Supply the approved CT632 hostname}
+      GOTRUE_SMTP_PORT: "587"
+      GOTRUE_SMTP_USER: ${CRM_SMTP_USER:?Supply the approved relay identity}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${CRM_SMTP_FROM:?Supply the approved relay sender}
+      GOTRUE_SMTP_SENDER_NAME: CRM
+      SSL_CERT_FILE: /etc/ssl/certs/infra-mail-ca-bundle.pem
+    ports:
+      - "192.168.1.75:18090:9999"
+    networks:
+      default: {}
+      cutover_smtp: {}
+  mailpit:
+    profiles: [synthetic-only]
+networks:
+  cutover_smtp:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-ia639-smtp
+secrets:
+  jwt_secret:
+    file: ${INFRA_AUTH_CUTOVER_SECRETS_DIR:?Supply the private production secret directory}/jwt_secret
+  smtp_password:
+    file: ${INFRA_AUTH_CUTOVER_SECRETS_DIR:?Supply the private production secret directory}/smtp_password

@@ -19,6 +19,23 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Validate cutover renderer and Compose candidate
+        env:
+          INFRA_AUTH_SECRETS_DIR: /tmp/synthetic-runtime
+          INFRA_AUTH_CUTOVER_SECRETS_DIR: /tmp/synthetic-cutover
+          CRM_SMTP_CA_BUNDLE: /tmp/synthetic-cutover/ca.pem
+          CRM_SMTP_HOST: 192.0.2.65
+          CRM_SMTP_USER: synthetic
+          CRM_SMTP_FROM: synthetic@example.test
+        run: |
+          docker run --rm --entrypoint /bin/sh \
+            -v "$PWD/../..:/module:ro" -w /module \
+            postgres:16.11-trixie@sha256:468e1f126ca5af849799cda06ac9b03d8090aae9fa5163408b3e8da44fad0702 \
+            -ec 'apt-get update -qq && apt-get install -y --no-install-recommends python3 >/dev/null;
+                  gosu postgres env CUTOVER_PG16_BIN=/usr/lib/postgresql/16/bin python3 tests/provisioning/test_infra_auth_cutover.py'
+          sh -n start-auth-cutover.sh
+          sh -n load-cutover-firewall.sh
+          docker compose -f compose.yml -f compose.cutover.yml config --quiet
       - name: Validate Docker and both service profiles
         run: |
           docker version
