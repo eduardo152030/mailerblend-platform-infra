@@ -1,10 +1,14 @@
 # Repositorios de infraestructura / IaC
 .terraform/
 .terragrunt-cache/
+.terraform.lock.hcl
 *.tfstate
-*.tfstate.backup
+*.tfstate.*
 *.tfvars
+*.tfvars.json
+*.tfplan
 crash.log
+crash.*.log
 
 # Secrets / env / keys
 .env
@@ -24,11 +28,32 @@ backup/
 logs/
 *.log
 
+# Dumps / backups sueltos
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Ruido no relacionado con la infra
+reasoning-content/
+gastos-test/
+
 # Dependencies / generated files
 node_modules/
 vendor/
 .cache/
-_pycache_/
+__pycache__/
+
+# Binarios / media
+*.zip
+*.tar.gz
+*.tgz
+*.png
+*.jpg
+*.pdf
+*.iso
+*.qcow2
+*.img
 
 # Local editor / OS
 .DS_Store

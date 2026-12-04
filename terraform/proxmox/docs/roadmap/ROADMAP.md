@@ -1,3 +1,11 @@
+## Reglas AWS y QA CT637 — cambio documental
+
+02/12/2026 (Europe/Madrid), Fase 7. Reglas 12 y 13 incorporadas junto a sus
+referencias en `AGENTS.md`. Validación limitada a enlaces, contenido y diff;
+sin operaciones en AWS, cambios en CT637 ni pruebas de aceptación, por tratarse
+de documentación. [Plan](planes/CLINE-AWS-CT637-RULES-PLAN.md).
+
+
 ## sGTM Sistenovo — loader propio y sonda DONE
 
 01/12/2026. El PR web #6 se publicó mediante Amplify #85. Blackbox exige
