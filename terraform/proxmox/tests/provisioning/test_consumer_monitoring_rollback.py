@@ -11,6 +11,7 @@ import pytest
 
 def test_ct639_rollback_preserves_unrelated_targets(tmp_path, monkeypatch):
     script = Path(__file__).resolve().parents[2] / "scripts/activate-lxc-monitoring.py"
+    monkeypatch.syspath_prepend(str(script.parent))
     spec = importlib.util.spec_from_file_location("ct639_activation", script)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
