@@ -292,4 +292,101 @@ limita rutas de ejecución externas, conserva el overlay en lifecycle y
 exige un alias real y borrador nulo en la fixture Places insuficiente.
 La activación HTTPS y la comprobación que retira temporalmente nft
 usan el mismo lock para evitar una ventana sin ACL. Pasaron 20
-pruebas locales. Sigue pendiente la revisión del nuevo SHA.
+pruebas locales. El resultado histórico de esa ronda se cerró con el
+SHA revisado que consta en la activación siguiente.
+
+## Activación privada HTTPS
+
+4 de diciembre de 2026, Europe/Madrid. Ronda `ops/lss-https-activation`,
+worktree `/tmp/mailerblend-platform-infra-lss-https-activation`.
+[PR #297](https://github.com/eduardo152030/mailerblend-platform-infra/pull/297). Base de implementación
+`4ab19bfeefb89499c0e734747d6501bef64db5a8`. Fase 7 · Wave 4.
+El PR #296 quedó integrado en `ba8d89e785b0e764b4b7af4e282b7d37e734bc27`;
+la frescura de inventario pasó. El propietario autorizó el SHA exacto
+`5875802256a54b87896e0bf01c7076804aed5648` de #295 y se integró con
+los tres checks aprobados. [Revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/295#issuecomment-7419003281).
+
+- TLS en CT637 usa CA dedicada y SAN de los dos nombres. El certificado
+  vence el 04/03/2027. CT109 recibió solo la CA pública en
+  `/etc/nginx/lss-qa/upstream-ca.pem`. Las claves residen fuera de Git
+  en los directorios protegidos `/opt/lss-qa/private-https/tls` y
+  `/opt/lss-qa/private-https/ca`. La huella SHA256 de la hoja es
+  `E2:6C:47:8C:74:52:6E:00:3F:D3:B9:63:10:1E:D1:95:9A:98:75:69:EC:9F:19:BD:82:10:DB:55:18:14:88:51`.
+- El overlay LSS se aplicó bajo el lock de CT637. El recibo
+  `/opt/lss-qa/private-https/deploy.IzGP9J` contiene la regla anterior
+  y la comprobación de identidades. La conexión al upstream
+  `192.168.1.74:18497` solo se permitió desde CT109 en la prueba
+  realizada. Los IDs de Sistenovo QA y monitorización coincidieron
+  antes y después. Los sitios estables devolvieron 200 y 401,
+  respectivamente.
+- Route 53 se modificó desde CT103 mediante el lote de dos CREATE
+  autorizado. Cambio `C04915573N8IK9GRO7NQ0` en estado `INSYNC`. Los
+  nombres `qa-lss.mailerblend.com` y `qa-n8n.mailerblend.com`
+  resuelven desde la LAN a CT109 y retornan HTTP 200 con TLS verificado.
+  El [runbook de reversión](../../../services/infra-sistenovo-qa/lss/private-https/README.md)
+  sigue siendo el procedimiento aplicable. La reversión DNS requiere
+  permiso independiente.
+- El alta nativa de n8n 2.8.3 se hizo en el endpoint del editor desde
+  loopback, con suscripción opcional desactivada. Usuario
+  `lss-n8n-owner@example.test`. Contraseña única generada y conservada
+  en `/opt/lss-qa/n8n-owner-identity.json`, propietario root, modo 0600.
+  Recuperación mediante operador autorizado de CT637 hacia el gestor
+  aprobado, sin logs ni chat. Chromium en CT637 inició sesión y abrió
+  el workflow por la URL HTTPS definitiva.
+- La prevalidación para Gemma se detuvo con 21.913.964 KiB libres en
+  PVE, por debajo de los 22.020.096 KiB exigidos antes de cargar un
+  modelo. No hubo llamada de inferencia en ese intento. La ruta CT637
+  hacia CT630 sigue sin activar.
+- Chromium autenticado verificó el token nativo de GoTrue por HTTPS
+  (200). El API publicado devolvió 200 para Leads y 500 para Dashboard
+  y Knowledge Base. La UI desplegada sigue en `9a803d57`. Los
+  cambios de Kimi y #289 siguen siendo dependencias antes de aceptar
+  persistencia, visibilidad y replay. El botón del editor n8n inició
+  la ejecución manual `2`, que quedó en `crashed` tras un timeout
+  de conexiones de PostgreSQL. Se recreó solo n8n bajo el lock,
+  desactivando diagnósticos y ampliando el pool de 2 a 4. Backup del
+  overlay anterior en `/opt/lss-qa/private-https/n8n-pool.VD4nL5.before`.
+- El editor HTTPS ejecutó `LssCommercialQa1`, ejecución `3` en modo
+  `manual`, estado `success`, seis nodos. Fixture `synthetic-guardian`,
+  Places `synthetic-place-001`, hash `026a080ea29b1872`, calificación
+  `PENDING`, cero incremento del contador de acciones externas.
+  Workflow inactivo para automatización. No hay lead CRM ni replay
+  aceptado, a falta del contrato desplegado por Kimi.
+- Gemma CT630 por loopback, respuesta real validada en 250,521 s,
+  642 tokens de entrada y 238 de salida, 3,386 tokens/s de generación
+  según el servidor. Citó el registro sintético de 42 reseñas y 4,8,
+  separó una hipótesis condicional y dejó pack y borrador nulos. Memoria
+  al final 18.637.852.672 bytes y swap 123.887.616 bytes. La comparación
+  detuvo Qwen al inicio con 20.881.280 KiB disponibles. Verificados los
+  dos slots Gemma inactivos, se descargó únicamente ese modelo y Qwen
+  inició con 24.662.716 KiB libres, por encima de la guarda.
+- [Coordinación con Kimi en #289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7419380489).
+  El contrato actualizado especifica actor `service:linkedin-import`,
+  endpoint interno `POST /v1/linkedin-sourcing/leads/import/service`
+  y una clave fija por ejecución lógica. Falta su imagen y migración 30
+  desplegadas. El fallo ci de #289 se sigue reproduciendo por la base
+  anterior a #296 y se comunicó en el PR. No se modificó esa rama.
+- El host CT637 alcanza el listener SSH existente de CT630 y la clave
+  ED25519 de CT630 se verificó por PVE y por SSH estricto. Para la
+  conexión posterior de n8n se propone un reenvío persistente a socket
+  Unix entre hosts, con identidad SSH de servicio restringida al relay
+  loopback y sin acceso shell. El relay deberá aceptar únicamente POST
+  de completions, validar la credencial LSS dedicada y usar la clave
+  de llama.cpp dentro de CT630. El workflow permanece en la red
+  backend aislada hasta validar ese contrato, concurrencia uno,
+  controles negativos y reversión. No se habilitó salida de contenedores
+  ni se compartió la clave de CT630.
+- Qwen CT630 por loopback, respuesta real validada en 242,924 s,
+  646 tokens de entrada y 249 de salida, 2,893 tokens/s de generación.
+  Citó el mismo registro sintético y separó la conjetura de marketing
+  local de los hechos. Pack y borrador nulos. Memoria al final
+  19.339.132.928 bytes y swap 96.346.112 bytes. Sin OOM observado.
+  Se liberó Qwen al comprobar que sus slots ya estaban inactivos.
+- Para esta fixture se elige provisionalmente `gemma-4-26b`. Ambos
+  modelos entregaron JSON válido y mantuvieron los hechos, referencias
+  y calificación pendiente. Gemma formuló una hipótesis más acotada,
+  generó más tokens/s y terminó con menos memoria en CT630. Qwen
+  tardó 7,597 s menos de extremo a extremo en esta única comparación,
+  con carga fría variable. El menor uso de memoria y el contenido
+  más contenido favorecen Gemma para continuar el ensayo. Esta
+  selección se limita a la prueba local. n8n todavía no invoca CT630.
