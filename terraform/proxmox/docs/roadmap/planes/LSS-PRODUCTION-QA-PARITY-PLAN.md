@@ -234,10 +234,17 @@ alta y reversión. Pasaron en los hosts de destino `docker compose config
 --quiet`, `nft -c` y `nginx -t` aislado con certificados de prueba en
 CT637 y validación de sintaxis en CT109. No se cargaron las configuraciones.
 Faltan revisión independiente, material TLS aprobado, ventana con Kimi,
-confirmación de cuenta/zona Route 53 y autorización de la regla 12.
+autorización de la regla 12. CT103 confirmó el perfil CLI `default`,
+cuenta `321875578069` y zona pública global `mailerblend.com`
+`Z03441451AKGUYYSZDKVX`, con permisos de lectura comprobados.
 El cambio AWS se limita a dos CREATE de registros A de TTL 300 hacia
 `192.168.1.71` en la zona existente. No solicita zona ni otro recurso.
-El coste incremental depende de consultas DNS y de la tarifa aplicable.
+Ambos nombres nuevos estaban libres en Route 53. Los registros públicos
+existentes `qa-crm` y `qa-web` son A simples TTL 300 a
+`79.156.8.245`; en LAN se observó resolución a `192.168.1.71`.
+El lote propuesto usa el destino privado de CT109 y publica los nombres
+y su IP RFC1918 en la zona pública. La ACL de CT109 restringe el acceso
+a la LAN. El coste incremental depende del volumen de consultas.
 
 CT630 confirmado en `192.168.1.67:8080`. La prueba de loopback a
 `GET /v1/models` dio 401 anónimo, 200 autenticado. Gemma estaba en
@@ -255,9 +262,10 @@ español antes de seleccionar. No se ha cargado un modelo en esta ronda.
 
 La ruta de inferencia propuesta permite únicamente
 `POST /v1/chat/completions` desde n8n LSS, mediante un relay autenticado
-con cifrado hasta CT630 y credencial QA independiente. Quedan por revisar
-el transporte concreto, la validación del cliente, el límite de una
-solicitud activa y el destino exacto de red. La API nativa de CT630
+con cifrado hasta CT630 y credencial QA independiente. El propietario autorizó preparar el destino lógico
+`192.168.1.67:8080` y esa única operación. Quedan por revisar
+el transporte concreto, la validación del cliente y el límite de una
+solicitud activa. La autorización del endpoint no aplica reglas live. La API nativa de CT630
 escucha HTTP y su clave actual no debe cruzar la LAN en claro ni copiarse
 al workflow. El relay deberá rechazar otras rutas, destinos y conexiones.
 Las reglas de salida siguen pendientes de autorización exacta.

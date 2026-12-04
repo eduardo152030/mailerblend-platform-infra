@@ -9,8 +9,11 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
 
 ## Aplicación
 
-1. Confirmar los nombres libres en la hosted zone que ya sirve QA, cuenta
-   AWS, IP vigentes de CT109/637 y ventana de LSS. Obtener revisión del
+1. Desde CT103 con el perfil existente, verificar nombres libres y
+   coincidencia de la cuenta `321875578069` y la zona pública global
+   `mailerblend.com` (`Z03441451AKGUYYSZDKVX`). Los A simples nuevos
+   tienen TTL 300 hacia 192.168.1.71. La resolución pública revela los
+   nombres y la dirección RFC1918. Confirmar las IP vigentes de CT109/637 y ventana de LSS. Obtener revisión del
    SHA y autorizaciones de la regla 12 y CT637. Validar la imagen CRM
    autenticada y verificar que su cliente usa el origen aprobado.
 2. Emitir para el router un certificado de CA interna con SAN
