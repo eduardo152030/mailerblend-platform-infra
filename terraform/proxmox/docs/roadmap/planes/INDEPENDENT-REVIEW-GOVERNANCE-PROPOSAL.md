@@ -47,7 +47,7 @@ en una sesión independiente.
 enmienda, no integrarla. Estado: **PROPUESTA**. Ronda `implementation`; base
 `7bafdfe676df640d110bbea26d7dff863d1047a3`; rama
 `docs/review-independence-worktree-clarification`; worktree
-`/home/jainer/work/mailerblend-platform-infra-review-independence`. PR pendiente.
+`/home/jainer/work/mailerblend-platform-infra-review-independence`. [PR #268](https://github.com/eduardo152030/mailerblend-platform-infra/pull/268).
 
 La retrospectiva de #164 y de las reconciliaciones #171/#166/#152 mostró que
 una misma sesión resolvió conflictos y después calificó su propio resultado

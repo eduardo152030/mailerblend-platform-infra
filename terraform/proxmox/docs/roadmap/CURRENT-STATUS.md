@@ -1827,7 +1827,12 @@ ejecución E2E real. [Plan maestro](planes/SISTENOVO-REMEDIATION-PLAN.md).
 
 ## Fase 7 · Gobernanza de revisión · IN PROGRESS
 
-3 de diciembre de 2026 (Europe/Madrid). [Propuesta #241](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md) preparada. La adopción se rige por la regla vigente. Siguiente paso: revisión independiente y aprobación de la reforma.
+3 de diciembre de 2026 (Europe/Madrid). #242 integró el modelo de revisión
+independiente. 4 de diciembre: el propietario autorizó preparar la
+[enmienda de independencia y worktree](planes/INDEPENDENT-REVIEW-GOVERNANCE-PROPOSAL.md),
+publicada en [PR #268](https://github.com/eduardo152030/mailerblend-platform-infra/pull/268).
+Siguiente paso: revisión de otra sesión y aceptación posterior del SHA final;
+la propuesta no habilita su propia integración.
 
 ## Fase 7 · Ensayo infra-auth #186 en Actions — DONE
 
