@@ -274,5 +274,20 @@ class ManifestTests(unittest.TestCase):
             self.assertIn("immutable non-latest", result.stderr)
 
 
+    def test_crm_ui_healthcheck_uses_actual_listener(self):
+        data = load_yaml("compose.yml")
+        self.assertEqual(data["services"]["crm-ui"]["healthcheck"]["test"][-1],
+                         "http://127.0.0.1:8080/healthz")
+        self.assertIn("/home/node/.cache:size=128m,mode=0700,uid=1000,gid=1000", data["services"]["n8n"]["tmpfs"])
+        router = (ROOT / "services/infra-sistenovo-qa/lss/router.conf").read_text()
+        self.assertIn("proxy_pass http://crm-ui:8080;", router)
+        self.assertIn("127.0.0.1:18099:8083", data["services"]["router"]["ports"])
+        isolation = (ROOT / "services/infra-sistenovo-qa/lss/runtime_isolation.sh").read_text()
+        self.assertIn("DOCKER-USER", isolation)
+        self.assertIn("trap restore EXIT", isolation)
+        self.assertNotIn("flush table", isolation)
+        self.assertEqual(data["services"]["result-exporter"]["healthcheck"]["timeout"], "5s")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,7 @@ import socket
 
 SECRET_KEYS = (
     "LSS_POSTGRES_ADMIN_PASSWORD", "LSS_CRM_DB_PASSWORD", "LSS_AUTH_DB_PASSWORD",
-    "LSS_N8N_DB_PASSWORD", "LSS_CRM_INGEST_SECRET", "LSS_CRM_JWT_SECRET",
+    "LSS_N8N_DB_PASSWORD", "LSS_N8N_ENCRYPTION_KEY", "LSS_CRM_INGEST_SECRET", "LSS_CRM_JWT_SECRET",
     "LSS_ENRICHMENT_API_TOKEN", "LSS_QA_PROVIDER_KEY",
 )
 IMAGE_KEYS = (
@@ -46,7 +46,9 @@ def create(root, image_text):
     rehearsal = {"LSS_POSTGRES_IMAGE": images["LSS_POSTGRES_IMAGE"],
                  "LSS_REHEARSAL_PASSWORD": secrets.token_urlsafe(48)}
     write_private(root / "lss-integrated.env", integrated)
-    write_private(root / "lss-rehearsal.env", rehearsal)
+    rehearsal_path = root / "lss-rehearsal.env"
+    if not rehearsal_path.exists():
+        write_private(rehearsal_path, rehearsal)
     return sorted(integrated), sorted(rehearsal)
 
 
@@ -57,7 +59,7 @@ def main():
     if not args.execute or socket.gethostname() != "infra-sistenovo-qa":
         raise SystemExit("Refusing runtime secret creation outside authorized CT637 --execute")
     root = Path("/opt/lss-qa")
-    create(root, (root / "runtime-images.env").read_text())
+    create(root, (root / "distribution/runtime-images.env").read_text())
     print("Created separate private integrated/rehearsal env files; values withheld.")
 
 

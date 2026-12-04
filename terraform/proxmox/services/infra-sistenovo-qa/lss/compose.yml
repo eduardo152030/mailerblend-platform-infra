@@ -111,7 +111,7 @@ services:
     depends_on:
       crm-api: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -124,7 +124,7 @@ services:
     cpus: 1.00
     pids_limit: 128
     read_only: true
-    tmpfs: ["/tmp:size=64m,mode=1777"]
+    tmpfs: ["/tmp:size=64m,mode=1777", "/home/node/.cache:size=128m,mode=0700,uid=1000,gid=1000"]
     depends_on:
       n8n-postgres: {condition: service_healthy}
     environment:
@@ -247,9 +247,9 @@ services:
     depends_on:
       result-init: {condition: service_completed_successfully}
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
       interval: 5s
-      timeout: 2s
+      timeout: 5s
       retries: 12
 
   router:
@@ -274,6 +274,7 @@ services:
       - "127.0.0.1:18097:8080"
       - "127.0.0.1:15679:8081"
       - "127.0.0.1:18098:8082"
+      - "127.0.0.1:18099:8083"
 
   e2e-runner:
     <<: *lss-service
