@@ -165,6 +165,11 @@ class CandidateContractTests(unittest.TestCase):
         self.assertIn('"/_svc/ready": 200', https_runner)
         self.assertIn('"/auth/v1/health": 404', https_runner)
         self.assertIn("UI fallback detected instead of JSON API", https_runner)
+        browser = (LSS / "workspace_browser_acceptance.py").read_text()
+        self.assertNotIn("ignore_https_errors", browser)
+        self.assertNotIn("StrictHostKeyChecking=no", browser)
+        self.assertNotIn("print(secret", browser)
+        self.assertIn("Direct external browser request detected", browser)
 
 
 class LifecycleContractTests(unittest.TestCase):
