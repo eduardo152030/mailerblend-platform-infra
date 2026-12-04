@@ -90,11 +90,13 @@ def private_https_enabled(args):
     return args.project == "lss-integrated-qa" and PRIVATE_HTTPS_STATE.is_file()
 
 
-def command(args, contract, compose_file, env_file):
+def command(args, contract, compose_file, env_file, *, https_enabled=None):
     result = ["docker", "compose", "--project-name", args.project,
               "--project-directory", str(ROOT), "--env-file", str(env_file),
               "--file", str(compose_file)]
-    if private_https_enabled(args):
+    if https_enabled is None:
+        https_enabled = private_https_enabled(args)
+    if https_enabled:
         result += ["--file", str(ROOT / "private-https/compose.yml")]
     if args.profile:
         result += ["--profile", args.profile]
@@ -122,16 +124,18 @@ def main(argv=None):
             print(json.dumps({"command": command(args, contract, compose_file, env_file)}))
         return 0
     heavy = args.project == "lss-migration-rehearsal" and args.action == "up" or bool(args.profile)
-    https_up = private_https_enabled(args) and args.action == "up"
-    with exclusive_heavy_workload(heavy or https_up):
-        if https_up:
+    integrated_up = args.project == "lss-integrated-qa" and args.action == "up"
+    with exclusive_heavy_workload(heavy or integrated_up):
+        https_enabled = private_https_enabled(args)
+        if integrated_up and https_enabled:
             rules = subprocess.run(
                 ["nft", "list", "chain", "inet", "lss_qa_isolation", "forward"],
                 capture_output=True, text=True, timeout=10,
             )
             if rules.returncode or 'comment "lss-private-https-ct109"' not in rules.stdout:
                 raise ValueError("private HTTPS ingress is missing; restore it before starting LSS")
-        return subprocess.run(command(args, contract, compose_file, env_file), timeout=300).returncode
+        compose = command(args, contract, compose_file, env_file, https_enabled=https_enabled)
+        return subprocess.run(compose, timeout=300).returncode
 
 
 if __name__ == "__main__":

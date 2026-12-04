@@ -289,5 +289,7 @@ insensibles a mayúsculas, preservación del overlay y validación de
 borradores. La remediación exige alta previa en loopback y deniega el
 POST de alta por HTTPS. Protege logs de recuperación en ambos saltos,
 limita rutas de ejecución externas, conserva el overlay en lifecycle y
-exige un alias real y evidencia para cualquier borrador. Pasaron 20
+exige un alias real y borrador nulo en la fixture Places insuficiente.
+La activación HTTPS y la comprobación que retira temporalmente nft
+usan el mismo lock para evitar una ventana sin ACL. Pasaron 20
 pruebas locales. Sigue pendiente la revisión del nuevo SHA.

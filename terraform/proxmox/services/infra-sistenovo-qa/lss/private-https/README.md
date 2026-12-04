@@ -39,6 +39,8 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
 
    ```bash
    set -euo pipefail
+   exec 9>/tmp/lss-qa-heavy.lock
+   flock -n 9
    curl -fsS http://127.0.0.1:15679/n8n/rest/settings \
      | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["data"]["userManagement"]["showSetupOnFirstLoad"] is not False)'
    docker compose --project-name lss-integrated-qa \
@@ -46,14 +48,16 @@ adicional de Mailpit. El proyecto backend sigue en su red interna.
      -f compose.yml -f private-https/compose.yml config --quiet
    cat isolation.nft private-https/ingress.nft | nft -c -f -
    cat isolation.nft private-https/ingress.nft | nft -f -
+   install -m 0600 /dev/null /opt/lss-qa/private-https/enabled
    docker compose --project-name lss-integrated-qa \
      --env-file /opt/lss-qa/lss-integrated.env \
      -f compose.yml -f private-https/compose.yml \
      up --detach --no-build --no-deps router auth crm-api n8n
-   install -m 0600 /dev/null /opt/lss-qa/private-https/enabled
    ```
 
    El marcador conserva el overlay en las operaciones de `lifecycle.py`.
+   Si falla el arranque, conservar el marcador y ejecutar la reversión
+   bajo el mismo lock antes de retirarlo.
    Tras reiniciar CT637, restaurar primero el lote nft; el lifecycle
    bloquea `up` si falta la excepción. La prueba `runtime_isolation.sh`
    que retira la tabla temporalmente queda bloqueada con el marcador.
