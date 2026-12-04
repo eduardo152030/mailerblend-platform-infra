@@ -109,3 +109,54 @@ Revalidar el resultado antes de devolver LOGIN a CT618 o restaurar el upstream
 original. Ante divergencia o error de restauración, mantener el freeze y
 escalar al propietario. No usar la copia histórica como sustituto del
 estado autoritativo ni devolver tráfico a una fuente desactualizada.
+
+## Comprobaciones tras la integración de #265
+
+Base de esta ronda `cfba2468dc613a0cf4089851b9e095d16870c065`, rama
+`ops/infra-auth-cutover-gates-188`, worktree `/tmp/infra-auth-cutover-gates-188`.
+El propietario autorizó ejecutar al pasar las puertas, el stop acotado y
+la reconciliación inversa, y aceptó entrega SMTP externa NOT VERIFIED.
+
+- El propietario confirmó que la dirección de CT639 es DHCP automático
+  sin reserva. CT109 carece de resolución en ambos sentidos para
+  `infra-auth` / `192.168.1.75`. El puerto candidato aún está cerrado.
+  Falta un mecanismo estable verificable antes de autorizar un upstream
+  literal, o un candidato que siga el DHCP con validación de identidad y
+  reversión controlada. Un lease observado no satisface esta puerta.
+- El sujeto configurado de EVA existe exactamente una vez en auth de
+  CT618. El código desplegado en CT622 usa el endpoint público existente.
+  Mantener el sujeto y probar el flujo de producción con su propietario
+  autorizado. Copia del handler desplegado probada con JWT sintético de CT639: admitió el sujeto de ensayo, rechazó sin token y rechazó un sujeto ajeno (200/401/403). La cuenta temporal se retiró y CT622 conservó su configuración.
+- CT610 ve CT639 con `job=node_exporter` y `job=cadvisor` UP. El perfil
+  candidato usa una sonda privada por el bridge interno, verifica proyecto
+  y servicio, el bind exacto y el firewall. El fichero de cuenta sintética
+  de prueba será privado y separado del perfil aislado. Activar reglas
+  específicas de CT639 y verificar sonda y recuperación antes de retirar
+  de CT610 el target legado y su expectativa de contenedor. No retirar los
+  targets CRM UI/API/notificaciones. CT632/587 es accesible desde el host CT639;
+  quedan por validar el bridge candidato y los rechazos de red.
+- En CT618, desplegar la versión revisada de `release.py` en la ruta
+  operativa y escribir en privado `/etc/crm-auth/cutover-authority` con
+  `frozen` antes de abrir la ventana. Serializar ese cambio con el
+  mismo `flock` de `/run/lock/crm-auth-cutover-authority.lock` y verificar
+  que el marcador permanece como archivo regular root:0600. Confirmar que no hay lanzamientos en
+  curso ni copias antiguas activas. Con `ct639`, las releases de CRM
+  omiten toda gestión de GoTrue legado. Mantener `NOLOGIN` en el rol
+  legado como barrera ante versiones antiguas. `bootstrap.py --ct639`
+  solo usa el bridge privado desde CT639, sin seguir redirects. Validar en
+  dry-run con el custodio sin crear o editar la cuenta de tipo operador.
+- Salvaguarda puntual autorizada: en PVE, usar almacenamiento temporal
+  privado y protegido para un `pg_dump -Fc -n auth` coherente. Verificar
+  hash, inspeccionar catálogo, probar `pg_restore --single-transaction`
+  del mismo artefacto en una base desechable del PostgreSQL existente
+  con roles equivalentes y comparar la integridad. Retirar solo esa base
+  desechable. Tras congelar escritores, verificar que el estado de la
+  salvaguarda corresponde a la fuente congelada. Si cambió, capturar y
+  verificar la revisión final antes de transferir. El artefacto queda con
+  el operador durante la ventana y reversión. No activar un job de backup.
+
+La salvaguarda puntual autorizada se cifró en PVE y se restauró en una
+base temporal del PostgreSQL existente de CT639. Coincidieron huellas
+de datos, secuencias, catálogo, roles y grants con CT618 antes y después
+de la captura. La base temporal fue retirada. Revalidar la misma huella
+con la fuente congelada antes de usarla como punto de recuperación final.
