@@ -340,6 +340,25 @@ def table_counts(container, database):
     return counts
 
 
+def consumer_grants_ready(container, database):
+    result = psql(container, database, """SELECT
+        has_schema_privilege('lss_crm', 'public', 'USAGE')
+        AND NOT EXISTS (
+            SELECT 1 FROM pg_tables WHERE schemaname='public' AND (
+                NOT has_table_privilege('lss_crm', tablename, 'SELECT') OR
+                NOT has_table_privilege('lss_crm', tablename, 'INSERT') OR
+                NOT has_table_privilege('lss_crm', tablename, 'UPDATE') OR
+                NOT has_table_privilege('lss_crm', tablename, 'DELETE')
+            )
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relkind='S'
+              AND NOT has_sequence_privilege('lss_crm', c.relname, 'USAGE')
+        )""").strip()
+    return result == "t"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=TARGETS, required=True)
@@ -362,7 +381,8 @@ def main():
         accepted, counts = filter_statements(statements, objects)
         columns = missing_columns(container, "postgres", database)
         before_counts = table_counts(container, database)
-        changed = bool(accepted or columns)
+        grants_ready = (args.target != "integrated" or consumer_grants_ready(container, database))
+        changed = bool(accepted or columns) or not grants_ready
         required = {"linkedin_outcomes", "linkedin_knowledge_base", "linkedin_activity_log",
                     "linkedin_cooldowns", "linkedin_invite_templates", "linkedin_queries_kb",
                     "linkedin_query_generator_config", "linkedin_query_history",
@@ -395,15 +415,18 @@ GRANT USAGE, SELECT ON SEQUENCES TO lss_crm;
             payload += validation_sql(before_counts, new_tables, required,
                                       args.target == "integrated", new_sequences) + "\nCOMMIT;\n"
             psql(container, database, input_text=payload)
-        after_counts = table_counts(container, database)
-        validate_counts(before_counts, after_counts)
         after_tables = existing_objects(container, database)["tables"]
         missing = sorted(required - after_tables)
         if missing:
             raise RuntimeError("Required LSS tables remain missing: " + ",".join(missing))
+        grants_verified = (args.target != "integrated" or consumer_grants_ready(container, database))
+        if not grants_verified:
+            raise RuntimeError("Consumer grant verification failed")
         evidence = {
             "schema_version": "lss-schema-parity-v1", "target": args.target,
             "database": database, "changed": changed,
+            "consumer_grants_verified": grants_verified,
+            "transactional_validation": "before_commit",
             "created_tables": counts["tables"], "created_sequences": counts["sequences"],
             "added_columns": len(columns),
             "created_constraints": counts["constraints"], "created_indexes": counts["indexes"],

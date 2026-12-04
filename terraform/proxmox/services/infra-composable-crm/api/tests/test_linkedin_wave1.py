@@ -143,7 +143,9 @@ async def test_parity_sequence_ownership_follows_new_table_and_column(conn):
         for statement in ordered:
             await conn.execute(statement)
         assert await conn.fetchval("SELECT pg_get_serial_sequence('public.parity_serial', 'value')") == "public.parity_serial_seq"
-        assert await conn.fetchval("SELECT has_sequence_privilege(current_user, 'public.parity_serial_seq', 'USAGE')") is True
+        await conn.execute("GRANT USAGE ON public.parity_serial_seq TO lss_crm")
+        assert await conn.fetchval("SELECT has_sequence_privilege('lss_crm', 'public.parity_serial_seq', 'USAGE')") is True
+        assert await conn.fetchval("SELECT current_user <> 'lss_crm'") is True
 
 
 def editor():

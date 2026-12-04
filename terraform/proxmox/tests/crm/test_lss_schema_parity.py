@@ -67,6 +67,26 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         with self.assertRaises(RuntimeError):
             self.module.validate_counts({"linkedin_leads": 2}, {"linkedin_leads": 2, "linkedin_outcomes": 1})
 
+    def test_runner_matches_restricted_fixture_contract(self):
+        runner = (ROOT / "services/infra-sistenovo-qa/lss/run_wave1_pg_tests.py").read_text()
+        fixture = (ROOT / "services/infra-composable-crm/api/tests/test_linkedin_wave1.py").read_text()
+        self.assertIn("postgresql://lss_test:", runner)
+        self.assertIn("@127.0.0.1:5432/postgres", runner)
+        self.assertIn("container:{CONTAINER}", runner)
+        self.assertIn("lss-migration-rehearsal:postgres:lss_test", fixture)
+        self.assertIn("{PROJECT}:postgres:lss_test", runner)
+        self.assertNotIn("postgresql://postgres:", runner)
+        self.assertNotIn("NetworkSettings.Networks", runner)
+
+    def test_noop_checks_consumer_grants_and_postcommit_writes_do_not_fail_atomicity(self):
+        text = (ROOT / "services/infra-sistenovo-qa/lss/reconcile_lss_parity.py").read_text()
+        self.assertIn("grants_ready = (args.target != \"integrated\" or consumer_grants_ready", text)
+        self.assertIn("changed = bool(accepted or columns) or not grants_ready", text)
+        self.assertIn("grants_verified = (args.target != \"integrated\" or consumer_grants_ready", text)
+        self.assertNotIn("\n        validate_counts(before_counts, after_counts)\n", text)
+        self.assertIn("lock_statements(before_counts)", text)
+        self.assertIn("payload += validation_sql", text)
+
     def test_wave1_apply_locks_and_backs_up_before_compatibility(self):
         text = (ROOT / "services/infra-sistenovo-qa/lss/apply_wave1_qa.py").read_text()
         self.assertLess(text.index("fcntl.flock"), text.index("if project_identity() != PROJECT"))

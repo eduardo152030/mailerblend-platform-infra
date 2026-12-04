@@ -3,7 +3,6 @@
 import argparse
 import fcntl
 import json
-import os
 from pathlib import Path
 import socket
 import stat
@@ -30,28 +29,28 @@ def rehearsal_dsn():
     mode = stat.S_IMODE(ENV_FILE.stat().st_mode)
     if mode & 0o077:
         raise ValueError("Rehearsal environment must be private")
-    values = {}
-    for line in ENV_FILE.read_text().splitlines():
-        key, separator, value = line.partition("=")
-        if separator and key in {"LSS_REHEARSAL_PASSWORD"}:
-            values[key] = value
-    password = values.get("LSS_REHEARSAL_PASSWORD", "")
-    address = docker_format("{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}")
-    if not password or not address:
-        raise ValueError("Incomplete disposable PostgreSQL configuration")
-    return f"postgresql://postgres:{password}@{address}:5432/postgres", password
+    password = "lss_test"  # Versioned, disposable-only credential; never a production secret.
+    return f"postgresql://lss_test:{password}@127.0.0.1:5432/postgres", password
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--python", type=Path, required=True)
+    parser.add_argument("--image", required=True)
+    parser.add_argument("--test-libs", type=Path, required=True)
     parser.add_argument("--acknowledge", required=True)
     parser.add_argument("--evidence", type=Path)
     args = parser.parse_args()
     if socket.gethostname() != "infra-sistenovo-qa" or args.acknowledge != PROJECT:
         raise SystemExit("Refusing tests outside the acknowledged CT637 disposable rehearsal")
-    if not args.python.is_file() or not API.is_dir():
-        raise SystemExit("Missing private test interpreter or versioned CRM source")
+    if not API.is_dir() or not args.test_libs.is_dir() or args.image.endswith(":latest"):
+        raise SystemExit("Missing versioned source/test libraries or mutable test image")
+    image = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", args.image],
+                           capture_output=True, text=True, timeout=10)
+    if image.returncode or not image.stdout.strip():
+        raise SystemExit("Test OCI image is not locally available")
+    image_identity = image.stdout.strip()
+    if args.image.startswith("sha256:") and args.image != image_identity:
+        raise SystemExit("Test OCI image identity mismatch")
     started = time.monotonic()
     with Path("/tmp/lss-qa-heavy.lock").open("a") as lock:
         try:
@@ -59,13 +58,18 @@ def main():
         except BlockingIOError:
             raise SystemExit("Another LSS E2E or rehearsal is active") from None
         dsn, password = rehearsal_dsn()
-        environment = dict(os.environ)
-        environment.update(LSS_TEST_PG_DSN=dsn, LSS_TEST_PG_RESET_ACK=PROJECT)
+        container_api = "/work/terraform/proxmox/services/infra-composable-crm/api"
+        command = [
+            "docker", "run", "--rm", "--network", f"container:{CONTAINER}",
+            "-v", f"{SOURCE.parent.parent}:/work:ro",
+            "-v", f"{args.test_libs}:/opt/testlibs:ro",
+            "-e", "PYTHONPATH=/opt/testlibs", "-e", f"LSS_TEST_PG_DSN={dsn}",
+            "-e", f"LSS_TEST_PG_RESET_ACK={PROJECT}:postgres:lss_test",
+            "-w", container_api, "--entrypoint", "python", image_identity,
+            "-m", "pytest", "tests/test_linkedin_wave1.py", "-v", "--tb=short",
+        ]
         try:
-            result = subprocess.run(
-                [str(args.python), "-m", "pytest", "tests/test_linkedin_wave1.py", "-v", "--tb=short"],
-                cwd=API, env=environment, capture_output=True, text=True, timeout=300,
-            )
+            result = subprocess.run(command, capture_output=True, text=True, timeout=300)
             output = result.stdout + result.stderr
             returncode = result.returncode
         except subprocess.TimeoutExpired as error:
@@ -79,6 +83,8 @@ def main():
         "test_file": "tests/test_linkedin_wave1.py",
         "exit_code": returncode,
         "duration_seconds": round(time.monotonic() - started, 3),
+        "database_role": "lss_test", "network": f"container:{CONTAINER}",
+        "image_identity": image_identity,
         "secrets_included": False,
     }
     if args.evidence:
