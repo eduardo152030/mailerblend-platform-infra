@@ -1,7 +1,31 @@
-# CT 637 · Sistenovo QA
+# CT637 · Official Shared QA Environment
 
-Contenedor Debian sin privilegios para Docker Compose. Alojará el build de
-preview, el handler de leads, CRMAPI, PostgreSQL, GoTrue, CRM UI, worker y
-Mailpit. El inventario vivo del 30/11/2026 mostró el VMID 637 libre y espacio
-suficiente en local-lvm. Revalidar al aplicar. El acceso HTTPS será privado
-y la base se reconstruirá con migraciones y fixtures sintéticos.
+VMID 637 y hostname técnico `infra-sistenovo-qa`. Es el entorno oficial compartido
+para proyectos compatibles y autorizados; la identidad histórica se conserva para
+no romper IaC, DNS, monitorización ni scripts. La política y operación parten de
+la [regla 13](../../.clinerules/13-ct637-qa-acceptance.md) y el
+[runbook compartido](../../docs/runbooks/CT637-SHARED-QA.md).
+
+## Estado verificado · 04/12/2026
+
+Lectura estricta mediante PVE, sin cambios en runtime:
+
+- `sistenovo-crm-qa`: running(10), persistente; base `sistenovo_qa` y volumen
+  `sistenovo-crm-qa_qa_postgres` protegidos. [Runbook](runtime/README.md).
+- `lss-integrated-qa`: running(12), aislado y con recursos propios.
+  [README y evidencia](lss/README.md).
+- `lss-migration-rehearsal`: running(1), exclusivamente desechable.
+- `lxc-monitoring`: running(1), preservado.
+
+Muestra puntual: 30 GiB rootfs con 20 GiB libres; 6.144 MiB RAM con 4.593
+disponibles; 2.048 MiB swap sin uso. Revalidar antes de cargas intensivas y
+coordinar sesiones. El check `runtime/lifecycle.sh check` devolvió
+`Connection refused`; no se reiniciaron servicios ni se declara aceptación por
+tener contenedores activos.
+
+Acceso de lectura aprobado: SSH estricto a `pve` y `pct exec 637`. No desactivar
+host checking, imprimir secretos ni ejecutar cambios imperativos. Los despliegues,
+migraciones, cambios estructurales, operaciones destructivas y acciones externas
+requieren el alcance autorizado correspondiente. Nuevos proyectos se incorporan
+de forma aditiva, aislada, versionada y documentada; evaluar CT637 antes de
+proponer otro entorno permanente.

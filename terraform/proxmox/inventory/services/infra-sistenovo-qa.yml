@@ -29,22 +29,35 @@ monitoring:
 provisioning:
   unprivileged: true
   environment: internal
-  purpose: Entorno de pruebas de Sistenovo con datos sintéticos
+  purpose: Official Shared QA Environment para proyectos compatibles y autorizados
   owner: eduardo152030
   applications:
-  - name: Sistenovo QA
+  - name: Sistenovo QA (sistenovo-crm-qa)
     runtime: docker
     ports:
     - HTTPS mediante proxy privado
+  - name: LSS QA (lss-integrated-qa)
+    runtime: docker
+    ports:
+    - Loopback según Compose y runbook LSS
+  - name: LSS Migration Rehearsal (lss-migration-rehearsal)
+    runtime: docker
+    ports:
+    - Sin publicación externa
+  - name: Monitorización CT637 (lxc-monitoring)
+    runtime: docker
+    ports:
+    - Conservar configuración existente
   dependencies:
   - DNS y TLS privados
   domains: []
-  backup: 'PENDING VERIFICATION: reconstrucción desde fixtures'
+  backup: 'PENDING VERIFICATION: respaldo programado/off-host y restauración vigente'
   known_issues:
-  - Pendiente aplicar Terraform y validar la red privada
+  - Revalidar capacidad y concurrencia antes de cargas intensivas
+  - '04/12/2026: lifecycle.sh check devolvió Connection refused; sin reinicio ni cambios'
   ssh:
     enabled: true
-    method: pct-merge
-    state: PENDING VERIFICATION
+    method: pve-pct-exec
+    state: VERIFIED
 documentation:
   notes_file: services/infra-sistenovo-qa/NOTES.md

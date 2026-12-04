@@ -1,3 +1,14 @@
+## Fase 7 · CT637 Official Shared QA Environment · PROPUESTA
+
+4 de diciembre de 2026 (Europe/Madrid). El propietario autorizó preparar la
+oficialización de CT637 como entorno QA compartido y el
+[runbook único](../runbooks/CT637-SHARED-QA.md). La lectura estricta verificó
+Sistenovo, LSS integrado, rehearsal y monitorización activos; no acredita por sí
+sola aceptación funcional. [Plan](planes/CT637-SHARED-QA-OFFICIALIZATION.md).
+PR pendiente. Siguiente paso: revisión independiente y aceptación exacta del SHA
+final antes de integrar. Sin cambios de runtime, AWS, CT637 ni Wave 3.
+
+
 ## Reglas AWS y QA CT637 — cambio documental
 
 02/12/2026 (Europe/Madrid), Fase 7. Reglas 12 y 13 incorporadas junto a sus

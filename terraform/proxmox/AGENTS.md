@@ -10,7 +10,7 @@ criterios de entrega. Para registrar trabajo en GitHub, aplicar la
 [regla 11](.clinerules/11-issue-workflow.md).
 
 - Para cualquier operación en AWS, aplica la [regla 12](.clinerules/12-aws-resource-authorization.md): crear, modificar o destruir recursos exige siempre una autorización expresa y específica en el chat.
-- Para aceptación con componentes reales, aplica la [regla 13](.clinerules/13-ct637-qa-acceptance.md): CT637 es el entorno oficial QA y Mailpit es el único destino permitido para correos de prueba.
+- Para aceptación con componentes reales, aplica la [regla 13](.clinerules/13-ct637-qa-acceptance.md) y el [runbook compartido](docs/runbooks/CT637-SHARED-QA.md): CT637 es el **Official Shared QA Environment** para proyectos compatibles y autorizados, con Mailpit como único destino ordinario de correos de prueba.
 
 Vincula cada tarea con su plan o issue, worktree, rama y PR. Antes de editar,
 verifica la ruta y la rama y registra el SHA de inicio de la ronda. En tareas

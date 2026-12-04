@@ -1,7 +1,18 @@
-# LSS QA candidate definitions for CT637
+# LSS QA en CT637
 
-Estos archivos son candidatos de preparación. No están instalados en CT637 ni
-validados con Docker Engine. No forman parte del proyecto `sistenovo-crm-qa`.
+CT637 es el **Official Shared QA Environment**; consulta la
+[política y operación común](../../../docs/runbooks/CT637-SHARED-QA.md).
+
+**Estado actual:** `lss-integrated-qa` está desplegado y aislado, con redes,
+volúmenes, bases, credenciales y configuración propios. La lectura estricta del
+04/12/2026 observó 12 contenedores activos; `lss-migration-rehearsal` tenía uno.
+La activación y pruebas ejecutadas constan en
+[LSS OCI Distribution](../../../docs/roadmap/planes/LSS-OCI-DISTRIBUTION.md).
+No forma parte de `sistenovo-crm-qa` ni utiliza su base persistente.
+
+Las descripciones históricas de «candidato no instalado» quedan superadas por esa
+evidencia, sin alterar los documentos históricos. El smoke/E2E y aislamiento PASS
+no completan la matriz UI/Wave 1 ni la aceptación productiva.
 
 - `compose.yml`: proyecto `lss-integrated-qa`, redes/volúmenes/credenciales propios,
   imágenes obligatorias por digest y puertos solo loopback.
@@ -60,10 +71,15 @@ y versiones explícitas de build, migración, Compose, workflow y fixture. Los
 checksums, no que el digest remoto/local haya sido inspeccionado ni que QA haya
 pasado. Esa reconciliación es una puerta independiente.
 
-## Bloqueos operativos
+## Bloqueos operativos y límites actuales
 
-La remediación candidate de #245 añade endpoint injection QA y este Compose usa
-solo mocks/credencial sintética dedicada. Debe integrarse/revisarse por SHA antes
-de ejecutar el worker; no levantar una prueba válida contra providers reales.
-Firewall, Profile B, backups, engine Compose, workflows y regresión en CT637
-requieren autorización y evidencia posteriores.
+El runtime integrado ya está desplegado y las pruebas ejecutadas se registran en
+la evidencia enlazada. Cualquier nueva versión, migración, cambio de firewall,
+monitorización, backup/restauración o carga pesada conserva sus gates y requiere
+autorización para ese alcance. No usar providers reales ni activar acciones
+externas durante pruebas ordinarias.
+
+La matriz UI/Wave 1, los criterios funcionales abiertos y la aceptación de
+producción siguen pendientes según los issues aplicables. No cerrar #240 ni
+otros criterios únicamente por tener contenedores activos. La operación compartida,
+concurrencia, fixtures, Mailpit, evidencia y limpieza siguen el runbook CT637.
