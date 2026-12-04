@@ -7,12 +7,16 @@ on:
       - "terraform/proxmox/services/infra-excraper/**"
       - "terraform/proxmox/scripts/check-lss-manual-only.py"
       - "terraform/proxmox/tests/crm/test_lss_worker_security.py"
+      - "terraform/proxmox/tests/crm/test_lss_enrichment_synthetic.py"
+      - "terraform/proxmox/tests/crm/fixtures/lss-enrichment-providers-v1.json"
   push:
     paths:
       - ".github/workflows/worker-security.yml"
       - "terraform/proxmox/services/infra-excraper/**"
       - "terraform/proxmox/scripts/check-lss-manual-only.py"
       - "terraform/proxmox/tests/crm/test_lss_worker_security.py"
+      - "terraform/proxmox/tests/crm/test_lss_enrichment_synthetic.py"
+      - "terraform/proxmox/tests/crm/fixtures/lss-enrichment-providers-v1.json"
 
 permissions:
   contents: read
@@ -30,4 +34,4 @@ jobs:
       - name: Install isolated test dependencies
         run: python -m pip install flask==3.0.0 requests==2.31.0 python-dotenv==1.0.0 pyyaml pytest
       - name: Run synthetic worker security tests
-        run: python -m pytest -q terraform/proxmox/tests/crm/test_lss_worker_security.py
+        run: python -m pytest -q terraform/proxmox/tests/crm/test_lss_worker_security.py terraform/proxmox/tests/crm/test_lss_enrichment_synthetic.py
