@@ -48,23 +48,36 @@ def internal_request(method, path, body=None, token=None):
 def provision_internal(secret, run_id):
     admin = admin_token(secret)
     users, sessions, credentials = {}, {}, {}
-    for role in ("editor", "viewer"):
-        email = f"lss-visual-{role}-{run_id}@example.test"
-        password = uuid4().hex + uuid4().hex
-        status, user = internal_request("POST", "/admin/users", {
-            "email": email, "password": password, "email_confirm": True,
-            "app_metadata": {"project_roles": {"linkedin_sourcing": role}},
-        }, admin)
-        if status not in {200, 201}:
-            raise AssertionError(f"GoTrue provisioning status {status}")
-        users[role] = user["id"]
-        credentials[role] = {"email": email, "password": password}
-        status, session = internal_request("POST", "/token?grant_type=password",
-                                           {"email": email, "password": password})
-        if status != 200:
-            raise AssertionError("Synthetic GoTrue login failed")
-        sessions[role] = session["access_token"]
-    return admin, users, sessions, credentials
+    try:
+        for role in ("editor", "viewer"):
+            email = f"lss-visual-{role}-{run_id}@example.test"
+            password = uuid4().hex + uuid4().hex
+            status, user = internal_request("POST", "/admin/users", {
+                "email": email, "password": password, "email_confirm": True,
+                "app_metadata": {"project_roles": {"linkedin_sourcing": role}},
+            }, admin)
+            if status not in {200, 201}:
+                raise AssertionError(f"GoTrue provisioning status {status}")
+            users[role] = user["id"]
+            credentials[role] = {"email": email, "password": password}
+            status, session = internal_request("POST", "/token?grant_type=password",
+                                               {"email": email, "password": password})
+            if status != 200:
+                raise AssertionError("Synthetic GoTrue login failed")
+            sessions[role] = session["access_token"]
+        return admin, users, sessions, credentials
+    except Exception:
+        for user_id in users.values():
+            internal_request("DELETE", "/admin/users/" + user_id, token=admin)
+        raise
+
+
+def wait_loaded(page):
+    page.wait_for_load_state("networkidle")
+    body = page.locator("body").inner_text()
+    for message in ("No se pudieron cargar", "No se pudo cargar", "Error al cargar"):
+        if message in body:
+            raise AssertionError("CRM data loading error: " + message)
 
 
 def main():
@@ -78,17 +91,31 @@ def main():
     run_id = uuid4().hex
     full_name = f"LSS Visual {run_id}"
     secret = private_values()
-    admin, users, sessions, credentials = provision_internal(secret, run_id)
-    status, imported = request("POST", API + "/leads/import", {
-        "auto_classify": False,
-        "leads": [{"linkedin_url": f"https://www.linkedin.com/in/lss-visual-{run_id}",
-                   "full_name": full_name, "pack_candidate": "GUARDIAN"}],
-    }, sessions["editor"], f"visual-{run_id}")
-    if status != 200 or imported.get("successful") != 1:
-        raise AssertionError("Unable to create the synthetic visual lead")
-    failures = []
-    external = []
+    admin = None
+    users = {}
     try:
+        admin, users, sessions, credentials = provision_internal(secret, run_id)
+        status, version = request("GET", "/version.json")
+        if status != 200 or version.get("revision") != args.source_revision:
+            raise AssertionError("Deployed UI revision does not match the reviewed source")
+        status, imported = request("POST", API + "/leads/import", {
+            "auto_classify": False,
+            "leads": [{"linkedin_url": f"https://www.linkedin.com/in/lss-visual-{run_id}",
+                       "full_name": full_name, "pack_candidate": "GUARDIAN"}],
+        }, sessions["editor"], f"visual-{run_id}")
+        if status != 200 or imported.get("successful") != 1:
+            raise AssertionError("Unable to create the synthetic visual lead")
+        anonymous_status, _ = request("GET", API + "/leads")
+        viewer_status, _ = request("POST", API + "/leads/import", {
+            "auto_classify": False,
+            "leads": [{"linkedin_url": f"https://www.linkedin.com/in/viewer-{run_id}",
+                       "full_name": f"Viewer Forbidden {run_id}"}],
+        }, sessions["viewer"], f"viewer-{run_id}")
+        admin_status, _ = internal_request("GET", "/admin/users", token=sessions["viewer"])
+        if (anonymous_status, viewer_status, admin_status) != (401, 403, 403):
+            raise AssertionError(f"Auth negative mismatch: {(anonymous_status, viewer_status, admin_status)}")
+        failures = []
+        external = []
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
@@ -105,17 +132,21 @@ def main():
             page.get_by_role("button", name="Continuar").click()
             expect(page.get_by_role("heading", name="Dashboard")).to_be_visible()
             page.get_by_text("LinkedIn Sourcing", exact=True).first.click()
+            wait_loaded(page)
             expect(page.get_by_role("button", name="Dashboard", exact=True)).to_be_visible()
             expect(page.get_by_role("button", name="Leads Pipeline", exact=True)).to_be_visible()
             expect(page.get_by_role("button", name="Configuración", exact=True)).to_be_visible()
             page.screenshot(path=str(args.evidence_dir / "qa-dashboard.png"), full_page=True)
 
             page.get_by_role("button", name="Configuración", exact=True).click()
+            wait_loaded(page)
             expect(page.get_by_text("Knowledge Base", exact=True)).to_be_visible()
+            expect(page.get_by_text("Synthetic GUARDIAN knowledge", exact=True)).to_be_visible()
             expect(page.get_by_text(re.compile("Límites Configurables"))).to_be_visible()
             page.screenshot(path=str(args.evidence_dir / "qa-knowledge-base.png"), full_page=True)
 
             page.get_by_role("button", name="Leads Pipeline", exact=True).click()
+            wait_loaded(page)
             page.get_by_text(full_name, exact=True).click()
             expect(page.get_by_text(full_name, exact=True).first).to_be_visible()
             expect(page.get_by_role("button", name=re.compile("Overview"))).to_be_visible()
@@ -127,7 +158,9 @@ def main():
             "schema_version": "lss-existing-crm-browser-v1",
             "source_revision": args.source_revision,
             "cases": {"dashboard": "PASS", "knowledge_base": "PASS",
-                      "leads_pipeline": "PASS", "lead_detail": "PASS"},
+                      "leads_pipeline": "PASS", "lead_detail": "PASS",
+                      "anonymous_denied": "PASS", "viewer_read_only": "PASS",
+                      "viewer_admin_denied": "PASS", "deployed_revision": "PASS"},
             "lead_id": imported["imported_ids"][0],
             "http_5xx": failures, "external_requests": external,
             "screenshots": ["qa-dashboard.png", "qa-knowledge-base.png", "qa-lead-detail.png"],

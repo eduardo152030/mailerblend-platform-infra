@@ -170,14 +170,26 @@ class CandidateContractTests(unittest.TestCase):
         self.assertNotIn("StrictHostKeyChecking=no", browser)
         self.assertNotIn("print(secret", browser)
         self.assertIn("Direct external browser request detected", browser)
-        ui_environment = load_yaml("compose.yml")["services"]["crm-ui"]["environment"]
-        self.assertEqual(ui_environment["VITE_CRM_AUTH_ANON_KEY"],
-                         "${LSS_CRM_ANON_KEY:?public GoTrue anon JWT required}")
+        ui_volumes = load_yaml("compose.yml")["services"]["crm-ui"]["volumes"]
+        self.assertIn("/opt/lss-qa/lss-runtime-auth.js:/usr/share/nginx/html/runtime-auth.js:ro", ui_volumes)
         mint = (LSS / "mint_qa_anon_jwt.py").read_text()
         self.assertNotIn("print(token", mint)
         self.assertNotIn("print(secret", mint)
         self.assertIn('"role": "anon"', mint)
         self.assertIn('"aud": "authenticated"', mint)
+        self.assertIn("window.sistenovoQaAnon", mint)
+        session = (ROOT / "services/infra-composable-crm/compose/crm-ui/crm-core-main/src/lib/crm-session.ts").read_text()
+        self.assertIn("https://qa-lss.mailerblend.com", session)
+        index = (ROOT / "services/infra-composable-crm/compose/crm-ui/crm-core-main/index.html").read_text()
+        self.assertLess(index.index("/runtime-auth.js"), index.index("/src/main.tsx"))
+        nginx = (ROOT / "services/infra-composable-crm/compose/crm-ui/nginx.conf").read_text()
+        self.assertIn("location = /runtime-auth.js", nginx)
+        smoke = (LSS / "existing_crm_browser_smoke.py").read_text()
+        self.assertIn("viewer_status", smoke)
+        self.assertIn("admin_status", smoke)
+        self.assertIn("Synthetic GUARDIAN knowledge", smoke)
+        self.assertIn("Deployed UI revision does not match", smoke)
+        self.assertTrue((LSS / "synthetic_kb_seed.sql").is_file())
 
 
 class LifecycleContractTests(unittest.TestCase):

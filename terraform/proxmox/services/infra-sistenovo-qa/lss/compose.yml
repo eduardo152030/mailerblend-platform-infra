@@ -108,8 +108,8 @@ services:
     pids_limit: 64
     read_only: true
     tmpfs: ["/tmp:size=16m", "/var/cache/nginx:size=16m", "/var/run:size=1m"]
-    environment:
-      VITE_CRM_AUTH_ANON_KEY: ${LSS_CRM_ANON_KEY:?public GoTrue anon JWT required}
+    volumes:
+      - /opt/lss-qa/lss-runtime-auth.js:/usr/share/nginx/html/runtime-auth.js:ro
     depends_on:
       crm-api: {condition: service_healthy}
     healthcheck:

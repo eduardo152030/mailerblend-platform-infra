@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 import socket
 
-from mint_qa_anon_jwt import anon_jwt
+from mint_qa_anon_jwt import public_config
 
 SECRET_KEYS = (
     "LSS_POSTGRES_ADMIN_PASSWORD", "LSS_CRM_DB_PASSWORD", "LSS_AUTH_DB_PASSWORD",
@@ -39,7 +39,6 @@ def create(root, image_text):
         raise ValueError("incomplete immutable runtime image set")
     integrated = dict(images)
     integrated.update({key: secrets.token_urlsafe(48) for key in SECRET_KEYS})
-    integrated["LSS_CRM_ANON_KEY"] = anon_jwt(integrated["LSS_CRM_JWT_SECRET"])
     integrated.update({
         "LSS_PROVIDER_MODE": "qa",
         "LSS_MOCK_PROVIDER_BASE_URL": "http://mock-providers:8080",
@@ -49,6 +48,9 @@ def create(root, image_text):
     rehearsal = {"LSS_POSTGRES_IMAGE": images["LSS_POSTGRES_IMAGE"],
                  "LSS_REHEARSAL_PASSWORD": secrets.token_urlsafe(48)}
     write_private(root / "lss-integrated.env", integrated)
+    fd = os.open(root / "lss-runtime-auth.js", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w") as stream:
+        stream.write(public_config(integrated["LSS_CRM_JWT_SECRET"]))
     rehearsal_path = root / "lss-rehearsal.env"
     if not rehearsal_path.exists():
         write_private(rehearsal_path, rehearsal)

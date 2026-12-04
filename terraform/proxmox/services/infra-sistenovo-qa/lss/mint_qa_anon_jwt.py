@@ -24,6 +24,10 @@ def anon_jwt(secret):
     return data + "." + encode(hmac.digest(secret.encode(), data.encode(), hashlib.sha256))
 
 
+def public_config(secret):
+    return f"window.sistenovoQaAnon = {json.dumps(anon_jwt(secret))};\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true")
@@ -35,12 +39,12 @@ def main():
     if stat.S_IMODE(source.stat().st_mode) & 0o077:
         raise SystemExit("Integrated env must remain private")
     values = dict(line.split("=", 1) for line in source.read_text().splitlines() if "=" in line)
-    token = anon_jwt(values["LSS_CRM_JWT_SECRET"])
+    token = public_config(values["LSS_CRM_JWT_SECRET"])
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    fd = os.open(args.output, flags, 0o600)
+    fd = os.open(args.output, flags, 0o644)
     with os.fdopen(fd, "w") as stream:
-        stream.write(f"LSS_CRM_ANON_KEY={token}\n")
-    print(json.dumps({"result": "PASS", "public_anon_jwt_written": True,
+        stream.write(token)
+    print(json.dumps({"result": "PASS", "public_runtime_config_written": True,
                       "secret_or_token_logged": False}))
 
 
