@@ -1885,3 +1885,14 @@ legado a recuperación, conserva esquema NOLOGIN, imagen y volúmenes,
 y prepara Notes de CT639 con cambio de descripción únicamente.
 Pendientes revisión/CI/aprobación exacta y verificación de retirada.
 [Procedimiento #189](planes/INFRA-AUTH-189-RETIREMENT.md).
+
+## Fase 7 · EPIC #183 y #189 DONE
+
+4 de diciembre de 2026, Europe/Madrid. PR #271 integrado en
+`e070a79c4862a650b5362ef9d455a8bcd72d36e8`. GoTrue legado retirado
+sin pérdida de esquema, imagen, volúmenes o copias. CT639 es el único
+escritor. Las comprobaciones finales de CRM, EVA, Outline, QA, CT632,
+Grafana y sonda privada pasaron. Terraform dirigido sin cambios.
+Entrega SMTP externa NOT VERIFIED con riesgo aceptado. Custodia
+en almacenamiento privado existente; guardia Infraestructura/PVE/CRM.
+[Resultados #189](planes/INFRA-AUTH-189-RETIREMENT.md).

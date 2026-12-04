@@ -1472,3 +1472,12 @@ externo/PITR diferidos a #250; #188 conserva sus puertas.
 
 Apply de #185: un CT añadido; SSH y DHCP verificados. El runtime
 aislado y la aceptación en vivo siguen pendientes. [Evidencia](../planes/INFRA-AUTH-639-ISOLATED-EXECUTION.md). #187 aún no abierto a ejecución.
+
+## 4 de diciembre de 2026 · EPIC #183 y #189 DONE
+
+CT639 es la autoridad productiva de identidad CRM/EVA. GoTrue legado de
+CT618 se retiró con imagen, volúmenes y esquema NOLOGIN preservados.
+Terraform dirigido converge, CRM/EVA y la sonda privada pasaron. Custodia
+de la salvaguarda puntual y guardia a cargo de Infraestructura/PVE/CRM.
+SMTP externo NOT VERIFIED, riesgo aceptado. #250 queda fuera del alcance
+de este cierre. [Resultados y custodia](../planes/INFRA-AUTH-189-RETIREMENT.md).
