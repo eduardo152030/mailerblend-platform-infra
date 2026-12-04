@@ -56,7 +56,24 @@
   issue, el historial y las pruebas. La sesión produce su propio informe.
   Regístralo como comentario de revisión técnica IA en el PR. Su veredicto
   es evidencia técnica y carece del carácter de un APPROVE nativo humano.
-  Si falta una sesión realmente independiente, la revisión queda BLOCKED.
+
+Una sesión no es independiente respecto de un PR cuando ha creado o
+modificado commits de su rama, resuelto conflictos, actualizado su base,
+regenerado contenido versionado o aplicado remediaciones. La resolución de
+conflictos forma parte de la implementación de integración, aunque sea
+documental o conservadora. La misma sesión puede validar el resultado y
+publicar una autorrevisión, pero debe marcar la revisión independiente como
+BLOCKED y solicitar una sesión separada para el SHA resultante.
+
+Una actualización mecánica sin conflictos ni decisiones del agente puede
+registrarse como operación de integración. Cualquier conflicto, cambio manual
+o contenido regenerado invalida la independencia para ese SHA. No se puede
+reclamar independencia basándose únicamente en que la intervención fue
+pequeña, documental, mecánica o sin hallazgos.
+
+Si falta una sesión realmente independiente, el PR queda BLOCKED para
+integración. Una aceptación exacta del propietario no sustituye la revisión
+independiente ni convierte una autorrevisión en revisión independiente.
 
 Utiliza la [plantilla de informe](../docs/runbooks/INDEPENDENT-REVIEW-TEMPLATE.md)
 en ambos mecanismos. El veredicto se vincula al SHA exacto y registra
@@ -89,6 +106,12 @@ explícita del propietario para integrar el SHA de riesgo alto tras la
 revisión reforzada, con los riesgos residuales y condiciones. La
 delegación genérica no cubre esa aceptación. El propietario puede
 exigir revisión nativa para el caso concreto.
+
+Cuando un PR de riesgo alto tenga conflictos, informa una sola vez del flujo
+completo: reconciliación → validación → revisión independiente → solicitud de
+aceptación del SHA final → merge. No solicites autorización antes de conocer
+el SHA final ni la repitas si ya existe una aceptación válida para ese SHA y
+sus condiciones no han cambiado.
 
 ### Integración autorizada
 
