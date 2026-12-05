@@ -1,0 +1,8 @@
+[mcp_servers.memory_poc]
+url = "http://127.0.0.1:49391/mcp"
+bearer_token_env_var = "PHASE1A_MEMORY_TOKEN"
+required = true
+enabled_tools = ["memory_query", "memory_write_page"]
+
+[mcp_servers.memory_poc.tools.memory_write_page]
+approval_mode = "approve"

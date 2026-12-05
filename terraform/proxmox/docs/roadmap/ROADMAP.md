@@ -1,3 +1,14 @@
+## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED
+
+5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
+PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
+aislamiento, replay y persistencia de proceso demostrados en laboratorio.
+T06 y T12 no completaron los criterios, Kimi requiere login para T04/T05/T15.
+[Plan](planes/AGENT-MEMORY-PHASE1A-PLAN.md) ·
+[informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION.md).
+Sin autorización para Phase 1B ni para provisionar infraestructura.
+Siguiente paso: revisión independiente y completar el gate de Phase 1A.
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)

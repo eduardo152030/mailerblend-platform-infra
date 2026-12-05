@@ -1,0 +1,8 @@
+# Merge into data/config.toml from ai-memory init. Preserve generated auth settings.
+embedding_provider = "none"
+
+[auto_improve]
+require_approval = true
+
+[auto_improve.scheduler]
+enabled = false

@@ -1,0 +1,86 @@
+# Agent Memory y Continuity · Phase 1A
+
+- Fecha de seguimiento: 5 de diciembre de 2026, Europe/Madrid.
+- Fase de infraestructura: 7. Épica [#309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
+- Rama: `test/agent-memory-phase1a`. Worktree: `/tmp/mailerblend-agent-memory-phase1a`.
+- Baseline: `052a2b5fe3c3c7ffd47873f41d39cc059bc5d542`.
+- Run de laboratorio: `/tmp/agent-memory-1a`. Puerto exclusivamente loopback `127.0.0.1:49391`.
+
+## Alcance y decisiones del propietario
+
+AM-001 aprobado para PoC. AM-002 aprobado como principio de reconciliación.
+AM-003 aprobado con condiciones de captura y recuperación segura.
+AM-004 diferido a integración productiva. AM-005 aprobado como requisito
+pendiente de validación dinámica. Candidato único ai-memory v3.7.2,
+`cceb6591722c0fc3ff70aaabe245f101d97d5ea7`. Hindsight queda como referencia.
+El futuro servicio parte de 2 vCPU, 2048 MiB RAM y 10 GiB persistentes.
+No hay autorización de alta. Evaluar umbrales de 70% y 85% y crecimiento
+separado de Git, SQLite, WAL, eventos, checkpoints, workstreams, handoffs,
+logs y artefactos.
+
+La aceptación exige T01–T15 con dos repositorios sintéticos y dos identidades,
+sin extensiones propias ni infraestructura compartida. Phase 1B queda sujeta
+a decisión separada. Los ensayos de agentes usan clientes reales.
+
+## Artefactos y configuración reproducible
+
+1. Descargar desde la [release](https://github.com/akitaonrails/ai-memory/releases/tag/v3.7.2),
+   verificar SHA-256 antes de extraer y ejecutar. Binario Linux x86_64:
+   `9949a2e5819e43b8adc7a553c9519d43d15319072e6243ad32448ccd904649d8`.
+   Bundle de hooks: `4647731bd61d9dce33ef54fc3a694d62b590998a232815b9fa4ed98886b97926`.
+2. Inicializar con `ai-memory init --data-dir "$LAB/data"`, en un directorio
+   privado desechable y con entorno limpio. En el TOML generado establecer
+   `embedding_provider = "none"` en la raíz y conservar LLM sin proveedor.
+   Fijar `auto_improve.require_approval = true` y
+   `auto_improve.scheduler.enabled = false`. Mantener solo los artefactos
+   fijados y fuera de mecanismos de actualización.
+3. Preparar bootstrap de root sintético desde el primer arranque mediante
+   `AI_MEMORY_AUTH__INITIAL_ROOT_PASSWORD` solo en el entorno privado
+   del proceso. Arrancar con `ai-memory serve --data-dir "$LAB/data"
+   --transport http --bind 127.0.0.1:49391`. Quitar la variable del
+   arranque posterior a la creación del root.
+4. Crear `alpha` y `beta` mediante `user add-human --username NOMBRE --json`
+   y emitir credenciales con `api-key add --username NOMBRE --label phase1a --json`.
+   Redirigir el resultado a fichero privado. Crear los proyectos mediante
+   la primera escritura de página de root. Usar `project access --workspace
+   default --project NOMBRE --mode restricted` y `user grant --user NOMBRE
+   --workspace default --project NOMBRE --level write`.
+5. Crear dos repositorios con `git init` dentro del laboratorio. Para Codex
+   0.166.0 usar un `CODEX_HOME` aislado y MCP Streamable HTTP con
+   `url = "http://127.0.0.1:49391/mcp"` y
+   `bearer_token_env_var = "PHASE1A_MEMORY_TOKEN"`. Exponer únicamente
+   las herramientas requeridas. Para el ensayo de escritura se autoriza
+   solo `memory_write_page` en ese MCP y con credencial del proyecto.
+6. Kimi 2.9.0 se prepara con `npm install --prefix "$LAB/kimi-install"
+   --ignore-scripts --no-audit --no-fund @moonshot-ai/kimi-code@2.9.0`.
+   Integridad oficial: `sha512-E4S0jzSagEeaTvPXrE7VBgiZcKxo0XkXhry2hrfZVZFZ34BX0z9MFXNjGFwk0jPsENobfPzCrKhdyyvv/4lUEw==`.
+   Iniciar desde un repo de prueba con `KIMI_CODE_HOME="$LAB/kimi-home"`,
+   usar `/login` en el TUI y completar la autorización del dispositivo.
+   Configurar MCP en ese home con credencial de proyecto que autorice leer
+   el aprendizaje de Codex. Mantener `beta` fuera de `alpha` durante las
+   comprobaciones de aislamiento. La lectura compartida para T04/T15 requiere
+   un grant deliberado posterior o usar la identidad de ensayo de `alpha`.
+
+## Repetición manual
+
+- Memoria: en una sesión nueva de Codex, pedir `memory_write_page` en
+  `default/alpha` con una palabra única y procedencia sintética. Cerrar la
+  sesión. Abrir otra y buscar la palabra mediante `memory_query` en el
+  mismo proyecto. Cotejar ID, contenido y procedencia.
+- Continuidad: usar un perfil separado con hooks upstream revisados y
+  confiados en el TUI de Codex. Crear y verificar un evento durante un
+  workstream nativo mediante `ai-memory run --new phase1a-resume codex`.
+  Interrumpir el proceso activo, registrar hora y confirmar ausencia de
+  SessionEnd. Tras el lease, abrir el sucesor desde el mismo repo y con la
+  identidad autorizada, recuperar el checkpoint y comprobar el trabajo
+  pendiente contra el fixture. Confirmar que no hay dos reclamantes.
+  Repetir con Kimi una vez autorizado su dispositivo.
+
+## Rollback y publicación
+
+Detener solo el proceso de ensayo, verificar que el puerto queda cerrado
+y retirar los enlaces de autenticación del perfil desechable. Archivar
+evidencia sanitizada y eliminar el runtime de ensayo cuando no sea necesario
+para revisión. El rollback conserva los worktrees y perfiles ajenos.
+Mantener el plan y la evidencia en Git. La publicación editorial canónica
+queda sujeta al acceso de Content Agent y a la protección de CT633.

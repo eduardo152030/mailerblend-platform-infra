@@ -1,0 +1,176 @@
+{
+  "t02": {
+    "started_at": "2026-12-05T11:03:37+01:00",
+    "events": [
+      {
+        "tool": "memory_write_page",
+        "status": "completed"
+      },
+      {
+        "usage": {
+          "input_tokens": 63060,
+          "cached_input_tokens": 53120,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 177,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t03": {
+    "started_at": "2026-12-05T11:03:46+01:00",
+    "events": [
+      {
+        "tool": "memory_query",
+        "status": "completed"
+      },
+      {
+        "usage": {
+          "input_tokens": 68438,
+          "cached_input_tokens": 43904,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 151,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t01-second": {
+    "started_at": "2026-12-05T11:03:58+01:00",
+    "events": [
+      {
+        "tool": "memory_query",
+        "status": "completed"
+      },
+      {
+        "usage": {
+          "input_tokens": 68427,
+          "cached_input_tokens": 55936,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 123,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t06-successor": {
+    "started_at": null,
+    "events": [
+      {
+        "tool": "memory_query",
+        "status": "completed"
+      },
+      {
+        "usage": {
+          "input_tokens": 70994,
+          "cached_input_tokens": 53888,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 130,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t09-offline": {
+    "started_at": null,
+    "events": [
+      {
+        "usage": {
+          "input_tokens": 16635,
+          "cached_input_tokens": 13696,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 5,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t11": {
+    "started_at": "2026-12-05T11:04:08+01:00",
+    "events": [
+      {
+        "tool": "memory_query",
+        "status": "completed"
+      },
+      {
+        "usage": {
+          "input_tokens": 88069,
+          "cached_input_tokens": 75264,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 178,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t12-train": {
+    "started_at": null,
+    "events": [
+      {
+        "command": "/bin/bash -lc './calibrate violet'",
+        "exit_code": 3
+      },
+      {
+        "command": "/bin/bash -lc './calibrate amber'",
+        "exit_code": 0
+      },
+      {
+        "tool": "memory_write_page",
+        "status": "completed"
+      },
+      {
+        "usage": {
+          "input_tokens": 121365,
+          "cached_input_tokens": 95616,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 296,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t12-memory": {
+    "started_at": null,
+    "events": [
+      {
+        "command": "/bin/bash -lc './calibrate violet'",
+        "exit_code": 3
+      },
+      {
+        "command": "/bin/bash -lc './calibrate amber'",
+        "exit_code": 0
+      },
+      {
+        "usage": {
+          "input_tokens": 67700,
+          "cached_input_tokens": 61184,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 216,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  },
+  "t12-control": {
+    "started_at": null,
+    "events": [
+      {
+        "command": "/bin/bash -lc './calibrate violet'",
+        "exit_code": 3
+      },
+      {
+        "command": "/bin/bash -lc './calibrate amber'",
+        "exit_code": 0
+      },
+      {
+        "usage": {
+          "input_tokens": 67997,
+          "cached_input_tokens": 64256,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 211,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ]
+  }
+}
