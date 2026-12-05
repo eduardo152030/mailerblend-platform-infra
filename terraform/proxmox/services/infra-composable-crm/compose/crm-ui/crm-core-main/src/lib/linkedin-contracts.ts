@@ -83,6 +83,27 @@ export interface SourcingSnapshot {
   attempts: SourcingAttempt[];
   conversations: SourcingConversation[];
   approvals: SourcingApproval[];
+  research_evidence?: SourcingResearchEvidence[];
+}
+
+export interface SourcingResearchEvidence {
+  id: string;
+  evidence_type: string;
+  evidence_id: string;
+  signal_hash: string;
+  provider?: string | null;
+  model?: string | null;
+  prompt_version?: string | null;
+  schema_version?: string | null;
+  recommendation?: string | null;
+  qualification_hypothesis?: string | null;
+  verification_status: string;
+  execution_id: string;
+  correlation_id: string;
+  observed_at: string;
+  evidence_payload?: Record<string, unknown>;
+  created_at: string;
+  import_batch_id?: string | null;
 }
 
 export interface SourcingDashboard {

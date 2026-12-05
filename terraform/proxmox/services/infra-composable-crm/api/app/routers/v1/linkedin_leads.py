@@ -329,12 +329,22 @@ async def lead_snapshot(
         lead_id
     )
     
+    research_evidence = []
+    if await conn.fetchval("SELECT to_regclass('public.linkedin_research_evidence')"):
+        research_evidence = await conn.fetch(
+            """SELECT id,evidence_type,evidence_id,signal_hash,provider,model,prompt_version,
+               schema_version,recommendation,qualification_hypothesis,verification_status,execution_id,
+               correlation_id,observed_at,evidence_payload,created_at,import_batch_id
+               FROM linkedin_research_evidence WHERE linkedin_lead_id=$1 ORDER BY created_at DESC""",
+            lead_id
+        )
+
     return {
-        "lead": dict(lead),
         "contacto": dict(contacto) if contacto else None,
         "attempts": [dict(r) for r in attempts],
         "conversations": [dict(r) for r in conversations],
-        "approvals": [dict(r) for r in approvals]
+        "approvals": [dict(r) for r in approvals],
+        "research_evidence": [dict(r) for r in research_evidence]
     }
 
 
