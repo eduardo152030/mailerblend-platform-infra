@@ -43,9 +43,14 @@ def test_canonical_linkedin_identity_variants():
         "es.linkedin.com/in/SYNTHETIC-PERSON/?utm_source=synthetic#about",
     ):
         assert canonical_linkedin_url(value) == expected
+    assert canonical_linkedin_url("https://www.linkedin.com/in/A_Z-09.~") == "https://www.linkedin.com/in/a_z-09.~"
     for value in ("https://example.test/in/person", "https://linkedin.com/company/person",
                   "https://user@linkedin.com/in/person", "https://linkedin.com/in/",
-                  "https://linkedin.com/in/lss-syn\tthetic", "https://linkedin.com/in/lss-syn\nthetic"):
+                  " https://linkedin.com/in/person", "https://linkedin.com/in/person ",
+                  "https://linkedin.com/in/lss-syn\tthetic", "https://linkedin.com/in/lss-syn\nthetic",
+                  "https://linkedin.com/in/person\u00a0", "https://linkedin.com/in/person\u2007",
+                  "https://linkedin.com/in/person\u202f", "https://linkedin.com/in/josé",
+                  "https://linkedin.com/in/jos%C3%A9"):
         with pytest.raises(ValueError):
             canonical_linkedin_url(value)
 
@@ -62,8 +67,13 @@ async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
         "http://www.linkedin.com/in/Historical-Person/",
     ):
         assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", value) == expected
+    assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", "https://www.linkedin.com/in/A_Z-09.~") == \
+        "https://www.linkedin.com/in/a_z-09.~"
     for value in ("https://example.test/in/person", "https://user@linkedin.com/in/person",
-                  "https://linkedin.com/company/person", "https://linkedin.com/in/lss-syn\tthetic"):
+                  "https://linkedin.com/company/person", "https://linkedin.com/in/lss-syn\tthetic",
+                  "https://linkedin.com/in/person\u00a0", "https://linkedin.com/in/person\u2007",
+                  "https://linkedin.com/in/person\u202f", "https://linkedin.com/in/josé",
+                  "https://linkedin.com/in/jos%C3%A9"):
         with pytest.raises(Exception):
             await conn.fetchval("SELECT canonical_linkedin_identity($1)", value)
     await conn.execute("INSERT INTO linkedin_leads(linkedin_url,full_name,canonical_url) VALUES($1::text,$2,canonical_linkedin_identity($1::text))",

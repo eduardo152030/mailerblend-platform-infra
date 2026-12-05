@@ -39,10 +39,10 @@ DECLARE
     host_part text;
     path_part text;
 BEGIN
-    IF value IS NULL OR value ~ '[[:cntrl:]]' THEN
-        RAISE EXCEPTION 'LinkedIn identity must not contain control characters';
+    IF value IS NULL OR value ~ '[[:space:][:cntrl:]]' THEN
+        RAISE EXCEPTION 'LinkedIn identity must not contain whitespace or control characters';
     END IF;
-    normalized := lower(btrim(value));
+    normalized := lower(value);
     IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
         RAISE EXCEPTION 'Invalid LinkedIn identity length';
     END IF;
@@ -66,10 +66,10 @@ BEGIN
         END IF;
         host_part := regexp_replace(host_part, ':[0-9]+$', '');
         host_part := regexp_replace(host_part, '\.+$', '');
-        IF host_part <> 'linkedin.com' AND host_part !~ '(^|\.)linkedin\.com$' THEN
+        IF host_part !~ '^[a-z0-9.-]+$' OR (host_part <> 'linkedin.com' AND host_part !~ '(^|\.)linkedin\.com$') THEN
             RAISE EXCEPTION 'Invalid LinkedIn host: %', host_part;
         END IF;
-        IF path_part !~ '^/in/[^/]+$' THEN
+        IF path_part !~ '^/in/[a-z0-9._~-]+$' THEN
             RAISE EXCEPTION 'Invalid LinkedIn public profile path: %', value;
         END IF;
     END;
