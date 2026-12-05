@@ -41,6 +41,13 @@ El issue #301 sigue abierto para la aceptación operativa.
 
 ## Fase 7 · LSS · recuperación n8n IN PROGRESS
 
+5 de diciembre de 2026 (Europe/Madrid). #287, #303 y #288 integrados.
+El flujo de #303 acredita el contrato contra un mock HTTP desechable.
+La aceptación E2E espera #289 revisado y desplegado, lock de CT637 y
+reserva de CT630. #294 se actualizó sobre main con el diff de packs
+intacto. #304 espera corrección y actualización de base por Kimi.
+[Estado y evidencias](planes/LSS-N8N-CRM-173.md).
+
 5 de diciembre de 2026 (Europe/Madrid). Persistencia n8n preparada contra
 mock desechable. Contrato, replay, duplicado y errores verificados localmente.
 E2E pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda

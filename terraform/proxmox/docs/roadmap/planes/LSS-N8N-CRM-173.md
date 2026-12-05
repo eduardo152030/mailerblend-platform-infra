@@ -90,3 +90,36 @@ importar la forma normalizada de un perfil histórico con tabulación.
 CT637, capacidad reservada para CT630 y verificación Chromium. #294
 depende de #288 y de la decisión comercial del propietario. #234 queda
 fuera de esta ronda.
+
+## Consolidación y siguientes gates
+
+5 de diciembre de 2026 (Europe/Madrid). [Epic #173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173).
+Rama documental `docs/lss-consolidation-173`, worktree
+`/tmp/mailerblend-lss-consolidation-173`, inicio
+`7398db986d70b8d5f8750621afcdb02f1fa610c2`.
+
+| PR | HEAD revisado | Merge verificado |
+| --- | --- | --- |
+| #287 | `13c94c970ebb445c58faa7f95cdf678992806a79` | `237692c4d885917816e44f703a5185128b3ab96d` |
+| #303 | `189473433dbcea5494535470d315f15a9df49b84` | `43025a090f081e60f559eefdd8a8512988c62c6f` |
+| #288 | `48ba882f9dbf7aed630d7820e4611034eb29a476` | `7398db986d70b8d5f8750621afcdb02f1fa610c2` |
+
+#294 apunta a main en `fe52d7735bbee81b747a07ad1d77c373978d43ef`.
+El diff de ADR-002 conserva el contenido original y CI pasó en la nueva base.
+Pendientes revisión exacta y aceptación documental de packs. Kimi tiene el
+handoff para actualizar #304 a main. La revisión de #304 confirmó 36 pruebas
+en PostgreSQL desechable con el helper de paridad de main y reprodujo
+dos defectos de validación: reutilización del ID de versión con otro
+contenido y aceptación de campos anidados o fechas inválidos.
+
+[Revisión #289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7431688180).
+El SHA `fdb0b9df9e4eefc239a91a6c4ad8f486fd8c4b86` corrige TAB y
+aún conserva NBSP en el backfill SQL mientras Python lo elimina.
+Sigue pendiente una política compartida de identidad, validada en
+preflight, migración y API antes de READY_FOR_E2E.
+
+La [solicitud CT630](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173#issuecomment-7431715439)
+describe el supervisor con una reserva de capacidad PVE por perfil fijo,
+el alcance de las credenciales, límites, gestión de fallos y rollback.
+La implementación de la carga automática queda propuesta. El piloto
+requiere el SHA final revisado y la aceptación del alcance de ejecución.
