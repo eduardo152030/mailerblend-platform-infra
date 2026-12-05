@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Europe/Madrid",
+  "baseline": "05f5c76464d663d25ea6aa8833d1696c63991450",
+  "model_selection_env": "LOCAL_LLM_MODEL",
+  "observed_model": "qwen3-coder-next-ud-iq3_xxs",
+  "ai_memory": "3.7.2",
+  "catalog": "PASS",
+  "no_tool_text_probe": {
+    "responses": 200,
+    "chat_completions": 200,
+    "expected_and_observed": "READY"
+  },
+  "codex_memory_query": {
+    "version": "0.166.0",
+    "protocol": "responses",
+    "result": "BLOCKED",
+    "elapsed_seconds": 110.1,
+    "mcp_calls": 0
+  },
+  "kimi_memory_query": {
+    "version": "2.9.0",
+    "protocol": "chat_completions",
+    "result": "BLOCKED",
+    "elapsed_seconds": 140.1,
+    "mcp_calls": 0
+  },
+  "direct_tool_schema_probe": {
+    "concurrent_attempt": "TIMEOUT",
+    "sequential_attempt": "PASS",
+    "elapsed_seconds": 26.03,
+    "called_tool": "memory_query",
+    "prompt_tokens": 289,
+    "completion_tokens": 25
+  },
+  "direct_model_mcp_roundtrip": {
+    "result": "PASS",
+    "model": "qwen3-coder-next-ud-iq3_xxs",
+    "call_seconds": 1.7,
+    "mcp_ms": 10.5,
+    "answer_seconds": 42.96,
+    "retrieved_codex_page": true,
+    "answer_mentions_amber": true,
+    "usage_call": {
+      "completion_tokens": 25,
+      "prompt_tokens": 289,
+      "total_tokens": 314,
+      "prompt_tokens_details": {
+        "cached_tokens": 285
+      }
+    },
+    "usage_answer": {
+      "completion_tokens": 128,
+      "prompt_tokens": 247,
+      "total_tokens": 375,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

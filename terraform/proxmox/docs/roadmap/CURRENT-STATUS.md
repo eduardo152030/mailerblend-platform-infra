@@ -1,3 +1,23 @@
+## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED
+
+5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
+PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
+aislamiento, replay y persistencia de proceso demostrados en laboratorio.
+Kimi 2.9.0 autenticado en perfil aislado. T04/T05/T15 PASS en el reintento.
+T06-P sigue bloqueado. T12-B/C aceptados como viabilidad, con FAIL histórico. La variante con inferencia
+en la Mac responde a generación breve y queda bloqueada por timeout en
+la primera búsqueda con las CLI. El modelo se selecciona con
+`LOCAL_LLM_MODEL`.
+[Plan](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md) ·
+[informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION-2.md).
+Sin autorización para Phase 1B ni para provisionar infraestructura.
+Remediación: T12-B/C PASS en 2/2 sesiones por variante. T06 reanuda
+Codex tras expirar el lease, con checkpoint gestionado ausente antes del
+corte. La revisión de v3.7.2 confirmó que el checkpoint de frontera se
+emite al finalizar el run. T06-P bloqueado antes del corte. La Mac sigue
+una matriz independiente. Próximo paso: revisión independiente y decisión
+del propietario sobre una extensión upstream para checkpoint activo.
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)

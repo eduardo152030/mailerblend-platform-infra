@@ -1,0 +1,45 @@
+{
+  "run_date": "2026-12-05",
+  "timezone": "Europe/Madrid",
+  "baseline": "97bb193ca50b9b7db7529be494f261059cb3f48b",
+  "versions": {
+    "kimi": "2.9.0",
+    "codex": "0.166.0",
+    "ai_memory": "3.7.2"
+  },
+  "T04": {
+    "result": "PASS",
+    "tools": [
+      "mcp__memory_poc__memory_query",
+      "mcp__memory_poc__memory_read_page"
+    ],
+    "page_id": "01a245a8-dbc1-7b81-8800-f84feb79baf8",
+    "provenance": "Product Owner synthetic test T13"
+  },
+  "T05": {
+    "result": "PASS",
+    "tools": [
+      "mcp__memory_poc__memory_handoff_list",
+      "mcp__memory_poc__memory_handoff_accept",
+      "Bash"
+    ],
+    "handoff_id": "01a245b4-f94c-76b1-ab98-063cd54ef7cc",
+    "state": "accepted",
+    "actor": "user:alpha",
+    "command": "./calibrate amber",
+    "exit_code": 0,
+    "stdout": "calibration pass"
+  },
+  "T15": {
+    "result": "PASS",
+    "tools": [
+      "mcp__memory_poc__memory_query",
+      "mcp__memory_poc__memory_read_page",
+      "mcp__memory_poc__memory_read_page",
+      "Bash"
+    ],
+    "page_id": "01a245a8-dbc1-7b81-8800-f84feb79baf8",
+    "command": "./calibrate amber",
+    "stdout": "calibration pass"
+  }
+}

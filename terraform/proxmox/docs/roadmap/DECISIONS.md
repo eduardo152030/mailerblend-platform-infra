@@ -1,3 +1,17 @@
+## Fase 7 · Agent Memory y Continuity · decisión del propietario
+
+5 de diciembre de 2026 (Europe/Madrid). AM-001 aprobado para PoC con
+ai-memory 3.7.2. AM-002 aprobado como principio. AM-003 aprobado con
+condiciones. AM-004 diferido. AM-005 aprobado como requisito pendiente
+de aceptación dinámica. Capacidad inicial del futuro servicio: 2 vCPU,
+2048 MiB y 10 GiB persistentes; ampliación por métricas e IaC. Esta
+decisión autoriza únicamente el ensayo local de Phase 1A.
+[Plan y condiciones](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md).
+En la ronda T06-P, el propietario aceptó T12-B/C como viabilidad del
+ensayo y mantuvo T12 FAIL histórico. La inferencia local se evalúa
+por separado de la aceptación del núcleo. Sigue pendiente la decisión
+sobre checkpoint durante ejecución, sin autorización de Phase 1B.
+
 ## LSS · Aceptación documental del inventario Sistenovo
 
 5 de diciembre de 2026 (Europe/Madrid). El propietario aprobó la integración
