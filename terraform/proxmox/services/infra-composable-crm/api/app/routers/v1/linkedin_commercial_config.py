@@ -57,19 +57,25 @@ async def dry_run_commercial_migration(
 async def validate_candidate_configuration(
     candidate: dict[str, Any],
     base_version: str = Header(..., alias="X-Commercial-Config-Base-Version"),
+    base_hash: str = Header(..., alias="X-Commercial-Config-Base-Hash"),
     _access: CRMAccess = Depends(require_linkedin_editor),
 ) -> dict[str, Any]:
     current = load_config()
-    if base_version != current["configuration_version"]:
+    current_hash = stable_hash(current)
+    if base_version != current["configuration_version"] or base_hash != current_hash:
         raise HTTPException(409, "Commercial configuration changed; reload before validating")
     try:
         validated = validate_config(candidate)
     except CommercialConfigurationError as error:
         raise HTTPException(422, str(error)) from None
+    candidate_hash = stable_hash(validated)
+    if validated["configuration_version"] == base_version and candidate_hash != current_hash:
+        raise HTTPException(409, "Changed commercial content requires a new configuration_version")
     return {
         "valid": True,
         "base_version": base_version,
+        "base_hash": base_hash,
         "candidate_version": validated["configuration_version"],
-        "candidate_hash": stable_hash(validated),
+        "candidate_hash": candidate_hash,
         "write_policy": "VALIDATION_ONLY; submit the candidate through a reviewed Git PR",
     }

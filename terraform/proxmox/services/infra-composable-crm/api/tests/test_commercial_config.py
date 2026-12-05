@@ -105,6 +105,8 @@ async def test_dry_run_is_repeatable_and_preserves_historical_records(conn):
     assert report_one["legacy_identity_candidates_for_review"] == 1
     assert report_one["would_update"] == 0
     assert report_one["historical_rewrite"] is False
+    assert report_one["commercial_configuration_hash"] == stable_hash(config)
+    assert report_one["legacy_identity_heuristic"].endswith("not proof of identity")
     after = await conn.fetch("SELECT id,full_name,company,created_at FROM linkedin_leads ORDER BY id")
     assert list(before) == list(after)
     assert {row["id"] for row in after} == {first, second}
@@ -120,16 +122,16 @@ async def test_api_context_dry_run_and_candidate_validation(conn):
     dry_run = await dry_run_commercial_migration(conn, editor())
     assert dry_run["disposition_inventory"] == "sistenovo-identity-inventory-v1"
     assert dry_run["migration"]["historical_rewrite"] is False
-    valid = await validate_candidate_configuration(config, config["configuration_version"], editor())
+    valid = await validate_candidate_configuration(config, config["configuration_version"], stable_hash(config), editor())
     assert valid["valid"] is True
     assert valid["candidate_hash"] == stable_hash(config)
     with pytest.raises(HTTPException) as stale:
-        await validate_candidate_configuration(config, "sistenovo-commercial-v0", editor())
+        await validate_candidate_configuration(config, "sistenovo-commercial-v0", stable_hash(config), editor())
     assert stale.value.status_code == 409
     invalid = deepcopy(config)
     invalid["approved_claims"] = ["Unapproved claim"]
     with pytest.raises(HTTPException) as rejected:
-        await validate_candidate_configuration(invalid, config["configuration_version"], editor())
+        await validate_candidate_configuration(invalid, config["configuration_version"], stable_hash(config), editor())
     assert rejected.value.status_code == 422
 
 
@@ -142,5 +144,54 @@ def test_commercial_write_validation_requires_editor_and_base_version():
         operation = app.openapi()["paths"][path]["post"]
         assert any(parameter["name"] == "X-Commercial-Config-Base-Version" and parameter["required"]
                    for parameter in operation.get("parameters", [])) == (path.endswith("/validate"))
+        assert any(parameter["name"] == "X-Commercial-Config-Base-Hash" and parameter["required"]
+                   for parameter in operation.get("parameters", [])) == (path.endswith("/validate"))
         route = next(route for route in app.routes if getattr(route, "path", None) == path and "POST" in route.methods)
         assert any(dep.call.__name__ == "require_linkedin_editor" for dep in route.dependant.dependencies)
+
+
+def test_http_roles_version_hash_and_nested_validation():
+    from fastapi.testclient import TestClient
+    from app.core.crm_access import CRMAccess, require_crm_access, require_linkedin_editor
+    from app.main import app
+    config = load_config()
+    headers = {"X-Commercial-Config-Base-Version": config["configuration_version"],
+               "X-Commercial-Config-Base-Hash": stable_hash(config)}
+    client = TestClient(app)
+    viewer = CRMAccess(uuid4(), False, {"linkedin_sourcing": "viewer"}, frozenset())
+    app.dependency_overrides[require_crm_access] = lambda: viewer
+    app.dependency_overrides[require_linkedin_editor] = lambda: viewer
+    try:
+        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=config,
+                           headers=headers).status_code == 403
+        access = editor()
+        app.dependency_overrides[require_crm_access] = lambda: access
+        app.dependency_overrides[require_linkedin_editor] = lambda: access
+        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=config,
+                           headers=headers).status_code == 200
+        changed = deepcopy(config)
+        changed["packs"]["GUARDIAN"]["services"]["included"] = ["Unapproved service"]
+        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=changed,
+                           headers=headers).status_code == 409
+        changed["configuration_version"] = "sistenovo-commercial-v2"
+        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=changed,
+                           headers=headers).status_code == 422
+        for mutation in ("services_null", "invalid_timestamp", "extra_field", "invalid_icp"):
+            candidate = deepcopy(config)
+            if mutation == "services_null":
+                candidate["packs"]["GUARDIAN"]["services"] = None
+            elif mutation == "invalid_timestamp":
+                candidate["valid_from"] = "invalidZ"
+            elif mutation == "extra_field":
+                candidate["pricing"] = {"EUR": 1}
+            else:
+                candidate["packs"]["GUARDIAN"]["icp"]["geographies"] = ["Unknown"]
+            response = client.post("/v1/linkedin-sourcing/commercial-config/validate",
+                                   json=candidate, headers=headers)
+            assert response.status_code == 422, (mutation, response.status_code, response.text)
+        candidate = deepcopy(config)
+        candidate["configuration_version"] = "sistenovo-commercial-v2"
+        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=candidate,
+                           headers=headers).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
