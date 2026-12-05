@@ -1,4 +1,4 @@
-import type { InviteTemplate, KnowledgeEntry, SourcingDashboard, SourcingLead, SourcingOutcome, SourcingSnapshot } from "./linkedin-contracts";
+import type { InviteTemplate, KnowledgeEntry, SourcingActionEvent, SourcingDashboard, SourcingLead, SourcingOutcome, SourcingSnapshot } from "./linkedin-contracts";
 import { crmFetch } from "./crm-session";
 
 const BASE_URL = "/_svc/v1";
@@ -50,6 +50,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(`API ${res.status}: ${body}`);
   }
   return res.json();
+}
+
+const importOperationKeys = new Map<string, string>();
+
+// Exact retries reuse the key within this page session; a reload creates a new operation key.
+function importIdempotencyKey(data: { leads: Record<string, unknown>[]; auto_classify?: boolean }): string {
+  const serialized = JSON.stringify(data);
+  let key = importOperationKeys.get(serialized);
+  if (!key) {
+    key = crypto.randomUUID();
+    importOperationKeys.set(serialized, key);
+  }
+  return key;
 }
 
 function qs(params: Record<string, unknown>): string {
@@ -248,7 +261,11 @@ export const linkedinSourcing = {
       request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     import: (data: { leads: Record<string, unknown>[]; auto_classify?: boolean }) =>
       request<{ total_imported: number; successful: number; failed: number; duplicates: number; errors: string[]; imported_ids: string[] }>(
-        `/linkedin-sourcing/leads/import`, { method: "POST", body: JSON.stringify(data) }
+        `/linkedin-sourcing/leads/import`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": importIdempotencyKey(data) },
+          body: JSON.stringify(data),
+        }
       ),
     delete: (id: string) =>
       request<void>(`/linkedin-sourcing/leads/${id}`, { method: "DELETE" }),
@@ -277,6 +294,10 @@ export const linkedinSourcing = {
   conversations: {
     create: (data: Record<string, unknown>) =>
       request<Record<string, unknown>>(`/linkedin-sourcing/conversations`, { method: "POST", body: JSON.stringify(data) }),
+  },
+  actions: {
+    report: (data: Record<string, unknown>) =>
+      request<SourcingActionEvent>(`/linkedin-sourcing/actions/user-reported`, { method: "POST", body: JSON.stringify(data) }),
   },
   // Outcomes
   outcomes: {

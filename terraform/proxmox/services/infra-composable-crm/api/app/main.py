@@ -28,6 +28,8 @@ from app.routers.v1 import linkedin_approvals
 from app.routers.v1 import linkedin_actions
 from app.routers.v1 import linkedin_lifecycle
 from app.routers.v1 import linkedin_conversations_outcomes
+from app.routers.v1 import linkedin_research
+from app.routers.v1 import linkedin_commercial_config
 from app.routers.v1.linkedin_knowledge_base import router as knowledge_base_router
 from app.routers.v1.linkedin_rate_limits import router as rate_limits_router
 from app.routers.v1.linkedin_activity_log import router as activity_log_router
@@ -102,6 +104,9 @@ app.include_router(linkedin_approvals.router, dependencies=linkedin)
 app.include_router(linkedin_actions.router, dependencies=linkedin)
 app.include_router(linkedin_lifecycle.router, dependencies=linkedin)
 app.include_router(linkedin_conversations_outcomes.router, dependencies=linkedin)
+app.include_router(linkedin_research.router, dependencies=linkedin)
+app.include_router(linkedin_research.service_router)
+app.include_router(linkedin_commercial_config.router, dependencies=linkedin)
 # ── Registrar routers (añadir después de los routers existentes) ──
 app.include_router(knowledge_base_router, dependencies=linkedin)
 app.include_router(rate_limits_router, dependencies=linkedin)

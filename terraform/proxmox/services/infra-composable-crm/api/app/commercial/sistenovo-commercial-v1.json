@@ -1,0 +1,72 @@
+{
+  "schema_version": "lss-commercial-config-v1",
+  "commercial_identity": "Sistenovo",
+  "configuration_version": "sistenovo-commercial-v1",
+  "status": "PENDING_PO",
+  "valid_from": "2026-12-04T00:00:00Z",
+  "source": {
+    "identity_adr": "LSS-ADR-001-SISTENOVO-IDENTITY.md",
+    "pack_adr": "LSS-ADR-002-PACKS-QUALIFICATION.md",
+    "identity_inventory": "sistenovo-identity-inventory-v1"
+  },
+  "approval": {
+    "status": "PENDING_PO",
+    "approved_by": null,
+    "approved_at": null,
+    "reference": null
+  },
+  "approved_claims": [],
+  "qualification": {
+    "status": "PENDING_PO",
+    "scoring_weights": null,
+    "qualification_thresholds": null,
+    "missing_evidence": "UNKNOWN",
+    "insufficient_evidence": "PENDING_CONFIGURATION"
+  },
+  "historical_provenance": {
+    "identity": "Nucleotecnológico",
+    "preserve": true,
+    "rewrite": false
+  },
+  "packs": {
+    "GUARDIAN": {
+      "proposition": "Proactive IT operations, onboarding and continuity for small organizations without internal IT",
+      "services": {"included": null, "excluded": null, "status": "PENDING_PO"},
+      "icp": {"industries": ["professional services", "clinics", "training centers"], "geographies": null, "size_thresholds": null},
+      "roles": ["Founder", "CEO", "Director", "Owner"],
+      "pains": ["operational disruptions", "chaotic onboarding", "uncertain asset state"],
+      "positive_signals": ["hiring or growth", "continuity concerns", "update uncertainty"],
+      "disqualifiers": ["one-off reactive support", "price-only buying", "no operational owner"],
+      "research_depth": ["BASIC", "MEDIUM"],
+      "evidence_requirements": ["normalized identity", "authorized industry and location", "role source", "dated operational evidence"],
+      "messaging_boundary": "Continuity/onboarding question without SLA, price or outcome promises",
+      "conversion_journey": ["research", "reviewed hypothesis", "manual outreach", "reported reply", "discovery", "meeting", "scoped opportunity"]
+    },
+    "MOTOR": {
+      "proposition": "Tool integration, process automation and technology prioritization for growing service businesses",
+      "services": {"included": null, "excluded": null, "status": "PENDING_PO"},
+      "icp": {"industries": ["agencies", "digital services", "professional services"], "geographies": null, "size_thresholds": null},
+      "roles": ["Founder", "CEO", "COO", "Process owner"],
+      "pains": ["copied data", "fragmented information", "disconnected tools", "chaotic growth"],
+      "positive_signals": ["tooling expansion", "repetitive processes", "process ownership"],
+      "disqualifiers": ["one-off scripting-only request", "no process owner", "incompatible scope"],
+      "research_depth": ["MEDIUM", "DEEP"],
+      "evidence_requirements": ["company and role identity", "sourced process and tooling claims", "growth evidence", "integration hypothesis"],
+      "messaging_boundary": "Verified workflow-friction question without implying private stack access",
+      "conversion_journey": ["research", "process hypothesis", "manual outreach", "reported reply", "process qualification", "meeting", "integration opportunity"]
+    },
+    "FORTALEZA": {
+      "proposition": "Continuity, security, scalability and technical leadership for IT-dependent critical operations",
+      "services": {"included": null, "excluded": null, "status": "PENDING_PO"},
+      "icp": {"industries": ["industry", "logistics", "eCommerce", "IT-dependent operations"], "geographies": null, "size_thresholds": null},
+      "roles": ["CEO", "COO", "General director", "Accountable CTO"],
+      "pains": ["outage cost", "continuity and security concerns", "scaling risk", "key-person dependency"],
+      "positive_signals": ["expansion", "compliance evidence", "dated business-criticality evidence"],
+      "disqualifiers": ["no actual criticality or ownership", "incompatible risk expectations"],
+      "research_depth": ["DEEP"],
+      "evidence_requirements": ["dated criticality source", "role accountability", "authorized public infrastructure or compliance signals", "corroboration and conflicts"],
+      "messaging_boundary": "Evidence-grounded continuity/risk question without fear claims, guarantees, SLA or incident inference",
+      "conversion_journey": ["research", "risk hypothesis", "manual outreach", "reported reply", "business-impact qualification", "meeting", "risk-scoped opportunity"]
+    }
+  }
+}

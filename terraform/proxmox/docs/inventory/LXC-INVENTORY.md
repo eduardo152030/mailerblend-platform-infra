@@ -430,7 +430,7 @@ Ficha: [630-LXC-INVENTORY.md](../../docs/inventory/630-LXC-INVENTORY.md).
 
 Ficha: [631-LXC-INVENTORY.md](../../docs/inventory/631-LXC-INVENTORY.md).
 
-## Relay SMTP compartido
+## Relay SMTP compartido · servicio oficial CT632
 
 Ficha: [632-LXC-INVENTORY.md](../../docs/inventory/632-LXC-INVENTORY.md).
 

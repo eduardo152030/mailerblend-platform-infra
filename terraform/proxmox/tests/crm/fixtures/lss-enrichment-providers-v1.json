@@ -1,0 +1,44 @@
+{
+  "schema_version": "lss-synthetic-enrichment-v1",
+  "company": {
+    "input": "  Árbol Tecnológico Ñandú  ",
+    "location": "  Málaga, España  ",
+    "normalized": "Árbol Tecnológico Ñandú"
+  },
+  "places": {
+    "minimal_ok": {
+      "status": "OK",
+      "results": [{"place_id": "synthetic-place-v1", "name": "Árbol Tecnológico Ñandú"}]
+    },
+    "missing_identity": {
+      "status": "OK",
+      "results": [{"name": "Synthetic provider result without identity"}]
+    },
+    "malformed_results": {
+      "status": "OK",
+      "results": {"not": "a list"}
+    },
+    "zero_results": {"status": "ZERO_RESULTS", "results": []},
+    "quota": {"status": "OVER_QUERY_LIMIT", "results": []},
+    "denied": {"status": "REQUEST_DENIED", "results": []}
+  },
+  "place_details": {
+    "place_id": "synthetic-place-v1",
+    "name": "Árbol Tecnológico Ñandú"
+  },
+  "pagespeed_partial": {
+    "performance_score": 0,
+    "lcp": null,
+    "fid": null,
+    "cls": null,
+    "fcp": null,
+    "opportunities": 0
+  },
+  "web_partial": {
+    "reachable": true,
+    "status_code": 200,
+    "cms_hints": [],
+    "has_ssl": false,
+    "content_length": 0
+  }
+}

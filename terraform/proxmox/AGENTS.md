@@ -169,4 +169,10 @@ anomalías veto y extensión>=600s. Consultar CURRENT-STATUS; no repetir siete P
 
 ## Plataforma de conocimiento
 
-Para operar Outline, MCP y PlantUML desde un agente, seguir la [guía de integración y operaciones](docs/runbooks/KNOWLEDGE-PLATFORM-AI-INTEGRATION.md).
+Para crear, actualizar o publicar documentación, registrar decisiones, preparar
+diagramas o incorporar agentes a un proyecto, aplica obligatoriamente la
+[regla 16](.clinerules/16-centralized-knowledge-documentation.md). Reutiliza el
+[contrato del Content Agent](docs/runbooks/knowledge-platform/CONTENT-AGENT.md)
+y la [guía de integración](docs/runbooks/KNOWLEDGE-PLATFORM-AI-INTEGRATION.md).
+Respeta las instrucciones expresas de limitar la documentación al repositorio
+o al entorno local.

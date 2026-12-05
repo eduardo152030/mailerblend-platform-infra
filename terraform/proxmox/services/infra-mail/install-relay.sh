@@ -33,10 +33,9 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq -o Dpkg::Options::=--force-confold postfix dovecot-core libsasl2-modules ca-certificates
+apt-get install -y -qq -o Dpkg::Options::=--force-confold postfix dovecot-core libsasl2-modules ca-certificates python3-milter
 systemctl stop postfix dovecot
 install -d /usr/local/lib/infra-mail
-install -m 0644 "$config/submission-policy.py" /usr/local/lib/infra-mail/
 install -m 0644 "$config/queue-metrics.py" /usr/local/lib/infra-mail/
 install -m 0644 "$config/infra-mail-policy.service" /etc/systemd/system/
 install -m 0644 "$config/infra-mail-queue.service" "$config/infra-mail-queue.timer" /etc/systemd/system/
@@ -67,6 +66,13 @@ postconf -e 'inet_protocols = ipv4' 'inet_interfaces = all' \
     'smtp_sasl_security_options = noanonymous' \
     'smtp_sasl_password_maps = hash:/etc/postfix/relay-password' \
     'disable_vrfy_command = yes'
+# El instalador completo ya detuvo Postfix. Si cambia la política, cárgala
+# antes de que la nueva configuración de submission vuelva a recibir correo.
+if systemctl is-active --quiet infra-mail-policy &&
+    ! cmp -s "$config/submission-policy.py" /usr/local/lib/infra-mail/submission-policy.py; then
+    systemctl stop infra-mail-policy
+fi
+"$config/activate-sender-translation.sh" --configure
 postfix check
 doveconf -n >/dev/null
 systemctl daemon-reload

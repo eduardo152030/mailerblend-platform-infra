@@ -1,3 +1,99 @@
+## Fase 7 · LSS · integración n8n en QA · IN PROGRESS
+
+5 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
+preparación y prueba aislada del piloto de inferencia bajo demanda.
+El candidato conserva el transporte cifrado, añade el supervisor CT630
+y el broker PVE de perfil fijo, con reserva persistente y reversión.
+La activación requiere SHA revisado, autorización final y evidencia de
+exclusión de cargas competidoras. El candidato de CRM real se puede
+generar localmente y su instalación espera READY_FOR_E2E.
+[Plan de piloto](../../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md).
+
+La primera demostración n8n–CRM queda separada de la activación del
+piloto autónomo. #289 se integró tras revisión y autorización exactas.
+Esperar READY_FOR_E2E y tomar el lock CT637. Utilizar la ventana existente
+solo con evidencia de capacidad y exclusión. #306 prepara wake con
+preservación de propiedad. Su activación espera cobertura demostrable
+del consumidor directo CT631 y del resto del ingreso de modelos.
+
+El listener candidato de #306 integra cola persistente y despacho
+asíncrono con WAIT. El TTL inicial QA es 1800 s. La frontera de ingreso
+compartido sigue pendiente de pruebas y autorización antes de activar.
+
+El E2E real espera el hotfix #307 para restaurar el backup de
+migración 30 con lss_auth y el handoff READY_FOR_E2E de Kimi. En #306
+se probó en loopback el drenaje de SSE tras desconexión y la exclusión
+local. La admisión conjunta PVE/CT630 y el cierre de bypass siguen
+pendientes de revisión y autorización aplicable.
+
+5 de diciembre de 2026 (Europe/Madrid). [PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303)
+prepara el flujo contra un mock HTTP desechable. El contrato de importación
+se validó localmente. El resultado E2E queda BLOCKED hasta desplegar #289
+revisado, coordinar CT637 y reservar CT630. La carga autónoma de Gemma
+requiere autorización del propietario. [Plan y evidencia](../planes/LSS-N8N-CRM-173.md).
+
+Se verificaron los merges de #287, #303 y #288 el 5 de diciembre.
+El propietario aprobó el inventario exacto de identidad y procedencia.
+La solicitud de CT630 define el piloto, sus límites y su reversión.
+Posteriormente #289/#307/#294/#304 se integraron, migración 30 quedó aplicada
+y el primer E2E real n8n→CRM pasó con replay. La activación autónoma de #306
+sigue HOLD por exclusión de consumidores; #308 aguarda revisión independiente.
+[Consolidación](../planes/LSS-N8N-CRM-173.md).
+
+## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
+
+4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)
+· [PR #302](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302)
+· [runbook canónico](../../runbooks/NEW-LXC-PROVISIONING.md). Rama `feat/lxc-operator-ssh`, worktree
+`/tmp/mailerblend-lxc-operator-ssh`, base de la ronda
+`8d926ea11d8ee32b97e308f23e7ee19f587e604a`.
+
+Implementación local revisable con auditoría SSH de solo lectura y activación
+condicionada al recibo de la estación designada. 86 pruebas PASS, una omitida
+por falta de binarios PostgreSQL 16 desechables. Ambos planes mock dieron
+1 alta, 0 cambios y 0 destrucciones. Sin conexiones a PVE, cambios de
+producción ni cambios en el SSH real del propietario. D063 conserva su cierre
+histórico. Outline pendiente de credencial de alcance acotado y revisión del
+procedimiento. Próximo paso: revisión independiente y autorización separada
+para un alta de ensayo y su aceptación desde la estación designada.
+
+5 de diciembre de 2026 (Europe/Madrid), ronda `review-01` sobre
+`4e0595a5d3a2193336ff29bb5c40a5f6953a014e`.
+[Revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302#pullrequestreview-6198031313).
+Correcciones locales para revocar intentos obsoletos, verificar los pins
+persistentes del alias y reutilizar la interfaz de gestión de `net0`.
+89 pruebas PASS y una omitida por falta de binarios desechables PostgreSQL 16.
+Dos planes mock PASS, ambos 1 alta, 0 cambios y 0 destrucciones. Sin acceso a PVE,
+apply, cambios de CT ni escrituras en el SSH real. El issue permanece abierto
+hasta el ensayo autorizado desde la estación, la auditoría viva y la aceptación
+documental en Outline. Retirar la copia de entrada no versionada tras la
+aceptación. Próximo paso: revisión independiente del nuevo SHA.
+
+5 de diciembre de 2026 (Europe/Madrid), ronda `review-02` sobre
+`b6bde169a03d6fee88194ff9bcc31440b210d6a8`.
+[Segunda revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/302#pullrequestreview-6198146091).
+El activador de CT610 exige una respuesta de la sesión SSH en curso y coteja
+los targets del CT y la regla con los candidatos del intento vigente.
+92 pruebas locales PASS y una omitida por falta de binarios PostgreSQL 16
+desechables. Regresiones de recibo revocado, replay, Blackbox, regla y rollback
+PASS. La prueba de sesión usó un proceso local. Sin acceso a CT610/PVE,
+apply ni cambios de SSH. Siguiente paso: revisión independiente del nuevo SHA.
+El issue #301 sigue abierto para la aceptación operativa.
+
+
+## Fase 7 · Plataforma de conocimiento — Regla 16 DONE
+
+4 de diciembre de 2026, 16:23:25 (Europe/Madrid). La [regla 16](../../../.clinerules/16-centralized-knowledge-documentation.md)
+quedó integrada en `main` y verificada desde `AGENTS.md`. El propietario
+aceptó los riesgos residuales y las condiciones de adopción tras la
+[revisión independiente reforzada](https://github.com/eduardo152030/mailerblend-platform-infra/pull/291#issuecomment-7415717623)
+del SHA `bcda59c17954167c57d236fb72534a93f8b4cf67`.
+[PR #291](https://github.com/eduardo152030/mailerblend-platform-infra/pull/291) ·
+[squash `a657ad06`](https://github.com/eduardo152030/mailerblend-platform-infra/commit/a657ad06e198aeb6ea2dbc73aa44337cfc54aca9) ·
+[issue #290 cerrado](https://github.com/eduardo152030/mailerblend-platform-infra/issues/290).
+El alcance fue documental en Git y GitHub. Próximo paso: aplicar la regla
+en los encargos documentales que correspondan, según su autorización.
+
 ## Fase 7 · Infra-auth #184 — IN PROGRESS
 
 3 de diciembre de 2026 (Europe/Madrid). [ADR aprobada y hallazgos](../planes/INFRA-AUTH-ADR-PROPOSAL.md).
@@ -1481,3 +1577,20 @@ Terraform dirigido converge, CRM/EVA y la sonda privada pasaron. Custodia
 de la salvaguarda puntual y guardia a cargo de Infraestructura/PVE/CRM.
 SMTP externo NOT VERIFIED, riesgo aceptado. #250 queda fuera del alcance
 de este cierre. [Resultados y custodia](../planes/INFRA-AUTH-189-RETIREMENT.md).
+
+### CT632 · Rotación de cuenta SMTP upstream · IN PROGRESS
+
+[Issue #281](https://github.com/eduardo152030/mailerblend-platform-infra/issues/281)
+y [plan de rotación](../planes/CT632-UPSTREAM-ROTATION-PLAN.md).
+Diagnóstico upstream completado. Siguiente paso: revisión independiente y
+aceptación del SHA antes del cambio en CT632.
+
+### CT632 · Traducción de remitente externo · DONE
+
+04/12/2026 Europe/Madrid. PR #284 integrado y cambio aplicado solo en CT632.
+Recepción externa confirmada con From y Return-Path nuevos. SPF, DKIM, DMARC
+y autenticación compuesta PASS. El mensaje llegó a correo no deseado
+(SCL 5, dest:J, BCL 0), limitación residual sin causa atribuida. La revisión
+de referencias legadas se completó en solo lectura. El relay sigue con la
+configuración aceptada.
+[Plan y evidencia](../planes/CT632-SENDER-TRANSLATION-PLAN.md).

@@ -70,6 +70,7 @@ export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; o
                     conversations={conversations}
                     approvals={approvals}
                     outcome={outcome}
+                    researchEvidence={snap?.research_evidence ?? []}
                   />
                 </TabsContent>
 
@@ -82,6 +83,7 @@ export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; o
 
                 <TabsContent value="approvals" className="mt-0">
                   <LeadDetailApprovals
+                    lead={leadData}
                     approvals={approvals}
                   />
                 </TabsContent>

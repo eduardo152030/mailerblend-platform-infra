@@ -41,6 +41,21 @@ export interface SourcingApproval {
   final_message: string | null;
   ai_rationale: string | null;
   created_at: string;
+  draft_digest: string;
+  final_digest?: string | null;
+  action_state?: "PENDING_REVIEW" | "AWAITING_MANUAL_ACTION" | "REJECTED" | "SUPERSEDED";
+  approved_at?: string | null;
+  approved_by_uuid?: string | null;
+}
+
+export interface SourcingActionEvent {
+  id: string;
+  event_type: string;
+  source: "USER_REPORTED" | string;
+  verification_status: "UNVERIFIED" | string;
+  occurred_at: string;
+  linkedin_lead_id: string;
+  approval_id: string | null;
 }
 
 interface SourcingLeadSummary {
@@ -68,6 +83,27 @@ export interface SourcingSnapshot {
   attempts: SourcingAttempt[];
   conversations: SourcingConversation[];
   approvals: SourcingApproval[];
+  research_evidence?: SourcingResearchEvidence[];
+}
+
+export interface SourcingResearchEvidence {
+  id: string;
+  evidence_type: string;
+  evidence_id: string;
+  signal_hash: string;
+  provider?: string | null;
+  model?: string | null;
+  prompt_version?: string | null;
+  schema_version?: string | null;
+  recommendation?: string | null;
+  qualification_hypothesis?: string | null;
+  verification_status: string;
+  execution_id: string;
+  correlation_id: string;
+  observed_at: string;
+  evidence_payload?: Record<string, unknown>;
+  created_at: string;
+  import_batch_id?: string | null;
 }
 
 export interface SourcingDashboard {

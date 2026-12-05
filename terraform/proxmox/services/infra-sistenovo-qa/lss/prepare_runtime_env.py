@@ -6,9 +6,12 @@ from pathlib import Path
 import secrets
 import socket
 
+from mint_qa_anon_jwt import public_config
+
 SECRET_KEYS = (
     "LSS_POSTGRES_ADMIN_PASSWORD", "LSS_CRM_DB_PASSWORD", "LSS_AUTH_DB_PASSWORD",
-    "LSS_N8N_DB_PASSWORD", "LSS_N8N_ENCRYPTION_KEY", "LSS_CRM_INGEST_SECRET", "LSS_CRM_JWT_SECRET",
+    "LSS_N8N_DB_PASSWORD", "LSS_N8N_ENCRYPTION_KEY", "LSS_CRM_INGEST_SECRET",
+    "LSS_CRM_LINKEDIN_IMPORT_SECRET", "LSS_CRM_JWT_SECRET",
     "LSS_ENRICHMENT_API_TOKEN", "LSS_QA_PROVIDER_KEY",
 )
 IMAGE_KEYS = (
@@ -46,6 +49,9 @@ def create(root, image_text):
     rehearsal = {"LSS_POSTGRES_IMAGE": images["LSS_POSTGRES_IMAGE"],
                  "LSS_REHEARSAL_PASSWORD": secrets.token_urlsafe(48)}
     write_private(root / "lss-integrated.env", integrated)
+    fd = os.open(root / "lss-runtime-auth.js", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w") as stream:
+        stream.write(public_config(integrated["LSS_CRM_JWT_SECRET"]))
     rehearsal_path = root / "lss-rehearsal.env"
     if not rehearsal_path.exists():
         write_private(rehearsal_path, rehearsal)

@@ -1,0 +1,2 @@
+# Test-only dependencies for the disposable PostgreSQL/ASGI suites.
+httpx==0.28.1
