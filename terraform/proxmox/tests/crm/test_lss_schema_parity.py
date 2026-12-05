@@ -1,6 +1,9 @@
 import importlib.util
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 from unittest import TestCase, main
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "services/infra-sistenovo-qa/lss/reconcile_lss_parity.py"
@@ -92,6 +95,40 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         self.assertNotIn("has_table_privilege('lss_crm', tablename", text)
         self.assertIn("public_tables AS MATERIALIZED", text)
         self.assertIn("public_sequences AS MATERIALIZED", text)
+
+    def test_atomic_apply_locks_and_restores_before_mutation(self):
+        text = (ROOT / "services/infra-sistenovo-qa/lss/apply_atomic_import_qa.py").read_text()
+        self.assertIn("if compose_project(container) != expected_project", text)
+        self.assertIn("fcntl.flock", text)
+        self.assertIn("changed = not all(existing) or not consumer_grants_ready", text)
+        self.assertIn("restore_target_identity()", text)
+        self.assertIn('"lss_auth"', text)
+        self.assertIn("has_column =", text)
+        self.assertIn("collisions =", text)
+        self.assertNotIn("privileges_ready()", text)
+        self.assertLess(text.index("verify_isolated_restore(backup)"), text.index("sql(GRANTS)"))
+        self.assertIn('"isolated_restore_verified": bool(backup)', text)
+
+    def test_restore_role_guard_requires_all_three_roles(self):
+        path = ROOT / "services/infra-sistenovo-qa/lss/apply_atomic_import_qa.py"
+        sys.path.insert(0, str(path.parent))
+        spec = importlib.util.spec_from_file_location("lss_atomic_apply_test", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for role_names, expected in ((("lss_auth", "lss_crm", "lss_test"), True),
+                                     (("lss_crm", "lss_test"), False),
+                                     (("lss_auth", "lss_test"), False),
+                                     (("lss_auth", "lss_crm"), False)):
+            def fake_docker(*args, **kwargs):
+                if args[0] == "inspect":
+                    return SimpleNamespace(stdout="lss-migration-rehearsal\n")
+                return SimpleNamespace(stdout="\n".join(role_names) + "\n")
+            with patch.object(module, "docker", fake_docker):
+                if expected:
+                    module.restore_target_identity()
+                else:
+                    with self.assertRaises(SystemExit):
+                        module.restore_target_identity()
 
     def test_wave1_apply_locks_and_backs_up_before_compatibility(self):
         text = (ROOT / "services/infra-sistenovo-qa/lss/apply_wave1_qa.py").read_text()

@@ -88,6 +88,7 @@ services:
     environment:
       CRM_DB_DSN: postgres://lss_crm:${LSS_CRM_DB_PASSWORD}@crm-postgres:5432/lss_crm_qa
       CRM_INGEST_SECRET: ${LSS_CRM_INGEST_SECRET:?synthetic ingest secret required}
+      CRM_LINKEDIN_IMPORT_TOKEN: ${LSS_CRM_LINKEDIN_IMPORT_SECRET:?dedicated LinkedIn service token required}
       CRM_AUTH_ENABLED: "1"
       CRM_AUTH_JWT_SECRET: ${LSS_CRM_JWT_SECRET}
       CRM_AUTH_ISSUER: https://lss-crm.qa.test/auth/v1
