@@ -47,6 +47,8 @@ BEGIN
     IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
         RAISE EXCEPTION 'Invalid LinkedIn identity length';
     END IF;
+    normalized := split_part(normalized, '?', 1);
+    normalized := split_part(normalized, '#', 1);
     IF normalized !~ '^https?://' THEN
         normalized := 'https://' || normalized;
     END IF;
@@ -56,8 +58,6 @@ BEGIN
     END IF;
     remainder := substring(normalized from char_length(scheme) + 1);
     remainder := regexp_replace(remainder, '/{2,}', '/', 'g');
-    remainder := split_part(remainder, '?', 1);
-    remainder := split_part(remainder, '#', 1);
     remainder := regexp_replace(remainder, '/+$', '');
     host_part := split_part(remainder, '/', 1);
     path_part := substring(remainder from position('/' in remainder));
