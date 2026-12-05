@@ -40,10 +40,10 @@ DECLARE
     path_part text;
     port_part text;
 BEGIN
-    IF value IS NULL OR value ~ '[^!-~]' THEN
+    IF value IS NULL OR value COLLATE "C" ~ '[^!-~]' THEN
         RAISE EXCEPTION 'LinkedIn identity must contain only visible ASCII characters';
     END IF;
-    normalized := lower(value);
+    normalized := lower(value COLLATE "C");
     IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
         RAISE EXCEPTION 'Invalid LinkedIn identity length';
     END IF;
@@ -80,6 +80,9 @@ BEGIN
             RAISE EXCEPTION 'Invalid LinkedIn public profile path: %', value;
         END IF;
     END;
+    IF char_length('https://www.linkedin.com' || path_part) > 500 THEN
+        RAISE EXCEPTION 'Canonical LinkedIn identity exceeds the 500-character storage limit';
+    END IF;
     RETURN 'https://www.linkedin.com' || path_part;
 END
 $canonical$;

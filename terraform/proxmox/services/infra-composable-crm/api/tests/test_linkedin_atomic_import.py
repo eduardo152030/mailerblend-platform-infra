@@ -45,6 +45,10 @@ def test_canonical_linkedin_identity_variants():
         assert canonical_linkedin_url(value) == expected
     assert canonical_linkedin_url("https://www.linkedin.com/in/A_Z-09.~") == "https://www.linkedin.com/in/a_z-09.~"
     assert canonical_linkedin_url("https://www.linkedin.com/in/A_Z-09.~?x=@") == "https://www.linkedin.com/in/a_z-09.~"
+    assert len(canonical_linkedin_url("linkedin.com/in/" + "a" * 472)) == 500
+    for slug_length in (473, 484):
+        with pytest.raises(ValueError):
+            canonical_linkedin_url("linkedin.com/in/" + "a" * slug_length)
     for value in ("https://example.test/in/person", "https://linkedin.com/company/person",
                   "https://user@linkedin.com/in/person", "https://linkedin.com/in/",
                   " https://linkedin.com/in/person", "https://linkedin.com/in/person ",
@@ -73,6 +77,13 @@ async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
         assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", value) == expected
     assert await conn.fetchval("SELECT canonical_linkedin_identity($1)", "https://www.linkedin.com/in/A_Z-09.~?x=@") == \
         "https://www.linkedin.com/in/a_z-09.~"
+    assert await conn.fetchval("SELECT char_length(canonical_linkedin_identity($1))", "linkedin.com/in/" + "a" * 472) == 500
+    for slug_length in (473, 484):
+        with pytest.raises(Exception):
+            await conn.fetchval("SELECT canonical_linkedin_identity($1)", "linkedin.com/in/" + "a" * slug_length)
+    if await conn.fetchval("SELECT count(*) FROM pg_collation WHERE collname='tr-x-icu'"):
+        assert await conn.fetchval("SELECT canonical_linkedin_identity('HTTPS://LINKEDIN.COM/IN/PROFILE' COLLATE \"tr-x-icu\")") == \
+            "https://www.linkedin.com/in/profile"
     for value in ("https://example.test/in/person", "https://user@linkedin.com/in/person",
                   "https://linkedin.com/company/person", "https://linkedin.com/in/lss-syn\tthetic",
                   "https://linkedin.com/in/person\u00a0", "https://linkedin.com/in/person\u2007",

@@ -25,4 +25,6 @@ def canonical_linkedin_url(value: Any) -> str:
     path = ("/" + path).rstrip("/")
     if not re.fullmatch(r"/in/[a-z0-9._~-]+", path):
         raise ValueError("linkedin_url must identify a public /in/ profile")
+    if len(path) > 476:
+        raise ValueError("canonical LinkedIn identity exceeds the 500-character storage limit")
     return f"https://www.linkedin.com{path}"
