@@ -58,7 +58,8 @@ def validate_config(data: dict[str, Any]) -> dict[str, Any]:
         raise CommercialConfigurationError("New activity must use Sistenovo")
     if not isinstance(data.get("configuration_version"), str) or not re.fullmatch(r"sistenovo-commercial-v[1-9][0-9]*", data["configuration_version"]):
         raise CommercialConfigurationError("Invalid commercial configuration version")
-    if data.get("status") not in {"PENDING_PO", "APPROVED", "RETIRED"}:
+    status = data.get("status")
+    if not isinstance(status, str) or status not in {"PENDING_PO", "APPROVED", "RETIRED"}:
         raise CommercialConfigurationError("Invalid configuration status")
     utc_timestamp(data.get("valid_from"), "valid_from")
     source = exact_record(data.get("source"), {"identity_adr", "pack_adr", "identity_inventory"}, "source")

@@ -168,7 +168,7 @@ async def test_role_version_hash_and_nested_validation():
     changed["configuration_version"] = "sistenovo-commercial-v2"
     accepted = await validate_candidate_configuration(changed, config["configuration_version"], stable_hash(config), editor())
     assert accepted["candidate_version"] == "sistenovo-commercial-v2"
-    for mutation in ("services_null", "invalid_timestamp", "extra_field", "invalid_icp"):
+    for mutation in ("services_null", "invalid_timestamp", "extra_field", "invalid_icp", "status_list", "status_object"):
         candidate = deepcopy(config)
         if mutation == "services_null":
             candidate["packs"]["GUARDIAN"]["services"] = None
@@ -176,6 +176,10 @@ async def test_role_version_hash_and_nested_validation():
             candidate["valid_from"] = "invalidZ"
         elif mutation == "extra_field":
             candidate["pricing"] = {"EUR": 1}
+        elif mutation == "status_list":
+            candidate["status"] = []
+        elif mutation == "status_object":
+            candidate["status"] = {}
         else:
             candidate["packs"]["GUARDIAN"]["icp"]["geographies"] = ["Unknown"]
         with pytest.raises(HTTPException) as rejected:
