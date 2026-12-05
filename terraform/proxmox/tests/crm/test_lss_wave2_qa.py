@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -190,6 +191,18 @@ class CandidateContractTests(unittest.TestCase):
         self.assertIn("Synthetic GUARDIAN knowledge", smoke)
         self.assertIn("Deployed UI revision does not match", smoke)
         self.assertTrue((LSS / "synthetic_kb_seed.sql").is_file())
+
+    def test_atomic_import_migration_hash_matches_the_reviewed_sql(self):
+        runner = (LSS / "apply_atomic_import_qa.py").read_text()
+        expected = runner.split('EXPECTED_SHA256 = "', 1)[1].split('"', 1)[0]
+        migration = ROOT / "services/infra-composable-crm/database-schemas/30_linkedin_atomic_import.sql"
+        actual = hashlib.sha256(migration.read_bytes()).hexdigest()
+        self.assertEqual(expected, actual)
+        self.assertIn('args.acknowledge != f"{expected_project}:atomic-import-30"', runner)
+        self.assertIn("pg_dump", runner)
+        api_environment = load_yaml("compose.yml")["services"]["crm-api"]["environment"]
+        self.assertEqual(api_environment["CRM_LINKEDIN_IMPORT_TOKEN"],
+                         "${LSS_CRM_LINKEDIN_IMPORT_SECRET:?dedicated LinkedIn service token required}")
 
 
 class LifecycleContractTests(unittest.TestCase):
