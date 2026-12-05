@@ -1,10 +1,44 @@
 ## Fase 7 · LSS · integración n8n en QA · IN PROGRESS
 
+5 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
+preparación y prueba aislada del piloto de inferencia bajo demanda.
+El candidato conserva el transporte cifrado, añade el supervisor CT630
+y el broker PVE de perfil fijo, con reserva persistente y reversión.
+La activación requiere SHA revisado, autorización final y evidencia de
+exclusión de cargas competidoras. El candidato de CRM real se puede
+generar localmente y su instalación espera READY_FOR_E2E.
+[Plan de piloto](../../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md).
+
+La primera demostración n8n–CRM queda separada de la activación del
+piloto autónomo. #289 se integró tras revisión y autorización exactas.
+Esperar READY_FOR_E2E y tomar el lock CT637. Utilizar la ventana existente
+solo con evidencia de capacidad y exclusión. #306 prepara wake con
+preservación de propiedad. Su activación espera cobertura demostrable
+del consumidor directo CT631 y del resto del ingreso de modelos.
+
+El listener candidato de #306 integra cola persistente y despacho
+asíncrono con WAIT. El TTL inicial QA es 1800 s. La frontera de ingreso
+compartido sigue pendiente de pruebas y autorización antes de activar.
+
+El E2E real espera el hotfix #307 para restaurar el backup de
+migración 30 con lss_auth y el handoff READY_FOR_E2E de Kimi. En #306
+se probó en loopback el drenaje de SSE tras desconexión y la exclusión
+local. La admisión conjunta PVE/CT630 y el cierre de bypass siguen
+pendientes de revisión y autorización aplicable.
+
 5 de diciembre de 2026 (Europe/Madrid). [PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303)
 prepara el flujo contra un mock HTTP desechable. El contrato de importación
 se validó localmente. El resultado E2E queda BLOCKED hasta desplegar #289
 revisado, coordinar CT637 y reservar CT630. La carga autónoma de Gemma
 requiere autorización del propietario. [Plan y evidencia](../planes/LSS-N8N-CRM-173.md).
+
+Se verificaron los merges de #287, #303 y #288 el 5 de diciembre.
+El propietario aprobó el inventario exacto de identidad y procedencia.
+La solicitud de CT630 define el piloto, sus límites y su reversión.
+Posteriormente #289/#307/#294/#304 se integraron, migración 30 quedó aplicada
+y el primer E2E real n8n→CRM pasó con replay. La activación autónoma de #306
+sigue HOLD por exclusión de consumidores; #308 aguarda revisión independiente.
+[Consolidación](../planes/LSS-N8N-CRM-173.md).
 
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 

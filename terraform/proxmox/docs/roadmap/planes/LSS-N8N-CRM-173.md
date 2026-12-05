@@ -7,8 +7,8 @@ inicio `cb89b6f3bfb91aacfef1389802dce4dc7a73cab7`.
 
 La ronda prepara el grafo contra un mock desechable y verifica el contrato
 de [#289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289).
-El siguiente paso tras READY_FOR_E2E es vincular el secreto dedicado en
-n8n, validar el candidato desplegado y ejecutar bajo el lock de CT637.
+Entrada histórica SUPERSEDED por execution 8: tras READY_FOR_E2E se vinculó
+el secreto dedicado en n8n, se validó el candidato y se ejecutó bajo lock CT637.
 
 ## Mock desechable
 
@@ -39,8 +39,8 @@ Tras un fallo transitorio o una respuesta incierta, repetir la misma
 operación conserva la clave y el cuerpo. Ante conflicto o rechazo de
 autenticación, corregir la causa antes de repetir.
 
-Para READY_FOR_E2E, revisar la definición contra el contrato desplegado
-y cambiar el destino a `http://crm-api:8080/v1/linkedin-sourcing/leads/import/service`.
+Procedimiento histórico ya superado por execution 8: antes del PASS se revisó
+la definición contra el contrato desplegado y se cambió el destino a `http://crm-api:8080/v1/linkedin-sourcing/leads/import/service`.
 Vincular una credencial n8n **HTTP Header Auth** con cabecera
 `X-LinkedIn-Import-Token` y valor provisionado desde
 `LSS_CRM_LINKEDIN_IMPORT_SECRET`. Conservar la clave lógica, retirar la
@@ -90,3 +90,40 @@ importar la forma normalizada de un perfil histórico con tabulación.
 CT637, capacidad reservada para CT630 y verificación Chromium. #294
 depende de #288 y de la decisión comercial del propietario. #234 queda
 fuera de esta ronda.
+
+## Consolidación y siguientes gates
+
+5 de diciembre de 2026 (Europe/Madrid). [Epic #173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173).
+Rama documental `docs/lss-consolidation-173`, worktree
+`/tmp/mailerblend-lss-consolidation-173`, inicio
+`7398db986d70b8d5f8750621afcdb02f1fa610c2`.
+
+| PR | HEAD revisado | Merge verificado |
+| --- | --- | --- |
+| #287 | `13c94c970ebb445c58faa7f95cdf678992806a79` | `237692c4d885917816e44f703a5185128b3ab96d` |
+| #303 | `189473433dbcea5494535470d315f15a9df49b84` | `43025a090f081e60f559eefdd8a8512988c62c6f` |
+| #288 | `48ba882f9dbf7aed630d7820e4611034eb29a476` | `7398db986d70b8d5f8750621afcdb02f1fa610c2` |
+| #289 | `4ccfe1d736070f55a11debaff58235be7d3bc380` | `293fc60eda39a4b62d70b9f87b7253da2b5e4dcb` |
+| #307 | `72b8119989f3d6b4e88c91d99d8d30b36bde6f1b` | `80c2acad4a64b150464feb56a24cf644317a80df` |
+| #294 | `fe52d7735bbee81b747a07ad1d77c373978d43ef` | `052a2b5fe3c3c7ffd47873f41d39cc059bc5d542` |
+| #304 | `e2bb75cdcefe4964d85620b0827b413d5d2b0aa5` | `655733fe00c006bd075a649d6994fc3c09c89158` |
+
+#294 integró ADR-002 con packs NEEDS_PO y sin activar parámetros. #304 integró
+la configuración versionada VALIDATION_ONLY/PENDING_PO tras 48 pruebas combinadas;
+no aprueba ofertas, precios, SLA, claims, scoring ni despliegue comercial.
+#307 corrigió la identidad de restore y quedó verificada antes de migración 30.
+
+Migración 30 aplicada en CT637 con backup/restauración y segunda pasada no-op.
+El primer E2E real n8n→CRM terminó en execution 8 `success`, con Gemma real,
+lead `b2413708-f13f-45d2-a4a8-65667971386c`, batch
+`db005c44-c539-4796-8979-29c00f42bb64` y replay=true sin duplicar el lead.
+El workflow permanece inactivo y la ventana CT630 se cerró tras drenar.
+#308 prepara evidencia research y ya tiene 40 pruebas PostgreSQL reales,
+backup/restauración/no-op en rehearsal; queda pendiente revisión independiente.
+#306 conserva activación autónoma HOLD por exclusión de consumidores.
+
+La [solicitud CT630](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173#issuecomment-7431715439)
+describe el supervisor con una reserva de capacidad PVE por perfil fijo,
+el alcance de las credenciales, límites, gestión de fallos y rollback.
+La implementación de la carga automática queda propuesta. El piloto
+requiere el SHA final revisado y la aceptación del alcance de ejecución.

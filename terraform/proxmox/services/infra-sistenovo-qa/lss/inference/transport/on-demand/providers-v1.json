@@ -1,0 +1,12 @@
+{
+  "contract_version": "lss-inference-v1",
+  "policy": "WAIT",
+  "primary": {
+    "identity": "ct630-llama",
+    "server": "ct630",
+    "model": "gemma-4-26b",
+    "credential_ref": "llama.key",
+    "concurrency_limit": 1
+  },
+  "alternatives": []
+}

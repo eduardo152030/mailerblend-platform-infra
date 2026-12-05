@@ -1,4 +1,4 @@
-import type { SourcingLead, SourcingAttempt, SourcingConversation, SourcingApproval, SourcingOutcome } from "@/lib/linkedin-contracts";
+import type { SourcingLead, SourcingAttempt, SourcingConversation, SourcingApproval, SourcingOutcome, SourcingResearchEvidence } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -23,9 +23,10 @@ interface Props {
   conversations: SourcingConversation[];
   approvals: SourcingApproval[];
   outcome?: SourcingOutcome | null;
+  researchEvidence?: SourcingResearchEvidence[];
 }
 
-export default function LeadDetailOverview({ lead, attempts, conversations, approvals, outcome }: Props) {
+export default function LeadDetailOverview({ lead, attempts, conversations, approvals, outcome, researchEvidence = [] }: Props) {
   const pack = PACK_COLORS[lead.pack_candidate] || PACK_COLORS.NONE;
   const rawBreakdown = lead.score_breakdown;
   const scoreBreakdown: Record<string, number> = typeof rawBreakdown === "string"
@@ -123,6 +124,33 @@ export default function LeadDetailOverview({ lead, attempts, conversations, appr
           </Card>
         </div>
       </section>
+
+      {/* Research evidence: always explicit hypothesis, never a verified commercial fact. */}
+      {researchEvidence.length > 0 && (
+        <>
+          <Separator />
+          <section>
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">🔎 Research y evidencia</h4>
+            <div className="space-y-2">
+              {researchEvidence.map((item) => (
+                <Card key={item.id}>
+                  <CardContent className="p-3 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline">{item.evidence_type}</Badge>
+                      <Badge variant="secondary">{item.verification_status}</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Evidence: {item.evidence_id} · Signal: {item.signal_hash}</p>
+                    <p className="text-xs text-muted-foreground">Provider/model: {item.provider ?? "—"}/{item.model ?? "—"}</p>
+                    <p className="text-xs text-muted-foreground">Execution: {item.execution_id} · Batch: {item.import_batch_id ?? "—"}</p>
+                    {item.recommendation && <p className="text-sm">{item.recommendation}</p>}
+                    {item.qualification_hypothesis && <p className="text-xs">Hypothesis: {item.qualification_hypothesis}</p>}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       {/* Outcome */}
       {outcome && (

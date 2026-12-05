@@ -6,6 +6,7 @@ import hmac
 import json
 import re
 import signal
+import socket
 import stat
 import sys
 import time
@@ -80,21 +81,19 @@ def read_request(stream, token):
         raise Reject(400, "invalid_json") from None
 
 
+SYNTHETIC_EVIDENCE = {
+    "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-001",
+    "company": "Clinica Sintetica Uno", "rating": 4.8, "review_count": 42,
+    "signal_hash": "026a080ea29b1872",
+}
+
+
 def validate_evidence(body):
-    if not isinstance(body, dict) or set(body) != {"fixture", "evidence"}:
+    if (not isinstance(body, dict) or set(body) != {"fixture", "evidence"}
+            or body["fixture"] != "synthetic-guardian" or body["evidence"] != SYNTHETIC_EVIDENCE
+            or type(body["evidence"]["review_count"]) is not int):
         raise Reject(422, "invalid_evidence")
-    item = body["evidence"]
-    if (body["fixture"] != "synthetic-guardian" or not isinstance(item, dict)
-            or set(item) != {"id", "provider", "place_id", "signal_hash",
-                             "company", "rating", "review_count"}
-            or item["id"] != "places-001" or item["provider"] != "QA_PLACES_MOCK"
-            or item["place_id"] != "synthetic-place-001"
-            or item["company"] != "Clinica Sintetica Uno"
-            or item["rating"] != 4.8 or type(item["review_count"]) is not int
-            or item["review_count"] != 42
-            or item["signal_hash"] != "026a080ea29b1872"):
-        raise Reject(422, "invalid_evidence")
-    return item
+    return body["evidence"]
 
 
 def require_guarded_window(window, now):
@@ -110,7 +109,7 @@ def require_guarded_window(window, now):
         raise Reject(503, "guarded_window_closed") from None
 
 
-def require_warm_model(opener, authorization):
+def require_warm_model(opener, authorization, *, allow_sleeping=False):
     request = Request("http://127.0.0.1:8080/v1/models",
                       headers={"Authorization": authorization})
     try:
@@ -118,13 +117,14 @@ def require_warm_model(opener, authorization):
             payload = json.loads(response.read(MAX_REPLY + 1))
         models = [model for model in payload["data"] if model["id"] == MODEL]
         model, = models
-        if model["status"]["value"] != "loaded":
+        ready = {"loaded", "sleeping"} if allow_sleeping else {"loaded"}
+        if model["status"]["value"] not in ready:
             raise ValueError
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
         raise Reject(503, "model_not_ready") from None
 
 
-def infer(evidence, prompt, upstream_key):
+def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT, allow_sleeping=False):
     payload = {
         "model": MODEL,
         "messages": [
@@ -139,12 +139,12 @@ def infer(evidence, prompt, upstream_key):
     }
     authorization = "Bearer " + upstream_key
     opener = build_opener(ProxyHandler({}), NoRedirect())
-    require_warm_model(opener, authorization)
+    require_warm_model(opener, authorization, allow_sleeping=allow_sleeping)
     request = Request("http://127.0.0.1:8080" + PATH + "?autoload=false", json.dumps(payload).encode(),
                       {"Content-Type": "application/json", "Authorization": authorization})
     start = time.monotonic()
     try:
-        with opener.open(request, timeout=TIMEOUT) as response:
+        with opener.open(request, timeout=timeout) as response:
             raw = response.read(MAX_REPLY + 1)
         if len(raw) > MAX_REPLY:
             raise ValueError
@@ -166,6 +166,26 @@ def infer(evidence, prompt, upstream_key):
         raise Reject(502, "inference_rejected") from None
     return {"model": MODEL, "duration_ms": round((time.monotonic() - start) * 1000),
             "analysis": result, "signal_hash": evidence["signal_hash"]}
+
+
+def call_supervisor(body):
+    request = json.dumps(body).encode()
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(8)
+        connection.connect("/run/lss-inference-supervisor.sock")
+        connection.sendall(request + b"\n")
+        with connection.makefile("rb") as stream:
+            raw = stream.readline(MAX_REPLY + 1)
+    if len(raw) > MAX_REPLY or not raw.endswith(b"\n"):
+        raise Reject(503, "supervisor_reply_invalid")
+    try:
+        result = json.loads(raw)
+        status, body = result["status"], result["body"]
+        if status not in {200, 202, 400, 403, 404, 409, 422, 429, 502, 503, 504} or not isinstance(body, dict):
+            raise ValueError
+        return status, body
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise Reject(503, "supervisor_reply_invalid") from None
 
 
 def reply(status, payload):
@@ -190,7 +210,11 @@ def main():
     signal.signal(signal.SIGALRM, alarm)
     signal.alarm(12)
     try:
-        evidence = validate_evidence(read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip()))
+        body = read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip())
+        if (BASE / "on-demand-enabled").is_file():
+            reply(*call_supervisor(body))
+            return
+        evidence = validate_evidence(body)
         signal.signal(signal.SIGALRM, inference_alarm)
         signal.alarm(TIMEOUT + 15)
         with (BASE / "inference.lock").open("a") as lock:

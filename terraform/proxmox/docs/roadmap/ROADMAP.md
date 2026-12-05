@@ -59,9 +59,17 @@ El issue #301 sigue abierto para la aceptación operativa.
 
 ## Fase 7 · LSS · recuperación n8n IN PROGRESS
 
-5 de diciembre de 2026 (Europe/Madrid). Persistencia n8n preparada contra
-mock desechable. Contrato, replay, duplicado y errores verificados localmente.
-E2E pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda
+5 de diciembre de 2026 (Europe/Madrid). #287, #303, #288, #289, #307, #294 y #304 integrados.
+Migración 30 y CRM `4ccfe1d7` desplegados en CT637. Primer E2E real
+n8n→CRM PASS: execution 8, replay con el mismo lead/batch, Gemma real y
+lead visible en Chromium. #308 corregido y ensayado en PostgreSQL desechable;
+pendiente revisión independiente. #306 conserva activación autónoma HOLD.
+[Estado y evidencias](planes/LSS-N8N-CRM-173.md).
+
+5 de diciembre de 2026 (Europe/Madrid). Entrada histórica SUPERSEDED por
+execution 8: persistencia n8n preparada contra mock desechable. Contrato,
+replay, duplicado y errores verificados localmente. En aquel punto E2E estaba
+pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda
 pendiente de autorización. [Ronda #173](planes/LSS-N8N-CRM-173.md).
 
 4 de diciembre de 2026 (Europe/Madrid). HTTPS privado activo para LSS
@@ -74,6 +82,24 @@ los hallazgos de #286 y #289 entregados a Kimi.
 Acceso final: cuenta propietaria compartida de QA en n8n y cuenta
 personal editora en CRM; credenciales entregadas fuera de Git.
 [Evidencia del transporte y handoff](planes/LSS-CT630-TRANSPORT-PLAN.md).
+
+5 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
+preparación y prueba aislada del piloto de inferencia bajo demanda.
+El candidato conserva el transporte cifrado, añade el supervisor CT630
+y el broker PVE de perfil fijo, con reserva persistente y reversión.
+La activación requiere SHA revisado, autorización final y evidencia de
+exclusión de cargas competidoras. El candidato CRM real fue instalado y validado
+en execution 8; el workflow permanece inactivo y la ventana se cerró tras drenar.
+[Plan de piloto](../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md).
+
+La primera demostración n8n–CRM terminó PASS con replay y lead/batch reales.
+#289 y #307 se integraron tras revisión y autorización exactas. #306 conserva
+wake con preservación de propiedad; su activación sigue HOLD hasta cobertura
+demostrable del consumidor directo CT631 y del resto del ingreso de modelos.
+
+El listener candidato integra cola persistente y despacho asíncrono WAIT, pero
+la frontera de ingreso compartido, la admisión conjunta y el cierre de bypass
+siguen pendientes de pruebas y autorización antes de cualquier activación.
 
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED

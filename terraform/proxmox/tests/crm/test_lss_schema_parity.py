@@ -109,6 +109,17 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         self.assertLess(text.index("verify_isolated_restore(backup)"), text.index("sql(GRANTS)"))
         self.assertIn('"isolated_restore_verified": bool(backup)', text)
 
+    def test_research_apply_requires_acknowledged_target_and_scoped_grants(self):
+        path = ROOT / "services/infra-sistenovo-qa/lss/apply_research_qa.py"
+        text = path.read_text()
+        self.assertIn("research-evidence-31", text)
+        self.assertIn("verify_isolated_restore", text)
+        self.assertIn("effective_grants", text)
+        self.assertNotIn("GRANT ALL", text)
+        migration = (ROOT / "services/infra-composable-crm/database-schemas/31_linkedin_research_evidence.sql").read_text()
+        self.assertNotIn("ON ALL TABLES", migration)
+        self.assertIn("REVOKE UPDATE, DELETE ON linkedin_research_evidence", migration)
+
     def test_restore_role_guard_requires_all_three_roles(self):
         path = ROOT / "services/infra-sistenovo-qa/lss/apply_atomic_import_qa.py"
         sys.path.insert(0, str(path.parent))

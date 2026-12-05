@@ -1,0 +1,28 @@
+[Unit]
+Description=On-demand CT630 LSS QA inference supervisor
+Requires=lss-inference-supervisor.socket
+After=network-online.target
+
+[Service]
+User=lss-inference-supervisor
+Group=lss-inference-supervisor
+StateDirectory=lss-inference-supervisor
+StateDirectoryMode=0700
+EnvironmentFile=/etc/lss-inference-supervisor/broker.env
+LoadCredential=broker-ca.pem:/etc/lss-inference-supervisor/credentials/broker-ca.pem
+LoadCredential=client.crt:/etc/lss-inference-supervisor/credentials/client.crt
+LoadCredential=client.key:/etc/lss-inference-supervisor/credentials/client.key
+LoadCredential=llama.key:/etc/llama/api.key
+ExecStart=/usr/bin/python3 -E -s /opt/lss-inference-supervisor/transport/on-demand/inference_supervisor.py
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=192.168.1.100/32

@@ -1,0 +1,27 @@
+[Unit]
+Description=Fixed-profile LSS QA capacity broker on PVE
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lss-capacity
+Group=lss-capacity
+StateDirectory=lss-capacity
+StateDirectoryMode=0700
+EnvironmentFile=/etc/lss-capacity/broker.env
+LoadCredential=server.crt:/etc/lss-capacity/credentials/server.crt
+LoadCredential=server.key:/etc/lss-capacity/credentials/server.key
+LoadCredential=client-ca.pem:/etc/lss-capacity/credentials/client-ca.pem
+LoadCredential=client.sha256:/etc/lss-capacity/credentials/client.sha256
+ExecStart=/usr/bin/python3 -E -s /opt/lss-capacity/capacity_broker.py
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=192.168.1.67/32

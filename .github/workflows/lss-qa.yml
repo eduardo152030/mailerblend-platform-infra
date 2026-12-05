@@ -7,6 +7,7 @@ on:
       - "terraform/proxmox/services/infra-sistenovo-qa/lss/**"
       - "terraform/proxmox/tests/crm/test_lss_wave2_qa.py"
       - "terraform/proxmox/tests/crm/test_lss_inference_transport.py"
+      - "terraform/proxmox/tests/crm/test_lss_on_demand.py"
       - "terraform/proxmox/inventory/services/infra-sistenovo-qa.yml"
       - "terraform/proxmox/docs/projects/linkedin-stealth-sourcing/**"
       - "terraform/proxmox/docs/roadmap/planes/LSS-WAVE2-CT637-QA.md"
@@ -16,6 +17,7 @@ on:
       - "terraform/proxmox/services/infra-sistenovo-qa/lss/**"
       - "terraform/proxmox/tests/crm/test_lss_wave2_qa.py"
       - "terraform/proxmox/tests/crm/test_lss_inference_transport.py"
+      - "terraform/proxmox/tests/crm/test_lss_on_demand.py"
       - "terraform/proxmox/inventory/services/infra-sistenovo-qa.yml"
       - "terraform/proxmox/docs/projects/linkedin-stealth-sourcing/**"
       - "terraform/proxmox/docs/roadmap/planes/LSS-WAVE2-CT637-QA.md"
@@ -39,6 +41,8 @@ jobs:
         run: python -m unittest discover -s terraform/proxmox/tests/crm -p 'test_lss_wave2_qa.py' -v
       - name: Run LSS inference transport contracts
         run: python -m unittest discover -s terraform/proxmox/tests/crm -p 'test_lss_inference_transport.py' -v
+      - name: Run LSS on-demand admission and integration contracts
+        run: python -m unittest discover -s terraform/proxmox/tests/crm -p 'test_lss_on_demand.py' -v
       - name: Compile candidate tools
         run: python -m py_compile terraform/proxmox/services/infra-sistenovo-qa/lss/*.py
       - name: Check shell and sanitized JSON artifacts

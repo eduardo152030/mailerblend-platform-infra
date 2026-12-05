@@ -1,0 +1,28 @@
+{
+  "profile": "ct630/lss-qa/gemma-4-26b",
+  "source_base": "services/infra-sistenovo-qa/lss/inference/transport",
+  "pve": {
+    "on-demand/reservation.py": "/opt/lss-capacity/reservation.py",
+    "on-demand/capacity_broker.py": "/opt/lss-capacity/capacity_broker.py",
+    "on-demand/lss-capacity.service": "/etc/systemd/system/lss-capacity.service",
+    "on-demand/lss-capacity.sysusers.conf": "/etc/sysusers.d/lss-capacity.conf",
+    "on-demand/pve-broker.env.example": "/etc/lss-capacity/broker.env"
+  },
+  "ct630": {
+    "ct630-relay.py": "/opt/infra-llm/lss-qa/ct630-relay.py",
+    "on-demand/reservation.py": "/opt/lss-inference-supervisor/transport/on-demand/reservation.py",
+    "on-demand/inference_supervisor.py": "/opt/lss-inference-supervisor/transport/on-demand/inference_supervisor.py",
+    "on-demand/lss-inference-supervisor.socket": "/etc/systemd/system/lss-inference-supervisor.socket",
+    "on-demand/lss-inference-supervisor.service": "/etc/systemd/system/lss-inference-supervisor.service",
+    "on-demand/lss-inference-supervisor.sysusers.conf": "/etc/sysusers.d/lss-inference-supervisor.conf",
+    "on-demand/ct630-broker.env.example": "/etc/lss-inference-supervisor/broker.env",
+    "on-demand/inference_queue.py": "/opt/lss-inference-supervisor/transport/on-demand/inference_queue.py",
+    "on-demand/provider_contract.py": "/opt/lss-inference-supervisor/transport/on-demand/provider_contract.py",
+    "on-demand/providers-v1.json": "/opt/lss-inference-supervisor/transport/on-demand/providers-v1.json",
+    "on-demand/shared_admission.py": "/opt/lss-inference-supervisor/transport/on-demand/shared_admission.py"
+  },
+  "ct630_supervisor_read_only_copies": {
+    "ct630-relay.py": "/opt/lss-inference-supervisor/transport/ct630-relay.py",
+    "places-inference.md": "/opt/lss-inference-supervisor/transport/places-inference.md"
+  }
+}
