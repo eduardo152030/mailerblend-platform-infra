@@ -20,6 +20,12 @@ El listener candidato de #306 integra cola persistente y despacho
 asíncrono con WAIT. El TTL inicial QA es 1800 s. La frontera de ingreso
 compartido sigue pendiente de pruebas y autorización antes de activar.
 
+El E2E real espera el hotfix #307 para restaurar el backup de
+migración 30 con lss_auth y el handoff READY_FOR_E2E de Kimi. En #306
+se probó en loopback el drenaje de SSE tras desconexión y la exclusión
+local. La admisión conjunta PVE/CT630 y el cierre de bypass siguen
+pendientes de revisión y autorización aplicable.
+
 5 de diciembre de 2026 (Europe/Madrid). [PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303)
 prepara el flujo contra un mock HTTP desechable. El contrato de importación
 se validó localmente. El resultado E2E queda BLOCKED hasta desplegar #289

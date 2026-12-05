@@ -491,3 +491,76 @@ class ProviderPolicyTests(unittest.TestCase):
             restarted.enqueue("expires", FIXTURE, 111)
             restarted.reconcile("second", workload_terminated=True, cleanup_verified=True)
             self.assertIsNone(restarted.claim(121, capacity_verified=True))
+
+
+class SharedIngressTests(IsolatedState):
+    def test_stream_disconnect_drains_upstream_and_reconciles(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Event, Thread
+
+        from shared_admission import admitted_consumer
+        from shared_ingress import SharedIngress, UpstreamUncertain
+
+        seen = []
+        disconnected = Event()
+
+        class FakeUpstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def do_POST(self):
+                seen.append((self.path, self.headers.get("Authorization"),
+                             self.rfile.read(int(self.headers["Content-Length"]))))
+                result = b"data: result\n\ndata: [DONE]\n\n"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(result)))
+                self.end_headers()
+                self.wfile.write(b"data: result\n\n")
+                self.wfile.flush()
+                if disconnected.wait(3):
+                    self.wfile.write(b"data: [DONE]\n\n")
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), FakeUpstream) as backend:
+            thread = Thread(target=backend.serve_forever, daemon=True)
+            thread.start()
+            try:
+                def admit(request_id):
+                    return admitted_consumer(self.directory, request_id)
+
+                def confirmed(_, path, status, tail):
+                    return path == "/v1/chat/completions" and status == 200 and tail.endswith(b"data: [DONE]\n\n")
+
+                proxy = SharedIngress(backend.server_port, admit, confirmed)
+                target = "/v1/chat/completions?autoload=false"
+                headers = [("Authorization", "Bearer disposable"), ("Content-Type", "application/json")]
+                request = b'{"stream":true}'
+
+                def disconnect(_):
+                    with self.assertRaises(Busy), admit("competitor"):
+                        pass
+                    disconnected.set()
+                    raise BrokenPipeError
+
+                proxy.forward("first", "POST", target, headers, request, lambda *_: None, disconnect)
+                self.assertEqual(seen, [(target, "Bearer disposable", request)])
+                self.assertIsNone(read_state(self.directory / "consumer.json"))
+
+                with admit("in-flight"):
+                    proxy.forward("health", "GET", "/health", [], b"", lambda *_: None, lambda _: None)
+                    with self.assertRaises(Busy):
+                        proxy.forward("second", "POST", target, headers, request, lambda *_: None, lambda _: None)
+                self.assertEqual(len(seen), 1)
+
+                proxy.confirm_termination = lambda *_: False
+                with self.assertRaises(UpstreamUncertain):
+                    proxy.forward("uncertain", "POST", target, headers, request, lambda *_: None, lambda _: None)
+                self.assertEqual(read_state(self.directory / "consumer.json"), {"request_id": "uncertain"})
+            finally:
+                backend.shutdown()
+                thread.join(5)

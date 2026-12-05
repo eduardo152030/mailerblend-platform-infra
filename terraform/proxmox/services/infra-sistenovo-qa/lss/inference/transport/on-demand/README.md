@@ -218,3 +218,15 @@ ingreso común: toma el mismo lock CT630 y conserva el marcador ante
 terminación ambigua. El proxy HTTP y su cierre de rutas directas aún
 requieren implementación y pruebas de compatibilidad. Ningún listener
 o cambio de red productivo se incluye en esta ronda.
+
+El adaptador HTTP aislado conserva ruta y query OpenAI, autenticación de
+cliente y cuerpos SSE. Si el cliente se desconecta, sigue drenando
+upstream antes de consultar la prueba de terminación. Una prueba negativa
+conserva el marcador; solo health y listado de modelos sin query se
+clasifican como observacionales. El adaptador necesita un ingreso con
+límite de espera y cuerpos, una prueba de terminación para el llama.cpp
+fijado y una reserva del dominio de capacidad durante todo el trabajo.
+El runner de competidores PVE ya serializa los trabajos cooperantes.
+Quedan pendientes el cableado de ambos dominios, el cierre del acceso
+directo, la continuidad de Open WebUI/Cline y un ensayo de rollback
+sobre ese ingreso. Producción y rutas actuales permanecen en solo lectura.
