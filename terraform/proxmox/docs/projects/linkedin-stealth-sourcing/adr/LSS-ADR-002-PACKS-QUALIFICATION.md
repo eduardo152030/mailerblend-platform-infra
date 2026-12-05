@@ -40,6 +40,42 @@ Existing scores require a dry-run report and reclassification review, not an
 automatic destructive rewrite. Detailed current commercial requirements are
 consolidated in `PRODUCT-REQUIREMENTS.md`.
 
+## Reconciliación por pack — #225
+
+Referencia obligatoria:
+[`sistenovo-identity-inventory-v1`](../SISTENOVO-IDENTITY-INVENTORY.md) y la frontera
+histórica de [PRODUCT-REQUIREMENTS.md](../PRODUCT-REQUIREMENTS.md). El estado de los
+tres perfiles es `NEEDS_PO`; no existe una versión comercial efectiva y el valor
+técnico es `configuration_version=UNASSIGNED`. Las proposiciones siguientes guían
+investigación autorizada, no mensajes comerciales aprobados.
+
+| Pack | Hipótesis de research y roles | Señales / disqualifiers para revisar | Research y mensaje permitidos | Conversión |
+|---|---|---|---|---|
+| **GUARDIAN** | Operación IT proactiva, onboarding y continuidad para pequeñas organizaciones sin IT interno; owner/CEO/director | Disrupciones, onboarding caótico, updates/assets inciertos; soporte puntual, compra solo por precio o ausencia de owner | Proponer BASIC→MEDIUM solo con fit; pregunta de continuidad/onboarding sin SLA/precio/resultado prometido | Research → hipótesis revisada → contacto manual → reply reportado → discovery → reunión → oportunidad acotada |
+| **MOTOR** | Integración de herramientas, procesos repetitivos y crecimiento sin liderazgo técnico; founder/CEO/COO/process owner | Datos copiados, información fragmentada, CRM lento, herramientas desconectadas; scripting puntual, sin process owner o scope incompatible | Proponer MEDIUM; DEEP solo con evidencia proporcional; pregunta sobre fricción verificada sin asumir acceso al stack | Research → hipótesis de proceso → contacto manual → reply reportado → cualificación de proceso → reunión → oportunidad de integración |
+| **FORTALEZA** | Continuidad, seguridad, escalabilidad y liderazgo para operaciones IT críticas; CEO/COO/director/CTO accountable | Coste de interrupción, riesgo de continuidad/seguridad, escala y key-person dependency; sin criticality/ownership o expectativas incompatibles | Proponer DEEP solo si autorizado/proporcional; nunca probing; pregunta de riesgo sin miedo, garantías, SLA o incidentes inferidos | Research → hipótesis de riesgo → contacto manual → reply reportado → impacto de negocio → reunión → oportunidad de riesgo |
+
+### Servicios, pesos y parámetros pendientes
+
+Para **cada** pack, los servicios incluidos/excluidos, ICP/industrias/geografías,
+umbrales de tamaño/revenue, roles definitivos, señales, fuentes, disqualifiers,
+research depth, pesos, claims y etapas comerciales requieren aceptación PO. Los
+pesos históricos de `PRODUCT-REQUIREMENTS.md` son propuestas no activas. Precios,
+SLAs, garantías y compromisos siguen no aprobados. #197/#198 no pueden activar
+scoring/clasificación hasta que #239 versione la configuración y esos campos se
+resuelvan o queden explícitamente deshabilitados.
+
+### Trazabilidad de consumidores
+
+- #197/#198: deben citar ADR-002, su commit revisado y la versión efectiva #239.
+- #219: conserva pack, query, evidencia y versión; no recupera identidad histórica.
+- #226: templates usan solo claims aprobados y contenido revisable por humanos.
+- #227: usa el journey manual; aprobar un draft no implica contacto ni entrega.
+
+Rollback de una futura configuración: conservar el seed histórico, desactivar la
+nueva versión y volver a la versión efectiva anterior. No se reescriben scores,
+clasificaciones ni registros históricos durante esta reconciliación documental.
+
 ## Security and privacy implications
 
 Only authorized evidence sources are permitted. Store evidence provenance/freshness,
@@ -67,3 +103,12 @@ LinkedIn browser collection is implied by a scoring input.
 - [ ] Historical prices/guarantees/SLAs are not emitted as approved current content.
 - [ ] Golden tests cover all packs, missing/stale evidence and overrides.
 - [ ] Unresolved current requirements are presented to the PO rather than invented.
+
+## Seguimiento específico #225
+
+- [x] Proposiciones, ICP, roles, pains, señales y disqualifiers reconciliados por pack.
+- [x] Research depth, evidencia, propuesta de pesos, mensaje y journey tienen disposición explícita.
+- [x] Gaps actuales consolidados para PO sin convertir historia en oferta Sistenovo.
+- [x] Precios, garantías, SLAs y thresholds históricos permanecen no aprobados.
+- [ ] Revisión PO/técnica del commit exacto.
+- [ ] #197/#198/#219/#226 referencian una versión aprobada de #239 al implementarse.
