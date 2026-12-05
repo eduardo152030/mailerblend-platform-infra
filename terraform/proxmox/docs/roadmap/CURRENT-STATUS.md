@@ -4,7 +4,10 @@
 PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
 aislamiento, replay y persistencia de proceso demostrados en laboratorio.
 Kimi 2.9.0 autenticado en perfil aislado. T04/T05/T15 PASS en el reintento.
-T06 y T12 siguen sin completar los criterios.
+T06 y T12 siguen sin completar los criterios. La variante con inferencia
+en la Mac responde a generación breve y queda bloqueada por timeout en
+la primera búsqueda con las CLI. El modelo se selecciona con
+`LOCAL_LLM_MODEL`.
 [Plan](planes/AGENT-MEMORY-PHASE1A-PLAN.md) ·
 [informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION.md).
 Sin autorización para Phase 1B ni para provisionar infraestructura.

@@ -61,6 +61,37 @@ El reintento de Kimi se ejecutó entre 11:15 y 11:18 CET.
 | Codex VS Code | Extensión presente en la auditoría previa. Para validarla, lanzar VS Code con `--user-data-dir` y `--extensions-dir` separados ya preparados bajo el directorio desechable del laboratorio, y abrir solo el repo sintético. El perfil CLI sanitizado documenta el endpoint y la configuración candidata. La extensión, sus hooks y la inyección permanecen sin ensayo dinámico. |
 | Adaptadores | Ninguno desarrollado. Reconciliación usa Git/GitHub existentes como principio aprobado. Antes de diseñar adaptadores, completar pruebas nativas y revisar los fallos. |
 
+## Reintento con inferencia en la Mac
+
+Ronda del 5 de diciembre de 2026 con artefactos fijados en el mismo
+laboratorio y selección mediante `LOCAL_LLM_MODEL`. El modelo de
+generación se validó contra el catálogo autenticado. Una petición breve
+sin herramientas devolvió HTTP 200 y `READY` en Responses y Chat
+Completions. La inferencia del servidor de ai-memory siguió desactivada.
+
+Codex CLI 0.166.0 usó Responses y Kimi CLI 2.9.0 usó Chat Completions.
+Ambos iniciaron una sesión sintética con MCP configurado en loopback.
+La búsqueda de memoria fue la primera puerta de la variante.
+
+| Prueba | Resultado con la Mac |
+|---|---|
+| Catálogo y generación de texto breve | PASS. Catálogo autenticado y HTTP 200 con `READY` en los dos protocolos. |
+| Lectura MCP con Codex | BLOCKED por timeout a 110,1 s. El turno comenzó y Codex usó metadatos de modelo genéricos. No emitió llamada MCP. |
+| Lectura MCP con Kimi | BLOCKED por timeout a 140,1 s. El cliente emitió su versión en stream JSON sin invocar una herramienta. |
+| Escritura, relectura, aplicación, T12 y handoff | NOT RUN con la Mac. La búsqueda inicial del agente no se completó. |
+
+Un probe de diagnóstico con un solo esquema de herramienta devolvió
+`memory_query` en 26,03 s sin concurrencia. En el recorrido completo
+posterior, el modelo emitió la llamada en 1,70 s con 285 tokens de
+entrada en caché, MCP recuperó la página de Codex en 10,5 ms y el
+modelo identificó ámbar en 42,96 s. El probe reenvió la llamada y el
+resultado desde el laboratorio. Esa medición no acredita el flujo
+nativo de las CLI ni la ejecución del comando de calibración.
+
+La variante de la Mac queda sin validar para flujos de agente. Los
+13 PASS y 2 FAIL de la matriz corresponden a las configuraciones que
+sí se ejecutaron. [Evidencia sanitizada](../evidence/agent-memory-phase1a/mac-local-llm.json).
+
 ## Incidencias, privacidad y recursos
 
 - El primer arranque usó el valor upstream implícito para embeddings y descargó

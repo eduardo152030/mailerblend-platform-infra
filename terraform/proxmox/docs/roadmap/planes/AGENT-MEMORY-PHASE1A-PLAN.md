@@ -65,6 +65,28 @@ a decisión separada. Los ensayos de agentes usan clientes reales.
    comprobaciones de aislamiento. La lectura compartida para T04/T15 requiere
    un grant deliberado posterior o usar la identidad de ensayo de `alpha`.
 
+## Variante de inferencia en la Mac
+
+Los fixtures y el servidor de memoria permanecen en el laboratorio.
+La Mac actúa solo como proveedor de inferencia de los clientes del ensayo.
+
+- Seleccionar el modelo con `LOCAL_LLM_MODEL`. Si está vacío, el ensayo
+  consulta el catálogo autenticado `/v1/models` y elige el primer modelo
+  de generación. Validar que el ID seleccionado exista en ese catálogo.
+- Inyectar `LOCAL_LLM_BASE_URL` y `LOCAL_LLM_API_KEY` en el proceso
+  desde la configuración privada. El endpoint y el token quedan fuera de Git.
+- Codex usa un perfil desechable y `wire_api = "responses"`, con
+  `env_key = "LOCAL_LLM_API_KEY"`. Seleccionar el modelo con
+  `codex exec --ephemeral --json -m "$LOCAL_LLM_MODEL"` y el MCP
+  configurado en el perfil sintético.
+- Kimi usa un `KIMI_CODE_HOME` desechable y las variables
+  `KIMI_MODEL_PROVIDER_TYPE=openai`,
+  `KIMI_MODEL_NAME="$LOCAL_LLM_MODEL"`,
+  `KIMI_MODEL_BASE_URL="$LOCAL_LLM_BASE_URL"` y
+  `KIMI_MODEL_API_KEY="$LOCAL_LLM_API_KEY"`. Ejecutar
+  `kimi -p "$PROMPT" --output-format stream-json`.
+  Usar un segundo perfil sin MCP como control de T12.
+
 ## Repetición manual
 
 - Memoria: en una sesión nueva de Codex, pedir `memory_write_page` en
