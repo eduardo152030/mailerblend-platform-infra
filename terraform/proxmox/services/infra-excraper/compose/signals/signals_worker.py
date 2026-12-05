@@ -189,8 +189,12 @@ def search_place_by_company(company_name: str, location: str = "") -> Optional[D
         response.raise_for_status()
         data = response.json()
         
-        if data.get("status") == "OK" and len(data.get("results", [])) > 0:
-            return data["results"][0]
+        results = data.get("results")
+        if data.get("status") == "OK" and isinstance(results, list) and results:
+            first = results[0]
+            if (isinstance(first, dict) and isinstance(first.get("place_id"), str)
+                    and first["place_id"].strip()):
+                return first
         
         return None
     except Exception:
@@ -202,6 +206,8 @@ def get_place_details(place_id: str) -> Optional[Dict]:
     """
     Obtiene detalles completos de un place usando su place_id.
     """
+    if not isinstance(place_id, str) or not place_id.strip():
+        return None
     if not GOOGLE_PLACES_API_KEY:
         return None
     
