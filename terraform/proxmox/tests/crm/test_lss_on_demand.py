@@ -430,6 +430,8 @@ class WorkflowCandidateTests(unittest.TestCase):
         self.assertNotIn("crm-import-mock", json.dumps(graph))
         nodes = {node["name"]: node for node in graph["nodes"]}
         self.assertEqual(nodes["Send CRM Import"]["parameters"]["url"], "http://crm-api:8080" + renderer.ROUTE)
+        self.assertIn("pack_candidate: lead.pack", nodes["Map CRM Lead Import"]["parameters"]["jsCode"])
+        self.assertIn("response.data", nodes["Validate CRM Import Receipt"]["parameters"]["jsCode"])
         self.assertIn("INTEGRATED_QA", nodes["Validate CRM Import Receipt"]["parameters"]["jsCode"])
         self.assertFalse(any("credentials" in node for node in graph["nodes"]))
 

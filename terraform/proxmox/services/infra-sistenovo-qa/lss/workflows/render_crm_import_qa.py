@@ -14,7 +14,20 @@ def candidate():
     workflow = json.loads(TEMPLATE.read_text())
     nodes = {node["name"]: node for node in workflow["nodes"]}
     request = nodes["Send CRM Import"]
+    mapper = nodes["Map CRM Lead Import"]
     validator = nodes["Validate CRM Import Receipt"]["parameters"]
+    marker = "company: lead.company.trim(),"
+    if mapper["parameters"]["jsCode"].count(marker) != 1:
+        raise ValueError("Unexpected CRM lead mapper shape")
+    mapper["parameters"]["jsCode"] = mapper["parameters"]["jsCode"].replace(
+        marker, marker + "\n      pack_candidate: lead.pack,",
+    )
+    body_read = "body = JSON.parse(response.body);"
+    if validator["jsCode"].count(body_read) != 1:
+        raise ValueError("Unexpected CRM receipt parser shape")
+    validator["jsCode"] = validator["jsCode"].replace(
+        body_read, "body = JSON.parse(typeof response.body === 'string' ? response.body : response.data);",
+    )
     if (workflow["active"] is not False or request["parameters"]["url"] != "http://crm-import-mock:8080" + ROUTE
             or any("credentials" in node for node in workflow["nodes"])
             or validator["jsCode"].count("mode: 'MOCK'") != 1):
