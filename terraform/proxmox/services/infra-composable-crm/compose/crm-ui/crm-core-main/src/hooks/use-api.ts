@@ -387,6 +387,18 @@ export function useLSSRejectApproval() {
   });
 }
 
+export function useLSSReportManualAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => api.linkedinSourcing.actions.report(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lss-lead-snapshot"] });
+      qc.invalidateQueries({ queryKey: ["lss-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["lss-lead-conversations"] });
+    },
+  });
+}
+
 export function useLSSOutcomes(params: Parameters<typeof api.linkedinSourcing.outcomes.list>[0] = {}) {
   return useQuery({
     queryKey: ["lss-outcomes", params],

@@ -1,5 +1,7 @@
 # Content Agent para Outline, Draw.io y PlantUML
 
+La [regla 16](../../../.clinerules/16-centralized-knowledge-documentation.md) establece cuándo aplicar este contrato y su alcance de publicación.
+
 Entrega este documento completo al Content Agent antes de su primer encargo.
 Es a la vez prompt operativo, lista de preguntas y contrato de calidad. La guía
 [de integración](../KNOWLEDGE-PLATFORM-AI-INTEGRATION.md) y el

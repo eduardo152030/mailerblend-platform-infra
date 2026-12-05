@@ -1,0 +1,29 @@
+services:
+  router:
+    volumes:
+      - ./private-https/ct637.conf:/etc/nginx/conf.d/lss-private-https.conf:ro
+      - /opt/lss-qa/private-https/tls:/etc/nginx/lss-tls:ro
+    ports:
+      - "192.168.1.74:18497:8443"
+
+  n8n:
+    environment:
+      N8N_HOST: qa-n8n.mailerblend.com
+      N8N_PROTOCOL: https
+      N8N_EDITOR_BASE_URL: https://qa-n8n.mailerblend.com/n8n/
+      WEBHOOK_URL: https://qa-n8n.mailerblend.com/n8n/
+      N8N_SECURE_COOKIE: "true"
+      N8N_PROXY_HOPS: "2"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      DB_POSTGRESDB_POOL_SIZE: "4"
+
+  auth:
+    environment:
+      API_EXTERNAL_URL: https://qa-lss.mailerblend.com/auth/v1
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_SITE_URL: https://qa-lss.mailerblend.com
+      GOTRUE_URI_ALLOW_LIST: https://qa-lss.mailerblend.com/restablecer
+
+  crm-api:
+    environment:
+      CRM_UI_ORIGIN: https://qa-lss.mailerblend.com

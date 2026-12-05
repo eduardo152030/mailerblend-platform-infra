@@ -1,3 +1,11 @@
+## LSS · Modelo provisional de inferencia QA
+
+4 de diciembre de 2026 (Europe/Madrid). El propietario acepta
+`gemma-4-26b` como modelo provisional en CT630 para el workflow LSS
+QA. Mantener el transporte cifrado, la ventana con guarda de memoria
+y la calificación pendiente hasta disponer de configuración comercial
+aprobada. [Evidencia y procedimiento](planes/LSS-CT630-TRANSPORT-PLAN.md).
+
 ## LinkedIn Stealth Sourcing · decisiones PO aprobadas el 03/12/2026
 
 Quedan registradas PO-DECISION-01…05 y ADR-LSS-001…005 en PR #237: Sistenovo es

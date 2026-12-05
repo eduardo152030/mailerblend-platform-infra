@@ -2,10 +2,12 @@
 
 Estado: **primer provisioning real CT627 PASS**, D063, 2026-11-10.
 Los apartados D061/D062 conservan su contexto histórico; el alcance vigente de cada
-intervención se consulta siempre en CURRENT-STATUS.
-D063 probó un único CT real:627 Voicebox, con creación, SSH, aplicación ymonitorización.
+intervención se consulta en [CURRENT-STATUS](../roadmap/CURRENT-STATUS.md).
+El SSH Operator Access Gate queda pendiente de su primer ensayo autorizado en
+la estación designada.
+D063 probó un único CT real, CT 627 Voicebox, con creación, SSH, aplicación y monitorización.
 Cada futura alta requiere autorización específica de identidad, IP/recursos/plantilla,
-exporters y acceso exacto a sockets si usa Docker. No reutilizar el permiso627.
+exporters y acceso exacto a sockets si usa Docker. El permiso de CT 627 fue específico del alta.
 
 ## 1. Declaración y preparación
 
@@ -98,8 +100,8 @@ terraform show -json "$PLAN_DIR/create.tfplan" > "$PLAN_DIR/create.private.json"
 ```
 
 Usar los accesos existentes, fuera de Git; plan/JSON pueden contener datos sensibles:
-permisos0700/0600. Verificar que el único recurso con acción es el nuevo CT y que
-es `create`: ningún update/replace/delete/import de los17 actuales. Revisar template,
+permisos 0700/0600. Verificar que el único recurso con acción es el nuevo CT y que
+es `create`. Cualquier update, replace, delete o import de un CT existente bloquea el plan. Revisar template,
 red, privilegios heredados, capacidad y Notes. No `make deploy-all`, ni plan/apply
 sin target para evitar discrepancias heredadas. Un plan mock no autoriza apply.
 El TLS legacy del provider es deuda fuera del alcance de esta preparación, no una
@@ -217,20 +219,105 @@ lo cual no es una recreación. cAdvisor Compose usa reconciliación normal, sin 
 force-recreate ni aplicaciones. Validar la segunda aplicación en el primer ensayo
 real: esa idempotencia productiva todavía no se acredita mediante mocks.
 
+## 4.1 SSH Operator Access Gate
+
+El bootstrap D062 prepara el servidor. La aceptación exige además acceso desde la
+**máquina de administración designada por el propietario**. Registra su hostname
+en el bundle usando `new-lxc.py prepare --operator-station "$OPERATOR_STATION"`
+antes del alta. La verificación exige el mismo valor y que coincida con el hostname
+local. Usa `--operator-public-key` si la ruta del archivo público difiere en esa
+estación. Conserva el bundle privado y pon a disposición de esa
+máquina la identidad local correspondiente a `ssh/owner.pub`; no transfieras
+claves privadas al CT ni las incluyas en el bundle.
+
+### Preparación de la estación
+
+Una sola vez, el operador revisa su configuración y añade, en ámbito global y
+antes de los bloques `Host` y `Match`, un Include con la ruta absoluta elegida:
+
+```sshconfig
+Include /ruta/absoluta/lxc-provisioning/*.conf
+```
+
+Por defecto el directorio es `~/.ssh/lxc-provisioning`. Para otra ruta usa
+`--managed-dir`; para otro cliente configurado usa `--ssh-config`. La automatización
+escribe exclusivamente el fragmento del servicio y sus host keys públicas dentro
+del Include. El alias es el nombre del inventario. Si ya hay un alias con la
+configuración efectiva requerida, se conserva. Debe usar un almacén persistente
+dedicado con los mismos pins verificados por D062, sin confianza global, DNS
+ni comando alternativo de host keys. La conexión por alias usa ese almacén tal
+como lo resuelve OpenSSH. Si falta o no coincide, el operador debe reconciliar
+su alias explícitamente. Ante varios bloques explícitos,
+una IP, usuario, puerto o identidad incompatible, o una política insegura,
+detenerse y resolver el conflicto mediante una revisión del operador. `ssh -G`
+interpreta Includes y precedencia. Los patrones que alteren la configuración
+efectiva también impiden el PASS.
+
+### Verificación y evidencia
+
+El verificador comprueba CTID, hostname y estado mediante PVE estricto. Compara la
+IP declarada con `net0` y con la dirección efectiva de su interfaz en el CT. En
+DHCP sin IP fijada exige una dirección global inequívoca en esa interfaz. Verifica
+servicio activo, clave autorizada, propietario y permisos D062, política
+`sshd -T -C` y host keys públicas obtenidas por consola. Los pins deben coincidir
+con los del bundle D062. Comprueba colisiones contra la configuración PVE de los
+LXC, incluidos los detenidos, y hace dos conexiones con clave pública y SSH
+estricto, una directa y otra por el alias efectivo. Si el bootstrap olvidó la
+clave, diagnostica D062 y conserva el CT. La comprobación no instala paquetes ni
+cambia `authorized_keys`.
+
+Añade `--ssh-dry-run` al comando de la sección siguiente para probar las lecturas,
+la conexión directa y la resolución actual sin registrar el alias ni generar
+candidatos. El resultado dry-run queda pendiente de prueba real mediante alias.
+Un fallo tras crear el fragmento revierte los archivos creados. La segunda
+ejecución conserva los bytes y las fechas de modificación del fragmento y sus
+pins. Para revertir una instalación exitosa, usa el directorio de backup que
+figura en el recibo:
+
+```sh
+python3 scripts/lxc_operator_ssh.py --rollback "$BACKUP_ALIAS"
+```
+
+El rollback valida los hashes antes de retirar los archivos gestionados y conserva
+los pins que ya existían. Si cambió un archivo desde la instalación, se bloquea
+para revisión. Nunca reemplaces un pin ante una host key cambiada sin verificar
+la identidad y revisar el cambio explícitamente.
+
+Cada verificación completa toma un bloqueo del bundle y marca un intento nuevo
+como IN_PROGRESS antes de retirar los recibos y candidatos anteriores. Un fallo
+deja el intento FAILED. Solo tras verificar SSH y exporters, el último paso
+publica el marcador PASS con el identificador de intento y los hashes del recibo
+y de los candidatos. Una interrupción anterior a ese paso deja la evidencia
+inutilizable. El dry-run es diagnóstico de solo lectura y no renueva el PASS.
+
+`verification.json` incorpora `ssh_operator_access` con estación, CTID, hostname,
+IP, interfaz de gestión, huella de clave pública, digest de los pins, pruebas
+directa y por alias y hora UTC. Conserva el recibo y los candidatos en el bundle
+privado original. Activación y actualización de Notes exigen el intento vigente
+y un máximo de 15 minutos desde la comprobación SSH. Si caduca, cambia la IP,
+la clave, el alias o la configuración, vuelve a ejecutar la verificación completa
+desde la estación designada. Si el agente
+carece de acceso a la estación, entrega el bundle y deja el alta IN PROGRESS o
+BLOCKED hasta recibir evidencia. **DONE, COMPLETE y OPERATIONAL requieren este
+gate en PASS**, además de los gates de monitorización, alertas, estabilidad,
+idempotencia, inventario y Notes de este procedimiento.
+
 ## 5. Verificar exporters y generar candidatos de activación
 
 ```sh
-python3 scripts/verify-new-lxc.py --bundle "$PLAN_DIR" --node pve --pve-host pve
+python3 scripts/verify-new-lxc.py --bundle "$PLAN_DIR" --node "$PVE_NODE" \
+  --pve-host "$PVE_HOST" --operator-station "$OPERATOR_STATION"
 ```
 
-Solo lecturasPVE/cgroup/Node/cAdvisor/endpoints y escritura local de recibo. Rechaza
+Ejecuta el SSH Operator Access Gate antes de verificar PVE, cgroup, Node, cAdvisor
+y endpoints. La escritura se limita a la estación y al bundle. Rechaza
 fixturesTEST-NET. Compara identidad/IP/CPU/RAM conPVE, tiempoCPU frente al cgroup,
 MemTotalLXCFS, capacidad y timestamps directos<=15s; no acepta CPU nativa compartida.
 Docker exige métricas individuales y namespace init/Docker/cAdvisor coincidente.
 Los endpoints deben cumplir HTTP200 y regex funcional declarada cuando exista;
 no fabricar disponibilidad desde Docker/Node ni aceptar HTML para un contratoJSON.
 
-Solo tras PASS genera `activation/` con `cpu_contract=lxc_cgroup_v1`. Los targets
+Solo tras PASS de SSH y exporters genera `activation/` con `cpu_contract=lxc_cgroup_v1`. Los targets
 iniciales carecen de esa etiqueta: YAML preparado no prueba una fuente verificada.
 El recibo es puntual; estabilidad/idempotencia/cadena de alertas siguen pendientes.
 Ante FAIL no activar discovery; preservar el CT/datos/backups y diagnosticar.
@@ -300,8 +387,7 @@ La opción `lxc_ssh_public_keys` exige `provisioning.ssh.provider_key_set_comple
 y el conjunto completo revisado de claves legítimas de la plantilla; no activarla
 sobre un CT ya creado ni suministrar solo una clave sin revisar las heredadas.
 
-El controlador comprueba identidad/IP/RUNNING del CT elegido y excluye los17 IDs
-actuales. Dentro del CT instala `openssh-server` si falta, genera sus host keys
+El controlador comprueba identidad/IP/RUNNING del CT elegido y excluye los ID protegidos del inventario al preparar el bundle. Dentro del CT instala `openssh-server` si falta, genera sus host keys
 localmente y añade la clave pública: `/root/.ssh`0700, `authorized_keys`0600,
 propietario root. Conserva claves/opciones legítimas y elimina duplicados de la
 misma clave con iguales opciones. Si una clave existente tiene restricciones que
@@ -433,13 +519,28 @@ de empezarlo y restringir TCP 8085 al scraper autorizado.
    restringido a CT610. Conservar su recibo PASS y los candidatos en activation/.
 2. Versionar filas en los catálogos existentes y `rules/ct<CTID>-inventory.yml`
    a partir del candidato. Conservar un respaldo externo de los catálogos vivos.
-   Desde CT610, ejecutar el activador con los catálogos versionados y el recibo
-   validado. Incluir el helper `activate-monitoring-632-635.py` junto al script.
+   Instalar el activador revisado en CT610 con los catálogos versionados. Incluir los helpers `activate-monitoring-632-635.py`,
+   `lxc_operator_ssh.py` y `lxc_ssh.py` junto al script.
 
    ```bash
-   python3 activate-lxc-monitoring.py /ruta/config /ruta/verification.json --ct "$CTID" --docker
+   python3 scripts/activate-lxc-monitoring.py "$PROM_CONFIG" "$PLAN_DIR/verification.json" \
+     --ct "$CTID" --docker --prom-host "$PROM_HOST" --prom-script "$PROM_ACTIVATOR"
    ```
 
+   Ejecutar desde la estación designada. `PROM_CONFIG` y `PROM_ACTIVATOR` son
+   rutas absolutas en CT610. La activación usa el acceso SSH administrativo
+   autorizado y la host key verificada de CT610. El receptor emite un desafío
+   nuevo en esa sesión. La estación comprueba de nuevo el intento con el bundle
+   bloqueado y responde por la misma sesión. Un recibo archivado o una respuesta
+   de otra sesión se rechazan. Este control evita el reuso accidental mediante
+   el activador y presupone que los administradores autorizados operan el flujo
+   documentado.
+
+   Antes de modificar el catálogo, CT610 compara las filas del CT para Node
+   Exporter, cAdvisor y Blackbox con los candidatos verificados. Compara los
+   bytes de `rules/ct<CTID>-inventory.yml` con `activation/expected-inventory.yml`.
+   Las demás filas y el formato JSON del catálogo pueden diferir. El activador
+   aplica únicamente las filas y la regla que ha comprobado.
    Omitir `--docker` para un CT nativo. Completar previamente cualquier módulo
    Blackbox nuevo. El activador valida Prometheus, recarga si cambia el
    catálogo, conserva sus targets anteriores y revierte si falla la aceptación.
@@ -457,3 +558,40 @@ de empezarlo y restringir TCP 8085 al scraper autorizado.
    IN PROGRESS y corregir el catálogo antes de declararla operativa.
 
 Caso verificado: [CT637](../roadmap/planes/CT637-MONITORING-PLAN.md).
+
+## 14. Auditoría SSH de flota
+
+Desde la estación designada, con la host key de PVE verificada y una clave pública
+local elegida, ejecuta:
+
+```sh
+python3 scripts/audit-lxc-ssh.py --node "$PVE_NODE" --pve-host "$PVE_HOST" \
+  --public-key "$OPERATOR_PUBLIC_KEY"
+```
+
+Añade `--json` para un informe estructurado. El auditor cruza el inventario IaC
+con `/cluster/resources`. Consulta el huésped solo para LXC activos del nodo
+seleccionado. En un clúster multinodo repite el comando por nodo con su acceso
+PVE correspondiente. Un LXC detenido figura como STOPPED y las VM como NOT_LXC.
+Los ensayos y QA se identifican por nombre y, donde está declarado, se muestra
+el entorno del inventario. Los LXC activos fuera de IaC llevan NOT_MANAGED como
+hallazgo adicional. La ausencia de una declaración de entorno aparece como
+LEGACY en las entradas gestionadas. La auditoría comprueba una identidad elegida
+por ejecución.
+
+El informe distingue, entre otros, KEY_MISSING, SSH_UNAVAILABLE, ALIAS_MISSING,
+ALIAS_MISMATCH, ALIAS_CONFLICT, HOST_KEY_MISMATCH, AUTH_FAILED y NOT_VERIFIED.
+ORPHAN_ALIAS se limita al Include gestionado. Los aliases personales pueden
+apuntar a VM, equipos externos o nombres alternativos. La auditoría solo lee la
+configuración, prueba acceso y emite resultados. Los pins temporales se eliminan
+al terminar. El código de salida 1 indica hallazgos y el 2 un bloqueo de la
+auditoría.
+
+La IP de administración se obtiene de la interfaz de `net0` y se contrasta con
+el inventario. Las direcciones de bridges Docker internos no representan CTs ni
+son candidatas de gestión por su prefijo. Los CT de ensayo cuentan como LXC reales,
+mientras que las VM y hosts externos se enumeran aparte. Los **17** de D061/D062
+describen la flota histórica protegida de monitorización. La propuesta del
+04/12/2026 anotó **34** LXC registrados en PVE, 32 activos y 2 detenidos, como
+observación del propietario pendiente de contraste. Obtén los totales vigentes de
+la auditoría y conserva fecha, alcance y fuente de cada conteo.

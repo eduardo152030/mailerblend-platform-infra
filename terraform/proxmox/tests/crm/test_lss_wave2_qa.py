@@ -2,9 +2,11 @@ import importlib.util
 import json
 import subprocess
 import tempfile
+from argparse import Namespace
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -20,6 +22,46 @@ def load_yaml(name):
 
 
 class CandidateContractTests(unittest.TestCase):
+    def test_manual_commercial_workflow_has_only_qa_upstreams(self):
+        path = LSS / "workflows/commercial-discovery-qa.json"
+        workflow = json.loads(path.read_text())
+        self.assertFalse(workflow["active"])
+        nodes = workflow["nodes"]
+        self.assertEqual(len(nodes), 6)
+        self.assertEqual([node["type"] for node in nodes if node["type"].endswith("Trigger")],
+                         ["n8n-nodes-base.manualTrigger"])
+        requests = [node for node in nodes if node["type"] == "n8n-nodes-base.httpRequest"]
+        self.assertEqual([(node["parameters"].get("method", "GET"), node["parameters"]["url"])
+                          for node in requests],
+                         [("GET", "http://mock-providers:8080/v1/discovery"),
+                          ("POST", "http://signals-worker:3001/enrich/places")])
+        self.assertTrue(all("credentials" not in node for node in nodes))
+        self.assertEqual(requests[1]["parameters"]["genericAuthType"], "httpHeaderAuth")
+        config = load_yaml("compose.yml")
+        prefix = config["services"]["n8n"]["environment"]["N8N_PATH"]
+        router = (LSS / "router.conf").read_text()
+        self.assertIn(f"location {prefix} {{", router)
+        self.assertIn("proxy_pass http://n8n:5678/;", router)
+
+    def test_private_https_batches_only_change_lss_names(self):
+        path = LSS / "private-https"
+        create = json.loads((path / "route53-create.json").read_text())["Changes"]
+        rollback = json.loads((path / "route53-rollback.json").read_text())["Changes"]
+        records = [{"Name": hostname, "Type": "A", "TTL": 300,
+                    "ResourceRecords": [{"Value": "192.168.1.71"}]}
+                   for hostname in ("qa-lss.mailerblend.com.", "qa-n8n.mailerblend.com.")]
+        self.assertEqual(create, [{"Action": "CREATE", "ResourceRecordSet": record}
+                                  for record in records])
+        self.assertEqual(rollback, [{"Action": "DELETE", "ResourceRecordSet": record}
+                                    for record in records])
+        overlay = yaml.safe_load((path / "compose.yml").read_text())["services"]
+        self.assertEqual(set(overlay), {"router", "auth", "crm-api", "n8n"})
+        self.assertEqual(overlay["router"]["ports"], ["192.168.1.74:18497:8443"])
+        self.assertNotIn("GOTRUE_JWT_ISSUER", overlay["auth"]["environment"])
+        self.assertNotIn("CRM_AUTH_ISSUER", overlay["crm-api"]["environment"])
+        self.assertEqual(overlay["n8n"]["environment"]["N8N_DIAGNOSTICS_ENABLED"], "false")
+        self.assertEqual(overlay["n8n"]["environment"]["DB_POSTGRESDB_POOL_SIZE"], "4")
+
     def test_project_service_volume_and_database_boundaries(self):
         data = load_yaml("compose.yml")
         self.assertEqual(data["name"], "lss-integrated-qa")
@@ -110,6 +152,45 @@ class CandidateContractTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_router_strips_the_external_gotrue_prefix(self):
+        router = (LSS / "router.conf").read_text()
+        self.assertIn("location /auth/v1/", router)
+        self.assertIn("proxy_pass http://auth:9999/;", router)
+        self.assertNotIn("proxy_pass http://auth:9999;", router)
+        self.assertIn("location /_svc/", router)
+        self.assertEqual(router.count("proxy_pass http://crm-api:8080/;"), 2)
+        https_runner = (LSS / "https_route_acceptance.py").read_text()
+        self.assertIn("ssl.create_default_context()", https_runner)
+        self.assertNotIn("_create_unverified_context", https_runner)
+        self.assertIn('"/_svc/ready": 200', https_runner)
+        self.assertIn('"/auth/v1/health": 404', https_runner)
+        self.assertIn("UI fallback detected instead of JSON API", https_runner)
+        browser = (LSS / "workspace_browser_acceptance.py").read_text()
+        self.assertNotIn("ignore_https_errors", browser)
+        self.assertNotIn("StrictHostKeyChecking=no", browser)
+        self.assertNotIn("print(secret", browser)
+        self.assertIn("Direct external browser request detected", browser)
+        ui_volumes = load_yaml("compose.yml")["services"]["crm-ui"]["volumes"]
+        self.assertIn("/opt/lss-qa/lss-runtime-auth.js:/usr/share/nginx/html/runtime-auth.js:ro", ui_volumes)
+        mint = (LSS / "mint_qa_anon_jwt.py").read_text()
+        self.assertNotIn("print(token", mint)
+        self.assertNotIn("print(secret", mint)
+        self.assertIn('"role": "anon"', mint)
+        self.assertIn('"aud": "authenticated"', mint)
+        self.assertIn("window.sistenovoQaAnon", mint)
+        session = (ROOT / "services/infra-composable-crm/compose/crm-ui/crm-core-main/src/lib/crm-session.ts").read_text()
+        self.assertIn("https://qa-lss.mailerblend.com", session)
+        index = (ROOT / "services/infra-composable-crm/compose/crm-ui/crm-core-main/index.html").read_text()
+        self.assertLess(index.index("/runtime-auth.js"), index.index("/src/main.tsx"))
+        nginx = (ROOT / "services/infra-composable-crm/compose/crm-ui/nginx.conf").read_text()
+        self.assertIn("location = /runtime-auth.js", nginx)
+        smoke = (LSS / "existing_crm_browser_smoke.py").read_text()
+        self.assertIn("viewer_status", smoke)
+        self.assertIn("admin_status", smoke)
+        self.assertIn("Synthetic GUARDIAN knowledge", smoke)
+        self.assertIn("Deployed UI revision does not match", smoke)
+        self.assertTrue((LSS / "synthetic_kb_seed.sql").is_file())
+
 
 class LifecycleContractTests(unittest.TestCase):
     @classmethod
@@ -147,6 +228,17 @@ class LifecycleContractTests(unittest.TestCase):
         self.assertNotIn("--volumes", command)
         for forbidden in ("prune", "system", "--all", "docker.sock"):
             self.assertNotIn(forbidden, command)
+
+    def test_private_https_lifecycle_retains_overlay_only_when_enabled(self):
+        marker = Path(self.temporary.name) / "enabled"
+        with patch.object(self.module, "PRIVATE_HTTPS_STATE", marker):
+            args = Namespace(project="lss-integrated-qa", profile="e2e", action="up")
+            command = lambda: self.module.command(args, {}, LSS / "compose.yml", self.env)
+            self.assertNotIn(str(LSS / "private-https/compose.yml"), command())
+            marker.touch()
+            self.assertIn(str(LSS / "private-https/compose.yml"), command())
+            args.project = "lss-migration-rehearsal"
+            self.assertNotIn(str(LSS / "private-https/compose.yml"), command())
 
     def test_protected_projects_paths_and_integrated_data_deletion_fail(self):
         protected = self.invoke(project="sistenovo-crm-qa")

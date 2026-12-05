@@ -1,0 +1,31 @@
+{
+  "Comment": "LSS QA only: DELETE private HTTPS records on CT109",
+  "Changes": [
+    {
+      "Action": "DELETE",
+      "ResourceRecordSet": {
+        "Name": "qa-lss.mailerblend.com.",
+        "Type": "A",
+        "TTL": 300,
+        "ResourceRecords": [
+          {
+            "Value": "192.168.1.71"
+          }
+        ]
+      }
+    },
+    {
+      "Action": "DELETE",
+      "ResourceRecordSet": {
+        "Name": "qa-n8n.mailerblend.com.",
+        "Type": "A",
+        "TTL": 300,
+        "ResourceRecords": [
+          {
+            "Value": "192.168.1.71"
+          }
+        ]
+      }
+    }
+  ]
+}

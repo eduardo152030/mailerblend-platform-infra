@@ -41,6 +41,21 @@ export interface SourcingApproval {
   final_message: string | null;
   ai_rationale: string | null;
   created_at: string;
+  draft_digest: string;
+  final_digest?: string | null;
+  action_state?: "PENDING_REVIEW" | "AWAITING_MANUAL_ACTION" | "REJECTED" | "SUPERSEDED";
+  approved_at?: string | null;
+  approved_by_uuid?: string | null;
+}
+
+export interface SourcingActionEvent {
+  id: string;
+  event_type: string;
+  source: "USER_REPORTED" | string;
+  verification_status: "UNVERIFIED" | string;
+  occurred_at: string;
+  linkedin_lead_id: string;
+  approval_id: string | null;
 }
 
 interface SourcingLeadSummary {
