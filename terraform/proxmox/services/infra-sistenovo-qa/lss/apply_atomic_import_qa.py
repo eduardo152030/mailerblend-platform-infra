@@ -48,7 +48,7 @@ def restore_target_identity():
     roles = docker("exec", REHEARSAL, "psql", "-U", "postgres", "-d", "postgres", "-Atc",
                    "SELECT rolname FROM pg_roles WHERE rolname IN ('lss_crm','lss_test') ORDER BY 1",
                    stdout=subprocess.PIPE, text=True).stdout.splitlines()
-    if roles != ["lss_crm", "lss_test"]:
+    if roles != ["lss_auth", "lss_crm", "lss_test"]:
         raise SystemExit("Restricted rehearsal restore roles are missing")
 
 

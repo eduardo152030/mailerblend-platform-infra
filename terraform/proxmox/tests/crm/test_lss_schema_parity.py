@@ -99,6 +99,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
         self.assertIn("fcntl.flock", text)
         self.assertIn("changed = not all(existing) or not consumer_grants_ready", text)
         self.assertIn("restore_target_identity()", text)
+        self.assertIn('"lss_auth"', text)
         self.assertIn("has_column =", text)
         self.assertIn("collisions =", text)
         self.assertNotIn("privileges_ready()", text)
