@@ -73,6 +73,10 @@ solo con evidencia de capacidad y exclusión. #306 prepara wake con
 preservación de propiedad. Su activación espera cobertura demostrable
 del consumidor directo CT631 y del resto del ingreso de modelos.
 
+El listener candidato de #306 integra cola persistente y despacho
+asíncrono con WAIT. El TTL inicial QA es 1800 s. La frontera de ingreso
+compartido sigue pendiente de pruebas y autorización antes de activar.
+
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
 

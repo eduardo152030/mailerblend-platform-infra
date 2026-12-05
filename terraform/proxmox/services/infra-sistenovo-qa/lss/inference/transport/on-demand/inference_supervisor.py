@@ -4,6 +4,8 @@ import argparse
 import json
 import os
 import runpy
+import re
+import sqlite3
 import signal
 import socket
 import socketserver
@@ -17,6 +19,8 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from uuid import uuid4
 
+from inference_queue import FIXTURE, InferenceQueue, QueueUnavailable
+from provider_contract import InferenceRequest, InferenceResult, Policy, execute_selected, read_configuration, select_provider
 from reservation import Busy, LEASE_SECONDS, PROFILE, locked, read_state, write_state
 
 LOAD_SECONDS = 90
@@ -168,6 +172,8 @@ class Supervisor:
 
     def execute(self, evidence):
         with locked(self.lock):
+            if read_state(self.path.with_name("consumer.json")) is not None:
+                raise AdmissionDenied(429, "competing_operation_unreconciled")
             if read_state(self.path) is not None:
                 self.recover()
                 raise Reject(503, "previous_request_reconciled")
@@ -209,6 +215,59 @@ class Supervisor:
             return result
 
 
+def job_command(queue, body, now):
+    if not isinstance(body, dict):
+        raise Reject(422, "invalid_job")
+    operation, job_id = body.get("operation"), body.get("job_id")
+    if not isinstance(job_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", job_id):
+        raise Reject(422, "invalid_job_id")
+    if operation == "submit" and set(body) == {"operation", "job_id", "input"}:
+        common["validate_evidence"](body["input"])
+        queue.enqueue(job_id, FIXTURE, now)
+    elif operation == "cancel" and set(body) == {"operation", "job_id"}:
+        if not queue.cancel(job_id):
+            raise Reject(409, "job_not_pending")
+        return {"job_id": job_id, "phase": "cancelled"}
+    elif operation != "status" or set(body) != {"operation", "job_id"}:
+        raise Reject(422, "invalid_job")
+    result = queue.status(job_id, now)
+    if result is None:
+        raise Reject(404, "job_missing_or_expired")
+    return {"job_id": job_id, **result}
+
+
+def dispatch(queue, supervisor, configuration, job_id):
+    primary, alternatives, policy = configuration
+    job = InferenceRequest(job_id, "places-v1", "places-output-v1", INFER_SECONDS, 112)
+
+    def adapter(provider, request):
+        result = supervisor.execute(common["SYNTHETIC_EVIDENCE"])
+        return InferenceResult(request.correlation_id, provider.identity, provider.model,
+                               result, result["duration_ms"])
+
+    def valid(schema, result):
+        return schema == "places-output-v1" and result.get("signal_hash") == common["SYNTHETIC_EVIDENCE"]["signal_hash"]
+
+    expiry = queue.expires_at(job_id)
+    while time.time() < expiry:
+        try:
+            provider = select_provider(primary, alternatives, lambda _: "READY", policy=policy)
+            receipt = execute_selected(provider, job, adapter, valid)
+        except (AdmissionDenied, Busy) as error:
+            if policy is Policy.WAIT:
+                time.sleep(min(2, max(0, expiry - time.time())))
+                continue
+            queue.complete(job_id, {"phase": "failed", "error": getattr(error, "code", "inference_busy")}, time.time())
+        except (Reject, OSError, ValueError, KeyError, TypeError):
+            if read_state(supervisor.path) is None:
+                queue.complete(job_id, {"phase": "failed", "error": "execution_failed"}, time.time())
+        else:
+            queue.complete(job_id, {"phase": "completed", "result": receipt.output,
+                                    "provider": receipt.provider, "model": receipt.model}, time.time())
+        return
+    queue.complete(job_id, {"phase": "expired"}, time.time())
+
+
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         try:
@@ -219,15 +278,22 @@ class Handler(socketserver.StreamRequestHandler):
                 raw = self.rfile.readline(common["MAX_BODY"] + 2)
                 if len(raw) > common["MAX_BODY"] + 1 or not raw.endswith(b"\n"):
                     raise Reject(400, "invalid_supervisor_body")
-                evidence = common["validate_evidence"](json.loads(raw))
-            payload = {"status": 200, "body": self.server.supervisor.execute(evidence)}
+                body = json.loads(raw)
+            if self.server.queue is None:
+                evidence = common["validate_evidence"](body)
+                result = self.server.supervisor.execute(evidence)
+            else:
+                result = job_command(self.server.queue, body, int(time.time()))
+            payload = {"status": 200, "body": result}
         except Reject as error:
             payload = {"status": error.status, "body": {"error": error.code}}
+        except QueueUnavailable:
+            payload = {"status": 429, "body": {"error": "queue_full"}}
         except Busy:
             payload = {"status": 429, "body": {"error": "inference_busy"}}
         except TimeoutError:
             payload = {"status": 504, "body": {"error": "supervisor_timeout"}}
-        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, RecursionError):
             payload = {"status": 503, "body": {"error": "supervisor_unavailable"}}
         try:
             self.wfile.write(json.dumps(payload).encode() + b"\n")
@@ -236,6 +302,28 @@ class Handler(socketserver.StreamRequestHandler):
 
 
 class Server(socketserver.UnixStreamServer):
+    queue = None
+    worker = None
+
+    def service_actions(self):
+        if self.worker:
+            if not os.waitpid(self.worker, os.WNOHANG)[0]:
+                return
+            self.worker = None
+        if self.queue is None or read_state(self.supervisor.path) is not None:
+            return
+        # This claims a queue entry only. Supervisor.execute checks PVE admission.
+        entry = self.queue.claim(int(time.time()), capacity_verified=True)
+        if entry is None:
+            return
+        self.worker = os.fork()
+        if self.worker == 0:
+            try:
+                self.socket.close()
+                dispatch(self.queue, self.supervisor, self.configuration, entry[0])
+            finally:
+                os._exit(0)
+
     def handle_error(self, _request, _address):
         print("lss_inference request_failed", flush=True)
 
@@ -243,6 +331,7 @@ class Server(socketserver.UnixStreamServer):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--acknowledge-quiescent")
+    parser.add_argument("--reconcile-queue-job")
     args = parser.parse_args()
     credentials = Path(os.environ["CREDENTIALS_DIRECTORY"])
     signal.signal(signal.SIGALRM, deadline)
@@ -250,6 +339,19 @@ def main():
     model = Model((credentials / "llama.key").read_text().strip(),
                   (RELAY.parent / "places-inference.md").read_text())
     supervisor = Supervisor(STATE, broker, model)
+    queue = InferenceQueue(STATE / "queue.sqlite", ttl=int(os.environ.get("LSS_QUEUE_TTL_SECONDS", "1800")))
+    if args.reconcile_queue_job:
+        with locked(supervisor.lock):
+            if read_state(supervisor.path) is not None:
+                raise SystemExit("Reconcile model ownership and lease first")
+            if not queue.reconcile(args.reconcile_queue_job, workload_terminated=True, cleanup_verified=True):
+                raise SystemExit("Active queue job not found")
+        return
+    configuration = read_configuration(Path(__file__).with_name("providers-v1.json"))
+    primary, alternatives, _ = configuration
+    if (primary.server, primary.model, primary.credential_ref, primary.external) != (
+            "ct630", MODEL, "llama.key", False) or alternatives:
+        raise SystemExit("Configured provider adapter is unavailable")
     if args.acknowledge_quiescent:
         supervisor.acknowledge_quiescent(args.acknowledge_quiescent)
         return
@@ -265,6 +367,8 @@ def main():
         server.socket = socket.socket(fileno=3)
         server.relay_uid = 0
         server.supervisor = supervisor
+        server.queue = queue
+        server.configuration = configuration
         server.serve_forever()
 
 

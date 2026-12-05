@@ -81,21 +81,19 @@ def read_request(stream, token):
         raise Reject(400, "invalid_json") from None
 
 
+SYNTHETIC_EVIDENCE = {
+    "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-001",
+    "company": "Clinica Sintetica Uno", "rating": 4.8, "review_count": 42,
+    "signal_hash": "026a080ea29b1872",
+}
+
+
 def validate_evidence(body):
-    if not isinstance(body, dict) or set(body) != {"fixture", "evidence"}:
+    if (not isinstance(body, dict) or set(body) != {"fixture", "evidence"}
+            or body["fixture"] != "synthetic-guardian" or body["evidence"] != SYNTHETIC_EVIDENCE
+            or type(body["evidence"]["review_count"]) is not int):
         raise Reject(422, "invalid_evidence")
-    item = body["evidence"]
-    if (body["fixture"] != "synthetic-guardian" or not isinstance(item, dict)
-            or set(item) != {"id", "provider", "place_id", "signal_hash",
-                             "company", "rating", "review_count"}
-            or item["id"] != "places-001" or item["provider"] != "QA_PLACES_MOCK"
-            or item["place_id"] != "synthetic-place-001"
-            or item["company"] != "Clinica Sintetica Uno"
-            or item["rating"] != 4.8 or type(item["review_count"]) is not int
-            or item["review_count"] != 42
-            or item["signal_hash"] != "026a080ea29b1872"):
-        raise Reject(422, "invalid_evidence")
-    return item
+    return body["evidence"]
 
 
 def require_guarded_window(window, now):
@@ -170,10 +168,10 @@ def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT, allow_sleeping=Fal
             "analysis": result, "signal_hash": evidence["signal_hash"]}
 
 
-def call_supervisor(evidence):
-    request = json.dumps({"fixture": "synthetic-guardian", "evidence": evidence}).encode()
+def call_supervisor(body):
+    request = json.dumps(body).encode()
     with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(TIMEOUT)
+        connection.settimeout(8)
         connection.connect("/run/lss-inference-supervisor.sock")
         connection.sendall(request + b"\n")
         with connection.makefile("rb") as stream:
@@ -183,7 +181,7 @@ def call_supervisor(evidence):
     try:
         result = json.loads(raw)
         status, body = result["status"], result["body"]
-        if status not in {200, 400, 403, 409, 422, 429, 502, 503, 504} or not isinstance(body, dict):
+        if status not in {200, 202, 400, 403, 404, 409, 422, 429, 502, 503, 504} or not isinstance(body, dict):
             raise ValueError
         return status, body
     except (ValueError, KeyError, TypeError, RecursionError):
@@ -212,7 +210,11 @@ def main():
     signal.signal(signal.SIGALRM, alarm)
     signal.alarm(12)
     try:
-        evidence = validate_evidence(read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip()))
+        body = read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip())
+        if (BASE / "on-demand-enabled").is_file():
+            reply(*call_supervisor(body))
+            return
+        evidence = validate_evidence(body)
         signal.signal(signal.SIGALRM, inference_alarm)
         signal.alarm(TIMEOUT + 15)
         with (BASE / "inference.lock").open("a") as lock:
@@ -220,9 +222,6 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise Reject(429, "inference_busy") from None
-            if (BASE / "on-demand-enabled").is_file():
-                reply(*call_supervisor(evidence))
-                return
             require_guarded_window(BASE / "guarded-window", time.time())
             prompt = (BASE / "places-inference.md").read_text()
             upstream_key = Path("/etc/llama/api.key").read_text().strip()

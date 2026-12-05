@@ -15,7 +15,11 @@
     "on-demand/lss-inference-supervisor.socket": "/etc/systemd/system/lss-inference-supervisor.socket",
     "on-demand/lss-inference-supervisor.service": "/etc/systemd/system/lss-inference-supervisor.service",
     "on-demand/lss-inference-supervisor.sysusers.conf": "/etc/sysusers.d/lss-inference-supervisor.conf",
-    "on-demand/ct630-broker.env.example": "/etc/lss-inference-supervisor/broker.env"
+    "on-demand/ct630-broker.env.example": "/etc/lss-inference-supervisor/broker.env",
+    "on-demand/inference_queue.py": "/opt/lss-inference-supervisor/transport/on-demand/inference_queue.py",
+    "on-demand/provider_contract.py": "/opt/lss-inference-supervisor/transport/on-demand/provider_contract.py",
+    "on-demand/providers-v1.json": "/opt/lss-inference-supervisor/transport/on-demand/providers-v1.json",
+    "on-demand/shared_admission.py": "/opt/lss-inference-supervisor/transport/on-demand/shared_admission.py"
   },
   "ct630_supervisor_read_only_copies": {
     "ct630-relay.py": "/opt/lss-inference-supervisor/transport/ct630-relay.py",

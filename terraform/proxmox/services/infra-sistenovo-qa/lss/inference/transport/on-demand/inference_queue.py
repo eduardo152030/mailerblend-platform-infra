@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import sqlite3
+import json
 
 FIXTURE = "synthetic-guardian"
 
@@ -11,8 +12,8 @@ class QueueUnavailable(Exception):
 
 
 class InferenceQueue:
-    def __init__(self, path, *, capacity=4, ttl=120):
-        if not 1 <= capacity <= 32 or not 1 <= ttl <= 900:
+    def __init__(self, path, *, capacity=4, ttl=1800):
+        if not 1 <= capacity <= 32 or not 1 <= ttl <= 7200:
             raise ValueError("Invalid queue limits")
         self.path, self.capacity, self.ttl = path, capacity, ttl
         with self.transaction() as db:
@@ -25,6 +26,9 @@ class InferenceQueue:
                     phase TEXT NOT NULL CHECK(phase IN ('pending', 'active'))
                 )
             """)
+            db.execute("""CREATE TABLE IF NOT EXISTS receipts (
+                id TEXT PRIMARY KEY, expires INTEGER NOT NULL, result TEXT NOT NULL
+            )""")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS single_active ON requests(phase) WHERE phase='active'")
 
     @contextmanager
@@ -45,7 +49,7 @@ class InferenceQueue:
             raise ValueError("Invalid fixture request")
         with self.transaction() as db:
             self.expire(db, now)
-            if db.execute("SELECT 1 FROM requests WHERE id=?", (request_id,)).fetchone():
+            if db.execute("SELECT 1 FROM requests WHERE id=? UNION SELECT 1 FROM receipts WHERE id=?", (request_id, request_id)).fetchone():
                 return
             size, = db.execute("SELECT count(*) FROM requests WHERE phase='pending'").fetchone()
             if size >= self.capacity:
@@ -56,6 +60,8 @@ class InferenceQueue:
     @staticmethod
     def expire(db, now):
         db.execute("DELETE FROM requests WHERE phase='pending' AND expires<=?", (now,))
+        db.execute("DELETE FROM receipts WHERE expires<=?", (now,))
+
 
     def claim(self, now, *, capacity_verified):
         with self.transaction() as db:
@@ -76,3 +82,23 @@ class InferenceQueue:
             raise QueueUnavailable("workload_not_reconciled")
         with self.transaction() as db:
             return db.execute("DELETE FROM requests WHERE id=? AND phase='active'", (request_id,)).rowcount == 1
+
+    def status(self, request_id, now):
+        with self.transaction() as db:
+            self.expire(db, now)
+            item = db.execute("SELECT phase FROM requests WHERE id=?", (request_id,)).fetchone()
+            if item:
+                return {"phase": item[0]}
+            receipt = db.execute("SELECT result FROM receipts WHERE id=?", (request_id,)).fetchone()
+            return json.loads(receipt[0]) if receipt else None
+
+    def expires_at(self, request_id):
+        with self.transaction() as db:
+            return db.execute("SELECT expires FROM requests WHERE id=?", (request_id,)).fetchone()[0]
+
+    def complete(self, request_id, result, now):
+        with self.transaction() as db:
+            if db.execute("DELETE FROM requests WHERE id=? AND phase='active'", (request_id,)).rowcount != 1:
+                raise QueueUnavailable("active_request_missing")
+            db.execute("INSERT INTO receipts VALUES (?,?,?)", (request_id, now + self.ttl, json.dumps(result)))
+            db.execute("DELETE FROM receipts WHERE rowid NOT IN (SELECT rowid FROM receipts ORDER BY rowid DESC LIMIT 64)")

@@ -177,16 +177,34 @@ admisión ocupada hasta reconciliar el trabajo. El contrato conserva IDs,
 prompt, esquema, límites, referencias de credencial, métricas y coste
 opcional; nunca transmite credenciales a n8n.
 
-El journal SQLite candidato conserva FIFO, cuatro pendientes, vencimiento
-de 120 s, cancelación pendiente y una reclamación activa duradera.
-Solo almacena un ID y una fixture sintética. La admisión activa solo se
-libera con fin y limpieza verificados. El journal y selector se prueban
-aislados; todavía no se conectan al listener SSH ni al workflow.
-El siguiente punto de integración es submit/status con ID de correlación
-estable, dispatcher único, registro de resultado saneado y validación de
-salida antes de responder, conservando el request manual existente.
-El proceso que ejecuta el modelo mantiene el permiso aunque desaparezca
-el cliente. Una cola de sockets no ofrece esa persistencia.
+El listener Unix usa FIFO SQLite con cuatro pendientes, vencimiento de
+1800 s configurable por `LSS_QUEUE_TTL_SECONDS`, cancelación pendiente y
+una reclamación activa duradera. El proceso hijo único toma la reserva
+real de PVE antes de tocar el modelo. WAIT repite solo rechazos de
+admisión confirmados; una ejecución incierta retiene su estado. Un reinicio
+conserva pendientes y bloquea una reclamación activa hasta reconciliar.
+Solo se almacenan IDs, la fixture sintética y recibos saneados. Los
+recibos se conservan durante el TTL con un máximo de 64 entradas.
+Un pendiente vencido o cancelado ya no aparece en status.
+
+Con el toggle on-demand activo, el mismo POST autenticado acepta
+`{operation: "submit", job_id, input}`, `{operation: "status", job_id}`
+y `{operation: "cancel", job_id}`. Usar un ID estable. El renderer
+`--queued` produce el candidato inactivo con sondeos cada 10 s y
+presupuesto de 2300 s para el TTL inicial de 1800 s. Ajustar el
+presupuesto del workflow si se cambia el TTL, considerando los
+límites de la instancia n8n. Vincular la credencial tanto en submit
+como en status. El renderer sin flag conserva la ejecución síncrona
+para el primer E2E con ventana manual. Drenar ese camino antes de
+cambiar el toggle.
+
+El worker carga el registro de proveedores al arrancar. La instalación
+solo registra el adaptador CT630. La selección de un alternativo y
+la validación del recibo se prueban con un mock. Tras un crash con
+reclamación activa, detener listener y worker, acreditar quiescencia,
+reconciliar el modelo y la reserva, y entonces usar
+`inference_supervisor.py --reconcile-queue-job ID` bajo la identidad
+de servicio. Conservar SQLite y logs; no reintentar el job a ciegas.
 
 CT631 y Cline necesitan pasar por el mismo ingreso de modelos, con el
 backend protegido contra bypass; builds/backups controlables deben usar
@@ -194,3 +212,9 @@ el gate de capacidad durante su ejecución. Esto requiere medición y
 autorización de alcance separadas. DNS, CRM, Postgres, autenticación y
 sondeos de salud siguen fuera de la cola pesada. Mac y proveedores
 externos quedan sin adaptar ni activar.
+
+El módulo `shared_admission.py` prueba el permiso local de un futuro
+ingreso común: toma el mismo lock CT630 y conserva el marcador ante
+terminación ambigua. El proxy HTTP y su cierre de rutas directas aún
+requieren implementación y pruebas de compatibilidad. Ningún listener
+o cambio de red productivo se incluye en esta ronda.

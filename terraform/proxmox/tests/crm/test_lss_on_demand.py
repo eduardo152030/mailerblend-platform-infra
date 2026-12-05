@@ -229,13 +229,14 @@ class SupervisorTests(IsolatedState):
         self.assertIsNone(read_state(supervisor.path))
 
 
-def unix_server(directory, ready, started, finish):
+def unix_server(directory, ready, started, finish, queued=False):
     class BlockingModel(FakeModel):
         def infer(self, evidence, *, allow_sleeping):
             started.set()
             if not finish.wait(5):
                 raise TimeoutError
-            return super().infer(evidence, allow_sleeping=allow_sleeping)
+            result = super().infer(evidence, allow_sleeping=allow_sleeping)
+            return {**result, "duration_ms": 1, "signal_hash": evidence["signal_hash"]}
 
     from inference_supervisor import deadline as supervisor_deadline
 
@@ -245,6 +246,11 @@ def unix_server(directory, ready, started, finish):
     with Server(str(directory / "supervisor.sock"), SupervisorHandler) as server:
         server.relay_uid = os.getuid()
         server.supervisor = Supervisor(directory, broker, BlockingModel("unloaded"))
+        if queued:
+            from inference_queue import InferenceQueue
+            from provider_contract import read_configuration
+            server.queue = InferenceQueue(directory / "queue.sqlite")
+            server.configuration = read_configuration(PILOT / "providers-v1.json")
         ready.set()
         server.serve_forever()
 
@@ -286,6 +292,56 @@ class SocketTests(IsolatedState):
             time.sleep(0.01)
         self.assertIsNone(read_state(journal))
         self.assertIsNone(read_state(self.path)["lease"])
+
+
+    def test_async_listener_accepts_waiting_jobs_and_replays_receipt(self):
+        from inference_supervisor import common
+
+        self.verified.touch()
+        context = multiprocessing.get_context("fork")
+        ready, started, finish = (context.Event() for _ in range(3))
+        server = context.Process(target=unix_server, args=(self.directory, ready, started, finish, True))
+        server.start()
+        self.addCleanup(server.join, 5)
+        self.addCleanup(server.terminate)
+        self.assertTrue(ready.wait(5))
+
+        def call(operation, job_id, **fields):
+            with socket.socket(socket.AF_UNIX) as client:
+                client.settimeout(3)
+                client.connect(str(self.directory / "supervisor.sock"))
+                body = {"operation": operation, "job_id": job_id, **fields}
+                client.sendall(json.dumps(body).encode() + b"\n")
+                with client.makefile("rb") as stream:
+                    return json.loads(stream.readline())["body"]
+
+        fixture = {"fixture": "synthetic-guardian", "evidence": common["SYNTHETIC_EVIDENCE"]}
+        self.assertEqual(call("submit", "first", input=fixture)["phase"], "pending")
+        self.assertTrue(started.wait(5))
+        self.assertEqual(call("status", "first")["phase"], "active")
+        self.assertEqual(call("submit", "second", input=fixture)["phase"], "pending")
+        self.assertEqual(call("cancel", "second")["phase"], "cancelled")
+        finish.set()
+        cutoff = time.monotonic() + 5
+        while time.monotonic() < cutoff:
+            receipt = call("status", "first")
+            if receipt["phase"] == "completed":
+                break
+            time.sleep(0.02)
+        self.assertEqual(receipt["phase"], "completed")
+        self.assertEqual(call("submit", "first", input=fixture), receipt)
+
+
+class SharedAdmissionTests(IsolatedState):
+    def test_consumer_failure_blocks_qa_and_next_consumer(self):
+        from shared_admission import admitted_consumer
+        with self.assertRaises(TimeoutError), admitted_consumer(self.directory, "consumer"):
+            raise TimeoutError
+        with self.assertRaises(Busy), admitted_consumer(self.directory, "next"):
+            pass
+        supervisor = Supervisor(self.directory, None, None)
+        with self.assertRaisesRegex(AdmissionDenied, "competing_operation_unreconciled"):
+            supervisor.execute({})
 
 
 def tls_server(directory, fingerprint, ready):
@@ -364,6 +420,10 @@ class WorkflowCandidateTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("render", path)
         renderer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(renderer)
+        queued = renderer.queued_candidate()
+        self.assertFalse(queued["active"])
+        self.assertGreaterEqual(queued["settings"]["executionTimeout"], 2200)
+        self.assertIn("Wait for Inference Job", queued["connections"])
         graph = renderer.candidate()
         self.assertFalse(graph["active"])
         self.assertEqual(graph["id"], "LssCrmImportQa1")
