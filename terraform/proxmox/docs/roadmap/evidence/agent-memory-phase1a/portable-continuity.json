@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Europe/Madrid",
+  "baseline": "a5fddab6251c3006765c4490a5586fa532183281",
+  "main_reconciled": "b81579942645a9877d955caf613dc55c0c5dc29b",
+  "upstream": "cceb6591722c0fc3ff70aaabe245f101d97d5ea7",
+  "T06-P": {
+    "status": "BLOCKED",
+    "gate": 5,
+    "cut_repeated": false,
+    "mcp_inventory": {
+      "tool_count": 27,
+      "relevant_tools": [
+        "memory_briefing",
+        "memory_consolidate",
+        "memory_handoff_accept",
+        "memory_handoff_begin",
+        "memory_handoff_cancel",
+        "memory_handoff_list",
+        "memory_read_session_observations",
+        "memory_restore_page"
+      ],
+      "has_more": false
+    },
+    "ledger_read": "ai-memory workstream-search --workstream-id <workstream-id> --json",
+    "prior_workstream_id": "01a24699-8bc0-7fc2-b465-9d0a1af3f3d5",
+    "prior_observed_pre_cut_ledger_events": 0,
+    "prior_observed_post_close_ledger_events": 14,
+    "only_checkpoint": {
+      "event_id": "managed-run:01a2469b-d9c4-79f0-8f90-61c1eae346f1:checkpoint",
+      "kind": "checkpoint",
+      "sequence": 13,
+      "content": "HEAD: 223b03b02022df5e683bc743d536116b83c96cef\nBranch: master\n",
+      "persisted_at_utc": "2026-12-05T14:30:19.948012Z",
+      "boundary": "successor_finish"
+    }
+  },
+  "L06": {
+    "status": "BLOCKED",
+    "client": "Kimi CLI 2.9.0",
+    "protocol": "Chat Completions",
+    "selected_model": "qwen3-coder-next-ud-iq3_xxs",
+    "deadline_seconds": 120,
+    "client_exit": 124,
+    "events": [
+      "system.version"
+    ],
+    "observed_mcp_calls": 0,
+    "observed_text_chunks": 0,
+    "observed_coding_actions": 0
+  }
+}

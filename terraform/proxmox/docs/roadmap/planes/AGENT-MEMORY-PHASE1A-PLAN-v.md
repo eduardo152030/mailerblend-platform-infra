@@ -130,3 +130,19 @@ aceptación.
 - Evaluar futuros clientes por capacidades y por superficie concreta.
   Mantener el proveedor LLM como configuración del cliente y no exigir
   cuentas, SDK ni servicios de Codex o Kimi en el servidor de memoria.
+
+### Puerta de continuidad portable
+
+T06-P exige un checkpoint confirmado mientras la ejecución fuente
+sigue activa. Verificarlo por interfaz soportada antes de SIGKILL.
+El sucesor debe arrancar con perfil nuevo y recuperar por ID de
+workstream y alcance de proyecto, manteniendo el lease, sin recibir
+el transcript ni el ID de sesión del emisor. Validar estado del fixture
+y ejecutar una sola vez el paso pendiente. Si upstream no expone
+publicación activa, registrar el gap y llevar la decisión al propietario.
+
+La compatibilidad se registra acumulativamente como **L1 memoria**,
+**L2 handoff explícito** y **L3 continuidad gestionada**. Las pruebas
+de inferencia local L05 Responses y L06 Chat Completions se validan
+independientemente y mantienen selección explícita de
+`LOCAL_LLM_MODEL`.

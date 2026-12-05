@@ -268,3 +268,123 @@ especialmente la frontera entre reanudación nativa y checkpoint portable,
 la muestra A/B/C y los resultados independientes de la Mac. La
 publicación en Outline sigue pendiente de acceso de Content Agent
 y destino canónico. La épica #309 permanece abierta.
+
+## T06-P · Evaluación de checkpoint gestionado portable
+
+Ronda del 5 de diciembre de 2026, Europe/Madrid. Base de trabajo
+`a5fddab6251c3006765c4490a5586fa532183281`.
+[Evidencia sanitizada](../evidence/agent-memory-phase1a/portable-continuity.json).
+El paquete nativo evaluado
+es ai-memory v3.7.2, commit
+`cceb6591722c0fc3ff70aaabe245f101d97d5ea7`.
+
+**Resultado: limitación upstream confirmada para Codex → Kimi en
+v3.7.2.** T06-P queda BLOCKED en la puerta 5. Se conserva el corte y
+la captura ya observados en T06. No se repitió SIGKILL ni se inició
+un sucesor para T06-P con observaciones, un handoff manual o el
+historial privado de Codex como sustitutos del checkpoint.
+
+| Ruta | Resultado del análisis |
+|---|---|
+| Wrapper gestionado | El launcher enlaza el ID nativo, mantiene el lease y espera al hijo. Exporta el transcript, inspecciona el repo y envía el checkpoint al terminar el run. El heartbeat renueva el lease. [run.rs, import al cierre](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-cli/src/commands/run.rs#L1795) |
+| HTTP de importación | `finish` con `complete=false` admite eventos incrementales, conserva el run activo y puede avanzar el cursor. El checkpoint de frontera se agrega únicamente con `complete=true`, que finaliza el run y libera el lease. La ruta existente no ofrece el contrato de publicar ese checkpoint y seguir trabajando. [workstream.rs, frontera](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-hooks/src/workstream.rs#L1419) · [Transacción del store](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-store/src/workstream.rs#L2116) |
+| Hooks y flush | `Stop` y `PreCompact` pueden disparar drenado de observaciones. El attach directo de Claude tiene importación incremental por `Stop` y final por `SessionEnd`. Está acotado a Claude, sin run del wrapper, y tampoco crea el checkpoint de frontera en su import incremental. Existen pruebas upstream para ese comportamiento, sin ejecución de Claude en esta ronda. [hook.rs, attach](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-cli/src/commands/hook.rs#L3520) · [Prueba upstream](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-cli/src/commands/hook.rs#L13788) |
+| MCP y CLI | `tools/list` devolvió 27 herramientas visibles para el operador del ensayo. La lista completa termina sin cursor. Incluye observaciones, briefing, consolidación, restauración de página y handoffs, sin herramienta de checkpoint o workstream gestionado. `workstream-search --json` leyó 14 eventos del run previo y el único checkpoint en secuencia 13. Es una consulta del ledger. |
+| Recuperación y contexto | El snapshot de sesión incompleta se deriva de observaciones y el mantenimiento puede cerrar sesiones huérfanas. `recover` drena spool y procesa su diario de recuperación, con reexportación desde el store nativo en los casos aplicables. El paquete del workstream puede entregarse a otro harness a partir de eventos persistidos. Ninguno de estos pasos acredita un checkpoint portable duradero anterior al corte. [Recovery](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-cli/src/commands/recovery.rs#L1) · [Prueba de recuperación y propietario](https://github.com/akitaonrails/ai-memory/blob/cceb6591722c0fc3ff70aaabe245f101d97d5ea7/crates/ai-memory-hooks/src/workstream.rs#L4998) |
+
+El workstream del ensayo anterior es `01a24699-8bc0-7fc2-b465-9d0a1af3f3d5`.
+Antes del corte tenía observaciones y cero eventos gestionados. La
+lectura nativa de esta ronda identificó
+`managed-run:01a2469b-d9c4-79f0-8f90-61c1eae346f1:checkpoint`,
+persistido a las 15:30:19.948 CET, después de que acabara el sucesor.
+Registra HEAD y rama del fixture. El objetivo, la acción pendiente y
+la evidencia de ejecución son eventos de transcript separados. Esta
+ronda no escribió SQLite ni invocó rutas internas para generar datos.
+
+### Matriz de portabilidad
+
+| Cliente o modalidad | L1 · Memoria | L2 · Handoff explícito | L3 · Continuidad gestionada portable |
+|---|---|---|---|
+| Codex CLI 0.166.0 | Demostrado con MCP individual y proyecto restringido | Demostrado como emisor hacia Kimi | Parcial. Hooks, lease y reanudación nativa observados. Falta checkpoint portable previo al corte. |
+| Kimi CLI 2.9.0 | Lectura, autenticación, ámbito y aplicación demostrados. Escritura por este cliente pendiente para certificación L1 completa | Recepción, claim y verificación demostrados desde Codex. Creación desde Kimi pendiente para certificación bilateral | Pendiente. T06-P detenido en la puerta de checkpoint previo. |
+| Codex VS Code | Pendiente de prueba dinámica en perfil aislado | Pendiente | Pendiente |
+| Otros clientes o proveedores | Evaluar transporte, identidad, ámbito y lectura/escritura reales | Evaluar creación, descubrimiento, claim y validación del fixture | Evaluar además lifecycle, identidad estable, captura incremental, checkpoint activo, recuperación y ejecución única |
+
+Los niveles son acumulativos. El LLM se configura en el cliente y
+el servidor de memoria carece de dependencias de cuentas de
+Codex o Kimi para estos contratos.
+
+### T12 · Resultados aceptados y coste observado
+
+Se conservan los seis resultados y el FAIL histórico. El propietario
+aceptó B y C como evidencia favorable de viabilidad. Agregados de dos
+sesiones por variante, con total igual a entrada más salida y entrada
+sin caché igual a entrada menos tokens cacheados.
+
+| Variante | Primer intento correcto | Entrada total | Entrada cacheada | Entrada sin caché | Salida | Tokens totales | Tiempo agregado |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A · control | 0/2 | 134.973 | 121.600 | 13.373 | 429 | 135.402 | 26,5 s |
+| B · bootstrap nativo | 2/2 | 349.161 | 319.232 | 29.929 | 786 | 349.947 | 54,3 s |
+| C · gobernanza | 2/2 | 219.587 | 192.896 | 26.691 | 498 | 220.085 | 28,3 s |
+
+C usó menos entrada y tiempo que B en esta muestra. Ambos consumieron
+más tokens totales que A. La evaluación estadística y la optimización
+quedan pendientes. La instrucción de C sigue limitada al fixture.
+
+### Decisión arquitectónica propuesta al propietario
+
+**NO-GO para Phase 1B con continuidad gestionada como requisito de
+salida.** Mantener ai-memory y abrir una discusión upstream sobre un
+checkpoint explícito no terminal. Evaluar primero una extensión nativa
+o un contrato upstream estable. Como intervención mínima futura,
+un adaptador fino de lifecycle podría emitir un snapshot tipado con
+objetivo, estado, referencia Git, evidencias y siguiente acción al
+final de cada turno o por invocación voluntaria. El servidor debería
+confirmar persistencia con ID, versión y timestamp sin liberar el
+lease. Una sesión sucesora tendría que poder recuperar el snapshot
+por workstream y proyecto antes de actuar.
+
+Reutilizar alcance de proyecto, identidad, sanitización, cursores,
+lease y API de lectura. La publicación necesita control de propietario
+y generación, idempotencia, validación de tamaño, rechazo de escritores
+obsoletos y redacción previa a transmitir. Guardar este snapshot en el
+ledger nativo cuando upstream ofrezca el contrato. Una página de memoria
+puede servir de referencia operativa, con semántica distinta del claim
+gestionado. Evitar otro backend o escribir tablas internas.
+
+Complejidad estimada media. Aproximadamente 2–4 jornadas de diseño,
+implementación y pruebas si existe un contrato estable de escritura
+activa. Si requiere incorporar semántica de autorización o transacción
+al núcleo upstream, estimar por separado y decidir con upstream antes de
+adoptar. El mantenimiento exige una prueba de contrato y T06-P con dos
+clientes al actualizar. Ningún adaptador se implementó en esta ronda.
+
+### Mac · L06 independiente de L05
+
+Kimi CLI 2.9.0 se ejecutó en un home desechable con Chat Completions,
+`LOCAL_LLM_MODEL=qwen3-coder-next-ud-iq3_xxs` fijado explícitamente y
+el servidor de memoria local como único MCP configurado en el perfil.
+La tarea de coding pedía obtener el dial desde la memoria y ejecutar
+el fixture, sin entregar la solución. El stream emitió la versión del
+cliente y ningún fragmento de modelo ni llamada MCP en 120 s. Salida
+del watchdog 124. **L06 BLOCKED** de forma independiente de L05.
+L07–L10 quedan fuera de esta prueba. Se conservan L01–L04 PASS y L05
+BLOCKED en sus configuraciones originales.
+
+El catálogo y las pruebas de esquema mínimo previamente aprobadas
+permiten distinguir disponibilidad de la ruta API de un turno real
+del harness. En L06 no se obtuvo TTFT, prefill, bytes de schemas ni
+contexto real recibido. Tampoco se verificó la configuración del
+servidor de la Mac. El límite se aplicó al cliente, sin cambiar el
+modelo ni tocar el servidor productivo. El laboratorio temporal
+se detuvo y el perfil desechable se retiró al terminar.
+
+### Reconciliación del PR
+
+Se incorporó `origin/main` en la rama del PR mediante un merge local,
+con commit `21f21df6819e499e1e6f8d872b8095a657df8cac`. La única entrada
+no fusionable automáticamente fue `DECISIONS.md`. El bloque de
+Agent Memory se recompuso sobre los documentos compartidos de
+`b81579942645a9877d955caf613dc55c0c5dc29b`, preservando el contenido de
+los proyectos concurrentes. El informe y su estado de aceptación
+funcional siguen siendo decisiones separadas.
