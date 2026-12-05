@@ -2,6 +2,7 @@
 
 - Fecha de seguimiento: 5 de diciembre de 2026, Europe/Madrid.
 - Fase de infraestructura: 7. Épica [#309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
+- PR de revisión: [#310](https://github.com/eduardo152030/mailerblend-platform-infra/pull/310).
 - Rama: `test/agent-memory-phase1a`. Worktree: `/tmp/mailerblend-agent-memory-phase1a`.
 - Baseline: `052a2b5fe3c3c7ffd47873f41d39cc059bc5d542`.
 - Run de laboratorio: `/tmp/agent-memory-1a`. Puerto exclusivamente loopback `127.0.0.1:49391`.
