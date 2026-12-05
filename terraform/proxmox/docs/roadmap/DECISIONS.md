@@ -6,7 +6,7 @@ condiciones. AM-004 diferido. AM-005 aprobado como requisito pendiente
 de aceptación dinámica. Capacidad inicial del futuro servicio: 2 vCPU,
 2048 MiB y 10 GiB persistentes; ampliación por métricas e IaC. Esta
 decisión autoriza únicamente el ensayo local de Phase 1A.
-[Plan y condiciones](planes/AGENT-MEMORY-PHASE1A-PLAN.md).
+[Plan y condiciones](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md).
 
 ## LSS · Modelo provisional de inferencia QA
 

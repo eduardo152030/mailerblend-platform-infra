@@ -8,10 +8,13 @@ T06 y T12 siguen sin completar los criterios. La variante con inferencia
 en la Mac responde a generación breve y queda bloqueada por timeout en
 la primera búsqueda con las CLI. El modelo se selecciona con
 `LOCAL_LLM_MODEL`.
-[Plan](planes/AGENT-MEMORY-PHASE1A-PLAN.md) ·
-[informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION.md).
+[Plan](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md) ·
+[informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION-2.md).
 Sin autorización para Phase 1B ni para provisionar infraestructura.
-Siguiente paso: revisión independiente y completar el gate de Phase 1A.
+Remediación: T12-B/C PASS en 2/2 sesiones por variante. T06 reanuda
+Codex tras expirar el lease, con checkpoint gestionado ausente antes del
+corte. La Mac pasa L01–L04 y queda bloqueada en L05. Siguiente paso:
+revisión independiente del gate portable de Phase 1A.
 
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 

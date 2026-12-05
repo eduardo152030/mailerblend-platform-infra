@@ -70,9 +70,9 @@ a decisión separada. Los ensayos de agentes usan clientes reales.
 Los fixtures y el servidor de memoria permanecen en el laboratorio.
 La Mac actúa solo como proveedor de inferencia de los clientes del ensayo.
 
-- Seleccionar el modelo con `LOCAL_LLM_MODEL`. Si está vacío, el ensayo
-  consulta el catálogo autenticado `/v1/models` y elige el primer modelo
-  de generación. Validar que el ID seleccionado exista en ese catálogo.
+- Fijar explícitamente `LOCAL_LLM_MODEL` en cada ejecución y validar
+  que el ID de generación exista en el catálogo autenticado `/v1/models`.
+  Si falta la variable o el ID, detener la prueba.
 - Inyectar `LOCAL_LLM_BASE_URL` y `LOCAL_LLM_API_KEY` en el proceso
   desde la configuración privada. El endpoint y el token quedan fuera de Git.
 - Codex usa un perfil desechable y `wire_api = "responses"`, con
@@ -110,3 +110,23 @@ evidencia sanitizada y eliminar el runtime de ensayo cuando no sea necesario
 para revisión. El rollback conserva los worktrees y perfiles ajenos.
 Mantener el plan y la evidencia en Git. La publicación editorial canónica
 queda sujeta al acceso de Content Agent y a la protección de CT633.
+
+## Portabilidad de agentes y proveedores
+
+El contrato funcional usa MCP para lectura y escritura y el ledger de
+ai-memory para identidad de proyecto, checkpoints, claims y leases.
+Codex y Kimi son clientes de referencia del ensayo. La selección de un
+cliente o proveedor no cambia el modelo de datos ni el criterio de
+aceptación.
+
+- Compatibilidad de memoria: handshake MCP, alcance `workspace/project`,
+  autenticación individual, lectura y escritura, y resultados verificables.
+- Compatibilidad de continuidad: además de MCP, adaptación nativa del
+  ciclo de vida e identidad de sesión, captura y checkpoint durante
+  ejecución, sucesión con lease y prevención de doble ejecución.
+- Un cliente con MCP y sin hooks puede operar memoria y handoffs
+  explícitos. Para ofrecer recuperación gestionada debe superar sus
+  propias pruebas de captura, checkpoint y reanudación.
+- Evaluar futuros clientes por capacidades y por superficie concreta.
+  Mantener el proveedor LLM como configuración del cliente y no exigir
+  cuentas, SDK ni servicios de Codex o Kimi en el servidor de memoria.

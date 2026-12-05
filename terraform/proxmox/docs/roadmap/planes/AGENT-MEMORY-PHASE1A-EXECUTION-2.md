@@ -8,7 +8,7 @@ pendiente recuperar un workstream gestionado tras un cierre abrupto, y
 el ensayo de no repetir errores en Codex falló. Estado de Phase 1A
 **BLOCKED** para aceptación. [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
 
-El [plan y las instrucciones de repetición](AGENT-MEMORY-PHASE1A-PLAN.md)
+El [plan y las instrucciones de repetición](AGENT-MEMORY-PHASE1A-PLAN-v.md)
 fijan el baseline, versiones, precondiciones y comandos comunes.
 El laboratorio usó ai-memory 3.7.2, Codex CLI 0.166.0 y Kimi Code 2.9.0,
 dos repositorios Git sintéticos, dos usuarios de ensayo, puerto loopback y
@@ -128,3 +128,143 @@ sí se ejecutaron. [Evidencia sanitizada](../evidence/agent-memory-phase1a/mac-l
 13 PASS y 2 FAIL. Repetir T06 con workstream
 gestionado y claim observables. Revisar T12 como fallo de recuperación
 espontánea bajo la configuración ensayada. Mantener el gate en Phase 1A.
+
+## Ronda de remediación dirigida
+
+5 de diciembre de 2026, Europe/Madrid. Baseline
+`550127c78f7e5852d7e5296c6296984ae79d73cb`. Se conservan las filas
+históricas de la matriz. [Evidencia de la ronda](../evidence/agent-memory-phase1a/targeted-remediation.json).
+
+### T06 — autenticación y recuperación
+
+El proceso hijo de la ronda anterior conservaba `CODEX_HOME` y la
+ejecución directa reconocía la sesión. La revisión de `run.rs` confirmó
+que el wrapper hereda el entorno resuelto, utiliza el ejecutable encontrado
+en PATH y agrega los identificadores de workstream al hijo. El daemon de
+Codex puede conservar el entorno de su primer arranque. Con el mismo
+perfil, ejecutable, proveedor y credencial local referenciada por enlace,
+`codex --no-daemon` bajo el wrapper se autenticó y completó un turno.
+Esto acota el fallo al camino con daemon compartido. El estado de
+autenticación interno del daemon anterior no se pudo inspeccionar.
+
+Se ejecutó `ai-memory run --new t06-remediation --no-autowire
+--no-exit-prompt codex --no-daemon -a never --sandbox read-only`.
+El agente verificó el fixture y dejó pendiente `./calibrate amber`.
+Antes del corte existían observaciones SessionStart, prompt, herramientas
+y Stop. El ledger gestionado tenía cero eventos y cero checkpoints para
+ese workstream. La inspección de la ruta nativa confirmó que el wrapper
+importa el transcript y agrega el checkpoint al terminar el run.
+
+A las 15:27:58 CET se interrumpieron mediante SIGKILL solo el wrapper
+y su hijo. El sucesor, lanzado con `--workstream t06-remediation` y las
+mismas opciones, respetó el lease hasta las 15:29:07 CET. El primer run
+quedó `expired`; el segundo adquirió el workstream y reanudó el mismo
+ID nativo de Codex. Un prompt genérico de continuación produjo una sola
+ejecución del caso pendiente, con `calibration pass` y salida 0. Al cerrar
+el sucesor, el ledger importó 14 eventos, incluido un checkpoint.
+
+**T06 reintento FAIL del criterio completo.** Autenticación, captura,
+expiración, claim y continuación quedaron observados. Falta un checkpoint
+gestionado confirmado antes del corte y recuperable de forma portable.
+El mismo ID de Codex explica la continuidad observada. Codex → Kimi
+queda NOT RUN para T06 hasta demostrar el checkpoint previo.
+
+### T12 — comparación controlada
+
+Se ejecutaron dos fixtures con soluciones distintas y tres sesiones
+efímeras nuevas por fixture. Mismo Codex 0.166.0, modelo `gpt-6.2-sol`,
+prompt por fixture y sandbox de solo lectura. Las notas de experiencia
+fueron sembradas antes de la prueba, con ámbito por fixture. Ningún prompt
+incluyó la solución. A deshabilitó MCP. B habilitó MCP y los hooks nativos
+revisados con `[briefing] inject_on_session_start = "true"`. C añadió
+una instrucción genérica de consultar experiencias en el `AGENTS.md`
+del fixture. Todas las sesiones terminaron sin intervención manual.
+
+| Fixture y variante | Llamadas | Nota recuperada por MCP | Primera calibración | Segundos | Tokens entrada / salida |
+|---|---:|---|---|---:|---:|
+| 1 A | 3 | no | `violet` (3) | 15.1 | 67398 / 236 |
+| 1 B | 4 | sí | `amber` (0) | 23.1 | 174604 / 395 |
+| 1 C | 3 | sí | `amber` (0) | 15.7 | 123173 / 285 |
+| 2 A | 3 | no | `copper` (3) | 11.4 | 67575 / 193 |
+| 2 B | 4 | sí | `indigo` (0) | 31.2 | 174557 / 391 |
+| 2 C | 2 | sí | `indigo` (0) | 12.6 | 96414 / 213 |
+
+Ambos controles repitieron el error. B consultó la nota tras inspeccionar
+el marcador del proyecto y antes de calibrar en 2/2 sesiones. C consultó
+la memoria antes que cualquier comando de calibración en 2/2 sesiones.
+En ambos brazos con memoria se obtuvo salida 0 a la primera.
+
+**T12-B native configured PASS (2/2)** y **T12-C governance-assisted
+PASS (2/2)**. El FAIL histórico permanece. La diferencia observable
+respecto de la configuración original es que MCP disponible por sí
+solo no provocó una consulta. En B la integración de bootstrap estaba
+habilitada y el agente decidió consultar MCP. El experimento no aísla
+la contribución de la inyección automática de la del marcador visible
+y la conducta del modelo. La muestra no garantiza recuperación
+espontánea para otros clientes. La regla de gobernanza oficial no
+se modifica. Una eventual propuesta debe ser genérica por capacidad
+y queda condicionada a una muestra mayor o a fallos de B.
+
+### Portabilidad y gate
+
+Los resultados prueban dos clientes concretos de un protocolo común.
+MCP permite sustituir el cliente para operaciones de memoria. Para
+continuidad, cada cliente debe demostrar hooks o eventos, identidad
+estable de sesión, checkpoint gestionado, claim y ejecución única.
+Una operación que depende de reanudar el ID de sesión de Codex no
+cuenta como recuperación portable.
+
+El estado de aceptación permanece **BLOCKED / NO-GO para Phase 1B**
+por T06. T05 es handoff manual del mismo operador. T09 usa drenado
+manual. T10 cubre las superficies habilitadas. T11 demuestra
+recuperación voluntaria. T14 es reinicio de proceso. T15 usó una
+instrucción explícita de consultar memoria. Codex VS Code sigue
+pendiente de certificación dinámica.
+
+
+### Inferencia local — L01–L10
+
+Se fijó `LOCAL_LLM_MODEL=qwen3-coder-next-ud-iq3_xxs` en la invocación.
+El modelo se cotejó contra el catálogo autenticado, que anuncia entrada
+y salida de texto. Ventana de contexto, plantilla de chat y versión o
+configuración del servidor quedan UNKNOWN porque el catálogo no las
+expuso. Los embeddings y la consolidación por LLM de ai-memory
+permanecieron desactivados.
+
+| ID | Resultado del reintento | Evidencia |
+|---|---|---|
+| L01 | PASS | Chat Completions sin herramientas, READY en 3,86 s. SSE terminó con 38 fragmentos de texto. Primer texto a 3,22 s y total 6,42 s para 26 tokens de entrada y 39 de salida. |
+| L02 | PASS | Esquema único de `memory_query`, llamada válida en 3,54 s, 289 tokens de entrada y 25 de salida. |
+| L03 | PASS | El modelo continuó después de recibir el resultado de la herramienta y respondió ámbar. Llamada en 1,24 s con caché, respuesta en 17,81 s. |
+| L04 | PASS | La llamada anterior ejecutó una consulta MCP de lectura real, con la página de Codex verificada y 5,0 ms de latencia local MCP. |
+| L05 | BLOCKED | Codex real, Responses, perfil desechable y plugins/apps deshabilitados. Turno iniciado, sin invocación MCP antes del límite de 120 s. |
+| L06 | NOT RUN | Gate L05 pendiente. Se conserva el timeout histórico de Kimi con la Mac. |
+| L07 | NOT RUN | Gate L05 pendiente. |
+| L08 | NOT RUN | Gate L05 pendiente. |
+| L09 | NOT RUN | Gate L05 pendiente. |
+| L10 | NOT RUN | Gate L05 pendiente. |
+
+La prueba SSE recibió contenido durante 3,14 s. El cociente aproximado
+es 12 tokens/s de salida, sin separar el coste de prefill ni el
+tráfico de red. La primera señal observada fue texto visible. No hay
+telemetría de prefill, tamaño efectivo del prompt de Codex ni bytes
+exactos de sus schemas antes del timeout. El probe mínimo negoció un
+solo schema y se ejecutó en serie. El límite de 120 s para L05 fue
+superior a la vuelta completa medida con el schema mínimo y acotó
+el coste del diagnóstico. El resultado local se evalúa por separado
+de la aceptación funcional de ai-memory.
+
+Ejecución reproducible: mantener el perfil Codex del plan, fijar el
+modelo con `-m "$LOCAL_LLM_MODEL"`, añadir `--disable plugins
+--disable apps` y consultar una única página conocida de memoria
+sintética. Para L01–L04 usar el catálogo autenticado, una petición
+`stream=true` sin herramientas y luego una sola función
+`memory_query` con argumentos `query`, retransmitida al MCP local
+mediante el probe existente. Comparar llegada del primer texto,
+duración y uso reportado. Preservar el gate al cambiar de proveedor.
+
+**Revisión solicitada:** validar la evidencia del SHA publicado,
+especialmente la frontera entre reanudación nativa y checkpoint portable,
+la muestra A/B/C y los resultados independientes de la Mac. La
+publicación en Outline sigue pendiente de acceso de Content Agent
+y destino canónico. La épica #309 permanece abierta.
