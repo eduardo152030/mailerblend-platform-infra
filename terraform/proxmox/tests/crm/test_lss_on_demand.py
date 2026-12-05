@@ -372,3 +372,62 @@ class WorkflowCandidateTests(unittest.TestCase):
         self.assertEqual(nodes["Send CRM Import"]["parameters"]["url"], "http://crm-api:8080" + renderer.ROUTE)
         self.assertIn("INTEGRATED_QA", nodes["Validate CRM Import Receipt"]["parameters"]["jsCode"])
         self.assertFalse(any("credentials" in node for node in graph["nodes"]))
+
+
+class ProviderPolicyTests(unittest.TestCase):
+    def test_wait_alternative_reject_and_external_boundary(self):
+        from provider_contract import Policy, Provider, read_configuration, select_provider
+
+        primary, configured, policy = read_configuration(PILOT / "providers-v1.json")
+        self.assertEqual(configured, ())
+        self.assertEqual(policy, Policy.WAIT)
+        other = Provider("mock", "isolated-mock", "sample", "mock-token")
+        cloud = Provider("paid", "external", "sample", "cloud-token", external=True)
+        availability = lambda provider: "BUSY" if provider == primary else "READY"
+        self.assertIsNone(select_provider(primary, [other], availability))
+        self.assertEqual(select_provider(primary, [cloud, other], availability, policy=Policy.ALTERNATIVE), other)
+        with self.assertRaises(LookupError):
+            select_provider(primary, [cloud], availability, policy=Policy.ALTERNATIVE)
+        with self.assertRaises(LookupError):
+            select_provider(primary, [other], availability, policy=Policy.REJECT)
+
+        from provider_contract import InferenceRequest, InferenceResult, execute_selected
+
+        selected = select_provider(primary, [other], availability, policy=Policy.ALTERNATIVE)
+        request = InferenceRequest("test-correlation", "places-v1", "output-v1", 30, 80)
+
+        def adapter(provider, job):
+            return InferenceResult(job.correlation_id, provider.identity, provider.model,
+                                   {"hypothesis": "INSUFFICIENT_EVIDENCE"}, 2)
+
+        def validate(schema, output):
+            return schema == "output-v1" and output == {"hypothesis": "INSUFFICIENT_EVIDENCE"}
+
+        self.assertEqual(execute_selected(selected, request, adapter, validate).provider, "mock")
+        with self.assertRaises(ValueError):
+            execute_selected(selected, request, adapter, lambda *_: False)
+
+    def test_queue_restart_timeout_cancellation_and_capacity(self):
+        from inference_queue import FIXTURE, InferenceQueue, QueueUnavailable
+
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "queue.sqlite"
+            queue = InferenceQueue(path, capacity=2, ttl=10)
+            queue.enqueue("first", FIXTURE, 100)
+            queue.enqueue("second", FIXTURE, 105)
+            with self.assertRaises(QueueUnavailable):
+                queue.enqueue("full", FIXTURE, 105)
+            self.assertIsNone(queue.claim(105, capacity_verified=False))
+            self.assertEqual(queue.claim(105, capacity_verified=True), ("first", FIXTURE))
+            restarted = InferenceQueue(path, capacity=2, ttl=10)
+            self.assertFalse(restarted.cancel("first"))
+            self.assertIsNone(restarted.claim(111, capacity_verified=True))
+            with self.assertRaises(QueueUnavailable):
+                restarted.reconcile("first", workload_terminated=False, cleanup_verified=True)
+            self.assertTrue(restarted.reconcile("first", workload_terminated=True, cleanup_verified=True))
+            self.assertEqual(restarted.claim(111, capacity_verified=True), ("second", FIXTURE))
+            restarted.enqueue("cancel", FIXTURE, 111)
+            self.assertTrue(restarted.cancel("cancel"))
+            restarted.enqueue("expires", FIXTURE, 111)
+            restarted.reconcile("second", workload_terminated=True, cleanup_verified=True)
+            self.assertIsNone(restarted.claim(121, capacity_verified=True))

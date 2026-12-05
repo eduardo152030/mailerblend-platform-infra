@@ -165,3 +165,32 @@ de wake se prueba aislada en este PR. Su reversión restaura el relay y
 supervisor del SHA anterior y conserva las reservas inciertas.
 La primera aceptación n8n–CRM puede usar la ventana manual aprobada
 si cumple capacidad y exclusión, independientemente de este piloto.
+
+## Contrato de proveedor y cola persistente
+
+La preparación aislada define `lss-inference-v1` con [configuración
+versionada](providers-v1.json) y selección WAIT predeterminada.
+ALTERNATIVE solo consulta alternativas explícitas; esta versión excluye
+adaptadores externos. REJECT conserva un fallo explícito. La disponibilidad
+se comprueba antes del despacho. Un timeout de ejecución mantiene la
+admisión ocupada hasta reconciliar el trabajo. El contrato conserva IDs,
+prompt, esquema, límites, referencias de credencial, métricas y coste
+opcional; nunca transmite credenciales a n8n.
+
+El journal SQLite candidato conserva FIFO, cuatro pendientes, vencimiento
+de 120 s, cancelación pendiente y una reclamación activa duradera.
+Solo almacena un ID y una fixture sintética. La admisión activa solo se
+libera con fin y limpieza verificados. El journal y selector se prueban
+aislados; todavía no se conectan al listener SSH ni al workflow.
+El siguiente punto de integración es submit/status con ID de correlación
+estable, dispatcher único, registro de resultado saneado y validación de
+salida antes de responder, conservando el request manual existente.
+El proceso que ejecuta el modelo mantiene el permiso aunque desaparezca
+el cliente. Una cola de sockets no ofrece esa persistencia.
+
+CT631 y Cline necesitan pasar por el mismo ingreso de modelos, con el
+backend protegido contra bypass; builds/backups controlables deben usar
+el gate de capacidad durante su ejecución. Esto requiere medición y
+autorización de alcance separadas. DNS, CRM, Postgres, autenticación y
+sondeos de salud siguen fuera de la cola pesada. Mac y proveedores
+externos quedan sin adaptar ni activar.
