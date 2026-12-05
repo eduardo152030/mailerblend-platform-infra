@@ -41,6 +41,11 @@ El issue #301 sigue abierto para la aceptación operativa.
 
 ## Fase 7 · LSS · recuperación n8n IN PROGRESS
 
+5 de diciembre de 2026 (Europe/Madrid). Persistencia n8n preparada contra
+mock desechable. Contrato, replay, duplicado y errores verificados localmente.
+E2E pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda
+pendiente de autorización. [Ronda #173](planes/LSS-N8N-CRM-173.md).
+
 4 de diciembre de 2026 (Europe/Madrid). HTTPS privado activo para LSS
 en CT637 y CT109, Route 53 INSYNC. n8n abre autenticado en Chromium.
 Ejecución manual 4 PASS con Gemma real, 40,641 s de inferencia y cero

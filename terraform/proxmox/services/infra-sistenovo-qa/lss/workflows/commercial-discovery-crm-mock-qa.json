@@ -1,0 +1,347 @@
+{
+  "name": "LSS — Commercial Discovery and CRM Import — Mock",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c7d812ad-4b54-4b96-a906-1a0a9a5260db",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8fbd8b28-bb53-4ab0-98ab-570483dcbd2a",
+      "name": "Select Fixture Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { pack: 'GUARDIAN' } }];"
+      }
+    },
+    {
+      "id": "36a2811a-1df4-4d80-8c11-259eb020fc58",
+      "name": "Synthetic Discovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "url": "http://mock-providers:8080/v1/discovery",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pack",
+              "value": "={{ $json.pack }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "c49be2e2-3062-4818-af5a-c164ec2e0a27",
+      "name": "Attach Search Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { pack } = $('Select Fixture Pack').first().json;\nconst { fixture_version, leads } = $input.first().json;\nconst [lead] = Array.isArray(leads) ? leads : [];\nif (fixture_version !== 'lss-synthetic-v1' || !lead ||\n    lead.id !== 'synthetic-' + pack.toLowerCase() ||\n    lead.pack !== pack || lead.source !== 'SYNTHETIC' ||\n    lead.verification !== 'UNVERIFIED' || typeof lead.company !== 'string' ||\n    lead.company.trim().length === 0 || lead.company.length > 256) {\n  throw new Error('Invalid synthetic discovery response');\n}\nreturn [{ json: { fixture_version, lead } }];"
+      }
+    },
+    {
+      "id": "7a68bc05-6290-4bbb-b091-d81a5e00d485",
+      "name": "Enrich with Places",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://signals-worker:3001/enrich/places",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ company: $json.lead.company, pack: $json.lead.pack }) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "4f3c38ed-d7ab-4592-9b77-de1d01b2ba2f",
+      "name": "Prepare Review Evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { fixture_version, lead } = $('Attach Search Context').first().json;\nconst { found, place_id, data, signal_hash } = $input.first().json;\nif (found !== true || typeof place_id !== 'string' || !place_id.startsWith('synthetic-') ||\n    typeof signal_hash !== 'string' || !signal_hash || typeof data?.name !== 'string') {\n  throw new Error('Invalid synthetic Places evidence');\n}\nreturn [{ json: {\n  fixture_version,\n  lead,\n  research: {\n    provider: 'QA_PLACES_MOCK',\n    place_id,\n    signal_hash,\n    company: data.name,\n    rating: data.rating,\n    review_count: data.user_ratings_total,\n  },\n  analysis: {\n    mode: 'NONE',\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n  execution_id: $execution.id,\n} }];"
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://router:8090/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fixture: $json.lead.id, evidence: { id: \"places-001\", ...$json.research } }) }}",
+        "options": {
+          "timeout": 435000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "24a58cc1-681b-4feb-beb4-5c0bbdc6d7e9",
+      "name": "Analyze Evidence with CT630",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const evidence = $('Prepare Review Evidence').first().json;\nconst result = $input.first().json;\nconst analysis = result.analysis;\nif (result.model !== 'gemma-4-26b' ||\n    result.signal_hash !== evidence.research.signal_hash ||\n    !Number.isInteger(result.duration_ms) || result.duration_ms < 0 ||\n    !analysis || Object.keys(analysis).sort().join(',') !== 'draft,evidence_ids,hypothesis,pack' ||\n    !Array.isArray(analysis.evidence_ids) || analysis.evidence_ids.length !== 1 ||\n    analysis.evidence_ids[0] !== 'places-001' ||\n    !['REPUTATION_REVIEW', 'INSUFFICIENT_EVIDENCE'].includes(analysis.hypothesis) ||\n    analysis.pack !== null || analysis.draft !== null) {\n  throw new Error('Rejected CT630 inference output');\n}\nreturn [{ json: {\n  ...evidence,\n  analysis: {\n    mode: 'LOCAL_INFERENCE',\n    model: result.model,\n    duration_ms: result.duration_ms,\n    evidence_ids: analysis.evidence_ids,\n    hypothesis: analysis.hypothesis,\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n} }];"
+      },
+      "id": "53a0bc16-345d-4ed1-897a-3ca163340fc4",
+      "name": "Validate CT630 Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "id": "8864c6f9-8574-4199-952e-eedb44b832a1",
+      "name": "Map CRM Lead Import",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { fixture_version, lead, analysis } = $input.first().json;\nif (fixture_version !== 'lss-synthetic-v1' ||\n    !['GUARDIAN', 'MOTOR', 'FORTALEZA'].includes(lead?.pack) ||\n    lead.id !== 'synthetic-' + lead.pack.toLowerCase() ||\n    lead.source !== 'SYNTHETIC' || lead.verification !== 'UNVERIFIED' ||\n    typeof lead.company !== 'string' || !lead.company.trim() || lead.company.length > 255 ||\n    analysis?.mode !== 'LOCAL_INFERENCE' || analysis.qualification !== 'PENDING') {\n  throw new Error('LSS_IMPORT_INVALID_FIXTURE');\n}\nconst identity = 'lss-qa-' + lead.id;\nreturn [{ json: {\n  logical_key: 'lss-qa-import-v1.' + lead.id,\n  request: {\n    auto_classify: false,\n    leads: [{\n      linkedin_url: 'https://www.linkedin.com/in/' + identity,\n      full_name: 'LSS QA Synthetic ' + lead.pack,\n      company: lead.company.trim(),\n    }],\n  },\n} }];"
+      }
+    },
+    {
+      "id": "f20c0298-b619-4b25-92e0-a4ca3827c21f",
+      "name": "Send CRM Import",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://crm-import-mock:8080/v1/linkedin-sourcing/leads/import/service",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.logical_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d0e5cced-183b-42ce-a7d0-11cafe95dabe",
+      "name": "Validate CRM Import Receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { logical_key, request } = $('Map CRM Lead Import').first().json;\nconst response = $input.first().json;\nconst status = response.statusCode;\nconst stage = { stage: 'crm_import', logical_key, execution_id: $execution.id };\nconst fail = (code, replayAllowed = false) => {\n  throw new Error(JSON.stringify({ ...stage, code, http_status: status ?? null, replay_allowed: replayAllowed }));\n};\nif (status !== 200) {\n  if (status === 401 || status === 403) fail('AUTH_REJECTED');\n  if (status === 409) fail('CONFLICT');\n  if (!Number.isInteger(status) || status === 408 || status === 429 || status >= 500) {\n    fail('TRANSIENT_OR_UNKNOWN_OUTCOME', true);\n  }\n  fail('REQUEST_REJECTED');\n}\nlet body;\ntry {\n  body = JSON.parse(response.body);\n} catch {\n  fail('INVALID_RECEIPT');\n}\nconst item = body?.items?.[0];\nconst isUuid = value => typeof value === 'string' &&\n  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);\nconst imported = item?.outcome === 'IMPORTED';\nif (body?.contract !== 'ALL_OR_NOTHING' || body.atomic !== true ||\n    body.total_imported !== 1 || body.failed !== 0 ||\n    !Array.isArray(body.errors) || body.errors.length !== 0 ||\n    !isUuid(body.batch_id) || typeof body.replay !== 'boolean' ||\n    !Array.isArray(body.items) || body.items.length !== 1 ||\n    item?.index !== 0 || !isUuid(item.lead_id) ||\n    item.canonical_url !== request.leads[0].linkedin_url ||\n    !['IMPORTED', 'DUPLICATE'].includes(item.outcome) ||\n    body.successful !== Number(imported) || body.duplicates !== Number(!imported) ||\n    !Array.isArray(body.imported_ids) ||\n    (imported ? body.imported_ids.length !== 1 || body.imported_ids[0] !== item.lead_id\n              : body.imported_ids.length !== 0)) {\n  fail('INVALID_RECEIPT');\n}\nreturn [{ json: {\n  ...stage, mode: 'MOCK', batch_id: body.batch_id, lead_id: item.lead_id,\n  replay: body.replay, outcome: item.outcome,\n} }];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Select Fixture Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Fixture Pack": {
+      "main": [
+        [
+          {
+            "node": "Synthetic Discovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic Discovery": {
+      "main": [
+        [
+          {
+            "node": "Attach Search Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Search Context": {
+      "main": [
+        [
+          {
+            "node": "Enrich with Places",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich with Places": {
+      "main": [
+        [
+          {
+            "node": "Prepare Review Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Review Evidence": {
+      "main": [
+        [
+          {
+            "node": "Analyze Evidence with CT630",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Evidence with CT630": {
+      "main": [
+        [
+          {
+            "node": "Validate CT630 Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate CT630 Analysis": {
+      "main": [
+        [
+          {
+            "node": "Map CRM Lead Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map CRM Lead Import": {
+      "main": [
+        [
+          {
+            "node": "Send CRM Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send CRM Import": {
+      "main": [
+        [
+          {
+            "node": "Validate CRM Import Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 480
+  },
+  "id": "LssCrmImportMock"
+}
