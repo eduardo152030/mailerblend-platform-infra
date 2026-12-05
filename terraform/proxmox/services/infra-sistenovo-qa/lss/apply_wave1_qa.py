@@ -9,6 +9,10 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from research_privileges import RESEARCH_PRIVILEGES
 
 PROJECT = "lss-integrated-qa"
 CONTAINER = "lss-integrated-qa-crm-postgres-1"
@@ -28,7 +32,7 @@ GRANT USAGE ON SCHEMA public TO lss_crm;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lss_crm;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lss_crm;
-"""
+""" + RESEARCH_PRIVILEGES
 
 
 COMPATIBILITY = """
@@ -56,10 +60,23 @@ ALTER TABLE linkedin_leads ADD COLUMN IF NOT EXISTS research_completed_at timest
 
 def privileges_ready():
     result = sql("""SELECT bool_and(
-        has_table_privilege('lss_crm', tablename, 'SELECT') AND
-        has_table_privilege('lss_crm', tablename, 'INSERT') AND
-        has_table_privilege('lss_crm', tablename, 'UPDATE') AND
-        has_table_privilege('lss_crm', tablename, 'DELETE')
+        CASE tablename
+            WHEN 'linkedin_research_evidence' THEN
+                has_table_privilege('lss_crm', tablename, 'SELECT') AND
+                has_table_privilege('lss_crm', tablename, 'INSERT') AND
+                NOT has_table_privilege('lss_crm', tablename, 'UPDATE') AND
+                NOT has_table_privilege('lss_crm', tablename, 'DELETE')
+            WHEN 'linkedin_research_requests' THEN
+                has_table_privilege('lss_crm', tablename, 'SELECT') AND
+                has_table_privilege('lss_crm', tablename, 'INSERT') AND
+                has_table_privilege('lss_crm', tablename, 'UPDATE') AND
+                NOT has_table_privilege('lss_crm', tablename, 'DELETE')
+            ELSE
+                has_table_privilege('lss_crm', tablename, 'SELECT') AND
+                has_table_privilege('lss_crm', tablename, 'INSERT') AND
+                has_table_privilege('lss_crm', tablename, 'UPDATE') AND
+                has_table_privilege('lss_crm', tablename, 'DELETE')
+        END
     ) FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'linkedin_%'""").stdout.strip()
     return result == "t"
 

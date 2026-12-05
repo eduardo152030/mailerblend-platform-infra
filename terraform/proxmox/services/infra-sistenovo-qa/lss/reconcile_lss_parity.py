@@ -10,6 +10,10 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from research_privileges import RESEARCH_PRIVILEGES
 
 REHEARSAL = "lss-migration-rehearsal-postgres-1"
 INTEGRATED = "lss-integrated-qa-crm-postgres-1"
@@ -350,11 +354,24 @@ def consumer_grants_ready(container, database):
         SELECT
         has_schema_privilege('lss_crm', 'public', 'USAGE')
         AND NOT EXISTS (
-            SELECT 1 FROM public_tables WHERE (
-                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'SELECT') OR
-                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'INSERT') OR
-                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'UPDATE') OR
-                NOT has_table_privilege('lss_crm', format('public.%I', tablename), 'DELETE')
+            SELECT 1 FROM public_tables WHERE NOT (
+                CASE tablename
+                    WHEN 'linkedin_research_evidence' THEN
+                        has_table_privilege('lss_crm', 'public.linkedin_research_evidence', 'SELECT') AND
+                        has_table_privilege('lss_crm', 'public.linkedin_research_evidence', 'INSERT') AND
+                        NOT has_table_privilege('lss_crm', 'public.linkedin_research_evidence', 'UPDATE') AND
+                        NOT has_table_privilege('lss_crm', 'public.linkedin_research_evidence', 'DELETE')
+                    WHEN 'linkedin_research_requests' THEN
+                        has_table_privilege('lss_crm', 'public.linkedin_research_requests', 'SELECT') AND
+                        has_table_privilege('lss_crm', 'public.linkedin_research_requests', 'INSERT') AND
+                        has_table_privilege('lss_crm', 'public.linkedin_research_requests', 'UPDATE') AND
+                        NOT has_table_privilege('lss_crm', 'public.linkedin_research_requests', 'DELETE')
+                    ELSE
+                        has_table_privilege('lss_crm', format('public.%I', tablename), 'SELECT') AND
+                        has_table_privilege('lss_crm', format('public.%I', tablename), 'INSERT') AND
+                        has_table_privilege('lss_crm', format('public.%I', tablename), 'UPDATE') AND
+                        has_table_privilege('lss_crm', format('public.%I', tablename), 'DELETE')
+                END
             )
         )
         AND NOT EXISTS (
@@ -416,7 +433,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO lss_crm;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 GRANT USAGE, SELECT ON SEQUENCES TO lss_crm;
-"""
+""" + RESEARCH_PRIVILEGES
             payload += validation_sql(before_counts, new_tables, required,
                                       args.target == "integrated", new_sequences) + "\nCOMMIT;\n"
             psql(container, database, input_text=payload)
