@@ -107,8 +107,9 @@ class Model:
         while self.status() != target:
             time.sleep(0.25)
 
-    def infer(self, evidence):
-        return common["infer"](evidence, self.prompt, self.key, timeout=INFER_SECONDS)
+    def infer(self, evidence, *, allow_sleeping):
+        return common["infer"](evidence, self.prompt, self.key, timeout=INFER_SECONDS,
+                               allow_sleeping=allow_sleeping)
 
 
 class Supervisor:
@@ -193,13 +194,13 @@ class Supervisor:
                         self.model.change("load")
                         self.model.wait("loaded")
                         self.phase(state, "owned")
-                    elif status != "loaded":
+                    elif status not in {"loaded", "sleeping"}:
                         raise Reject(503, "model_not_quiescent")
                 if lease["expires_at"] - self.clock() < INFER_SECONDS + CLEANUP_SECONDS + 6:
                     raise Reject(503, "insufficient_lease_time")
                 self.phase(state, "inferring")
                 with bounded(INFER_SECONDS):
-                    result = self.model.infer(evidence)
+                    result = self.model.infer(evidence, allow_sleeping=not state["owns_model"])
                 self.phase(state, "completed")
             finally:
                 # A timed-out mutation or inference may still be active upstream.

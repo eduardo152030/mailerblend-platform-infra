@@ -9,6 +9,13 @@ exclusión de cargas competidoras. El candidato de CRM real se puede
 generar localmente y su instalación espera READY_FOR_E2E.
 [Plan de piloto](../../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md).
 
+La primera demostración n8n–CRM queda separada de la activación del
+piloto autónomo. #289 se integró tras revisión y autorización exactas.
+Esperar READY_FOR_E2E y tomar el lock CT637. Utilizar la ventana existente
+solo con evidencia de capacidad y exclusión. #306 prepara wake con
+preservación de propiedad. Su activación espera cobertura demostrable
+del consumidor directo CT631 y del resto del ingreso de modelos.
+
 5 de diciembre de 2026 (Europe/Madrid). [PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303)
 prepara el flujo contra un mock HTTP desechable. El contrato de importación
 se validó localmente. El resultado E2E queda BLOCKED hasta desplegar #289

@@ -27,9 +27,11 @@ bloquea nuevas admisiones hasta reconciliar el ID. El supervisor limita
 carga y readiness a 90 s, inferencia a 260 s y limpieza a 25 s.
 Cada petición al broker dispone de 6 s. El socket y el relay conservan
 los límites existentes. Se permite una petición y no hay reintento
-automático. Estados de modelo distintos de loaded/unloaded se tratan como
-no disponibles. Si otro modelo aparece cargado o en transición se
-rechaza la operación. Un Gemma que ya estaba cargado se conserva.
+automático. Un Gemma preexistente puede estar cargado o dormido. Con
+reserva vigente, la propia inferencia acotada puede despertarlo con
+`autoload=false`. El supervisor no reclama esa carga ni la descarga.
+El relay manual sigue exigiendo loaded. Otros estados ambiguos o un
+modelo competidor cargado o en transición detienen la operación.
 
 La señal auditada es ID de solicitud y fase. Los registros persistentes
 se escriben antes de mutar y conservan la propiedad de carga. El
@@ -125,3 +127,41 @@ la credencial Header Auth `X-LinkedIn-Import-Token` provisionada desde
 `LSS_CRM_LINKEDIN_IMPORT_SECRET`. Conservar la clave lógica del fixture
 y verificar ambos IDs y el replay en CRM/Chromium. La persistencia de
 evidencia y recomendaciones sigue el contrato que confirme Kimi.
+
+## Resultado de preflight y frontera de exclusión
+
+5 de diciembre de 2026 (Europe/Madrid). En lectura a las 05:57, PVE
+tenía 23.391.416 KiB disponibles y el ancestro cgroup de CT630 limitaba
+la memoria a 23.622.320.128 bytes. Dentro del CT se observaron
+3.200.684.032 bytes de memoria en uso y 170.414.080 bytes de swap.
+Gemma figuraba como sleeping y Qwen descargado. No apareció un timer
+de modelos en systemd ni un override aplicable de autoload en el
+proceso. El contrato de llama.cpp habilita autoload por defecto.
+Estas lecturas son instantáneas y no reservan memoria.
+
+CT631 Open WebUI usa la API LAN de forma directa. Cline también tiene
+un cliente directo documentado, con actividad actual sin verificar.
+Otros clientes con credenciales LAN y procesos locales siguen dentro
+del perímetro de admisión. Los sondeos de salud son observacionales.
+Con un solo slot, el tráfico directo puede cargar o despertar un modelo
+o provocar competencia con una reserva QA.
+
+El cambio mínimo para exclusión global debe conservar la URL y el
+contrato de los consumidores, con un único ingreso controlado delante
+del router llama.cpp y el backend limitado a loopback con acceso
+restringido. Cada petición que pueda consumir memoria debe conservar
+el permiso compartido durante toda la operación upstream, incluida
+una respuesta en streaming. La reserva QA toma exclusión y espera o
+rechaza tráfico competidor antes de tocar el modelo. Deben cubrirse
+gestión de modelos, autoload, wake, tareas locales y el acceso directo
+al backend. El gate cooperativo de PVE sigue cubriendo solo los trabajos
+que lo usan. Una comprobación HTTP previa sin retener el permiso no
+demuestra exclusión.
+
+Ese cambio de ingreso compartido requiere autorización separada y
+pruebas de Open WebUI, Cline, cargas locales, concurrencia, abortos y
+bypass. Mientras tanto, mantener el piloto deshabilitado. La corrección
+de wake se prueba aislada en este PR. Su reversión restaura el relay y
+supervisor del SHA anterior y conserva las reservas inciertas.
+La primera aceptación n8n–CRM puede usar la ventana manual aprobada
+si cumple capacidad y exclusión, independientemente de este piloto.

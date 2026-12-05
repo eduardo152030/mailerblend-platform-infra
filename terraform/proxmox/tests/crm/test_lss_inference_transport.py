@@ -91,6 +91,22 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(request.full_url, "http://127.0.0.1:8080/v1/chat/completions?autoload=false")
             self.assertEqual(json.loads(request.data)["model"], relay.MODEL)
 
+    def test_guarded_supervisor_can_wake_only_an_existing_model(self):
+        with patch.object(relay, "build_opener") as factory:
+            opener = factory.return_value.open
+            opener.side_effect = [
+                Response({"data": [{"id": relay.MODEL, "status": {"value": "sleeping"}}]}),
+                Response({"model": relay.MODEL, "choices": [{"finish_reason": "stop",
+                    "message": {"content": json.dumps(OUTPUT)}}]}),
+            ]
+            self.assertEqual(relay.infer(EVIDENCE, "prompt", "token", allow_sleeping=True)["analysis"], OUTPUT)
+            self.assertTrue(opener.call_args.args[0].full_url.endswith("?autoload=false"))
+            opener.reset_mock(side_effect=True)
+            opener.side_effect = [Response({"data": [{"id": relay.MODEL, "status": {"value": "unloaded"}}]})]
+            with self.assertRaises(relay.Reject):
+                relay.infer(EVIDENCE, "prompt", "token", allow_sleeping=True)
+            self.assertEqual(opener.call_count, 1)
+
     def test_router_socket_mount_avoids_the_runtime_tmpfs(self):
         transport = LSS / "inference/transport"
         overlay = (transport / "compose.yml").read_text()

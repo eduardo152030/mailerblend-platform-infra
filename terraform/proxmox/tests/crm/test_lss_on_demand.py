@@ -117,10 +117,12 @@ class FakeModel:
         if self.current != target:
             raise TimeoutError
 
-    def infer(self, _evidence):
+    def infer(self, _evidence, *, allow_sleeping):
         self.actions.append("infer")
         if self.failure == "infer":
             raise TimeoutError
+        if self.current == "sleeping" and allow_sleeping:
+            self.current = "loaded"
         return {"analysis": "synthetic"}
 
 
@@ -147,6 +149,26 @@ class SupervisorTests(IsolatedState):
         supervisor.execute({})
         self.assertEqual(model.actions, ["infer"])
         self.assertEqual(model.current, "loaded")
+
+    def test_borrowed_sleeping_model_wakes_without_ownership(self):
+        model = FakeModel("sleeping")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        supervisor.execute({})
+        self.assertEqual(model.actions, ["infer"])
+        self.assertEqual(model.current, "loaded")
+        self.assertIsNone(read_state(self.path)["lease"])
+
+    def test_uncertain_wake_retains_lease_and_preserves_ownership(self):
+        model = FakeModel("sleeping")
+        model.failure = "infer"
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        with self.assertRaises(TimeoutError):
+            supervisor.execute({})
+        self.assertFalse(read_state(supervisor.path)["owns_model"])
+        self.assertIsNotNone(read_state(self.path)["lease"])
+        with self.assertRaisesRegex(Reject, "reconciliation_required"):
+            supervisor.execute({})
+        self.assertEqual(model.actions, ["infer"])
 
     def test_short_lease_is_released_before_talking_to_model(self):
         model = FakeModel("unloaded")
@@ -209,11 +231,11 @@ class SupervisorTests(IsolatedState):
 
 def unix_server(directory, ready, started, finish):
     class BlockingModel(FakeModel):
-        def infer(self, evidence):
+        def infer(self, evidence, *, allow_sleeping):
             started.set()
             if not finish.wait(5):
                 raise TimeoutError
-            return super().infer(evidence)
+            return super().infer(evidence, allow_sleeping=allow_sleeping)
 
     from inference_supervisor import deadline as supervisor_deadline
 

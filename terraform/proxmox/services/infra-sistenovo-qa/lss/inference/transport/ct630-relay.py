@@ -111,7 +111,7 @@ def require_guarded_window(window, now):
         raise Reject(503, "guarded_window_closed") from None
 
 
-def require_warm_model(opener, authorization):
+def require_warm_model(opener, authorization, *, allow_sleeping=False):
     request = Request("http://127.0.0.1:8080/v1/models",
                       headers={"Authorization": authorization})
     try:
@@ -119,13 +119,14 @@ def require_warm_model(opener, authorization):
             payload = json.loads(response.read(MAX_REPLY + 1))
         models = [model for model in payload["data"] if model["id"] == MODEL]
         model, = models
-        if model["status"]["value"] != "loaded":
+        ready = {"loaded", "sleeping"} if allow_sleeping else {"loaded"}
+        if model["status"]["value"] not in ready:
             raise ValueError
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
         raise Reject(503, "model_not_ready") from None
 
 
-def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT):
+def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT, allow_sleeping=False):
     payload = {
         "model": MODEL,
         "messages": [
@@ -140,7 +141,7 @@ def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT):
     }
     authorization = "Bearer " + upstream_key
     opener = build_opener(ProxyHandler({}), NoRedirect())
-    require_warm_model(opener, authorization)
+    require_warm_model(opener, authorization, allow_sleeping=allow_sleeping)
     request = Request("http://127.0.0.1:8080" + PATH + "?autoload=false", json.dumps(payload).encode(),
                       {"Content-Type": "application/json", "Authorization": authorization})
     start = time.monotonic()
