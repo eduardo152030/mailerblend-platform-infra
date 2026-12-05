@@ -103,20 +103,24 @@ Rama documental `docs/lss-consolidation-173`, worktree
 | #287 | `13c94c970ebb445c58faa7f95cdf678992806a79` | `237692c4d885917816e44f703a5185128b3ab96d` |
 | #303 | `189473433dbcea5494535470d315f15a9df49b84` | `43025a090f081e60f559eefdd8a8512988c62c6f` |
 | #288 | `48ba882f9dbf7aed630d7820e4611034eb29a476` | `7398db986d70b8d5f8750621afcdb02f1fa610c2` |
+| #289 | `4ccfe1d736070f55a11debaff58235be7d3bc380` | `293fc60eda39a4b62d70b9f87b7253da2b5e4dcb` |
+| #307 | `72b8119989f3d6b4e88c91d99d8d30b36bde6f1b` | `80c2acad4a64b150464feb56a24cf644317a80df` |
+| #294 | `fe52d7735bbee81b747a07ad1d77c373978d43ef` | `052a2b5fe3c3c7ffd47873f41d39cc059bc5d542` |
+| #304 | `e2bb75cdcefe4964d85620b0827b413d5d2b0aa5` | `655733fe00c006bd075a649d6994fc3c09c89158` |
 
-#294 apunta a main en `fe52d7735bbee81b747a07ad1d77c373978d43ef`.
-El diff de ADR-002 conserva el contenido original y CI pasó en la nueva base.
-Pendientes revisión exacta y aceptación documental de packs. Kimi tiene el
-handoff para actualizar #304 a main. La revisión de #304 confirmó 36 pruebas
-en PostgreSQL desechable con el helper de paridad de main y reprodujo
-dos defectos de validación: reutilización del ID de versión con otro
-contenido y aceptación de campos anidados o fechas inválidos.
+#294 integró ADR-002 con packs NEEDS_PO y sin activar parámetros. #304 integró
+la configuración versionada VALIDATION_ONLY/PENDING_PO tras 48 pruebas combinadas;
+no aprueba ofertas, precios, SLA, claims, scoring ni despliegue comercial.
+#307 corrigió la identidad de restore y quedó verificada antes de migración 30.
 
-[Revisión #289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7431688180).
-El SHA `fdb0b9df9e4eefc239a91a6c4ad8f486fd8c4b86` corrige TAB y
-aún conserva NBSP en el backfill SQL mientras Python lo elimina.
-Sigue pendiente una política compartida de identidad, validada en
-preflight, migración y API antes de READY_FOR_E2E.
+Migración 30 aplicada en CT637 con backup/restauración y segunda pasada no-op.
+El primer E2E real n8n→CRM terminó en execution 8 `success`, con Gemma real,
+lead `b2413708-f13f-45d2-a4a8-65667971386c`, batch
+`db005c44-c539-4796-8979-29c00f42bb64` y replay=true sin duplicar el lead.
+El workflow permanece inactivo y la ventana CT630 se cerró tras drenar.
+#308 prepara evidencia research y ya tiene 40 pruebas PostgreSQL reales,
+backup/restauración/no-op en rehearsal; queda pendiente revisión independiente.
+#306 conserva activación autónoma HOLD por exclusión de consumidores.
 
 La [solicitud CT630](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173#issuecomment-7431715439)
 describe el supervisor con una reserva de capacidad PVE por perfil fijo,

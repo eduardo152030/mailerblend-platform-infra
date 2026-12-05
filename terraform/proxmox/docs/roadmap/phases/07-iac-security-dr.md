@@ -9,6 +9,9 @@ requiere autorización del propietario. [Plan y evidencia](../planes/LSS-N8N-CRM
 Se verificaron los merges de #287, #303 y #288 el 5 de diciembre.
 El propietario aprobó el inventario exacto de identidad y procedencia.
 La solicitud de CT630 define el piloto, sus límites y su reversión.
+Posteriormente #289/#307/#294/#304 se integraron, migración 30 quedó aplicada
+y el primer E2E real n8n→CRM pasó con replay. La activación autónoma de #306
+sigue HOLD por exclusión de consumidores; #308 aguarda revisión independiente.
 [Consolidación](../planes/LSS-N8N-CRM-173.md).
 
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
