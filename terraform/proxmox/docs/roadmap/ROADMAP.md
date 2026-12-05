@@ -48,9 +48,10 @@ lead visible en Chromium. #308 corregido y ensayado en PostgreSQL desechable;
 pendiente revisión independiente. #306 conserva activación autónoma HOLD.
 [Estado y evidencias](planes/LSS-N8N-CRM-173.md).
 
-5 de diciembre de 2026 (Europe/Madrid). Persistencia n8n preparada contra
-mock desechable. Contrato, replay, duplicado y errores verificados localmente.
-E2E pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda
+5 de diciembre de 2026 (Europe/Madrid). Entrada histórica SUPERSEDED por
+execution 8: persistencia n8n preparada contra mock desechable. Contrato,
+replay, duplicado y errores verificados localmente. En aquel punto E2E estaba
+pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda
 pendiente de autorización. [Ronda #173](planes/LSS-N8N-CRM-173.md).
 
 4 de diciembre de 2026 (Europe/Madrid). HTTPS privado activo para LSS

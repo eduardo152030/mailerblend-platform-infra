@@ -7,8 +7,8 @@ inicio `cb89b6f3bfb91aacfef1389802dce4dc7a73cab7`.
 
 La ronda prepara el grafo contra un mock desechable y verifica el contrato
 de [#289](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289).
-El siguiente paso tras READY_FOR_E2E es vincular el secreto dedicado en
-n8n, validar el candidato desplegado y ejecutar bajo el lock de CT637.
+Entrada histórica SUPERSEDED por execution 8: tras READY_FOR_E2E se vinculó
+el secreto dedicado en n8n, se validó el candidato y se ejecutó bajo lock CT637.
 
 ## Mock desechable
 
@@ -39,8 +39,8 @@ Tras un fallo transitorio o una respuesta incierta, repetir la misma
 operación conserva la clave y el cuerpo. Ante conflicto o rechazo de
 autenticación, corregir la causa antes de repetir.
 
-Para READY_FOR_E2E, revisar la definición contra el contrato desplegado
-y cambiar el destino a `http://crm-api:8080/v1/linkedin-sourcing/leads/import/service`.
+Procedimiento histórico ya superado por execution 8: antes del PASS se revisó
+la definición contra el contrato desplegado y se cambió el destino a `http://crm-api:8080/v1/linkedin-sourcing/leads/import/service`.
 Vincular una credencial n8n **HTTP Header Auth** con cabecera
 `X-LinkedIn-Import-Token` y valor provisionado desde
 `LSS_CRM_LINKEDIN_IMPORT_SECRET`. Conservar la clave lógica, retirar la
