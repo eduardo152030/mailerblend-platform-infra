@@ -13,7 +13,7 @@ import sys
 from apply_wave1_qa import CONTAINER, GRANTS, PROJECT, digest, docker
 from reconcile_lss_parity import consumer_grants_ready
 
-sys.path.insert(0, "/opt/lss-qa/source/terraform/proxmox/services/infra-composable-crm/api")
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "services/infra-composable-crm/api"))
 from app.linkedin_identity import canonical_linkedin_url
 
 REHEARSAL = "lss-migration-rehearsal-postgres-1"
@@ -46,7 +46,7 @@ def restore_target_identity():
     if project != "lss-migration-rehearsal":
         raise SystemExit("Unexpected restore target Compose project")
     roles = docker("exec", REHEARSAL, "psql", "-U", "postgres", "-d", "postgres", "-Atc",
-                   "SELECT rolname FROM pg_roles WHERE rolname IN ('lss_crm','lss_test') ORDER BY 1",
+                   "SELECT rolname FROM pg_roles WHERE rolname IN ('lss_auth','lss_crm','lss_test') ORDER BY 1",
                    stdout=subprocess.PIPE, text=True).stdout.splitlines()
     if roles != ["lss_auth", "lss_crm", "lss_test"]:
         raise SystemExit("Restricted rehearsal restore roles are missing")
