@@ -55,8 +55,11 @@ a decisión separada. Los ensayos de agentes usan clientes reales.
 6. Kimi 2.9.0 se prepara con `npm install --prefix "$LAB/kimi-install"
    --ignore-scripts --no-audit --no-fund @moonshot-ai/kimi-code@2.9.0`.
    Integridad oficial: `sha512-E4S0jzSagEeaTvPXrE7VBgiZcKxo0XkXhry2hrfZVZFZ34BX0z9MFXNjGFwk0jPsENobfPzCrKhdyyvv/4lUEw==`.
-   Iniciar desde un repo de prueba con `KIMI_CODE_HOME="$LAB/kimi-home"`,
-   usar `/login` en el TUI y completar la autorización del dispositivo.
+   Iniciar desde un repo de prueba con `KIMI_CODE_HOME="$LAB/kimi-home"`.
+   Para una clave Kimi Code autorizada, inyectar solo en el proceso
+   `KIMI_MODEL_API_KEY`, `KIMI_MODEL_NAME=kimi-for-coding` y
+   `KIMI_MODEL_BASE_URL=https://api.kimi.com/coding/v1`. Como alternativa
+   de acceso interactivo, usar `/login` dentro del perfil desechable.
    Configurar MCP en ese home con credencial de proyecto que autorice leer
    el aprendizaje de Codex. Mantener `beta` fuera de `alpha` durante las
    comprobaciones de aislamiento. La lectura compartida para T04/T15 requiere

@@ -2,10 +2,10 @@
 
 **5 de diciembre de 2026, Europe/Madrid. NO-GO para Phase 1B con la
 evidencia actual.** La memoria entre sesiones de Codex funciona. La
-continuidad quedó demostrada para recuperación de observaciones de una
-sesión interrumpida dentro de un mismo agente. Quedan pendientes el
-handoff reclamado entre agentes y la recuperación de un workstream
-gestionado, y el ensayo de no repetir errores falló. Estado de Phase 1A
+continuidad quedó demostrada para un handoff explícito de Codex a Kimi
+y para recuperar observaciones de una sesión interrumpida. Queda
+pendiente recuperar un workstream gestionado tras un cierre abrupto, y
+el ensayo de no repetir errores en Codex falló. Estado de Phase 1A
 **BLOCKED** para aceptación. [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
 
 El [plan y las instrucciones de repetición](AGENT-MEMORY-PHASE1A-PLAN.md)
@@ -23,8 +23,8 @@ perfil Codex separado. [Configuración del servidor](../evidence/agent-memory-ph
 | T01 | PASS | Dos `codex exec --ephemeral` nuevos consultaron por MCP `quartz calibration`. Ambos recuperaron `01a245a8-dbc1-7b81-8800-f84feb79baf8`. A las 11:03:46 y 11:03:58 CET. |
 | T02 | PASS | Codex invocó `memory_write_page` a las 11:03:37 en `default/alpha`. La primera ejecución había denegado la aprobación MCP. El perfil aislado permitió específicamente esa herramienta y el segundo intento persistió `notes/codex-learning.md`. |
 | T03 | PASS | Nueva sesión de Codex a las 11:03:46 consultó con `memory_query` y devolvió el mismo ID y la corrección. |
-| T04 | BLOCKED | Kimi 2.9.0 responde a `--version`; `-p` falla con «No model configured». Falta /login interactivo en el home aislado y una identidad con acceso deliberado a la misma memoria. |
-| T05 | BLOCKED | Mismo bloqueo de Kimi. Falta reclamar un handoff real y completar el pendiente iniciado por Codex. |
+| T04 | PASS | Kimi 2.9.0 autenticado con credencial en el entorno del proceso. Una sesión nueva llamó a `memory_query` y `memory_read_page` y recuperó el ID `01a245a8-dbc1-7b81-8800-f84feb79baf8` y la procedencia «Product Owner synthetic test T13». |
+| T05 | PASS | Codex comprobó el fixture y abrió por MCP el handoff manual `01a245b4-f94c-76b1-ab98-063cd54ef7cc`. Kimi lo listó, lo reclamó por ID bajo el mismo operador sintético y ejecutó `./calibrate amber` con `calibration pass`. La revisión previa del fixture antiguo encontró que su comando ya había sido ejecutado. |
 | T06 | FAIL | Ocho hooks oficiales se confiaron desde el TUI aislado. SIGKILL al proceso de Codex sintético. Se encontró el evento `continuityquartz` de la sesión `01a245aa-5529-7e71-b9f5-06d56b31882d`; un sucesor real recuperó por MCP el comando y su resultado. Esto prueba recuperación de observación sin cierre del primer agente. Quedaron sin demostrar el checkpoint gestionado de trabajo pendiente y el claim del sucesor. En el reintento con `ai-memory run --new phase1a-managed --no-autowire --no-exit-prompt codex` el wrapper guardó dos eventos, pero Codex pidió iniciar sesión antes de aceptar un prompt, aunque `codex login status` directo reconocía el perfil. El TUI se cerró sin iniciar sesión. |
 | T07 | PASS | Servidor en entorno limpio, proveedor LLM sin configurar. Escritura, búsqueda y consolidación nativa produjeron páginas y handoffs usando los clientes y comandos del plan. El proveedor de Codex se usó solo para datos sintéticos. |
 | T08 | PASS | Control válido tras fijar `embedding_provider = "none"`, con cero archivos en models y cero páginas con dimensión vectorial. MCP encontró la página persistida. |
@@ -34,7 +34,7 @@ perfil Codex separado. [Configuración del servidor](../evidence/agent-memory-ph
 | T12 | FAIL | Entrenamiento: `./calibrate violet` exit 3, `./calibrate amber` exit 0 y escritura MCP. Tanto la sesión con memoria disponible como el control con MCP deshabilitado ejecutaron violeta antes de ámbar. La sesión con memoria no la consultó. |
 | T13 | PASS | T02 escribió la corrección sintética de Product Owner con ámbito `default/alpha`, y T03 la recuperó con procedencia. Las sesiones de prueba operaron en modo de archivos de solo lectura y en repositorios sintéticos. |
 | T14 | PASS | `persistence.py` y `git rev-parse HEAD` devolvieron los mismos datos antes y después del reinicio: ID y hash de página, autor, sesión, resumen persistido, handoff existente con estado expired y HEAD Git `022b279f651ac5029e39549518b68c1ac35483f1`. Reinicio de proceso; restore completo fuera de esta prueba. |
-| T15 | BLOCKED | Kimi requiere login. Pendiente comprobar que la tarea equivalente usa el aprendizaje de Codex sin transcript ni resumen trasladado. |
+| T15 | PASS | Kimi recibió la tarea equivalente y la instrucción de consultar memoria. Recuperó las páginas de Codex por MCP y ejecutó `./calibrate amber`, con `calibration pass`. El prompt omitió el transcript y el valor de la solución. |
 
 El [probe MCP](../evidence/agent-memory-phase1a/probe.py) se ejecuta en el
 directorio privado del laboratorio como `python3 probe.py alpha
@@ -44,6 +44,9 @@ Para pruebas de alcance usar el mismo comando con `beta`. El
 se ejecuta desde el laboratorio antes y después de un reinicio de proceso
 y se cotejan JSON y HEAD Git. [Resultado de persistencia](../evidence/agent-memory-phase1a/persistence.json).
 
+El reintento de Kimi se ejecutó entre 11:15 y 11:18 CET.
+[Extracto de evidencia del reintento](../evidence/agent-memory-phase1a/kimi-retest.json).
+
 ## Capacidades y compatibilidad
 
 | Capacidad | Clasificación y resultado |
@@ -51,10 +54,10 @@ y se cotejan JSON y HEAD Git. [Resultado de persistencia](../evidence/agent-memo
 | Captura automática y offline | Nativa con configuración: ocho hooks generados y confiados en Codex TUI. Captura antes de SIGKILL y spool durante la caída observados. Drenado manual en la prueba de repetición. |
 | Bootstrap | MCP explícito o voluntario demostrado. La disponibilidad de la herramienta no garantizó que se use. Inyección automática de aprendizaje y bootstrap gestionado pendientes. |
 | Memoria, aprendizajes y consolidación | Nativos. Escritura, búsqueda, corrección con procedencia y resumen de sesión observados. Escritura de Codex requirió aprobación específica en el perfil. |
-| Handoffs, checkpoints y recovery | Handoff y resumen de sesión existen en SQLite y sobreviven al reinicio. El sucesor Codex recuperó contexto consultando observaciones. Claim gestionado, leases con dos agentes y recuperación de archivos pendientes sin commit pendientes de aceptación. |
+| Handoffs, checkpoints y recovery | Handoff y resumen de sesión existen en SQLite y sobreviven al reinicio. El sucesor Codex recuperó contexto consultando observaciones. Claim manual entre Codex y Kimi verificado. Claim gestionado, leases con dos agentes y recuperación de archivos pendientes sin commit quedan pendientes de aceptación. |
 | Aislamiento y dashboard | Nativos con proyectos restricted y grants. MCP, REST y página web comprobados. |
 | Codex CLI | 0.166.0 verificado. MCP real, hooks confiados desde TUI y sesiones nuevas ejecutadas. |
-| Kimi CLI | Paquete npm fijado, integridad cotejada y CLI 2.9.0 ejecutada. Sin modelo autenticado en `KIMI_CODE_HOME=/tmp/agent-memory-1a/kimi-home`. Se requiere abrir `kimi`, completar `/login` y después configurar MCP con identidad de ensayo. |
+| Kimi CLI | Paquete npm fijado, integridad cotejada y CLI 2.9.0 ejecutada. Autenticación por clave inyectada al proceso y MCP real comprobados con `KIMI_CODE_HOME=/tmp/agent-memory-1a/kimi-home`. Usó el mismo operador sintético que Codex. La prueba original con Alpha y Beta sigue cubriendo aislamiento. |
 | Codex VS Code | Extensión presente en la auditoría previa. Para validarla, lanzar VS Code con `--user-data-dir` y `--extensions-dir` separados ya preparados bajo el directorio desechable del laboratorio, y abrir solo el repo sintético. El perfil CLI sanitizado documenta el endpoint y la configuración candidata. La extensión, sus hooks y la inyección permanecen sin ensayo dinámico. |
 | Adaptadores | Ninguno desarrollado. Reconciliación usa Git/GitHub existentes como principio aprobado. Antes de diseñar adaptadores, completar pruebas nativas y revisar los fallos. |
 
@@ -90,7 +93,7 @@ y se cotejan JSON y HEAD Git. [Resultado de persistencia](../evidence/agent-memo
   y de identificar el UUID o colección canónicos. No hubo escrituras en
   los servicios compartidos. Dibujos oficiales pendientes del mismo flujo.
 
-**Siguiente paso:** revisión independiente de esta ronda. Completar login
-Kimi en el home aislado y ejecutar T04/T05/T15. Repetir T06 con workstream
+**Siguiente paso:** revisión independiente de esta ronda. Resultado acumulado
+13 PASS y 2 FAIL. Repetir T06 con workstream
 gestionado y claim observables. Revisar T12 como fallo de recuperación
 espontánea bajo la configuración ensayada. Mantener el gate en Phase 1A.

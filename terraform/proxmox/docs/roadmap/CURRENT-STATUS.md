@@ -3,7 +3,8 @@
 5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
 PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
 aislamiento, replay y persistencia de proceso demostrados en laboratorio.
-T06 y T12 no completaron los criterios, Kimi requiere login para T04/T05/T15.
+Kimi 2.9.0 autenticado en perfil aislado. T04/T05/T15 PASS en el reintento.
+T06 y T12 siguen sin completar los criterios.
 [Plan](planes/AGENT-MEMORY-PHASE1A-PLAN.md) ·
 [informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION.md).
 Sin autorización para Phase 1B ni para provisionar infraestructura.
