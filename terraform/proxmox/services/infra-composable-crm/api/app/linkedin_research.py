@@ -100,8 +100,13 @@ async def run_research(conn: Connection, *, lead_id: UUID, evidence: ResearchEvi
         if not lead:
             raise HTTPException(404, "Lead not found")
         batch_id = evidence.import_batch_id or lead["created_import_batch_id"]
-        if evidence.import_batch_id and lead["created_import_batch_id"] != evidence.import_batch_id:
-            raise HTTPException(409, "Evidence batch does not belong to the lead")
+        if evidence.import_batch_id:
+            membership = await conn.fetchval("""SELECT b.id FROM linkedin_import_batches b
+                JOIN linkedin_import_items i ON i.batch_id=b.id
+                WHERE b.id=$1 AND i.linkedin_lead_id=$2 AND b.status='COMPLETED'""",
+                evidence.import_batch_id, lead_id)
+            if membership != evidence.import_batch_id:
+                raise HTTPException(409, "Evidence batch is not a completed audited batch for the lead")
         await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))",
                            f"evidence:{lead_id}:{evidence.evidence_id}:{evidence.execution_id}")
         request_id = await conn.fetchval("""INSERT INTO linkedin_research_requests(

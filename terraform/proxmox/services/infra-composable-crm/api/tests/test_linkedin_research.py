@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
+import runpy
 import time
 from uuid import UUID, uuid4
 
@@ -42,6 +43,17 @@ async def lead(conn):
     return UUID(imported["imported_ids"][0]), UUID(imported["batch_id"])
 
 
+async def duplicate_batch(conn, original_batch):
+    row = await conn.fetchrow("SELECT linkedin_url,full_name,company,pack_candidate FROM linkedin_leads WHERE created_import_batch_id=$1", original_batch)
+    imported = await import_leads(LinkedInImport(auto_classify=False, leads=[{
+        "linkedin_url": row["linkedin_url"], "full_name": row["full_name"],
+        "company": row["company"], "pack_candidate": row["pack_candidate"],
+    }]), conn, editor(), "research-duplicate-" + uuid4().hex)
+    assert imported["items"][0]["outcome"] == "DUPLICATE"
+    assert UUID(imported["batch_id"]) != original_batch
+    return UUID(imported["batch_id"])
+
+
 def evidence(batch_id=None):
     return ResearchEvidence(
         evidence_id="places-001", signal_hash="026a080ea29b1872", provider="QA_PLACES_MOCK",
@@ -51,6 +63,30 @@ def evidence(batch_id=None):
         observed_at=datetime.now(timezone.utc), evidence_payload={"place_id": "synthetic-place-001", "rating": 4.2},
         import_batch_id=batch_id,
     )
+
+
+@pytest.mark.asyncio
+async def test_research_accepts_original_and_completed_duplicate_batches(conn):
+    await prepare(conn)
+    lead_id, original_batch = await lead(conn)
+    duplicate = await duplicate_batch(conn, original_batch)
+    original = evidence(original_batch).model_copy(update={"execution_id": "original-execution"})
+    duplicate_item = evidence(duplicate).model_copy(update={"execution_id": "duplicate-execution"})
+    first = await run_research(conn, lead_id=lead_id, evidence=original,
+                               actor_identity="service:linkedin-import", idempotency_key="original-batch-key")
+    second = await run_research(conn, lead_id=lead_id, evidence=duplicate_item,
+                                actor_identity="service:linkedin-import", idempotency_key="duplicate-batch-key")
+    replay = await run_research(conn, lead_id=lead_id, evidence=duplicate_item,
+                                actor_identity="service:linkedin-import", idempotency_key="duplicate-batch-key")
+    assert first["batch_id"] == str(original_batch)
+    assert second["batch_id"] == str(duplicate) and replay["id"] == second["id"]
+    assert replay["replay"] is True
+    other_lead, other_batch = await lead(conn)
+    with pytest.raises(HTTPException) as unrelated:
+        await run_research(conn, lead_id=lead_id, evidence=evidence(other_batch).model_copy(update={"execution_id": "unrelated-execution"}),
+                           actor_identity="service:linkedin-import", idempotency_key="unrelated-batch-key")
+    assert unrelated.value.status_code == 409
+    assert await conn.fetchval("SELECT count(*) FROM linkedin_research_evidence WHERE linkedin_lead_id=$1", lead_id) == 2
 
 
 def jwt_token(role):
@@ -180,6 +216,18 @@ async def test_research_grants_are_scoped_and_append_only(conn):
     assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_research_evidence','DELETE')") is False
     assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_research_requests','UPDATE')") is True
     assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_research_requests','DELETE')") is False
+
+
+@pytest.mark.asyncio
+async def test_research_grants_survive_generic_reconciliation(conn):
+    await prepare(conn)
+    await conn.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lss_crm")
+    privileges = runpy.run_path(str(PROXMOX / "services/infra-sistenovo-qa/lss/research_privileges.py"))["RESEARCH_PRIVILEGES"]
+    await conn.execute(privileges)
+    assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_research_evidence','UPDATE')") is False
+    assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_research_evidence','DELETE')") is False
+    assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_research_requests','DELETE')") is False
+    assert await conn.fetchval("SELECT has_table_privilege('lss_crm','linkedin_leads','UPDATE')") is True
 
 
 @pytest.mark.asyncio

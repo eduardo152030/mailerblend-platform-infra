@@ -10,6 +10,7 @@ import socket
 
 from apply_atomic_import_qa import compose_project, execute_sql, verify_isolated_restore
 from apply_wave1_qa import CONTAINER, PROJECT, digest, docker
+from research_privileges import RESEARCH_PRIVILEGES
 
 ROOT = Path("/opt/lss-qa/migrations")
 MIGRATION = ROOT / "31.sql"
@@ -18,7 +19,7 @@ GRANTS = """GRANT SELECT, INSERT, UPDATE ON linkedin_research_requests TO lss_cr
 GRANT SELECT, INSERT ON linkedin_research_evidence TO lss_crm;
 REVOKE UPDATE, DELETE ON linkedin_research_evidence FROM lss_crm;
 REVOKE DELETE ON linkedin_research_requests FROM lss_crm;
-"""
+""" + RESEARCH_PRIVILEGES
 
 
 def grants_ready(container, database):
