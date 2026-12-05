@@ -38,9 +38,10 @@ DECLARE
     remainder text;
     host_part text;
     path_part text;
+    port_part text;
 BEGIN
-    IF value IS NULL OR value ~ '[[:space:][:cntrl:]]' THEN
-        RAISE EXCEPTION 'LinkedIn identity must not contain whitespace or control characters';
+    IF value IS NULL OR value ~ '[^!-~]' THEN
+        RAISE EXCEPTION 'LinkedIn identity must contain only visible ASCII characters';
     END IF;
     normalized := lower(value);
     IF normalized IS NULL OR normalized = '' OR length(normalized) > 500 THEN
@@ -64,7 +65,13 @@ BEGIN
         IF host_part LIKE '%@%' THEN
             RAISE EXCEPTION 'LinkedIn identity must not contain userinfo';
         END IF;
-        host_part := regexp_replace(host_part, ':[0-9]+$', '');
+        port_part := substring(host_part from ':([0-9]+)$');
+        IF port_part IS NOT NULL THEN
+            IF length(port_part) > 5 OR port_part::integer < 1 OR port_part::integer > 65535 THEN
+                RAISE EXCEPTION 'Invalid LinkedIn port: %', port_part;
+            END IF;
+            host_part := regexp_replace(host_part, ':[0-9]+$', '');
+        END IF;
         host_part := regexp_replace(host_part, '\.+$', '');
         IF host_part !~ '^[a-z0-9.-]+$' OR (host_part <> 'linkedin.com' AND host_part !~ '(^|\.)linkedin\.com$') THEN
             RAISE EXCEPTION 'Invalid LinkedIn host: %', host_part;

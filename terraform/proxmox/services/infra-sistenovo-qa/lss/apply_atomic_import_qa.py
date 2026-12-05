@@ -19,7 +19,7 @@ from app.linkedin_identity import canonical_linkedin_url
 REHEARSAL = "lss-migration-rehearsal-postgres-1"
 
 MIGRATION = Path("/opt/lss-qa/migrations/30.sql")
-EXPECTED_SHA256 = "dafbfe2d45bb82a872498f0fe8a2b50c1f07ca0caaca05903354579bb8d260ea"
+EXPECTED_SHA256 = "46dbf95f5fb1b26782bcb8b7f0681fcc0420428fd7679ba4fb1ce7db0edeb6f6"
 EXPECTED_TABLES = ("linkedin_import_batches", "linkedin_import_items")
 
 

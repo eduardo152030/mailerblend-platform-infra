@@ -50,7 +50,9 @@ def test_canonical_linkedin_identity_variants():
                   "https://linkedin.com/in/lss-syn\tthetic", "https://linkedin.com/in/lss-syn\nthetic",
                   "https://linkedin.com/in/person\u00a0", "https://linkedin.com/in/person\u2007",
                   "https://linkedin.com/in/person\u202f", "https://linkedin.com/in/josé",
-                  "https://linkedin.com/in/jos%C3%A9"):
+                  "https://linkedin.com/in/jos%C3%A9", "https://@linkedin.com/in/parity-person",
+                  "https://linkedin.com:abc/in/parity-person", "https://linkedin.com:0/in/parity-person",
+                  "https://linkedin.com:65536/in/parity-person", "https://linkedin.com/in/parity-person?x=\u00a0"):
         with pytest.raises(ValueError):
             canonical_linkedin_url(value)
 
@@ -73,7 +75,9 @@ async def test_sql_canonical_matches_python_and_rejects_collisions(conn):
                   "https://linkedin.com/company/person", "https://linkedin.com/in/lss-syn\tthetic",
                   "https://linkedin.com/in/person\u00a0", "https://linkedin.com/in/person\u2007",
                   "https://linkedin.com/in/person\u202f", "https://linkedin.com/in/josé",
-                  "https://linkedin.com/in/jos%C3%A9"):
+                  "https://linkedin.com/in/jos%C3%A9", "https://@linkedin.com/in/parity-person",
+                  "https://linkedin.com:abc/in/parity-person", "https://linkedin.com:0/in/parity-person",
+                  "https://linkedin.com:65536/in/parity-person", "https://linkedin.com/in/parity-person?x=\u00a0"):
         with pytest.raises(Exception):
             await conn.fetchval("SELECT canonical_linkedin_identity($1)", value)
     await conn.execute("INSERT INTO linkedin_leads(linkedin_url,full_name,canonical_url) VALUES($1::text,$2,canonical_linkedin_identity($1::text))",
