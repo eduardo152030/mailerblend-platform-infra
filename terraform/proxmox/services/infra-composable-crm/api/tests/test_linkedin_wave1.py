@@ -34,6 +34,7 @@ ARTIFACTS = Path("/tmp/lss-wave1-test-artifacts")
 KB_MUTATION = PROXMOX / "services/infra-composable-crm/database-schemas/29_knowledge_query_idempotency.sql"
 KB_ROLLBACK = PROXMOX / "services/infra-composable-crm/database-schemas/rollback/29_knowledge_query_idempotency.sql"
 PARITY_RUNNER = PROXMOX / "services/infra-sistenovo-qa/lss/reconcile_lss_parity.py"
+IMPORT_MIGRATION = PROXMOX / "services/infra-composable-crm/database-schemas/30_linkedin_atomic_import.sql"
 
 
 def parity_module():
@@ -170,7 +171,8 @@ async def approval(conn, access, lead_id, text="Synthetic proposal"):
 @pytest.mark.asyncio
 async def test_import_persists_without_invitation_activity(conn):
     await prepare(conn)
-    result = await import_leads(LinkedInImport(leads=[{"linkedin_url": "https://example.test/import", "full_name": "Synthetic Import"}], auto_classify=False), conn)
+    await conn.execute(IMPORT_MIGRATION.read_text())
+    result = await import_leads(LinkedInImport(leads=[{"linkedin_url": "https://linkedin.com/in/synthetic-import", "full_name": "Synthetic Import"}], auto_classify=False), conn, editor(), "wave1-import-0001")
     assert result["successful"] == 1
     assert await conn.fetchval("SELECT count(*) FROM linkedin_attempts") == 0
     assert await conn.fetchval("SELECT count(*) FROM linkedin_lead_lifecycle") == 1

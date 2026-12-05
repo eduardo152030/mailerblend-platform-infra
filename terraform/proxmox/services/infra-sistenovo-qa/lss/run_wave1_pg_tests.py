@@ -69,7 +69,8 @@ def main():
             "-m", "pytest", "tests/test_linkedin_wave1.py", "-v", "--tb=short",
         ]
         try:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+            result = subprocess.run(command + ["tests/test_linkedin_atomic_import.py"],
+                                    capture_output=True, text=True, timeout=300)
             output = result.stdout + result.stderr
             returncode = result.returncode
         except subprocess.TimeoutExpired as error:
@@ -80,7 +81,7 @@ def main():
     evidence = {
         "schema_version": "lss-wave1-pg-tests-v1",
         "project": PROJECT,
-        "test_file": "tests/test_linkedin_wave1.py",
+        "test_files": ["tests/test_linkedin_wave1.py", "tests/test_linkedin_atomic_import.py"],
         "exit_code": returncode,
         "duration_seconds": round(time.monotonic() - started, 3),
         "database_role": "lss_test", "network": f"container:{CONTAINER}",

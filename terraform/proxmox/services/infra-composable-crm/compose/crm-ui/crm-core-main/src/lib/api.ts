@@ -52,6 +52,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
+const importOperationKeys = new Map<string, string>();
+
+// Exact retries reuse the key within this page session; a reload creates a new operation key.
+function importIdempotencyKey(data: { leads: Record<string, unknown>[]; auto_classify?: boolean }): string {
+  const serialized = JSON.stringify(data);
+  let key = importOperationKeys.get(serialized);
+  if (!key) {
+    key = crypto.randomUUID();
+    importOperationKeys.set(serialized, key);
+  }
+  return key;
+}
+
 function qs(params: Record<string, unknown>): string {
   const s = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
@@ -248,7 +261,11 @@ export const linkedinSourcing = {
       request<Record<string, unknown>>(`/linkedin-sourcing/leads/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     import: (data: { leads: Record<string, unknown>[]; auto_classify?: boolean }) =>
       request<{ total_imported: number; successful: number; failed: number; duplicates: number; errors: string[]; imported_ids: string[] }>(
-        `/linkedin-sourcing/leads/import`, { method: "POST", body: JSON.stringify(data) }
+        `/linkedin-sourcing/leads/import`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": importIdempotencyKey(data) },
+          body: JSON.stringify(data),
+        }
       ),
     delete: (id: string) =>
       request<void>(`/linkedin-sourcing/leads/${id}`, { method: "DELETE" }),
