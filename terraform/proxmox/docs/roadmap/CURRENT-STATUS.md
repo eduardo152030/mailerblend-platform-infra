@@ -57,6 +57,15 @@ Acceso final: cuenta propietaria compartida de QA en n8n y cuenta
 personal editora en CRM; credenciales entregadas fuera de Git.
 [Evidencia del transporte y handoff](planes/LSS-CT630-TRANSPORT-PLAN.md).
 
+5 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
+preparación y prueba aislada del piloto de inferencia bajo demanda.
+El candidato conserva el transporte cifrado, añade el supervisor CT630
+y el broker PVE de perfil fijo, con reserva persistente y reversión.
+La activación requiere SHA revisado, autorización final y evidencia de
+exclusión de cargas competidoras. El candidato de CRM real se puede
+generar localmente y su instalación espera READY_FOR_E2E.
+[Plan de piloto](../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md).
+
 
 ## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
 

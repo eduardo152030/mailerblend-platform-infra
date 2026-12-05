@@ -6,6 +6,7 @@ import hmac
 import json
 import re
 import signal
+import socket
 import stat
 import sys
 import time
@@ -124,7 +125,7 @@ def require_warm_model(opener, authorization):
         raise Reject(503, "model_not_ready") from None
 
 
-def infer(evidence, prompt, upstream_key):
+def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT):
     payload = {
         "model": MODEL,
         "messages": [
@@ -144,7 +145,7 @@ def infer(evidence, prompt, upstream_key):
                       {"Content-Type": "application/json", "Authorization": authorization})
     start = time.monotonic()
     try:
-        with opener.open(request, timeout=TIMEOUT) as response:
+        with opener.open(request, timeout=timeout) as response:
             raw = response.read(MAX_REPLY + 1)
         if len(raw) > MAX_REPLY:
             raise ValueError
@@ -166,6 +167,26 @@ def infer(evidence, prompt, upstream_key):
         raise Reject(502, "inference_rejected") from None
     return {"model": MODEL, "duration_ms": round((time.monotonic() - start) * 1000),
             "analysis": result, "signal_hash": evidence["signal_hash"]}
+
+
+def call_supervisor(evidence):
+    request = json.dumps({"fixture": "synthetic-guardian", "evidence": evidence}).encode()
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(TIMEOUT)
+        connection.connect("/run/lss-inference-supervisor.sock")
+        connection.sendall(request + b"\n")
+        with connection.makefile("rb") as stream:
+            raw = stream.readline(MAX_REPLY + 1)
+    if len(raw) > MAX_REPLY or not raw.endswith(b"\n"):
+        raise Reject(503, "supervisor_reply_invalid")
+    try:
+        result = json.loads(raw)
+        status, body = result["status"], result["body"]
+        if status not in {200, 400, 403, 409, 422, 429, 502, 503, 504} or not isinstance(body, dict):
+            raise ValueError
+        return status, body
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise Reject(503, "supervisor_reply_invalid") from None
 
 
 def reply(status, payload):
@@ -198,6 +219,9 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise Reject(429, "inference_busy") from None
+            if (BASE / "on-demand-enabled").is_file():
+                reply(*call_supervisor(evidence))
+                return
             require_guarded_window(BASE / "guarded-window", time.time())
             prompt = (BASE / "places-inference.md").read_text()
             upstream_key = Path("/etc/llama/api.key").read_text().strip()

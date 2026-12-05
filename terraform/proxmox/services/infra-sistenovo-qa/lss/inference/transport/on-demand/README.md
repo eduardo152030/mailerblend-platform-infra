@@ -1,0 +1,127 @@
+# Piloto de inferencia bajo demanda de CT630
+
+Fase 7 · [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173).
+Preparación y pruebas aisladas aprobadas el 5 de diciembre de 2026
+(Europe/Madrid). Rama `feat/lss-ct630-on-demand-173`, worktree
+`/tmp/lss-ct630-on-demand-173`, base
+`7398db986d70b8d5f8750621afcdb02f1fa610c2`.
+La activación requiere revisión independiente y autorización del SHA exacto.
+
+## Contrato de ejecución
+
+n8n conserva el mismo endpoint, token QA y transporte cifrado de
+[CT637 a CT630](../README.md). El comando forzado valida la solicitud y
+envía la fixture al socket Unix de CT630, modo 0600 y UID de relay
+comprobado. El supervisor llama a llama.cpp en loopback con el mismo
+modelo, prompt, esquema y `autoload=false`. El broker fijo de PVE escucha
+en TCP 8446 y acepta TLS 1.3 mutuo, CA dedicada, certificado de cliente
+fijado por SHA-256 y origen de CT630. Solo acepta POST
+`/v1/reservations/acquire` y `/v1/reservations/release` para
+`ct630/lss-qa/gemma-4-26b`. La solicitud contiene perfil e ID UUID.
+Las credenciales de administración de PVE quedan fuera del diseño.
+
+El broker concede una reserva de 420 s si puede obtener el lock común,
+alcanza 22.020.096 KiB de MemAvailable en PVE y la admisión está
+verificada. Solo existe una reserva persistente. Expirar la reserva
+bloquea nuevas admisiones hasta reconciliar el ID. El supervisor limita
+carga y readiness a 90 s, inferencia a 260 s y limpieza a 25 s.
+Cada petición al broker dispone de 6 s. El socket y el relay conservan
+los límites existentes. Se permite una petición y no hay reintento
+automático. Estados de modelo distintos de loaded/unloaded se tratan como
+no disponibles. Si otro modelo aparece cargado o en transición se
+rechaza la operación. Un Gemma que ya estaba cargado se conserva.
+
+La señal auditada es ID de solicitud y fase. Los registros persistentes
+se escriben antes de mutar y conservan la propiedad de carga. El
+supervisor sobrevive a una desconexión de n8n. Al reiniciar intenta
+reconciliar fases seguras. Si una petición encuentra trabajo pendiente
+y logra reconciliarlo, devuelve 503 para que el usuario repita manualmente. Ante carga, inferencia o descarga de resultado incierto
+bloquea nuevas peticiones y conserva la reserva. El rollback conserva los
+registros y nunca borra un lock para desbloquear admisión.
+
+## Verificación previa a una activación autorizada
+
+1. Verificar identidad y versiones de PVE, CT630 y CT637, que TCP 8446
+   está libre y que la versión de llama.cpp presenta los estados y rutas
+   comprobados en el candidato. Comprobar reloj sincronizado, presupuesto
+   de cgroup para CT630 y reserva real con el perfil fijado.
+2. Inventariar todos los accesos que podrían cargar o usar los modelos
+   compartidos durante el piloto, incluidos autoload, tareas programadas y
+   operaciones manuales. Demostrar exclusión de esos caminos durante la
+   reserva. Los trabajos locales cooperantes mantienen el lock mediante
+   `capacity_broker.py --compete COMANDO ARGUMENTOS` durante todo su
+   procesamiento en foreground y dentro de un cgroup controlado. La prueba
+   de este adaptador no acredita cobertura de consumidores existentes. Si
+   queda cualquier camino ajeno al gate o sin exclusión demostrable,
+   mantener ausente `/etc/lss-capacity/admission-verified` y no activar.
+   El broker aplica admisión cooperativa y no impone un límite de memoria
+   al resto de PVE.
+3. Guardar configuración, unidad, relay y prompt actuales con sus SHA y
+   modos. Instalar los archivos exactos de [la declaración de instalación](install-map.json),
+   como root y sin escritura de los usuarios de servicio. Mantener el
+   directorio original del relay 0700. Las copias del supervisor se leen
+   desde su árbol separado, sin acceso al token QA del relay. Asegurar que
+   ambas copias del relay y prompt coinciden con la revisión aprobada.
+4. Crear las cuentas de los sysusers declarados. Provisionar certificación
+   TLS con CA y client key dedicadas, SAN IP del broker, huella DER exacta
+   de CT630 y las rutas `LoadCredential` de las unidades. Instalar los
+   ficheros privados con modo 0600. Verificar TLS estricto,
+   `IPAddressAllow` efectivo y filtrado de TCP 8446 en el host desde
+   otros orígenes. Mantener el socket de supervisor accesible solo al relay
+   forzado. El broker sirve como su usuario dedicado sin capacidades de
+   administración de PVE.
+5. Con el broker apagado, crear `/var/lib/lss-capacity` con modo 0700 y
+   propietario `lss-capacity`. Inicializar una única vez como ese usuario:
+   `python3 /opt/lss-capacity/capacity_broker.py --initialize`. Si ya
+   existe estado, conservarlo y reconciliarlo antes de seguir. Arrancar
+   la unidad de broker y el socket del supervisor únicamente durante la
+   ventana autorizada. Mantener aún ausente `on-demand-enabled`.
+6. Con el lock CT637 y bajo el [runbook de QA](../../../../../../docs/runbooks/CT637-SHARED-QA.md),
+   confirmar que no hay reservas ni inferencias previas. Comprobar mTLS
+   negativo y registrar la cobertura observada del gate. Con esa cobertura
+   verificada, habilitar la atestación protegida y verificar una reserva
+   aislada con el cliente mTLS de CT630, el rechazo a un competidor en ambas
+   direcciones y la negativa bajo el umbral. Liberar la reserva de prueba
+   antes de crear `/opt/infra-llm/lss-qa/on-demand-enabled` como root con
+   modo 0600.
+   Verificar desde n8n una ejecución con Gemma descargado, otra con Gemma
+   previamente cargado, y las negativas de ocupación/desconexión. Acreditar
+   memoria real, tiempos, reconciliación, ejecución e inferencia. Mantener
+   el workflow inactivo para automatización.
+
+## Reconciliación y rollback
+
+Impedir nuevas peticiones y drenar primero el relay y el supervisor.
+Consultar el ID y fase en el journal, la reserva de PVE y los estados de
+llama.cpp. En fases inciertas, un operador debe confirmar que no quedan
+solicitudes en vuelo y que cualquier modelo cargado por la reserva ya se
+descargó. Con el socket detenido, ejecutar
+`inference_supervisor.py --acknowledge-quiescent ID` bajo la misma
+identidad de servicio, `StateDirectory`, entorno y `LoadCredential`
+de la unidad mediante una ejecución local controlada. Comprueba el ID y
+el modelo, libera la reserva de forma idempotente y limpia el estado
+activo. Conservar evidencia antes y después. Si falta confirmación
+mantener la reserva bloqueada.
+
+Para volver al relay manual, detener el ingreso QA, drenar, reconciliar
+y verificar reserva libre. Retirar `on-demand-enabled` y la atestación,
+detener las dos unidades y el socket nuevos, restaurar el relay y prompt
+anteriores y retirar la identidad mTLS dedicada. Conservar journal,
+certificados de CA según política y backups. Reactivar el socket original
+y probar la negativa con ventana cerrada y el recorrido manual aprobado.
+El modelo previamente cargado permanece bajo su propietario. El
+workflow CRM real, si se instaló, se revierte al export previo en n8n
+bajo el mismo lock de CT637.
+
+## Preparación de n8n → CRM
+
+El [renderizador](../../../workflows/render_crm_import_qa.py) parte del
+grafo mock versionado y genera un candidato inactivo con URL interna
+`http://crm-api:8080/v1/linkedin-sourcing/leads/import/service`.
+Generar el JSON con `python3 render_crm_import_qa.py` desde el directorio
+de workflows. El resultado no contiene credenciales. Esperar
+`READY_FOR_E2E`, preservar el export anterior y vincular en el editor
+la credencial Header Auth `X-LinkedIn-Import-Token` provisionada desde
+`LSS_CRM_LINKEDIN_IMPORT_SECRET`. Conservar la clave lógica del fixture
+y verificar ambos IDs y el replay en CRM/Chromium. La persistencia de
+evidencia y recomendaciones sigue el contrato que confirme Kimi.

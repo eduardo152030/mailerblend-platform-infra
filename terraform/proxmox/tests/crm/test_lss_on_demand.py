@@ -1,0 +1,352 @@
+import hashlib
+import importlib.util
+import json
+import multiprocessing
+import os
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import nullcontext
+from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+LSS = Path(__file__).resolve().parents[2] / "services/infra-sistenovo-qa/lss"
+PILOT = LSS / "inference/transport/on-demand"
+sys.path.insert(0, str(PILOT))
+from capacity_broker import Broker, Denied, Handler, TLSServer, deadline, run_competitor
+from inference_supervisor import AdmissionDenied, Handler as SupervisorHandler, Reject, Server, Supervisor
+from reservation import Busy, LEASE_SECONDS, MIN_AVAILABLE_KIB, PROFILE, locked, read_state, write_state
+
+
+class IsolatedState(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.verified = self.directory / "verified"
+        self.path = self.directory / "broker.json"
+        write_state(self.path, {"lease": None, "released": None})
+
+
+class CapacityTests(IsolatedState):
+    def test_denies_missing_attestation_and_low_memory(self):
+        broker = Broker(self.directory, self.verified, lambda: MIN_AVAILABLE_KIB - 1)
+        request_id = str(uuid4())
+        with self.assertRaisesRegex(Denied, "admission_unverified"):
+            broker.request("acquire", request_id)
+        self.verified.touch()
+        with self.assertRaisesRegex(Denied, "insufficient_capacity"):
+            broker.request("acquire", request_id)
+        self.assertIsNone(read_state(self.path)["lease"])
+
+    def test_lease_survives_restart_expiry_and_excludes_competitor(self):
+        self.verified.touch()
+        clock = [1000]
+        broker = Broker(self.directory, self.verified, lambda: MIN_AVAILABLE_KIB, lambda: clock[0])
+        request_id = str(uuid4())
+        with locked(self.directory / "admission.lock"):
+            with self.assertRaises(Busy):
+                broker.request("acquire", request_id)
+        lease = broker.request("acquire", request_id)
+        self.assertEqual(lease["expires_at"], 1000 + LEASE_SECONDS)
+        self.assertEqual(broker.request("acquire", request_id), lease)
+        with self.assertRaisesRegex(Denied, "capacity_reserved"):
+            broker.request("acquire", str(uuid4()))
+        with patch("capacity_broker.subprocess.run") as launch:
+            with self.assertRaises(Denied):
+                run_competitor(self.directory, [sys.executable])
+            launch.assert_not_called()
+        clock[0] += LEASE_SECONDS
+        restarted = Broker(self.directory, self.verified, lambda: MIN_AVAILABLE_KIB, lambda: clock[0])
+        with self.assertRaisesRegex(Denied, "requires_reconciliation"):
+            restarted.request("acquire", request_id)
+        with self.assertRaisesRegex(Denied, "not_owned"):
+            restarted.request("release", str(uuid4()))
+        self.assertEqual(restarted.request("release", request_id), {"released": True})
+        self.assertEqual(restarted.request("release", request_id), {"released": True})
+        with self.assertRaisesRegex(Denied, "already_released"):
+            restarted.request("acquire", request_id)
+
+    def test_competing_process_retains_lock_through_exec(self):
+        child = (
+            "from reservation import Busy, locked\n"
+            "from pathlib import Path\n"
+            "import sys\n"
+            "try:\n"
+            "    with locked(Path(sys.argv[1])): sys.exit(1)\n"
+            "except Busy: sys.exit(0)\n"
+        )
+        with patch.dict("os.environ", {"PYTHONPATH": str(PILOT)}):
+            self.assertEqual(run_competitor(self.directory, [
+                sys.executable, "-c", child, str(self.directory / "admission.lock"),
+            ]), 0)
+
+    def test_cancel_before_acquire_prevents_late_grant(self):
+        self.verified.touch()
+        broker = Broker(self.directory, self.verified, lambda: MIN_AVAILABLE_KIB)
+        request_id = str(uuid4())
+        broker.request("release", request_id)
+        with self.assertRaisesRegex(Denied, "already_released"):
+            broker.request("acquire", request_id)
+
+
+class FakeModel:
+    def __init__(self, status):
+        self.current = status
+        self.actions = []
+        self.failure = None
+
+    def status(self):
+        return self.current
+
+    def change(self, action):
+        self.actions.append(action)
+        self.current = {"load": "loaded", "unload": "unloaded"}[action]
+        if self.failure == action:
+            raise TimeoutError
+
+    def wait(self, target):
+        if self.current != target:
+            raise TimeoutError
+
+    def infer(self, _evidence):
+        self.actions.append("infer")
+        if self.failure == "infer":
+            raise TimeoutError
+        return {"analysis": "synthetic"}
+
+
+class SupervisorTests(IsolatedState):
+    def setUp(self):
+        super().setUp()
+        self.verified.touch()
+        self.broker = Broker(self.directory, self.verified, lambda: MIN_AVAILABLE_KIB, lambda: 1000)
+        self.broker.call = self.broker.request
+        bounds = patch("inference_supervisor.bounded", lambda _: nullcontext())
+        bounds.start()
+        self.addCleanup(bounds.stop)
+
+    def test_load_infer_unload_and_release(self):
+        model = FakeModel("unloaded")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        self.assertEqual(supervisor.execute({}), {"analysis": "synthetic"})
+        self.assertEqual(model.actions, ["load", "infer", "unload"])
+        self.assertIsNone(read_state(self.path)["lease"])
+
+    def test_preexisting_model_is_preserved(self):
+        model = FakeModel("loaded")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        supervisor.execute({})
+        self.assertEqual(model.actions, ["infer"])
+        self.assertEqual(model.current, "loaded")
+
+    def test_short_lease_is_released_before_talking_to_model(self):
+        model = FakeModel("unloaded")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1100)
+        with self.assertRaisesRegex(Reject, "insufficient_lease_time"):
+            supervisor.execute({})
+        self.assertEqual(model.actions, [])
+        self.assertIsNone(read_state(self.path)["lease"])
+
+    def test_busy_supervisor_never_requests_admission(self):
+        model = FakeModel("unloaded")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        with locked(supervisor.lock), self.assertRaises(Busy):
+            supervisor.execute({})
+        self.assertIsNone(read_state(self.path)["lease"])
+
+    def test_approved_denial_clears_state(self):
+        model = FakeModel("unloaded")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        with patch.object(self.broker, "call", side_effect=AdmissionDenied(503, "insufficient_capacity")):
+            with self.assertRaises(AdmissionDenied):
+                supervisor.execute({})
+        self.assertIsNone(read_state(supervisor.path))
+        self.assertEqual(model.actions, [])
+
+    def test_uncertain_operations_retain_lease_and_block_restart(self):
+        for failure, phase in (("load", "loading"), ("infer", "inferring"), ("unload", "unloading")):
+            with self.subTest(failure=failure):
+                model = FakeModel("unloaded")
+                model.failure = failure
+                supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+                with self.assertRaises(TimeoutError):
+                    supervisor.execute({})
+                state = read_state(supervisor.path)
+                self.assertEqual(state["phase"], phase)
+                self.assertIsNotNone(read_state(self.path)["lease"])
+                restarted = Supervisor(self.directory, self.broker, model, lambda: 1000)
+                with self.assertRaisesRegex(Reject, "reconciliation_required"):
+                    restarted.execute({})
+                model.current = "unloaded"  # Operator verified and reconciled the mock upstream.
+                restarted.acknowledge_quiescent(state["request_id"])
+                self.assertIsNone(read_state(self.path)["lease"])
+
+    def test_lost_release_response_recovers_without_second_inference(self):
+        def lose_reply(action, request_id):
+            result = self.broker.request(action, request_id)
+            if action == "release":
+                raise TimeoutError
+            return result
+        model = FakeModel("unloaded")
+        supervisor = Supervisor(self.directory, self.broker, model, lambda: 1000)
+        with patch.object(self.broker, "call", side_effect=lose_reply), self.assertRaises(TimeoutError):
+            supervisor.execute({})
+        self.assertEqual(read_state(supervisor.path)["phase"], "releasing")
+        with self.assertRaisesRegex(Reject, "previous_request_reconciled"):
+            supervisor.execute({})
+        self.assertEqual(model.actions, ["load", "infer", "unload"])
+        self.assertIsNone(read_state(supervisor.path))
+
+
+def unix_server(directory, ready, started, finish):
+    class BlockingModel(FakeModel):
+        def infer(self, evidence):
+            started.set()
+            if not finish.wait(5):
+                raise TimeoutError
+            return super().infer(evidence)
+
+    from inference_supervisor import deadline as supervisor_deadline
+
+    signal.signal(signal.SIGALRM, supervisor_deadline)
+    broker = Broker(directory, directory / "verified", lambda: MIN_AVAILABLE_KIB)
+    broker.call = broker.request
+    with Server(str(directory / "supervisor.sock"), SupervisorHandler) as server:
+        server.relay_uid = os.getuid()
+        server.supervisor = Supervisor(directory, broker, BlockingModel("unloaded"))
+        ready.set()
+        server.serve_forever()
+
+
+class SocketTests(IsolatedState):
+    def test_disconnect_completes_cleanup_without_releasing_early(self):
+        self.verified.touch()
+        context = multiprocessing.get_context("fork")
+        ready, started, finish = (context.Event() for _ in range(3))
+        server = context.Process(target=unix_server, args=(self.directory, ready, started, finish))
+        server.start()
+        self.addCleanup(server.join, 5)
+        self.addCleanup(server.terminate)
+        self.assertTrue(ready.wait(5))
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(3)
+            client.connect(str(self.directory / "supervisor.sock"))
+            client.sendall(b"{}\n")
+            self.assertEqual(json.loads(client.recv(1024))["status"], 422)
+        request = {
+            "fixture": "synthetic-guardian",
+            "evidence": {
+                "id": "places-001", "provider": "QA_PLACES_MOCK",
+                "place_id": "synthetic-place-001", "signal_hash": "026a080ea29b1872",
+                "company": "Clinica Sintetica Uno", "rating": 4.8, "review_count": 42,
+            },
+        }
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(str(self.directory / "supervisor.sock"))
+            client.sendall(json.dumps(request).encode() + b"\n")
+            self.assertTrue(started.wait(5))
+        self.assertIsNotNone(read_state(self.path)["lease"])
+        with self.assertRaises(Denied):
+            run_competitor(self.directory, [sys.executable])
+        finish.set()
+        cutoff = time.monotonic() + 5
+        journal = self.directory / "request.json"
+        while read_state(journal) is not None and time.monotonic() < cutoff:
+            time.sleep(0.01)
+        self.assertIsNone(read_state(journal))
+        self.assertIsNone(read_state(self.path)["lease"])
+
+
+def tls_server(directory, fingerprint, ready):
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_3
+    tls.verify_mode = ssl.CERT_REQUIRED
+    tls.load_verify_locations(cafile=directory / "ca.crt")
+    tls.load_cert_chain(directory / "server.crt", directory / "server.key")
+    signal.signal(signal.SIGALRM, deadline)
+    with TLSServer(("127.0.0.1", 0), Handler) as server:
+        server.tls = tls
+        server.fingerprint = fingerprint
+        server.broker = Broker(directory, directory / "verified", lambda: MIN_AVAILABLE_KIB)
+        ready.send(server.server_port)
+        ready.close()
+        server.serve_forever()
+
+
+class MTlsTests(IsolatedState):
+    def test_only_pinned_client_can_use_fixed_operations(self):
+        def openssl(*args):
+            subprocess.run(["openssl", *args], cwd=self.directory, check=True, capture_output=True)
+        openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                "-nodes", "-subj", "/CN=LSS-QA-test-CA", "-days", "1", "-keyout", "ca.key", "-out", "ca.crt")
+        (self.directory / "san").write_text("subjectAltName=IP:127.0.0.1\n")
+        for name in ("server", "client", "other"):
+            openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                    "-nodes", "-subj", "/CN=" + name, "-keyout", name + ".key", "-out", name + ".csr")
+            options = ["-extfile", "san"] if name == "server" else []
+            openssl("x509", "-req", "-in", name + ".csr", "-CA", "ca.crt", "-CAkey", "ca.key",
+                    "-CAcreateserial", "-days", "1", "-out", name + ".crt", *options)
+        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert((self.directory / "client.crt").read_text())).hexdigest()
+        self.verified.touch()
+        context = multiprocessing.get_context("fork")
+        receiver, sender = context.Pipe(duplex=False)
+        server = context.Process(target=tls_server, args=(self.directory, fingerprint, sender))
+        server.start()
+        sender.close()
+        try:
+            self.assertTrue(receiver.poll(5))
+            base = f"https://127.0.0.1:{receiver.recv()}"
+            request_id = str(uuid4())
+
+            def call(path, certificate=None, profile=PROFILE):
+                tls = ssl.create_default_context(cafile=self.directory / "ca.crt")
+                if certificate:
+                    tls.load_cert_chain(self.directory / (certificate + ".crt"),
+                                        self.directory / (certificate + ".key"))
+                body = json.dumps({"profile": profile, "request_id": request_id}).encode()
+                request = Request(base + path, body, {"Content-Type": "application/json"})
+                with urlopen(request, context=tls, timeout=4) as response:
+                    return json.load(response)
+
+            with self.assertRaises((URLError, OSError)):
+                call("/v1/reservations/acquire")
+            with self.assertRaises(HTTPError) as wrong_identity:
+                call("/v1/reservations/acquire", "other")
+            self.assertEqual(wrong_identity.exception.code, 403)
+            with self.assertRaises(HTTPError) as wrong_profile:
+                call("/v1/reservations/acquire", "client", "pve-admin")
+            self.assertEqual(wrong_profile.exception.code, 400)
+            with self.assertRaises(HTTPError) as wrong_route:
+                call("/models/load", "client")
+            self.assertEqual(wrong_route.exception.code, 404)
+            self.assertEqual(call("/v1/reservations/acquire", "client")["request_id"], request_id)
+            self.assertEqual(call("/v1/reservations/release", "client"), {"released": True})
+        finally:
+            receiver.close()
+            server.terminate()
+            server.join(5)
+
+
+class WorkflowCandidateTests(unittest.TestCase):
+    def test_integrated_candidate_uses_fixed_internal_endpoint_without_credentials(self):
+        path = LSS / "workflows/render_crm_import_qa.py"
+        spec = importlib.util.spec_from_file_location("render", path)
+        renderer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(renderer)
+        graph = renderer.candidate()
+        self.assertFalse(graph["active"])
+        self.assertEqual(graph["id"], "LssCrmImportQa1")
+        self.assertNotIn("crm-import-mock", json.dumps(graph))
+        nodes = {node["name"]: node for node in graph["nodes"]}
+        self.assertEqual(nodes["Send CRM Import"]["parameters"]["url"], "http://crm-api:8080" + renderer.ROUTE)
+        self.assertIn("INTEGRATED_QA", nodes["Validate CRM Import Receipt"]["parameters"]["jsCode"])
+        self.assertFalse(any("credentials" in node for node in graph["nodes"]))

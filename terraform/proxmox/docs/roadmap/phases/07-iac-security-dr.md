@@ -1,5 +1,14 @@
 ## Fase 7 · LSS · integración n8n en QA · IN PROGRESS
 
+5 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la
+preparación y prueba aislada del piloto de inferencia bajo demanda.
+El candidato conserva el transporte cifrado, añade el supervisor CT630
+y el broker PVE de perfil fijo, con reserva persistente y reversión.
+La activación requiere SHA revisado, autorización final y evidencia de
+exclusión de cargas competidoras. El candidato de CRM real se puede
+generar localmente y su instalación espera READY_FOR_E2E.
+[Plan de piloto](../../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md).
+
 5 de diciembre de 2026 (Europe/Madrid). [PR #303](https://github.com/eduardo152030/mailerblend-platform-infra/pull/303)
 prepara el flujo contra un mock HTTP desechable. El contrato de importación
 se validó localmente. El resultado E2E queda BLOCKED hasta desplegar #289

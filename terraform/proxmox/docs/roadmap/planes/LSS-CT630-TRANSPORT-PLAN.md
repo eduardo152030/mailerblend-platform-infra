@@ -158,3 +158,10 @@ la marca más allá de los 900 segundos desde el calentamiento. Al
 terminar, esperar cero conexiones en `lss-qa-inference.socket` y retirar
 la marca. El relay devuelve 503 con la ventana cerrada y mantiene
 `autoload=false`. [Procedimiento del transporte](../../../services/infra-sistenovo-qa/lss/inference/transport/README.md)
+
+## Candidato bajo demanda
+
+5 de diciembre de 2026 (Europe/Madrid). Implementación y pruebas aisladas
+autorizadas. El [plan del piloto](../../../services/infra-sistenovo-qa/lss/inference/transport/on-demand/README.md)
+documenta broker, supervisor, verificación previa y reversión. El modo
+manual actual es el camino de recuperación.
