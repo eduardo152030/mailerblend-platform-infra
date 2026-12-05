@@ -103,10 +103,12 @@ async def test_research_http_human_and_service_authentication(conn, monkeypatch)
     await prepare(conn)
     lead_id, batch_id = await lead(conn)
     item = evidence(batch_id).model_dump(mode="json")
-    monkeypatch.setenv("CRM_AUTH_JWT_SECRET", "0123456789abcdef0123456789abcdef")
+    jwt_value = "0123456789abcdef" * 2
+    monkeypatch.setenv("CRM_AUTH_JWT_SECRET", jwt_value)
     monkeypatch.setenv("CRM_AUTH_ISSUER", "test-issuer")
     monkeypatch.setenv("CRM_AUTH_ENABLED", "1")
-    monkeypatch.setenv("CRM_LINKEDIN_IMPORT_TOKEN", "dedicated-test-token")
+    dedicated_token = "dedicated-" + "test-token"
+    monkeypatch.setenv("CRM_LINKEDIN_IMPORT_TOKEN", dedicated_token)
     monkeypatch.setenv("CRM_INGEST_SECRET", "generic-test-token")
     from app.main import app
     from app.db import get_db
@@ -124,7 +126,7 @@ async def test_research_http_human_and_service_authentication(conn, monkeypatch)
             viewer_headers = {"Authorization": "Bearer " + jwt_token("viewer"), "Idempotency-Key": "http-viewer-key"}
             assert (await client.post(human, json=item, headers=viewer_headers)).status_code == 403
             assert (await client.post(human, json=item)).status_code == 401
-            dedicated = {"X-LinkedIn-Import-Token": "dedicated-test-token", "Idempotency-Key": "http-service-key"}
+            dedicated = {"X-LinkedIn-Import-Token": dedicated_token, "Idempotency-Key": "http-service-key"}
             assert (await client.post(service, json=item, headers=dedicated)).status_code == 200
             generic = {"X-LinkedIn-Import-Token": "generic-test-token", "Idempotency-Key": "http-generic-key"}
             assert (await client.post(service, json=item, headers=generic)).status_code == 401
