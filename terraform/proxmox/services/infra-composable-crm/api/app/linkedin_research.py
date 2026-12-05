@@ -9,7 +9,40 @@ from asyncpg import Connection
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-ALLOWED_PAYLOAD = {"place_id", "rating", "user_ratings_total", "company", "types", "formatted_address", "url"}
+
+class ResearchPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    place_id: str | None = Field(default=None, max_length=160)
+    rating: float | None = Field(default=None, ge=0, le=5, allow_inf_nan=False)
+    user_ratings_total: int | None = Field(default=None, ge=0, le=10000000)
+    company: str | None = Field(default=None, max_length=255)
+    types: list[str] | None = Field(default=None, max_length=10)
+    formatted_address: str | None = Field(default=None, max_length=500)
+    url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("company", "formatted_address")
+    @classmethod
+    def no_markup(cls, value):
+        if value is not None and any(char in value for char in "<>\x00"):
+            raise ValueError("Markup or control characters are not allowed")
+        return value
+
+    @field_validator("types")
+    @classmethod
+    def bounded_types(cls, value):
+        if value is not None and any(not item or len(item) > 40 or not item.replace("_", "").isalnum() for item in value):
+            raise ValueError("Invalid evidence type")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def https_only(cls, value):
+        if value is not None:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(value)
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                raise ValueError("Evidence URL must be HTTPS without credentials")
+        return value
 
 
 class ResearchEvidence(BaseModel):
@@ -26,7 +59,7 @@ class ResearchEvidence(BaseModel):
     execution_id: str = Field(min_length=1, max_length=128)
     correlation_id: str | None = Field(default=None, max_length=128)
     observed_at: datetime
-    evidence_payload: dict[str, Any] = Field(default_factory=dict)
+    evidence_payload: ResearchPayload = Field(default_factory=ResearchPayload)
     import_batch_id: UUID | None = None
 
     @field_validator("evidence_type")
@@ -43,21 +76,13 @@ class ResearchEvidence(BaseModel):
             raise ValueError("observed_at must be timezone-aware")
         return value
 
-    @field_validator("evidence_payload")
-    @classmethod
-    def minimal_payload(cls, value):
-        if set(value) - ALLOWED_PAYLOAD:
-            raise ValueError("Evidence payload contains unsupported or sensitive fields")
-        if len(json.dumps(value, sort_keys=True)) > 65536:
-            raise ValueError("Evidence payload exceeds 64 KiB")
-        return value
-
-
 def stable_hash(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def payload_json(value):
+    if isinstance(value, BaseModel):
+        value = value.model_dump(mode="json")
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 async def run_research(conn: Connection, *, lead_id: UUID, evidence: ResearchEvidence,
@@ -77,6 +102,8 @@ async def run_research(conn: Connection, *, lead_id: UUID, evidence: ResearchEvi
         batch_id = evidence.import_batch_id or lead["created_import_batch_id"]
         if evidence.import_batch_id and lead["created_import_batch_id"] != evidence.import_batch_id:
             raise HTTPException(409, "Evidence batch does not belong to the lead")
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))",
+                           f"evidence:{lead_id}:{evidence.evidence_id}:{evidence.execution_id}")
         request_id = await conn.fetchval("""INSERT INTO linkedin_research_requests(
             actor_identity,idempotency_key,request_hash) VALUES($1,$2,$3) RETURNING id""",
             actor_identity, idempotency_key, request_hash)

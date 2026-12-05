@@ -26,7 +26,7 @@ async def create_research_evidence(
                               actor_identity=f"human:{access.subject}", idempotency_key=idempotency_key)
 
 
-@service_router.post("/{lead_id}/research-evidence")
+@service_router.post("/{lead_id}/research-evidence/service")
 async def create_research_evidence_service(
     lead_id: UUID,
     evidence: ResearchEvidence,

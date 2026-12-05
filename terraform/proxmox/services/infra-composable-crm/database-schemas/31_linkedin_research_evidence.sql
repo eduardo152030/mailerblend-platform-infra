@@ -41,7 +41,9 @@ CREATE TABLE IF NOT EXISTS linkedin_research_evidence (
 CREATE INDEX IF NOT EXISTS linkedin_research_evidence_lead_idx
     ON linkedin_research_evidence(linkedin_lead_id, created_at DESC);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lss_crm;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO lss_crm;
+GRANT SELECT, INSERT, UPDATE ON linkedin_research_requests TO lss_crm;
+GRANT SELECT, INSERT ON linkedin_research_evidence TO lss_crm;
+REVOKE UPDATE, DELETE ON linkedin_research_evidence FROM lss_crm;
+REVOKE DELETE ON linkedin_research_requests FROM lss_crm;
 
 COMMIT;

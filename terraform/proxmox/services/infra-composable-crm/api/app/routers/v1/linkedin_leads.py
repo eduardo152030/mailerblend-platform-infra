@@ -340,6 +340,7 @@ async def lead_snapshot(
         )
 
     return {
+        "lead": dict(lead),
         "contacto": dict(contacto) if contacto else None,
         "attempts": [dict(r) for r in attempts],
         "conversations": [dict(r) for r in conversations],
