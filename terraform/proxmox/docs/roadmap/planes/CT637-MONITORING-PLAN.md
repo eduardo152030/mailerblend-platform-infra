@@ -47,7 +47,7 @@ El [runbook de alta](../../runbooks/NEW-LXC-PROVISIONING.md) y el
 bundle generado exigen ahora el recibo de cierre de Prometheus y Grafana.
 La concesión DHCP debe permanecer vigente para que 192.168.1.74 siga usable.
 
-## Regresión Profile B · issue #278 · IN PROGRESS
+## Regresión Profile B · issue #278 · DONE
 
 [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279).
 
@@ -82,21 +82,53 @@ CT. No se usa CPU física ni se convierte ausencia en cero.
 
 ### Puertas y verificación de producción
 
-El despliegue está pendiente de PR, revisión independiente y aceptación explícita
-del SHA final de riesgo alto. Tras esa autorización se copiarán únicamente los
-cuatro archivos de `monitoring/` a `/opt/ct637-monitoring/qa/` mediante SSH
-estricto y se ejecutará `install.sh`. No se reiniciará CT637 ni Docker.
+El [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279)
+se integró como `ece4da8bd530c30d801c3a28e68a7e11ef33777a`. La
+[revisión independiente reforzada](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279#issuecomment-7409177567)
+aprobó `1ee8e5b0f21ec27b48274867fb3e07806a89d24c` y verificó que ambos commits
+comparten el árbol `daa6616cedc53d4b8cca02b0399c98f99deeeb2e`. El propietario
+aceptó los hallazgos/condiciones y autorizó expresamente el apply productivo.
 
-Verificar identidad/4 vCPU, un solo conjunto `lxc_cpu_*`, contadores crecientes,
-`collector_success=1`, `node_textfile_scrape_error=0` y frescura <=45 s; después
-`lxc:cpu_contract:valid=1` y `lxc:cpu_usage:percent` en Prometheus, Fleet/Details
-mediante `verify-lxc-grafana.py`, retirada de FIRING en Alertmanager y RESOLVED en
-Telegram. La aceptación API no se presentará como recepción humana. Observar
-600 s/21 muestras, repetir el instalador sin escrituras ni recreaciones y comparar
-salud/identidades de Sistenovo, LSS, rehearsal, cAdvisor y monitorización.
+Se copiaron únicamente `install.sh`, `install-config.json`, `node-cgroup.sh` y
+`rollback-cpu-contract.sh` a `/opt/ct637-monitoring/qa/` mediante SSH estricto;
+sus SHA256 coincidieron con el contenido revisado. El preflight descartó drift en
+el instalador estándar, binario, unidades, firewall y cAdvisor; el dry-run de
+Compose indicó `Container cadvisor Running`. La ejecución usó lock exclusivo y no
+reinició CT637, Docker ni containerd.
 
-Si falla el productor, ejecutar únicamente `rollback-cpu-contract.sh` con el
-respaldo emitido por el instalador; conservar la alerta y diagnosticar. Si hay
-impacto cruzado, detener el paso, preservar evidencia y no usar restauraciones
-globales. Responsable de ejecución y rollback: propietario o agente expresamente
-autorizado para el SHA y la ventana.
+El criterio corregido por la revisión es `lxc:cpu_contract:valid=4`: la regla
+conserva la capacidad de la serie izquierda, no el booleano 1. Se exigieron un
+solo conjunto `lxc_cpu_*`, contadores crecientes, `collector_success=1`,
+`node_textfile_scrape_error=0`, frescura <=45 s y `lxc:cpu_usage:percent` presente.
+También Fleet/Details mediante `verify-lxc-grafana.py`, salida de FIRING en
+Alertmanager y RESOLVED aceptado por Telegram sin confundir API con recepción
+humana, 600 s/21 muestras y repetición sin escrituras de configuración ni
+recreaciones.
+
+### Cierre productivo · 04/12/2026
+
+- Apply `20261204T105414Z`: `configuration_writes=1`, limitado al productor CPU;
+  `applications_touched=false` y cAdvisor permaneció en ejecución.
+- Backup completo y hashes anteriores verificados en
+  `/opt/ct637-monitoring/.rollback/cpu-20261204T105414Z`. Sus subdirectorios de
+  contenido tienen modo 0700. Rollback disponible: ejecutar únicamente
+  `rollback-cpu-contract.sh` con esa ruta si falla el productor; no recupera por
+  sí mismo una CPU válida y exige verificación posterior.
+- Prometheus: capacidad 4, contrato válido 4, una serie por métrica, éxito 1,
+  error textfile 0, frescura dentro de 45 s y contadores crecientes. Grafana
+  Fleet/Details PASS: 4 cores, 6442450944 bytes y 24 contenedores activos.
+- `LxcCpuCollectorInvalid` dejó de estar activa en Alertmanager. El receiver
+  Telegram aceptó el RESOLVED sin incremento de fallos; aceptación API PASS,
+  recepción humana no confirmada independientemente.
+- Observación 600 s/21 muestras PASS. Segunda ejecución `configuration_writes=0`,
+  sin backup adicional ni recreaciones. Los 26 IDs, imágenes, arranques, estados y
+  salud, los cuatro proyectos Compose y seis volúmenes quedaron idénticos a la
+  línea base; CT637, Docker, containerd y cAdvisor conservaron identidad/arranque.
+- Pruebas de la corrección: 18/18 unittest PASS, sintaxis de tres scripts PASS,
+  `py_compile` y `git diff --check` PASS. Checks GitHub ausentes en el PR integrado.
+
+Trazabilidad del cierre documental: rama `docs/ct637-cpu-contract-closeout`,
+worktree `../mailerblend-platform-infra-ct637-cpu-closeout`, base e inicio de ronda
+`ece4da8bd530c30d801c3a28e68a7e11ef33777a`. No se modificó código ni runtime en
+esta ronda. Responsable de ejecución/rollback: propietario o agente autorizado;
+ante impacto cruzado, detener, preservar evidencia y no usar restauraciones globales.

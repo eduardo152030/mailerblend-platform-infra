@@ -83,18 +83,26 @@ la frontera de ingreso compartido, la admisión conjunta y el cierre de bypass
 siguen pendientes de pruebas y autorización antes de cualquier activación.
 
 
-## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
+## Fase 7 · #278 CPU CT637 · DONE
 
-4 de diciembre de 2026 (Europe/Madrid). Profile B dejó 4 vCPU/6 GiB, pero el
-bundle CPU conservó 3 vCPU/3 GiB; tras el reinicio del 03/12 21:23 UTC, el guard
-del helper rechaza la identidad de capacidad y congela el textfile. Node Exporter,
-cgroup v2, timer y permisos están operativos; Prometheus y Alertmanager confirman
-`LxcCpuCollectorInvalid` FIRING. Se versionan los artefactos renderizados desde
-inventario, sincronización condicional, backup/rollback y pruebas. Sin cambios de
-targets, reglas, aplicaciones ni datos. [Issue #278](https://github.com/eduardo152030/mailerblend-platform-infra/issues/278)
-y [plan](planes/CT637-MONITORING-PLAN.md). [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279)
-abierto; siguiente: revisión independiente y aceptación exacta del SHA antes de
-aplicar; RESOLVED/Grafana/estabilidad aún no verificados en producción.
+4 de diciembre de 2026 (Europe/Madrid). [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279),
+SHA revisado `1ee8e5b0` y merge `ece4da8b` con árbol idéntico. La
+[revisión independiente reforzada](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279#issuecomment-7409177567)
+y la aceptación explícita del propietario precedieron al apply acotado.
+
+CT637 publica una única serie CPU cgroup v2 con capacidad/contrato válido 4,
+`collector_success=1`, frescura <=45 s, `node_textfile_scrape_error=0` y CPU
+percent presente. Grafana Fleet/Details PASS con 4 cores, 6 GiB y 24 contenedores
+activos. `LxcCpuCollectorInvalid` salió de Alertmanager y Telegram aceptó el
+RESOLVED sin nuevos fallos; la recepción humana no queda acreditada por la API.
+
+Estabilidad 600 s/21 muestras y segunda ejecución sin escrituras de configuración
+ni recreaciones: PASS. Se conservaron IDs, imágenes, arranques, estados y los seis
+volúmenes de Sistenovo, LSS, rehearsal y monitorización; CT637, Docker y
+containerd no se reiniciaron. Backup completo verificado en
+`/opt/ct637-monitoring/.rollback/cpu-20261204T105414Z`. Sin cambios de targets,
+reglas, umbrales, aplicaciones ni otros CT. [Issue #278](https://github.com/eduardo152030/mailerblend-platform-infra/issues/278)
+y [plan/evidencia](planes/CT637-MONITORING-PLAN.md).
 
 
 ## Fase 7 · Output local reasoning-content · PROPUESTA

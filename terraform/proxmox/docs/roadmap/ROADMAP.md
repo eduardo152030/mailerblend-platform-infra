@@ -84,16 +84,17 @@ la frontera de ingreso compartido, la admisión conjunta y el cierre de bypass
 siguen pendientes de pruebas y autorización antes de cualquier activación.
 
 
-## Fase 7 · #278 CPU CT637 · corrección local; apply BLOCKED
+## Fase 7 · #278 CPU CT637 · DONE
 
-4 de diciembre de 2026 (Europe/Madrid). Profile B dejó 4 vCPU/6 GiB, pero el
-bundle CPU conservó 3 vCPU/3 GiB; tras el reinicio del 03/12 21:23 UTC, el guard
-del helper rechaza la capacidad y congela el textfile. La corrección IaC versiona
-el render vigente, backup/rollback y pruebas, sin cambiar targets, umbrales,
-aplicaciones ni datos. [Issue #278](https://github.com/eduardo152030/mailerblend-platform-infra/issues/278)
-y [plan](planes/CT637-MONITORING-PLAN.md). [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279)
-abierto; siguiente: revisión independiente y autorización exacta del SHA antes de
-aplicar; evidencia productiva pendiente.
+4 de diciembre de 2026 (Europe/Madrid). [PR #279](https://github.com/eduardo152030/mailerblend-platform-infra/pull/279)
+integrado como `ece4da8b`, con revisión independiente del SHA `1ee8e5b0` y apply
+autorizado de contenido idéntico. Productor CPU cgroup v2 restaurado: capacidad 4,
+contrato válido 4, métricas únicas/frescas, Grafana Fleet/Details PASS y alerta
+RESOLVED. Telegram aceptó la notificación sin fallos; no se afirma recepción humana.
+Estabilidad 600 s/21 muestras e idempotencia PASS, con los cuatro proyectos QA,
+sus 26 contenedores y seis volúmenes preservados y sin reiniciar CT637/Docker.
+[Issue #278](https://github.com/eduardo152030/mailerblend-platform-infra/issues/278)
+y [plan/evidencia](planes/CT637-MONITORING-PLAN.md).
 
 
 ## Fase 7 · Output local reasoning-content · PROPUESTA
