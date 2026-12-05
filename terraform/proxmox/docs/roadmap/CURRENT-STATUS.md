@@ -41,6 +41,13 @@ El issue #301 sigue abierto para la aceptación operativa.
 
 ## Fase 7 · LSS · recuperación n8n IN PROGRESS
 
+5 de diciembre de 2026 (Europe/Madrid). #287, #303, #288, #289, #307, #294 y #304 integrados.
+Migración 30 y CRM `4ccfe1d7` desplegados en CT637. Primer E2E real
+n8n→CRM PASS: execution 8, replay con el mismo lead/batch, Gemma real y
+lead visible en Chromium. #308 corregido y ensayado en PostgreSQL desechable;
+pendiente revisión independiente. #306 conserva activación autónoma HOLD.
+[Estado y evidencias](planes/LSS-N8N-CRM-173.md).
+
 5 de diciembre de 2026 (Europe/Madrid). Persistencia n8n preparada contra
 mock desechable. Contrato, replay, duplicado y errores verificados localmente.
 E2E pendiente de #289 revisado y desplegado. La carga autónoma CT630 queda

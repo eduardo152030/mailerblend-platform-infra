@@ -1,3 +1,13 @@
+## LSS · Aceptación documental del inventario Sistenovo
+
+5 de diciembre de 2026 (Europe/Madrid). El propietario aprobó la integración
+del inventario de [#288](https://github.com/eduardo152030/mailerblend-platform-infra/pull/288#issuecomment-7431704789)
+en el SHA `48ba882f9dbf7aed630d7820e4611034eb29a476`.
+Sistenovo es la identidad comercial de toda actividad LSS nueva.
+Nucleotecnológico se conserva como procedencia histórica.
+Ofertas, precios, SLA, scoring y migraciones de producción requieren
+decisiones separadas. Integración `7398db986d70b8d5f8750621afcdb02f1fa610c2`.
+
 ## LSS · Modelo provisional de inferencia QA
 
 4 de diciembre de 2026 (Europe/Madrid). El propietario acepta
