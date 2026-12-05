@@ -51,6 +51,11 @@ configuration). Historical cleanup #31 remains independent.
 
 ## Implementation requirements
 
+The source-reference disposition inventory is
+[SISTENOVO-IDENTITY-INVENTORY.md](../SISTENOVO-IDENTITY-INVENTORY.md), document
+`sistenovo-identity-inventory-v1`. Downstream #225/#239 implementations must cite
+that document and its reviewed commit.
+
 - Inventory active/historical domains, constants, templates, KB and data references.
 - Add versioned validated configuration with Sistenovo defaults only for new activity.
 - Preserve identity/version on imported leads, drafts and action/outcome events.

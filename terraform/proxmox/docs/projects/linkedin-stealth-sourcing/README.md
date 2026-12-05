@@ -70,6 +70,7 @@ separate states. A health response is not business acceptance.
 ## Documents
 
 - [Product requirements and 17-stage target flow](PRODUCT-REQUIREMENTS.md)
+- [Sistenovo identity and provenance inventory](SISTENOVO-IDENTITY-INVENTORY.md)
 - [Five ADRs](adr/README.md), [issue reconciliation](BACKLOG-RECONCILIATION.md), [implementation waves](IMPLEMENTATION-WAVES.md), [independent PR review](PR237-INDEPENDENT-REVIEW.md)
 - [Architecture](ARCHITECTURE.md) and [infrastructure inventory](INFRASTRUCTURE-INVENTORY.md)
 - [Workflow audit](WORKFLOW-AUDIT.md), [API contracts](API-CONTRACT-MATRIX.md), [database audit](DATABASE-AUDIT.md)
