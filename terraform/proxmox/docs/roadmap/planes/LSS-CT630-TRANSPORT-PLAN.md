@@ -56,9 +56,9 @@ desde n8n. La guarda de PVE sigue aplicando al calentamiento coordinado.
   La fase de reversión identifica los responsables y el drenaje.
 - CRM desplegado sigue en `9a803d57`, autenticación GoTrue y Leads 200,
   Dashboard y KB 500. [Dependencia comunicada a Kimi](https://github.com/eduardo152030/mailerblend-platform-infra/pull/289#issuecomment-7419380489).
-  El contrato de #289 y migración 30 siguen sin desplegar. Pendientes
-  nodo de persistencia, ID de lead y replay. No hay integración CRM
-  aceptada.
+  Entrada histórica SUPERSEDED: #289 y migración 30 se desplegaron después;
+  execution 8 verificó persistencia, lead/batch y replay reales. El piloto
+  autónomo sigue HOLD y no forma parte de esa aceptación.
 
 La revisión, activación y ejecución siguientes se registran en el
 checkpoint de runtime. La conexión del import sigue condicionada al
