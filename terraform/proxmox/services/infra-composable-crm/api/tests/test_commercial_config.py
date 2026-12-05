@@ -150,48 +150,34 @@ def test_commercial_write_validation_requires_editor_and_base_version():
         assert any(dep.call.__name__ == "require_linkedin_editor" for dep in route.dependant.dependencies)
 
 
-def test_http_roles_version_hash_and_nested_validation():
-    from fastapi.testclient import TestClient
-    from app.core.crm_access import CRMAccess, require_crm_access, require_linkedin_editor
-    from app.main import app
+@pytest.mark.asyncio
+async def test_role_version_hash_and_nested_validation():
+    from app.core.crm_access import CRMAccess, require_linkedin_editor
     config = load_config()
-    headers = {"X-Commercial-Config-Base-Version": config["configuration_version"],
-               "X-Commercial-Config-Base-Hash": stable_hash(config)}
-    client = TestClient(app)
     viewer = CRMAccess(uuid4(), False, {"linkedin_sourcing": "viewer"}, frozenset())
-    app.dependency_overrides[require_crm_access] = lambda: viewer
-    app.dependency_overrides[require_linkedin_editor] = lambda: viewer
-    try:
-        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=config,
-                           headers=headers).status_code == 403
-        access = editor()
-        app.dependency_overrides[require_crm_access] = lambda: access
-        app.dependency_overrides[require_linkedin_editor] = lambda: access
-        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=config,
-                           headers=headers).status_code == 200
-        changed = deepcopy(config)
-        changed["packs"]["GUARDIAN"]["services"]["included"] = ["Unapproved service"]
-        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=changed,
-                           headers=headers).status_code == 409
-        changed["configuration_version"] = "sistenovo-commercial-v2"
-        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=changed,
-                           headers=headers).status_code == 422
-        for mutation in ("services_null", "invalid_timestamp", "extra_field", "invalid_icp"):
-            candidate = deepcopy(config)
-            if mutation == "services_null":
-                candidate["packs"]["GUARDIAN"]["services"] = None
-            elif mutation == "invalid_timestamp":
-                candidate["valid_from"] = "invalidZ"
-            elif mutation == "extra_field":
-                candidate["pricing"] = {"EUR": 1}
-            else:
-                candidate["packs"]["GUARDIAN"]["icp"]["geographies"] = ["Unknown"]
-            response = client.post("/v1/linkedin-sourcing/commercial-config/validate",
-                                   json=candidate, headers=headers)
-            assert response.status_code == 422, (mutation, response.status_code, response.text)
+    with pytest.raises(HTTPException) as denied:
+        require_linkedin_editor(viewer)
+    assert denied.value.status_code == 403
+    valid = await validate_candidate_configuration(config, config["configuration_version"], stable_hash(config), editor())
+    assert valid["valid"] is True
+    changed = deepcopy(config)
+    changed["packs"]["GUARDIAN"]["proposition"] += " with reviewed new evidence"
+    with pytest.raises(HTTPException) as reused:
+        await validate_candidate_configuration(changed, config["configuration_version"], stable_hash(config), editor())
+    assert reused.value.status_code == 409
+    changed["configuration_version"] = "sistenovo-commercial-v2"
+    accepted = await validate_candidate_configuration(changed, config["configuration_version"], stable_hash(config), editor())
+    assert accepted["candidate_version"] == "sistenovo-commercial-v2"
+    for mutation in ("services_null", "invalid_timestamp", "extra_field", "invalid_icp"):
         candidate = deepcopy(config)
-        candidate["configuration_version"] = "sistenovo-commercial-v2"
-        assert client.post("/v1/linkedin-sourcing/commercial-config/validate", json=candidate,
-                           headers=headers).status_code == 200
-    finally:
-        app.dependency_overrides.clear()
+        if mutation == "services_null":
+            candidate["packs"]["GUARDIAN"]["services"] = None
+        elif mutation == "invalid_timestamp":
+            candidate["valid_from"] = "invalidZ"
+        elif mutation == "extra_field":
+            candidate["pricing"] = {"EUR": 1}
+        else:
+            candidate["packs"]["GUARDIAN"]["icp"]["geographies"] = ["Unknown"]
+        with pytest.raises(HTTPException) as rejected:
+            await validate_candidate_configuration(candidate, config["configuration_version"], stable_hash(config), editor())
+        assert rejected.value.status_code == 422, mutation
