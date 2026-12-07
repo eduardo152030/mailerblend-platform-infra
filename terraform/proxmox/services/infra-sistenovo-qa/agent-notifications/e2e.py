@@ -35,7 +35,8 @@ def http(url, payload=None, headers=None, opener=None, method="POST"):
     try:
         open_request = opener.open if opener else urllib.request.urlopen
         with open_request(req, timeout=25) as response:
-            return response.status, json.load(response)
+            raw = response.read()
+            return response.status, json.loads(raw) if raw else {}
     except urllib.error.HTTPError as exc:
         try:
             body = json.loads(exc.read().decode())
