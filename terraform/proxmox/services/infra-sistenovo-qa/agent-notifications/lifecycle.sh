@@ -28,6 +28,8 @@ PY
   exit 0
 fi
 COMPOSE=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml")
+REAL_ENV=${AGENT_QA_REAL_ENV:-/opt/agent-notifications-qa/private/real.env}
+COMPOSE_REAL=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" --env-file "$REAL_ENV" -f "$HERE/compose.yml" -f "$HERE/compose.real.yml")
 cd "$HERE/../../.."
 case "$ACTION" in
   build)
@@ -59,6 +61,28 @@ PY
   up)
     "${COMPOSE[@]}" up -d --no-build postgres mock-telegram agent-api worker n8n-postgres n8n
     ;;
+  real-up)
+    test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
+    test "$(stat -c %a "$REAL_ENV")" = 600 || { echo 'real env must have mode 0600' >&2; exit 2; }
+    pending=$("${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -Atc "SELECT count(*) FROM agent_notifications.requests WHERE status IN ('QUEUED','RETRYING','PROCESSING')")
+    test "$pending" = 0 || { echo 'outbox must be drained before real TEST' >&2; exit 2; }
+    real_chat=$(sed -n 's/^AGENT_QA_REAL_OWNER_CHAT_ID=//p' "$REAL_ENV")
+    case "$real_chat" in ''|*[!0-9]*) echo 'invalid real owner chat ID' >&2; exit 2;; esac
+    "${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -v owner_chat_id="$real_chat" -c "UPDATE public.users SET telegram_chat_id=:'owner_chat_id' WHERE telegram_username='qa-owner'"
+    "${COMPOSE_REAL[@]}" up -d --no-build worker
+    ;;
+  real-test)
+    test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
+    "${COMPOSE_REAL[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import real_test; real_test.main()'
+    ;;
+  real-down)
+    pending=$("${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -Atc "SELECT count(*) FROM agent_notifications.requests WHERE status IN ('QUEUED','RETRYING','PROCESSING')")
+    test "$pending" = 0 || { echo 'outbox must be drained before restoring mock' >&2; exit 2; }
+    "${COMPOSE[@]}" up -d --no-build worker
+    "${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -c "UPDATE public.users SET telegram_chat_id=123456789 WHERE telegram_username='qa-owner'"
+    rm -f "$REAL_ENV"
+    printf 'Real TEST secret removed; synthetic mock restored.\n'
+    ;;
   bootstrap)
     "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import e2e; print(e2e.bootstrap_n8n())'
     ;;
@@ -79,5 +103,5 @@ PY
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
 esac
