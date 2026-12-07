@@ -108,7 +108,7 @@ def bootstrap_n8n():
             code, _ = http("http://n8n:5678/healthz", method="GET")
             if code == 200:
                 break
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError, json.JSONDecodeError):
             pass
         if time.monotonic() >= deadline:
             raise AssertionError("n8n did not become ready")
@@ -119,7 +119,7 @@ def bootstrap_n8n():
             code, _ = http("http://n8n:5678/rest/login", method="GET")
             if code != 404:
                 break
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError, json.JSONDecodeError):
             pass
         if time.monotonic() >= rest_deadline:
             raise AssertionError("n8n REST routes did not become ready")
