@@ -115,17 +115,17 @@ def bootstrap_n8n():
     password = os.environ["AGENT_QA_N8N_OWNER_PASSWORD"]
     jar = cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    code, _ = http("http://n8n:5678/rest/owner/setup", {
+    setup_code, _ = http("http://n8n:5678/rest/owner/setup", {
         "email": "qa-owner@agent-notifications.test", "firstName": "Synthetic",
         "lastName": "Owner", "password": password,
     }, opener=opener)
-    if code not in {200, 201, 400, 409}:
-        raise AssertionError(f"n8n owner setup status {code}")
-    if code in {400, 409}:
-        code, _ = http("http://n8n:5678/rest/login", {
-            "email": "qa-owner@agent-notifications.test", "password": password,
-        }, opener=opener)
-        assert code == 200, f"n8n login status {code}"
+    if setup_code not in {200, 201, 400, 409}:
+        raise AssertionError(f"n8n owner setup status {setup_code}")
+    code, login_response = http("http://n8n:5678/rest/login", {
+        "email": "qa-owner@agent-notifications.test", "password": password,
+    }, opener=opener)
+    print(json.dumps({"n8n_setup_status": setup_code, "n8n_login_status": code, "cookie_count": len(jar)}))
+    assert code == 200, f"n8n login status {code}"
     code, credential = http("http://n8n:5678/rest/credentials", {
         "name": "EVA Agent Notifications Gateway", "type": "httpHeaderAuth",
         "data": {"name": "X-EVA-Agent-Gateway", "value": GATEWAY},

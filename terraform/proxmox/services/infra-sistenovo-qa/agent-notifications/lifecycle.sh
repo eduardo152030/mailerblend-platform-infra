@@ -59,6 +59,9 @@ PY
   up)
     "${COMPOSE[@]}" up -d --no-build postgres mock-telegram agent-api worker n8n-postgres n8n
     ;;
+  bootstrap)
+    "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import e2e; print(e2e.bootstrap_n8n())'
+    ;;
   test)
     "${COMPOSE[@]}" run --rm --no-deps e2e
     ;;
@@ -76,5 +79,5 @@ PY
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | test | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | status | stop | down | reset' >&2; exit 2;;
 esac
