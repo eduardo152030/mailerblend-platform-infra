@@ -19,10 +19,15 @@ To debug Telegram integration:
   - Photos not downloading   → inspect get_file() / download_file() logs
   - sendMessage 4xx errors   → inspect the payload in send_message()
 """
+import logging
 import os
 from typing import Any
 
 import httpx
+
+# Bot API URLs contain credentials; never allow httpx INFO request logging.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 # ── Config ──────────────────────────────────────────────────────────────────
 _TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")

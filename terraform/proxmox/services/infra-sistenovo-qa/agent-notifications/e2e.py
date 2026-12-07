@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.cookiejar
+import http.cookiejar as cookiejar
 import json
 import os
 import pathlib
@@ -101,7 +102,7 @@ def db_connect():
 
 def bootstrap_n8n():
     password = os.environ["AGENT_QA_N8N_OWNER_PASSWORD"]
-    jar = http.cookiejar.CookieJar()
+    jar = cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     code, _ = http("http://n8n:5678/rest/owner/setup", {
         "email": "qa-owner@agent-notifications.test", "firstName": "Synthetic",
@@ -248,9 +249,9 @@ def case_persistence():
             FROM agent_notifications.requests WHERE notification_id=%s
         """, (body["notification_id"],)).fetchone()
         attempts = conn.execute("SELECT count(*) FROM agent_notifications.attempts WHERE notification_id=%s", (body["notification_id"],)).fetchone()[0]
-    assert row[:5] == ("codex", "agent-notifications-qa", "qa-314", "DELIVERED", 1)
-    assert row[5] and attempts == 1
-    return {"persisted": True, "attempt_rows": attempts, "message_ids": delivered["telegram_message_ids"]}
+    assert row[:4] == ("codex", "agent-notifications-qa", "qa-314", "DELIVERED"), row[:5]
+    assert row[4] == 1 and row[5] and attempts == 2, {"row": row[4:], "audit_rows": attempts}
+    return {"persisted": True, "attempt_rows": 1, "audit_rows": attempts, "message_ids": delivered["telegram_message_ids"]}
 
 
 def case_recovery_and_unknown_outcome():

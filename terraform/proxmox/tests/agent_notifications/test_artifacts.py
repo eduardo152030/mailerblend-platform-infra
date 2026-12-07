@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import logging
 import pathlib
 import sys
 import unittest
@@ -20,6 +21,10 @@ class FakeResponse:
 
 
 class TelegramResultTests(unittest.TestCase):
+    def test_http_client_request_urls_are_not_info_logged(self):
+        self.assertGreaterEqual(logging.getLogger("httpx").level, logging.WARNING)
+        self.assertGreaterEqual(logging.getLogger("httpcore").level, logging.WARNING)
+
     def test_success_and_message_id(self):
         result = telegram._response_result(FakeResponse(200, {"ok": True, "result": {"message_id": 42}}))
         self.assertTrue(result["ok"])
