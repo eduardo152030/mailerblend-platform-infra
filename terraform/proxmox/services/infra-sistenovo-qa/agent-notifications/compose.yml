@@ -124,6 +124,7 @@ services:
       N8N_ENCRYPTION_KEY: ${AGENT_QA_N8N_ENCRYPTION_KEY:?synthetic encryption key required}
       N8N_HOST: 127.0.0.1
       N8N_PROTOCOL: http
+      N8N_AUTH_COOKIE_SECURE: "false"
       N8N_EDITOR_BASE_URL: http://127.0.0.1:18120/
       WEBHOOK_URL: http://127.0.0.1:18120/
       N8N_DIAGNOSTICS_ENABLED: "false"
