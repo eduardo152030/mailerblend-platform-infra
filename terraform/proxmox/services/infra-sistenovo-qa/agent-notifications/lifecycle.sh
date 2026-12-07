@@ -68,9 +68,13 @@ PY
   stop)
     "${COMPOSE[@]}" stop
     ;;
+  reset)
+    test "${AGENT_QA_ALLOW_RESET:-}" = agent-notifications-qa-synthetic || { echo 'explicit synthetic AGENT_QA_ALLOW_RESET required' >&2; exit 2; }
+    "${COMPOSE[@]}" down --volumes
+    ;;
   down)
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | test | status | stop | down' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | test | status | stop | down | reset' >&2; exit 2;;
 esac

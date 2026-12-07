@@ -32,7 +32,7 @@ services:
     volumes:
       - agent_notifications_pg:/var/lib/postgresql/data
       - ./init/00-users.sql:/docker-entrypoint-initdb.d/00-users.sql:ro
-      - ../infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql:/docker-entrypoint-initdb.d/10-agent-notifications.sql:ro
+      - ../../infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql:/docker-entrypoint-initdb.d/10-agent-notifications.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "agent_qa", "-d", "agent_notifications_qa"]
       interval: 2s
@@ -52,9 +52,9 @@ services:
     ports:
       - "127.0.0.1:18121:8080"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2)"]
-      interval: 2s
-      timeout: 2s
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 5s
       retries: 20
 
   agent-api:
@@ -156,8 +156,8 @@ services:
       n8n: {condition: service_healthy}
     volumes:
       - ./e2e.py:/qa/e2e.py:ro
-      - ../infra-pulpo/agent-notifications/agent-notify:/usr/local/bin/agent-notify:ro
-      - ../infra-pulpo/workflows:/workflows:ro
+      - ../../infra-pulpo/agent-notifications/agent-notify:/usr/local/bin/agent-notify:ro
+      - ../../infra-pulpo/workflows:/workflows:ro
       - agent_qa_results:/results
     environment:
       <<: *agent-environment
@@ -172,7 +172,7 @@ services:
 networks:
   backend:
     name: agent-notifications-qa-net
-    internal: true
+    internal: false
     enable_ipv6: false
 
 volumes:
