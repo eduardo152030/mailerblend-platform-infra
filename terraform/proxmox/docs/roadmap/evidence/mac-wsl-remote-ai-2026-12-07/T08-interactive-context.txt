@@ -1,0 +1,6 @@
+Mac AI · chat interactivo. /help ayuda · /multi multilínea · /reset reinicia · /exit sale.
+Tú> Recuerda el código AZURE_417. Responde únicamente GUARDADO.
+Mac> GUARDADO
+Tú> ¿Qué código te pedí recordar? Responde únicamente el código.
+Mac> AZURE_417
+Tú> /exit

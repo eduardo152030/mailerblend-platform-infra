@@ -1,3 +1,7 @@
+## Mac–WSL · arquitectura directa aprobada
+
+7 de diciembre de 2026 (Europe/Madrid). Para [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312), el propietario sustituyó expresamente todo el transporte SSH por la API OpenAI-compatible existente `http://192.168.1.61:8080/v1`. Se prohíben cambios/comandos Mac, SSH, túneles, puertos adicionales y modificaciones de llama-server/Cline. Se reutiliza la credencial WSL privada; la limitación HTTP LAN sin cifrar queda aceptada y documentada sin ampliar exposición. OpenCode es candidato condicionado a tool calling real y permisos efectivos. Implementación, instalación y pruebas ocurren exclusivamente en WSL. La decisión no autoriza merge ni cambios productivos y deja #309/#311 fuera de alcance.
+
 ## LSS · Aceptación documental del inventario Sistenovo
 
 5 de diciembre de 2026 (Europe/Madrid). El propietario aprobó la integración

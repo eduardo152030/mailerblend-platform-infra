@@ -1,0 +1,3 @@
+PASS Cline existing credential authenticated to its configured endpoint
+HTTP 200
+Models: ornith-1-5-35b-a3b-ad-q4_k-iq4_xs

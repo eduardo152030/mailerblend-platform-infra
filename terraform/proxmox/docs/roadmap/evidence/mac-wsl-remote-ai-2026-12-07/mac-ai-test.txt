@@ -1,0 +1,4 @@
+PASS health, autenticación y descubrimiento de modelo
+Respuesta real de Ornith:
+MAC_AI_OK
+PASS inferencia real

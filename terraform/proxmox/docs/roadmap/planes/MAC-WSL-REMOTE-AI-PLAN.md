@@ -1,0 +1,53 @@
+# Mac–WSL Remote AI · plan de implementación
+
+- **Issue:** [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312)
+- **Estado:** IN PROGRESS · ejecución aprobada por el propietario
+- **Ronda:** `implementation`
+- **Base:** `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`
+- **Rama:** `feat/mac-wsl-remote-ai`
+- **Worktree:** `/home/jainer/work/mailerblend-platform-infra-mac-wsl-remote-ai`
+- **Ámbito:** WSL `jainer@Jainer`; Mac únicamente como proveedor HTTP de inferencia
+
+## Alcance aprobado
+
+Implementar e instalar `mac-ai` para chat y coding agent desde cualquier directorio WSL. Se reutilizan la credencial privada existente y los componentes funcionales de `mac-coding-agent`; OpenCode `1.19.6` es el primer candidato de agente y solo se acepta tras tool calling nativo y ejecución multi-step reales con Ornith.
+
+La API autorizada es `http://192.168.1.61:8080/v1`, modelo `ornith-1-5-35b-a3b-ad-q4_k-iq4_xs`. No se modifica el Mac, Cline, llama-server, el modelo ni sus parámetros. No hay SSH, túneles, puertos adicionales, modelos nuevos ni otro servidor. La LAN HTTP no cifrada es una limitación aceptada y documentada; no se amplía su exposición.
+
+## Implementación y verificaciones
+
+1. Wrapper Python estándar para chat, gestión de conexión, diagnóstico e instalación; preserva argumentos, stdin, archivos, rutas y cwd.
+2. Chat interactivo multi-turno con streaming, `/reset`, `/exit`, Ctrl-C y límites de contexto; una petición por proceso para preguntas, archivos o stdin.
+3. Agente local en WSL con aprobación de escrituras/comandos, denegaciones reforzadas y descubrimiento verificado de AGENTS/.clinerules.
+4. Instalador idempotente en `~/.local/bin`, sin sudo ni activación; copia de la guía en home y rollback sin borrar configuración por defecto.
+5. Pruebas unitarias, workspaces sintéticos desechables, integración real Ornith y evidencia saneada en `docs/roadmap/evidence/mac-wsl-remote-ai-2026-12-07/`.
+6. Guía práctica raíz `como hablar con mac.md`; publicación/enlace Outline conforme a regla 16 si existe acceso autorizado.
+7. Cierre con ROADMAP/CURRENT-STATUS, diff diferencial y PR. La revisión independiente reforzada y aceptación del SHA final son puertas previas al merge.
+
+## Matriz de aceptación
+
+| Pruebas | Criterio |
+|---|---|
+| T01–T06 | Health, modelos autenticados, clave inválida rechazada, API directa, reconexión/idempotencia y ausencia de túneles |
+| T07–T12 | Respuesta real, contexto, multilínea, archivo, stdin, streaming/cancelación |
+| T13–T21 | Leer, buscar, crear/modificar con aprobación, shell/tests aprobados, Git, instrucciones y bloqueos |
+| T22–T27 | Home, /tmp, dos proyectos, espacios, terminal nueva e idempotencia |
+| T28–T34 | Mac/Cline preservados, secretos ausentes, single-slot, error de disponibilidad, documentación y rollback |
+
+Cada caso se registra como PASS, FAIL, BLOCKED o NOT RUN con evidencia del runtime. Los tests simulados no sustituyen la aceptación real. No se repiten benchmarks ni se cambian slots para concurrencia.
+
+## Riesgos y reversa
+
+OpenCode puede permitir valores inseguros si su configuración de proyecto prevalece; se probará precedencia, ejecución indirecta y denegaciones antes de aceptarlo. Sus controles son de aplicación, no aislamiento del sistema operativo. La reversa retira únicamente launcher/runtime gestionados y conserva credenciales/configuración salvo purga explícita. No existe rollback del Mac porque no se modifica.
+
+## Resultado
+
+Implementado e instalado en la estación WSL real `mac-ai 1.0.0` con OpenCode `1.19.6`. Se reutilizó la credencial local modo 0600 sin mostrarla; Cline y Mac permanecieron intactos. Chat, archivos/stdin, tool calling nativo, multi-step, aprobaciones, denegaciones/escalación, cwd, terminal nueva, sesiones nativas, concurrencia y rollback tienen evidencia real.
+
+- Aceptación: **34 PASS · 0 FAIL · 0 BLOCKED · 0 NOT RUN** bajo la arquitectura directa aprobada.
+- Suite local: **12/12 PASS**.
+- Evidencia: `docs/roadmap/evidence/mac-wsl-remote-ai-2026-12-07/ACCEPTANCE.md` y `SECURITY.md`.
+- Guía: raíz `como hablar con mac.md` y copia instalada en home.
+- Regla 16: publicación Outline **BLOCKED** por ausencia de token/MCP autorizado; no se reutilizaron credenciales desconocidas ni se omitió el registro.
+- Riesgo residual adicional: clave preexistente detectada en `.bash_history`; no introducida por esta tarea, no impresa ni modificada. Saneado/rotación requieren acción separada.
+- Siguiente paso: commit, PR, diff diferencial y revisión independiente reforzada. Merge y DONE quedan bloqueados hasta revisión y aceptación PO del SHA final.

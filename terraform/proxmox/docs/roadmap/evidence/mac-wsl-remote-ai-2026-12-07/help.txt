@@ -1,0 +1,27 @@
+usage: mac-ai [-h] [--version] {chat,agent,status,doctor,test,models,help} ...
+
+Chat y coding agent locales en WSL usando Ornith en el Mac.
+
+positional arguments:
+  {chat,agent,status,doctor,test,models,help}
+    chat                conversación
+    agent               coding agent en el directorio actual
+    status              status
+    doctor              doctor
+    test                test
+    models              models
+    help                muestra esta ayuda
+
+options:
+  -h, --help            show this help message and exit
+  --version             show program's version number and exit
+
+Ejemplos:
+  mac-ai chat
+  mac-ai chat "Explica Kubernetes"
+  mac-ai chat --file prompt.md
+  cat prompt.md | mac-ai chat
+  mac-ai agent
+  mac-ai agent "Revisa este repositorio"
+  mac-ai agent --file task.md
+  mac-ai status && mac-ai doctor

@@ -1,0 +1,8 @@
+mac-ai 1.0.0
+Directorio actual: /home/jainer/.ssh
+Endpoint: http://192.168.1.61:8080/v1 (HTTP LAN sin cifrar; no exponer públicamente)
+Inferencia: OK · HTTP 200 {"status":"ok"}
+Autenticación: OK
+Modelos: ornith-1-5-35b-a3b-ad-q4_k-iq4_xs
+Agente: OpenCode 1.19.6
+Gestión diaria: conexión HTTP directa y autenticación automática; no hay túneles ni procesos gestionados.

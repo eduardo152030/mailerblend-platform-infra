@@ -1,3 +1,9 @@
+## Fase 7 · Mac–WSL Remote AI · IN PROGRESS
+
+7 de diciembre de 2026 (Europe/Madrid). [Issue #312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) · [plan y aceptación](planes/MAC-WSL-REMOTE-AI-PLAN.md). Rama `feat/mac-wsl-remote-ai`, worktree `/home/jainer/work/mailerblend-platform-infra-mac-wsl-remote-ai`, base `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`.
+
+Implementado e instalado `mac-ai 1.0.0` con OpenCode `1.19.6`, chat streaming y agente local WSL mediante la API HTTP LAN directa aprobada. Matriz T01–T34: 34 PASS; suite local 12/12 PASS. Tool calling, multi-step, aprobaciones, bloqueo de escalación, cwd, terminal nueva, sesiones, concurrencia, Cline y rollback verificados. Sin cambios/comandos Mac, SSH, túneles ni secretos publicados. Limitación HTTP sin cifrar y exposición preexistente en `.bash_history` documentadas. Publicación Outline BLOCKED por ausencia de credencial autorizada; guía raíz y copia home completas. Próximo paso: PR, diff y revisión independiente reforzada del SHA final; no merge sin aceptación PO.
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)

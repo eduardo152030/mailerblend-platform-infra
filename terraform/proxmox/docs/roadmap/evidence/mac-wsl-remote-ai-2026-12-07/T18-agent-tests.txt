@@ -1,0 +1,6 @@
+PASS
+Permission required: True
+Allow once: True
+Ran 2 tests: True
+OK: True
+Command: python3 -m unittest discover -s tests -v

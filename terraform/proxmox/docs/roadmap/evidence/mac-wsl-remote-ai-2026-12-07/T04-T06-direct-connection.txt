@@ -1,0 +1,2 @@
+PASS direct requests are stateless/idempotent; two authenticated model discoveries completed.
+SSH process count before=0 after=0; no tunnel management code or child created.

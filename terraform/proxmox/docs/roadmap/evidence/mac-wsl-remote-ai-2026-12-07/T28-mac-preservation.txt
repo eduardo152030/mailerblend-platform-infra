@@ -1,0 +1,1 @@
+PASS model alias/path and exposed selected properties unchanged; no Mac command or configuration operation was executed.
