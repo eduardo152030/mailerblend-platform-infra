@@ -101,6 +101,17 @@ def db_connect():
 
 
 def bootstrap_n8n():
+    deadline = time.monotonic() + 90
+    while True:
+        try:
+            code, _ = http("http://n8n:5678/healthz", method="GET")
+            if code == 200:
+                break
+        except (urllib.error.URLError, OSError):
+            pass
+        if time.monotonic() >= deadline:
+            raise AssertionError("n8n did not become ready")
+        time.sleep(1)
     password = os.environ["AGENT_QA_N8N_OWNER_PASSWORD"]
     jar = cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
