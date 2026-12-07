@@ -112,6 +112,17 @@ def bootstrap_n8n():
         if time.monotonic() >= deadline:
             raise AssertionError("n8n did not become ready")
         time.sleep(1)
+    rest_deadline = time.monotonic() + 90
+    while True:
+        try:
+            code, _ = http("http://n8n:5678/rest/login", method="GET")
+            if code != 404:
+                break
+        except (urllib.error.URLError, OSError):
+            pass
+        if time.monotonic() >= rest_deadline:
+            raise AssertionError("n8n REST routes did not become ready")
+        time.sleep(1)
     password = os.environ["AGENT_QA_N8N_OWNER_PASSWORD"]
     jar = cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -126,23 +137,42 @@ def bootstrap_n8n():
     }, opener=opener)
     print(json.dumps({"n8n_setup_status": setup_code, "n8n_login_status": code, "cookie_count": len(jar)}))
     assert code == 200, f"n8n login status {code}"
-    code, credential = http("http://n8n:5678/rest/credentials", {
-        "name": "EVA Agent Notifications Gateway", "type": "httpHeaderAuth",
-        "data": {"name": "X-EVA-Agent-Gateway", "value": GATEWAY},
-    }, opener=opener)
-    assert code in {200, 201}, f"n8n credential status {code}: {credential}"
-    credential_id = credential.get("id") or credential.get("data", {}).get("id")
-    assert credential_id, "n8n credential ID missing"
+    code, credentials = http("http://n8n:5678/rest/credentials", method="GET", opener=opener)
+    assert code == 200, f"n8n credential list status {code}"
+    items = credentials if isinstance(credentials, list) else credentials.get("data", [])
+    existing = next((item for item in items if item.get("name") == "EVA Agent Notifications Gateway"), None)
+    if existing:
+        credential_id = existing["id"]
+    else:
+        code, credential = http("http://n8n:5678/rest/credentials", {
+            "name": "EVA Agent Notifications Gateway", "type": "httpHeaderAuth",
+            "data": {"name": "X-EVA-Agent-Gateway", "value": GATEWAY},
+        }, opener=opener)
+        assert code in {200, 201}, f"n8n credential status {code}: {credential}"
+        credential_id = credential.get("id") or credential.get("data", {}).get("id")
+        assert credential_id, "n8n credential ID missing"
     path = pathlib.Path("/workflows/AI Agent Notifications - EVA Telegram.json")
     raw = path.read_text().replace("__EVA_GATEWAY_CREDENTIAL_ID__", credential_id)
     raw = raw.replace("https://infra-eva.mailerblend.com", "http://agent-api:8000")
     workflow = json.loads(raw)
     workflow["active"] = False
-    code, saved = http("http://n8n:5678/rest/workflows", workflow, opener=opener)
-    assert code in {200, 201}, f"n8n workflow create status {code}"
-    workflow_id = saved.get("id") or saved.get("data", {}).get("id")
-    code, _ = http(f"http://n8n:5678/rest/workflows/{workflow_id}/activate", {}, opener=opener)
-    assert code == 200, f"n8n workflow activation status {code}"
+    code, workflows = http("http://n8n:5678/rest/workflows", method="GET", opener=opener)
+    assert code == 200, f"n8n workflow list status {code}"
+    items = workflows if isinstance(workflows, list) else workflows.get("data", [])
+    saved = next((item for item in items if item.get("name") == workflow["name"]), None)
+    if saved is None:
+        code, saved = http("http://n8n:5678/rest/workflows", workflow, opener=opener)
+        assert code in {200, 201}, f"n8n workflow create status {code}: {saved}"
+    saved_data = saved.get("data", saved)
+    workflow_id = saved_data["id"]
+    if saved_data.get("active") is not True:
+        activation = {
+            "versionId": saved_data["versionId"],
+            "name": "QA synthetic activation",
+            "description": "Isolated acceptance for issue #314",
+        }
+        code, response = http(f"http://n8n:5678/rest/workflows/{workflow_id}/activate", activation, opener=opener)
+        assert code == 200, f"n8n workflow activation status {code}: {response}"
     return {"workflow_id": workflow_id, "active": True}
 
 
