@@ -142,6 +142,25 @@ services:
       chmod +x /etc/periodic/daily/send-digest &&
       crond -f -l 2"
 
+  eva-agent-notifications:
+    profiles: ["agent-notifications"]
+    logging: *bounded-logging
+    image: eva-backend:latest
+    container_name: eva-agent-notifications
+    restart: unless-stopped
+    env_file: [.env]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["python", "-m", "agent_notifications.worker"]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
   # ─────────────────────────────────────────
   # MANTENIMIENTO — Limpieza semanal Docker
   # ─────────────────────────────────────────

@@ -40,6 +40,7 @@ from api.task_routes       import router as task_router
 from api.attachment_routes import router as attachment_router
 from api.digest_routes     import router as digest_router
 from api.telegram_routes   import router as telegram_router
+from agent_notifications.routes import router as agent_notifications_router
 from api.ui_session_routes import router as ui_session_router
 from api.ui_board_routes import router as ui_board_router
 
@@ -62,6 +63,7 @@ app.include_router(task_router)
 app.include_router(attachment_router)
 app.include_router(digest_router)
 app.include_router(telegram_router)
+app.include_router(agent_notifications_router)
 app.include_router(ui_session_router)
 app.include_router(ui_board_router)
 
