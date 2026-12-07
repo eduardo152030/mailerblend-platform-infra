@@ -130,7 +130,7 @@ def bootstrap_n8n():
         "name": "EVA Agent Notifications Gateway", "type": "httpHeaderAuth",
         "data": {"name": "X-EVA-Agent-Gateway", "value": GATEWAY},
     }, opener=opener)
-    assert code in {200, 201}, f"n8n credential status {code}"
+    assert code in {200, 201}, f"n8n credential status {code}: {credential}"
     credential_id = credential.get("id") or credential.get("data", {}).get("id")
     assert credential_id, "n8n credential ID missing"
     path = pathlib.Path("/workflows/AI Agent Notifications - EVA Telegram.json")
