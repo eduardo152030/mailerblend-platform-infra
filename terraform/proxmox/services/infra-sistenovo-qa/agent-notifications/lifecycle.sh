@@ -32,7 +32,13 @@ cd "$HERE/../../.."
 case "$ACTION" in
   build)
     test "${2:-}" = "--commit" || { echo 'build requires --commit SHA' >&2; exit 2; }
-    test "${3:-}" = "$(git rev-parse HEAD)" || { echo 'build SHA must equal current HEAD' >&2; exit 2; }
+    SOURCE_ROOT=$(cd "$HERE/../../../../.." && pwd)
+    if source_head=$(git rev-parse HEAD 2>/dev/null); then
+        :
+    else
+        source_head=$(cat "$SOURCE_ROOT/CANDIDATE_SHA")
+    fi
+    test "${3:-}" = "$source_head" || { echo 'build SHA must equal source manifest/HEAD' >&2; exit 2; }
     tag="eva-agent-notifications:qa-${3:0:12}"
     docker build -t "$tag" services/infra-eva-assistant-bot/compose/api
     ENV_FILE="$ENV_FILE" IMAGE_TAG="$tag" python3 - <<'PY'
