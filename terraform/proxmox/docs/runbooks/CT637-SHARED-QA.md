@@ -36,6 +36,8 @@ funcional permanente.
 | `lss-migration-rehearsal` | LSS; ensayos desechables | 1 contenedor | No es almacenamiento persistente ni autoriza borrar otros proyectos. |
 | `lxc-monitoring` | Observabilidad CT637 | 1 contenedor | Preservar durante cualquier prueba o recuperación. |
 
+Alta posterior verificada el 07/12/2026, issue #314: `agent-notifications-qa` ejecuta seis contenedores propios para gateway n8n, outbox EVA, PostgreSQL y mock Telegram. Red, bases, volúmenes, secretos y resultados aislados; puertos loopback 18120–18122. Hermético 11/11 y TEST real 6/6 PASS; secreto temporal eliminado y mock restaurado. [Plan](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md) · [lifecycle](../../services/infra-sistenovo-qa/agent-notifications/lifecycle.sh).
+
 La evidencia de activación y sus límites está en
 [LSS OCI Distribution](../roadmap/planes/LSS-OCI-DISTRIBUTION.md). La matriz UI
 completa y la aceptación productiva de LSS no quedan acreditadas por ese despliegue.

@@ -1,7 +1,8 @@
 # AI Agent Notifications — EVA Telegram · Implementation Plan
 
 - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
-- **Estado:** IN PROGRESS · implementación local
+- **Estado:** QA técnico DONE · revisión/Outline/producción pendientes
+- **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315)
 - **Ronda/base:** `implementation` · `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`
 - **Rama:** `feat/agent-eva-telegram-notifications`
 - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-notifications`
@@ -43,13 +44,13 @@
 
 - [x] Issue, worktree, base y discovery inicial.
 - [x] Plan, ADR y arquitectura inicial.
-- [ ] Persistencia, API, worker, Telegram y CLI.
-- [ ] Workflow n8n y despliegue declarativo inactivo por defecto.
-- [ ] Regla compartida, runbook, recuperación y uso multiagente.
-- [ ] Unitarias/contrato/seguridad y PostgreSQL real.
-- [ ] Commit candidato, QA hermético aislado CT637 y matriz E2E.
-- [ ] Pruebas TEST reales al destinatario central tras PASS hermético.
-- [ ] Outline/PlantUML, evidencias, diff, PR y revisión independiente.
+- [x] Persistencia, API, worker, Telegram y CLI.
+- [x] Workflow n8n y despliegue declarativo inactivo por defecto.
+- [x] Regla compartida, runbook, recuperación y uso multiagente.
+- [x] 14 unitarias/contrato/seguridad y PostgreSQL real.
+- [x] Commit candidato, QA hermético aislado CT637 y matriz E2E: 11/11 PASS limpio.
+- [x] Seis pruebas TEST reales al destinatario central: DELIVERED, IDs 4420–4429.
+- [ ] PlantUML/evidencias/PR listos; Outline y revisión independiente pendientes.
 - [ ] Integración/producción: **BLOCKED**, gates posteriores.
 
 ## 6. Aceptación y gates

@@ -1,7 +1,7 @@
 # AI Agent Notifications · EVA Telegram
 
 - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
-- **Estado inicial:** implementación candidata; producción no desplegada.
+- **Estado:** QA hermético 11/11 y pruebas reales TEST 6/6 PASS; producción no desplegada.
 - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
 
 ## Arquitectura y secretos
@@ -77,7 +77,9 @@ bash lifecycle.sh test
 bash lifecycle.sh status
 ```
 
-El E2E activa solo el workflow QA y usa fixtures sintéticas. `stop` conserva datos; `down` exige acknowledgment y conserva volúmenes. Prohibidos `prune`, `down -v`, modificar otros Compose o reutilizar sus secretos.
+El E2E activa solo el workflow QA y usa fixtures sintéticas. `stop` conserva datos; `down` exige acknowledgment y conserva volúmenes. Prohibidos `prune`, `down -v`, modificar otros Compose o reutilizar sus secretos. `reset` sí permite borrar exclusivamente los volúmenes sintéticos propios con `AGENT_QA_ALLOW_RESET=agent-notifications-qa-synthetic`.
+
+Tras 11/11 hermético y con autorización del propietario para mensajes externos, la fase real exige un `real.env` privado 0600 y `AGENT_QA_ALLOW_REAL_TELEGRAM=owner-authorized-TEST`: `real-up`, `real-test`, `real-down`. Comprueba cola vacía, solo envía títulos `[TEST]` al propietario central, restaura mock/chat sintético y elimina el archivo real. Evidencia de esta ronda: 6/6 DELIVERED, IDs 4420–4429.
 
 ## Recuperación
 

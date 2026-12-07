@@ -44,6 +44,10 @@ provisioning:
     runtime: docker
     ports:
     - Sin publicación externa
+  - name: AI Agent Notifications QA (agent-notifications-qa)
+    runtime: docker
+    ports:
+    - Loopback 18120-18122; proyecto, red, bases y secretos aislados
   - name: Monitorización CT637 (lxc-monitoring)
     runtime: docker
     ports:

@@ -1,3 +1,16 @@
+# Fase 7 · #314 AI Agent Telegram Notifications · QA DONE; revisión pendiente
+
+7 de diciembre de 2026 (Europe/Madrid). [Issue #314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+y [PR #315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315).
+[Plan](planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+
+Implementación candidata: gateway n8n CT619, outbox PostgreSQL y worker EVA CT622, CLI multiagente, workflow versionado, regla 17 y proyecto aislado `agent-notifications-qa` en CT637. Reutiliza token/destinatario EVA sin distribuirlos. No se añadieron DNS, puertos ni cambios productivos.
+
+Validación: 14 pruebas unitarias/artefactos PASS; import FastAPI y auth PASS; 11/11 casos herméticos PASS desde arranque limpio; 6/6 entregas reales `[TEST]` DELIVERED al propietario central, message IDs 4420–4429, documento 4425 y cuatro fragmentos. Mock, chat sintético y borrado del secreto temporal verificados; 0 pendientes. Proyectos Sistenovo/LSS/monitorización conservados. [Hermético](evidence/2026-12-07-agent-notifications-qa-hermetic.json) · [real](evidence/2026-12-07-agent-notifications-qa-real.json).
+
+Diagrama PlantUML fuente+PNG renderizado en CT635. Publicación Outline pendiente: no hay clave de agente con escritura disponible; no se utilizó sesión humana. Revisión independiente reforzada, aceptación del SHA final, merge y despliegue productivo permanecen BLOCKED. Próximo paso: revisión de PR #315 y provisión documental autorizada.
+
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)
