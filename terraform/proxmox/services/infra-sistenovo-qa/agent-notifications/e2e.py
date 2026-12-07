@@ -122,7 +122,7 @@ def bootstrap_n8n():
     if setup_code not in {200, 201, 400, 409}:
         raise AssertionError(f"n8n owner setup status {setup_code}")
     code, login_response = http("http://n8n:5678/rest/login", {
-        "email": "qa-owner@agent-notifications.test", "password": password,
+        "emailOrLdapLoginId": "qa-owner@agent-notifications.test", "password": password,
     }, opener=opener)
     print(json.dumps({"n8n_setup_status": setup_code, "n8n_login_status": code, "cookie_count": len(jar)}))
     assert code == 200, f"n8n login status {code}"
