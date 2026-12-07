@@ -68,7 +68,7 @@ PY
     test "$pending" = 0 || { echo 'outbox must be drained before real TEST' >&2; exit 2; }
     real_chat=$(sed -n 's/^AGENT_QA_REAL_OWNER_CHAT_ID=//p' "$REAL_ENV")
     case "$real_chat" in ''|*[!0-9]*) echo 'invalid real owner chat ID' >&2; exit 2;; esac
-    "${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -v owner_chat_id="$real_chat" -c "UPDATE public.users SET telegram_chat_id=:'owner_chat_id' WHERE telegram_username='qa-owner'"
+    printf "%s\n" "UPDATE public.users SET telegram_chat_id=:'owner_chat_id' WHERE telegram_username='qa-owner';" | "${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -v owner_chat_id="$real_chat"
     "${COMPOSE_REAL[@]}" up -d --no-build worker
     ;;
   real-test)
