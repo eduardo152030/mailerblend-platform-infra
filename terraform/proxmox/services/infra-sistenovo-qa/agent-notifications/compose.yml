@@ -149,7 +149,6 @@ services:
     <<: *qa-service
     profiles: [e2e]
     image: ${AGENT_QA_API_IMAGE}
-    environment: *agent-environment
     command: ["python", "/qa/e2e.py"]
     depends_on:
       agent-api: {condition: service_healthy}
