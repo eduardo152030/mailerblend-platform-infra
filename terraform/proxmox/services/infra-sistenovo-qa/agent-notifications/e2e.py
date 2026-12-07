@@ -7,11 +7,13 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
 from uuid import uuid4
 
+sys.path.insert(0, "/app")
 import psycopg
 from sqlalchemy import text
 
