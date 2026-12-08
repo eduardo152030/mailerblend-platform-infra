@@ -1,0 +1,103 @@
+{
+  "review_round": "review-02",
+  "functional_sha": "2ba5f900c935e757eecef311470d0f81b861f4e4",
+  "qa_package_sha": "858db076640bc4b01bfc32d5d85b1c5967b874e5",
+  "prometheus": {
+    "version": "v3.12.0",
+    "image_reused_from_existing_CT610": true,
+    "temporary_QA_tool_only": true
+  },
+  "promtool": {
+    "config": "PASS",
+    "rules": "PASS",
+    "rule_count": 5
+  },
+  "cases": {
+    "monitoring-api-down.json": {
+      "case": "api-down",
+      "alert": "EvaAgentNotificationsScrapeDown",
+      "state": "firing",
+      "result": "PASS"
+    },
+    "monitoring-api-recovered.json": {
+      "case": "api-recovered",
+      "alert": "EvaAgentNotificationsScrapeDown",
+      "state": null,
+      "result": "PASS"
+    },
+    "monitoring-backlog-recovered.json": {
+      "case": "backlog-recovered",
+      "alert": "EvaAgentNotificationsQueueBacklog",
+      "state": null,
+      "result": "PASS"
+    },
+    "monitoring-backlog.json": {
+      "case": "backlog",
+      "alert": "EvaAgentNotificationsQueueBacklog",
+      "state": "firing",
+      "result": "PASS"
+    },
+    "monitoring-baseline.json": {
+      "case": "baseline_scrape_and_invalid_auth",
+      "target_up": 1,
+      "invalid_target_up": 0,
+      "invalid_http": 401,
+      "result": "PASS"
+    },
+    "monitoring-db-down.json": {
+      "case": "db-down",
+      "alert": "EvaAgentNotificationsScrapeDown",
+      "state": "firing",
+      "result": "PASS"
+    },
+    "monitoring-db-recovered.json": {
+      "case": "db-recovered",
+      "alert": "EvaAgentNotificationsScrapeDown",
+      "state": null,
+      "result": "PASS"
+    },
+    "monitoring-failed-recovered.json": {
+      "case": "failed-recovered",
+      "alert": "EvaAgentNotificationsFailed",
+      "state": null,
+      "result": "PASS"
+    },
+    "monitoring-failed.json": {
+      "case": "failed",
+      "alert": "EvaAgentNotificationsFailed",
+      "state": "firing",
+      "result": "PASS"
+    },
+    "monitoring-slow-document.json": {
+      "case": "slow_document_heartbeat",
+      "healthy_during_20s_delivery": true,
+      "result": "PASS"
+    },
+    "monitoring-unknown-recovered.json": {
+      "case": "unknown-recovered",
+      "alert": "EvaAgentNotificationsDeliveryUnknown",
+      "state": null,
+      "result": "PASS"
+    },
+    "monitoring-unknown.json": {
+      "case": "unknown",
+      "alert": "EvaAgentNotificationsDeliveryUnknown",
+      "state": "firing",
+      "result": "PASS"
+    },
+    "monitoring-worker-down.json": {
+      "case": "worker-down",
+      "alert": "EvaAgentNotificationsNotReady",
+      "state": "firing",
+      "result": "PASS"
+    },
+    "monitoring-worker-recovered.json": {
+      "case": "worker-recovered",
+      "alert": "EvaAgentNotificationsNotReady",
+      "state": null,
+      "result": "PASS"
+    }
+  },
+  "credentials_exposed": false,
+  "result": "PASS"
+}

@@ -167,6 +167,10 @@ No migrar exporters610 ni intervenir618/622/611/616. No apps/DB/recursosPVE ni
 volúmenes ni commits/push.623 tras incidencia exige600s/21;R4/R5 inicial180s/7,
 anomalías veto y extensión>=600s. Consultar CURRENT-STATUS; no repetir siete PASS.
 
+## Notificaciones de agentes por Telegram
+
+Para peticiones de avisos de inicio, progreso, cierre, bloqueo, PR, pruebas o periodicidad, aplica obligatoriamente la [regla 17](.clinerules/17-agent-task-notifications.md) y el [runbook](docs/runbooks/AGENT-NOTIFICATIONS.md). Son opt-in, su intención se conserva en plan/issue y usan EVA/n8n sin distribuir token ni chat.
+
 ## Plataforma de conocimiento
 
 Para crear, actualizar o publicar documentación, registrar decisiones, preparar

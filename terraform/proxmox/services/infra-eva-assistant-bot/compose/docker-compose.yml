@@ -41,7 +41,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile
-    image: eva-backend:latest
+    image: ${EVA_BACKEND_IMAGE:-eva-backend:latest}
     container_name: eva-api
     restart: unless-stopped
     env_file: [.env]
@@ -72,7 +72,7 @@ services:
 
   eva-scheduler:
     logging: *bounded-logging
-    image: eva-backend:latest
+    image: ${EVA_BACKEND_IMAGE:-eva-backend:latest}
     container_name: eva-scheduler
     restart: unless-stopped
     env_file: [.env]
@@ -98,7 +98,7 @@ services:
 
   eva-sync:
     logging: *bounded-logging
-    image: eva-backend:latest
+    image: ${EVA_BACKEND_IMAGE:-eva-backend:latest}
     container_name: eva-sync
     restart: unless-stopped
     env_file: [.env]
@@ -141,6 +141,25 @@ services:
       echo '0 8 * * * curl -s -X POST http://eva-api:8000/digest/send' > /etc/periodic/daily/send-digest &&
       chmod +x /etc/periodic/daily/send-digest &&
       crond -f -l 2"
+
+  eva-agent-notifications:
+    profiles: ["agent-notifications"]
+    logging: *bounded-logging
+    image: ${EVA_BACKEND_IMAGE:-eva-backend:latest}
+    container_name: eva-agent-notifications
+    restart: unless-stopped
+    env_file: [.env]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["python", "-m", "agent_notifications.worker"]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
 
   # ─────────────────────────────────────────
   # MANTENIMIENTO — Limpieza semanal Docker

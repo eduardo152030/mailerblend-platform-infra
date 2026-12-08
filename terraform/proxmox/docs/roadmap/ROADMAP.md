@@ -1,3 +1,25 @@
+# Fase 7 · #314 Review 01 · correcciones QA completadas
+
+8 de diciembre de 2026 (Europe/Madrid). Tras la revisión independiente CHANGES_REQUESTED, la ronda `review-01` corrige los doce hallazgos P1/P2 sin rediseñar arquitectura. [Matriz](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md), [ADR actualizado](planes/AI-AGENT-NOTIFICATIONS-ADR.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+
+Se añaden fencing/periódico, advisory lock, política 5xx ambigua, streaming real, redacción ampliada, readiness/heartbeat/métricas, propagación n8n completa, intención persistente, UUID/PK, fragmentación lossless, informes AUTO/TEXT/DOCUMENT e imagen/despliegue reproducible. QA limpio CT637: **16/16 PASS**, 503 extremo a extremo PASS, **29 pruebas locales PASS**. Sin nuevos envíos reales, merge ni producción. PO confirmó recepción humana del informe y cuatro fragmentos previos.
+
+Siguiente: paquete final/CI y re-revisión independiente. Outline sigue bloqueado por ausencia de credencial autorizada de escritura.
+
+
+# Fase 7 · #314 AI Agent Telegram Notifications · QA DONE; revisión pendiente
+
+7 de diciembre de 2026 (Europe/Madrid). [Issue #314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+y [PR #315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315).
+[Plan](planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+
+Implementación candidata: gateway n8n CT619, outbox PostgreSQL y worker EVA CT622, CLI multiagente, workflow versionado, regla 17 y proyecto aislado `agent-notifications-qa` en CT637. Reutiliza token/destinatario EVA sin distribuirlos. No se añadieron DNS, puertos ni cambios productivos.
+
+Validación: 14 pruebas unitarias/artefactos PASS; import FastAPI y auth PASS; 11/11 casos herméticos PASS desde arranque limpio; 6/6 entregas reales `[TEST]` DELIVERED al propietario central, message IDs 4420–4429, documento 4425 y cuatro fragmentos. Mock, chat sintético y borrado del secreto temporal verificados; 0 pendientes. Proyectos Sistenovo/LSS/monitorización conservados. [Hermético](evidence/2026-12-07-agent-notifications-qa-hermetic.json) · [real](evidence/2026-12-07-agent-notifications-qa-real.json).
+
+Diagrama PlantUML fuente+PNG renderizado en CT635. Publicación Outline pendiente: no hay clave de agente con escritura disponible; no se utilizó sesión humana. Revisión independiente reforzada, aceptación del SHA final, merge y despliegue productivo permanecen BLOCKED. Próximo paso: revisión de PR #315 y provisión documental autorizada.
+
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)

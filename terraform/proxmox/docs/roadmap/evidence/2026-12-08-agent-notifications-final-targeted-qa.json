@@ -1,0 +1,236 @@
+{
+  "reviewed_sha": "368354c8fdd177bbe7b37cc2504476c1c7a79162",
+  "functional_sha": "456f8d766b6d7b433a74bf16f003ea5e11704265",
+  "qa_package_sha": "59e6798c49e85cd082513f88eec9403b8ac7cfeb",
+  "functional_to_package_delta": "QA e2e.py helper names and direct EVA intruder assertions only; no functional code changes",
+  "image_id": "sha256:2f1409b083f7f6854c2e99e661e5d816a2e411c7b6dcf9d9281cafddf080041c",
+  "local_tests": {
+    "passed": 42,
+    "failed": 0
+  },
+  "multiple_event_acceptance": {
+    "pr_created_then_task_completed": "PASS",
+    "single_actual_result_event": "PASS"
+  },
+  "occurrence_acceptance": {
+    "independent_custom_messages": "PASS",
+    "independent_plan_defaults": "PASS",
+    "same_occurrence_replay": "PASS",
+    "idempotency_key_contract": "PASS",
+    "authorized_handoff_recovery": "PASS",
+    "unauthorized_notification_and_status": 401,
+    "pending_before_post_recovery": "PASS",
+    "delivery_unknown_blind_retry": false
+  },
+  "codex_opencode_follow_up_issue": 316,
+  "hermetic": {
+    "issue": 314,
+    "review_round": "review-01",
+    "project": "agent-notifications-qa",
+    "mode": "hermetic-synthetic",
+    "passed": 18,
+    "failed": 0,
+    "cases": [
+      {
+        "case": "n8n isolated bootstrap and workflow activation",
+        "result": "PASS",
+        "detail": {
+          "workflow_id": "6Zpi872U7hRnB7Lk",
+          "active": true
+        }
+      },
+      {
+        "case": "TASK_COMPLETED and status through n8n",
+        "result": "PASS",
+        "detail": {
+          "notification_id": "25f33257-1887-418e-a26d-274c16eaae03",
+          "message_ids": [
+            "1001"
+          ]
+        }
+      },
+      {
+        "case": "TASK_FAILED, TASK_BLOCKED and PR_CREATED",
+        "result": "PASS",
+        "detail": {
+          "TASK_FAILED": [
+            "1002"
+          ],
+          "TASK_BLOCKED": [
+            "1003"
+          ],
+          "PR_CREATED": [
+            "1004"
+          ]
+        }
+      },
+      {
+        "case": "agent-notify CLI and complete Markdown document",
+        "result": "PASS",
+        "detail": {
+          "notification_id": "79548e3a-8cbe-48fe-9d2f-93ff8ef9cab4",
+          "document_message_id": "1006"
+        }
+      },
+      {
+        "case": "message above Telegram limit",
+        "result": "PASS",
+        "detail": {
+          "fragments": 5,
+          "message_ids": [
+            "1007",
+            "1008",
+            "1009",
+            "1010",
+            "1011"
+          ]
+        }
+      },
+      {
+        "case": "429 retry, idempotency and conflicting payload",
+        "result": "PASS",
+        "detail": {
+          "attempts": 2,
+          "duplicate_telegram_calls": 0
+        }
+      },
+      {
+        "case": "cross-agent handoff deduplication",
+        "result": "PASS",
+        "detail": {
+          "handoff_duplicate": true,
+          "concurrent_handoff_duplicate": true,
+          "original_notification_id": "8c916802-a986-41e8-8b70-2a58e875f360",
+          "extra_telegram_calls": 0
+        }
+      },
+      {
+        "case": "occurrence identity and authorized handoff recovery",
+        "result": "PASS",
+        "detail": {
+          "independent_custom_messages": 2,
+          "replay_duplicate": true,
+          "idempotency_conflict_preserved": true,
+          "authorized_handoff_recovered": true,
+          "unauthorized_handoff_and_status": 401,
+          "interrupted_before_post_recovered": true
+        }
+      },
+      {
+        "case": "unauthorized, destination rejection and redaction",
+        "result": "PASS",
+        "detail": {
+          "unauthorized": 401,
+          "destination_rejected": 422,
+          "redactions": 2
+        }
+      },
+      {
+        "case": "persistent request, delivery and attempts",
+        "result": "PASS",
+        "detail": {
+          "persisted": true,
+          "attempt_rows": 1,
+          "audit_rows": 2,
+          "message_ids": [
+            "1020"
+          ]
+        }
+      },
+      {
+        "case": "streaming body limits and malformed requests",
+        "result": "PASS",
+        "detail": {
+          "direct_oversized": "connection_reset",
+          "chunked_oversized": 422,
+          "malformed": 422,
+          "invalid_content_length": 400,
+          "n8n_oversized": 500
+        }
+      },
+      {
+        "case": "periodic recovery, concurrent fencing and ambiguous 5xx",
+        "result": "PASS",
+        "detail": {
+          "periodic_recovery_message_ids": [
+            "1021"
+          ],
+          "ambiguous_recovery": true,
+          "invalid_503_unknown": true,
+          "valid_503_attempts": 2,
+          "concurrent_recoveries": [
+            {
+              "unknown": 0,
+              "retrying": 1
+            },
+            {
+              "unknown": 0,
+              "retrying": 0
+            }
+          ],
+          "stale_fencing_rejected": true,
+          "fenced_message_ids": [
+            "1023"
+          ]
+        }
+      },
+      {
+        "case": "concurrent PostgreSQL rate limiting and n8n 429",
+        "result": "PASS",
+        "detail": {
+          "accepted": 30,
+          "rate_limited": 15,
+          "n8n_429_retry_after": "60"
+        }
+      },
+      {
+        "case": "operational readiness, heartbeat and Prometheus metrics",
+        "result": "PASS",
+        "detail": {
+          "ready": true,
+          "stale_heartbeat_rejected": true,
+          "metrics_exposed": true
+        }
+      },
+      {
+        "case": "n8n HTTP status propagation and primary conflicts",
+        "result": "PASS",
+        "detail": {
+          "accepted": 202,
+          "duplicate": 200,
+          "unauthorized": 401,
+          "idempotency_conflict": 409,
+          "primary_conflict": 409,
+          "invalid_payload": 422
+        }
+      },
+      {
+        "case": "automatic long report document",
+        "result": "PASS",
+        "detail": {
+          "summary_messages": 1,
+          "document_message_id": "1056"
+        }
+      },
+      {
+        "case": "n8n execution non-persistence and redaction",
+        "result": "PASS",
+        "detail": {
+          "n8n_execution_rows": 0,
+          "raw_secret_not_persisted": true
+        }
+      },
+      {
+        "case": "30-day content and 90-day metadata retention",
+        "result": "PASS",
+        "detail": {
+          "content_purged": 1,
+          "metadata_deleted": 0
+        }
+      }
+    ]
+  },
+  "real_telegram_messages_sent": 0,
+  "production_changed": false,
+  "result": "PASS"
+}

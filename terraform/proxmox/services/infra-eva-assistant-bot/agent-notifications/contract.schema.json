@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://infra-eva.mailerblend.com/schemas/agent-notification-v1.json",
+  "title": "EVA AI Agent Notification v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent", "project", "event", "title", "idempotency_key"],
+  "properties": {
+    "notification_id": {"type": "string", "format": "uuid", "maxLength": 64},
+    "task_id": {"type": ["string", "null"], "maxLength": 128},
+    "agent": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"},
+    "project": {"type": "string", "minLength": 1, "maxLength": 128},
+    "event": {"enum": ["TASK_STARTED", "TASK_PROGRESS", "TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED", "APPROVAL_REQUIRED", "PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "CUSTOM_MESSAGE"]},
+    "severity": {"enum": ["INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"], "default": "INFO"},
+    "delivery_format": {"enum": ["AUTO", "TEXT", "DOCUMENT"], "default": "AUTO"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 300},
+    "summary": {"type": ["string", "null"], "maxLength": 12000},
+    "full_result": {"type": ["string", "null"], "maxLength": 1000000},
+    "task_status": {"type": ["string", "null"], "maxLength": 64},
+    "environment": {"type": ["string", "null"], "maxLength": 64},
+    "start_time": {"type": ["string", "null"], "format": "date-time"},
+    "completion_time": {"type": ["string", "null"], "format": "date-time"},
+    "duration": {"type": ["string", "null"], "maxLength": 64},
+    "github_issue_url": {"type": ["string", "null"], "format": "uri", "maxLength": 2048},
+    "pull_request_url": {"type": ["string", "null"], "format": "uri", "maxLength": 2048},
+    "evidence_links": {"type": "array", "maxItems": 20, "items": {"type": "string", "format": "uri", "maxLength": 2048}, "default": []},
+    "timestamp": {"type": ["string", "null"], "format": "date-time"},
+    "idempotency_key": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{8,128}$"},
+    "occurrence_id": {"type": ["string", "null"], "maxLength": 128},
+    "report": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["name", "content"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}\\.(md|txt)$"},
+        "content": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "not": {"anyOf": [
+    {"required": ["chat_id"]}, {"required": ["recipient"]},
+    {"required": ["destination"]}, {"required": ["telegram_chat_id"]}
+  ]}
+}

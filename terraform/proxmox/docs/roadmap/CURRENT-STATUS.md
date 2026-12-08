@@ -1,3 +1,23 @@
+# Fase 7 · #314 Review 01 · QA completada; re-revisión pendiente
+
+8 de diciembre de 2026 (Europe/Madrid). Los doce hallazgos P1/P2 quedan corregidos y con regresiones en PR #315. Matriz: [review-01](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md).
+
+**29 pruebas locales PASS; 16/16 herméticas CT637 PASS; 503 webhook+CLI PASS.** Recovery/fencing, rate concurrency, 5xx ambiguos, body streaming, redacción, readiness/métricas, n8n status, intención persistente, contrato, fragmentación, informes y despliegue reproducible incluidos. Sin nuevas entregas reales ni cambios productivos; otros proyectos QA preservados. Recepción humana del informe/fragmentos anterior confirmada por PO.
+
+Pendientes: paquete/CI final, revisión independiente del SHA definitivo, Outline con identidad autorizada y autorizaciones de merge/despliegue.
+
+
+# Fase 7 · #314 AI Agent Telegram Notifications · QA DONE; producción BLOCKED
+
+7 de diciembre de 2026 (Europe/Madrid). [Issue #314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314),
+[PR #315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315) y [plan](planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md).
+Gateway n8n + outbox/worker EVA + CLI + regla 17 implementados en rama candidata. CT637 conserva los proyectos existentes y añade seis contenedores propios `agent-notifications-qa`.
+
+14 unitarias PASS, 11/11 herméticas PASS y 6/6 pruebas reales `[TEST]` DELIVERED (IDs 4420–4429; documento 4425). No se expusieron token/chat; secreto real temporal eliminado, mock/destino sintético restaurados y outbox sin pendientes. Evidencias: [hermética](evidence/2026-12-07-agent-notifications-qa-hermetic.json), [real](evidence/2026-12-07-agent-notifications-qa-real.json).
+
+Sin despliegue productivo, merge, DNS ni proxy. PlantUML render validado. Outline BLOCKED por ausencia de clave de agente con escritura. Siguiente: revisión independiente reforzada del SHA final de PR #315, publicación documental y decisiones de integración/despliegue separadas.
+
+
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
 4 de diciembre de 2026 (Europe/Madrid). [Issue #301](https://github.com/eduardo152030/mailerblend-platform-infra/issues/301)
