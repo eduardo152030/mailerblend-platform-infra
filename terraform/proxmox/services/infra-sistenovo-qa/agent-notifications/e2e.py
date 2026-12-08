@@ -536,19 +536,19 @@ def case_occurrence_identity_and_handoff():
     assert code == 200 and recovered.get("duplicate") is True
     assert recovered["notification"]["notification_id"] == pending["notification_id"]
     intruder = dict(handoff); intruder["agent"] = "intruder"
-    code, denied = http(N8N, intruder, agent_headers("intruder", "unauthorized-synthetic"))
+    code, denied = http(DIRECT + "/notifications", intruder, direct_headers("intruder", "unauthorized-synthetic"))
     assert code == 401 and "notification" not in denied
     status_probe = {"agent": "intruder", "notification_id": pending["notification_id"]}
-    code, denied_status = http(N8N, status_probe, agent_headers("intruder", "unauthorized-synthetic"))
-    assert code == 401 and "notification" not in denied_status
+    code, denied_status = http(DIRECT + "/status", status_probe, direct_headers("intruder", "unauthorized-synthetic"))
+    assert code == 401 and "notification" not in denied_status, (code, denied_status)
     wait(pending["notification_id"], agent="codex")
 
     interrupted = payload(agent="codex", summary="PENDING persisted before interrupted POST")
     # No POST occurs before this point: the durable notification_id survives the interruption.
-    code, _ = send(interrupted, agent="codex", via_n8n=True); assert code == 202
+    code, _ = send(interrupted, agent="codex"); assert code == 202
     wait(interrupted["notification_id"], agent="codex")
     resumed = dict(interrupted); resumed["agent"] = "kimi"; resumed["idempotency_key"] = "resumed-after-interruption"
-    code, resumed_receipt = send(resumed, agent="kimi", via_n8n=True)
+    code, resumed_receipt = send(resumed, agent="kimi")
     assert code == 200 and resumed_receipt.get("duplicate") is True
     control([], reset=False)
     return {"independent_custom_messages": 2, "replay_duplicate": True, "idempotency_conflict_preserved": True,
