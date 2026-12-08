@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from lxc_provisioning import validate as validate_new_service, pending_notes, inventory_document
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED = {610,611,613,614,615,616,617,618,619,620,621,622,623,624,625,626,61211}
+EXPECTED = {610,611,613,615,616,617,618,619,620,621,622,623,624,625,626,61211}
 META_FIELDS = {'function','environment','category','project','lifecycle','code_repository',
                'application_repository','legacy_notes','applications','declared_dependencies','runbook','functional_status','pending'}
 class UniqueLoader(yaml.SafeLoader):
@@ -70,8 +70,8 @@ def load(root=ROOT):
     for key in set(declared)-set(meta['services']):validate_new_service(declared[key])
     ids = [d['service']['vmid'] for d in declared.values()]
     assert len(set(ids)) == len(ids) and EXPECTED <= set(ids), 'Unexpected or duplicate CT ID'
-    assert len(observed['lxcs']) == 17 and {r['ct'] for r in observed['lxcs']} == EXPECTED
-    assert len({r['ct'] for r in observed['lxcs']}) == 17
+    assert len(observed['lxcs']) == 16 and {r['ct'] for r in observed['lxcs']} == EXPECTED
+    assert len({r['ct'] for r in observed['lxcs']}) == 16
     for key,m in meta['services'].items():
         assert set(m) == META_FIELDS, 'Metadata schema mismatch: '+key
         for field in META_FIELDS-{'applications','declared_dependencies','pending'}:

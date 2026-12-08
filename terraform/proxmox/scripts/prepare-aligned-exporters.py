@@ -73,7 +73,7 @@ def instrument(directory, ct, revision_salt=""):
 
 
 def render(out,audit):
-    assert audit['ct'] in [618,622,619,623,617,615,614,61211,611,616,610]
+    assert audit['ct'] in [618,622,619,623,617,615,61211,611,616,610]
     ct=audit['ct'];out=Path(out)
     assert not out.exists() or not any(out.iterdir()),'Require empty preparation directory'
     spec=importlib.util.spec_from_file_location('approved',ROOT/'scripts/prepare-approved-exporters.py');base=importlib.util.module_from_spec(spec);spec.loader.exec_module(base)

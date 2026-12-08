@@ -16,7 +16,12 @@ exporters_validated:
   '617': docs/roadmap/evidence/2026-11-02-rollout-617.json
   '618': docs/roadmap/evidence/2026-11-02-rollout-618.json
   '615': docs/roadmap/evidence/2026-11-02-rollout-615.json
-  '614': docs/roadmap/evidence/2026-11-02-rollout-614.json
+retired:
+  '614':
+    service: infra-nucleoedge
+    state: DECOMMISSIONING_APPROVED
+    evidence: docs/roadmap/evidence/2026-11-02-rollout-614.json
+    plan: docs/roadmap/planes/CT614-DECOMMISSION-PLAN.md
 prometheus_integrated:
 - 624
 - 626
@@ -34,7 +39,6 @@ prometheus_integrated:
 - 617
 - 618
 - 615
-- 614
 telegram_chain_verified:
 - 624
 - 626
@@ -52,7 +56,6 @@ telegram_chain_verified:
 - 617
 - 618
 - 615
-- 614
 remaining_order: []
 cpu_contract_verified:
   '624': docs/roadmap/evidence/2026-11-02-pilot624-summary.json
@@ -71,4 +74,3 @@ cpu_contract_verified:
   '617': docs/roadmap/evidence/2026-11-02-rollout-617.json
   '618': docs/roadmap/evidence/2026-11-02-rollout-618.json
   '615': docs/roadmap/evidence/2026-11-02-rollout-615.json
-  '614': docs/roadmap/evidence/2026-11-02-rollout-614.json

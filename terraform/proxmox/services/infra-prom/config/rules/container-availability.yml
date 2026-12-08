@@ -81,20 +81,6 @@ groups:
   - record: app:container:expected
     expr: vector(1)
     labels:
-      instance: 192.168.1.114:8085
-      service: infra-nucleoedge
-      name: infra-nucleoedge-sgtm-1
-      ct_id: '614'
-  - record: app:container:expected
-    expr: vector(1)
-    labels:
-      instance: 192.168.1.114:8085
-      service: infra-nucleoedge
-      name: infra-nucleoedge-sgtm_preview-1
-      ct_id: '614'
-  - record: app:container:expected
-    expr: vector(1)
-    labels:
       instance: 192.168.1.115:8085
       service: infra-mailerblend-edge
       name: mailerblend-sgtm-preview

@@ -1,3 +1,10 @@
+> **ESTADO: DECOMMISSIONING APPROVED — ejecución productiva pendiente.**
+> Documento histórico conservado para auditoría y recuperación. El Product Owner
+> aprobó la retirada permanente; CT614 se observó aún `running` el 08/12/2026.
+> La fuente activa es [CT614-DECOMMISSION-PLAN](../roadmap/planes/CT614-DECOMMISSION-PLAN.md).
+> No usar este inventario histórico como autorización para recuperar o mantener el servicio.
+
+
 # CT 614 — infra-nucleoedge: inventario técnico individual
 
 Ficha principal del servicio. Verificación: **06/11/2026, 23:07 CET**
@@ -7,7 +14,7 @@ confirmados por el propietario; recursos, runtime y rutas se contrastaron por le
 
 Fuentes: [observación CT614/Nginx/DNS/TLS](../roadmap/evidence/2026-11-06-d047-614-discovery.json),
 [configuración y métricas de monitorización](../roadmap/evidence/2026-11-06-d047-614-monitoring.json),
-[inventario IaC](../../inventory/services/infra-nucleoedge.yml),
+[inventario IaC histórico](https://github.com/eduardo152030/mailerblend-platform-infra/blob/9bfd781eda19e9742d24c33899c84286d4dda0f0/terraform/proxmox/inventory/services/infra-nucleoedge.yml),
 [diagnóstico D043](../roadmap/CT614-SGTM-D043.md) y
 [recuperación D044](../roadmap/CT614-SGTM-D044-RECOVERY.md).
 No se consultó CT617: su destino se documenta únicamente desde Nginx.
@@ -138,7 +145,7 @@ Rutas de repositorio relativas a `terraform/proxmox/`, salvo indicación contrar
 | Nginx | Vhost activo confirmado por lectura; ruta equivalente versionada **no confirmada** | EdgeRouter: `/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf` |
 | Prometheus | `services/infra-prom/config/prometheus.yml`, `config/targets/` y `config/rules/` | CT610: `/opt/infra-prom/config/`; montado en `/etc/prometheus/` |
 | Blackbox | `services/infra-blackbox/config/blackbox.yml` | CT616: `/opt/infra-blackbox/config/blackbox.yml` → `/etc/blackbox/blackbox.yml` |
-| Notes | `services/infra-nucleoedge/NOTES.md`, plantilla `templates/lxc-notes.tftpl`, generador e inventario | Campo description; procedimiento [NOTES-IAC](../../services/infra-nucleoedge/NOTES-IAC.md) |
+| Notes | `services/infra-nucleoedge/NOTES.md`, plantilla `templates/lxc-notes.tftpl`, generador e inventario | Campo description; procedimiento [NOTES-IAC histórico](https://github.com/eduardo152030/mailerblend-platform-infra/blob/9bfd781eda19e9742d24c33899c84286d4dda0f0/terraform/proxmox/services/infra-nucleoedge/NOTES-IAC.md) |
 
 **Discrepancias sin corregir:** disco declarado 16 GiB frente a 10G asignados;
 Compose histórico con 8093/8094 y distinta URL Preview, frente a 8091/8092 activos.

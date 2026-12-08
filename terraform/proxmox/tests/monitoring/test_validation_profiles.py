@@ -15,14 +15,14 @@ class ProfileTests(unittest.TestCase):
         self.good.update(telegram_test_required=False,rollback_proof={'result':'PASS','evidence_verified':True,'fingerprint':'a'*64},rollback_fingerprint='a'*64,sample_elapsed_seconds=list(range(0,181,30)))
     def test_pending_are_all_critical_and_no_scope_is_expanded(self):
         import yaml
-        known=[yaml.safe_load(p.read_text())['service']['vmid'] for p in (ROOT/'inventory/services').glob('*.yml')]
+        known=[610,611,613,615,616,617,618,619,620,621,622,623,624,625,626,61211]
         # Scenario fixture stays independent of the mutable production migration registry.
         reg={'prometheus_integrated':[624,626,625,613,621,620,619,623,61211]}
-        queue={'items':[{'ct':ct} for ct in [617,615,614]]}
+        queue={'items':[{'ct':ct} for ct in [617,615]]}
         plan=self.m.plan(reg,queue,known)
         self.assertEqual(plan['authorized_standard_order'],[])
         self.assertEqual([r['ct'] for r in plan['pending']],[618,622,611,616,610])
-        self.assertEqual(set(plan['blocked']),{617,615,614})
+        self.assertEqual(set(plan['blocked']),{617,615})
         self.assertEqual(len(plan['accepted']),9)
         self.assertTrue(all(r['profile']=='CRITICAL' for r in plan['pending']))
         with self.assertRaises(ValueError):self.m.profile_for(99999,known)
@@ -67,8 +67,8 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(m.policy('R5')['watch_seconds'],900)
 
     def test_d040_windows_are_ct_specific_and_shortened_windows_still_require_all_gates(self):
-        known=[617,615,614,618,622,611,616,610]
-        for ct,seconds,count in [(617,180,7),(615,180,7),(614,180,7),(618,300,11),(622,300,11),(611,180,7),(616,180,7),(610,600,21)]:
+        known=[617,615,61211,618,622,611,616,610]
+        for ct,seconds,count in [(617,180,7),(615,180,7),(61211,180,7),(618,300,11),(622,300,11),(611,180,7),(616,180,7),(610,600,21)]:
             p=self.m.profile_for(ct,known)
             self.assertEqual((p['observation_seconds'],p['minimum_samples']),(seconds,count))
             e=self.good|{'ct':ct,'sample_elapsed_seconds':list(range(0,seconds+1,30)),'continuity_verified':True,'recovery_verified':True}

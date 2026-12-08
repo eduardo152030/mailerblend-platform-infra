@@ -55,5 +55,5 @@ def main():
  d=json.loads(r.stdout);g.assert_public(d)
  for path,key in [(args.output,'observed'),(args.routes_output,'routing')]:
   path.parent.mkdir(parents=True,exist_ok=True);path.write_text(json.dumps(d[key],ensure_ascii=False,indent=2)+'\n')
- print('PASS: 17 read-only LXC snapshots and filtered CT109 routes written')
+ print('PASS: 16 read-only LXC snapshots and filtered CT109 routes written')
 if __name__=='__main__':main()

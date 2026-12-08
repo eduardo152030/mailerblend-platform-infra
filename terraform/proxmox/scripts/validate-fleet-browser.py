@@ -50,13 +50,13 @@ with sync_playwright() as p:
  if os.environ.get('FLEET_EVIDENCE_ID')=='d054':
   assert 'HEALTHY (readiness)' in text
   result['checks']['crm_readiness_explicit']=True
- page.goto(base+'&var-service=infra-nucleoedge&var-lxc=%24__all');page.wait_for_timeout(4500)
- text=page.locator('body').inner_text();assert 'CT 614 · infra-nucleoedge' in text and 'CT 618 ·' not in text
+ page.goto(base+'&var-service=infra-orbit&var-lxc=%24__all');page.wait_for_timeout(4500)
+ text=page.locator('body').inner_text();assert 'CT 617 · infra-orbit' in text and 'CT 618 ·' not in text
  result['checks']['service_filter']=True
  # Follow the provisioned table link, rather than emulating a manual dashboard edit.
- link=page.get_by_role('link',name='614',exact=True)
+ link=page.get_by_role('link',name='617',exact=True)
  assert link.count()==1;link.click();page.wait_for_timeout(3000)
- assert 'var-lxc=614' in page.url and '/d/proxmox-lxc-details/' in page.url
+ assert 'var-lxc=617' in page.url and '/d/proxmox-lxc-details/' in page.url
  result['checks']['ct_table_navigation']=True
  browser.close()
 assert not result['query_errors'] and not result['js_errors'],result

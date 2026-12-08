@@ -97,18 +97,6 @@
   },
   {
     "targets": [
-      "192.168.1.114:9100"
-    ],
-    "labels": {
-      "job": "node_exporter",
-      "source": "inventory",
-      "service": "infra-nucleoedge",
-      "cpu_contract": "lxc_cgroup_v1",
-      "vmid": "614"
-    }
-  },
-  {
-    "targets": [
       "192.168.1.117:9100"
     ],
     "labels": {

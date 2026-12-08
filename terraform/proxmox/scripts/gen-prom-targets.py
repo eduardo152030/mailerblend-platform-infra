@@ -7,6 +7,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+# Original exporter-rollout inventory; newer services use their own monitoring contracts.
+ROLLOUT_VMIDS = {610, 611, 613, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 61211}
 
 
 def load_services(inventory_dir=None):
@@ -14,6 +16,8 @@ def load_services(inventory_dir=None):
     seen = {"name": set(), "ip": set(), "vmid": set()}
     for path in sorted(Path(inventory_dir or ROOT / 'inventory/services').glob('*.yml')):
         svc = (yaml.safe_load(path.read_text()) or {}).get('service', {})
+        if svc.get('vmid') not in ROLLOUT_VMIDS:
+            continue
         if not all(k in svc for k in ['name', 'ip', 'vmid']):
             raise ValueError(f'Missing service identity in {path.name}')
         address = ipaddress.ip_interface(svc['ip']).ip

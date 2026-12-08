@@ -1,3 +1,14 @@
+## Fase 7 · CT614 retirada permanente · PREPARACIÓN LOCAL; producción PENDIENTE
+
+8 de diciembre de 2026. [Issue #320](https://github.com/eduardo152030/mailerblend-platform-infra/issues/320)
+· [PR #321](https://github.com/eduardo152030/mailerblend-platform-infra/pull/321)
+· [plan](planes/CT614-DECOMMISSION-PLAN.md). Inventario activo de 16 LXC; CT614
+queda como historial. Plan Terraform dirigido: 0/0/1, solo CT614, sin apply.
+Backup completo/off-host/ensayo, despliegue CT109/Prometheus y destroy permanecen
+bloqueados por autorizaciones específicas. Nueva revisión independiente obligatoria
+porque la sesión actual modificó la rama. Detalles en CURRENT-STATUS.
+
+
 ## Fase 7 · Mac–WSL Qwen4 · ACCEPTED / REVIEW PENDING
 
 8 de diciembre de 2026 (Europe/Madrid), reanudación `qwen4-sync` de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) y [PR #313](https://github.com/eduardo152030/mailerblend-platform-infra/pull/313). [Evidencia](evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md). El PO verificó health/auth/Qwen4 y chat exacto. MCA CLI y OpenCode read-only PASS; tarea aislada real con Read ×3, Write ×1, Bash ×1, cinco resultados y archivos exactos PASS. Thinking OFF consistente y aislamiento comercial preservado. Los conflictos con `origin/main` se resolvieron conservando íntegros los cambios ajenos y las entradas Qwen4. VS Code GUI NOT_TESTED. Siguiente paso: regresión final, revisión independiente del SHA reconciliado y merge autorizado por PO; issue se cerrará después del merge.

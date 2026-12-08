@@ -12,7 +12,6 @@ No se atribuye un dominio por su nombre. Recursos distintos no se reconcilian aq
 | 610 | infra-prom | Recolección de métricas y enrutamiento de alertas | 192.168.1.110 | Not verified | eloquent_ganguly, prometheus, alertmanager | Parcial: observación verificada; funcionalidad pendiente | [610-LXC-INVENTORY.md](../../docs/inventory/610-LXC-INVENTORY.md) |
 | 611 | infra-grafana | Visualización de métricas con Grafana | 192.168.1.111 | Not verified | grafana | Parcial: observación verificada; funcionalidad pendiente | [611-LXC-INVENTORY.md](../../docs/inventory/611-LXC-INVENTORY.md) |
 | 613 | infra-hola | Servicio demo hola declarado; aplicación no observada en ejecución | 192.168.1.113 | Not verified | Sin aplicación Docker activa | Parcial: observación verificada; funcionalidad pendiente | [R1-613.md](../../docs/roadmap/R1-613.md) |
-| 614 | infra-nucleoedge | Google Tag Manager Server-Side de Núcleo Tecnológico | 192.168.1.114 | edge.nucleotecnologico.es | infra-nucleoedge-sgtm-1, infra-nucleoedge-sgtm_preview-1 | Parcial: observación verificada; funcionalidad pendiente | [614-LXC-INVENTORY.md](../../docs/inventory/614-LXC-INVENTORY.md) |
 | 615 | infra-mailerblend-edge | Google Tag Manager Server-Side de Mailerblend | 192.168.1.115 | edge.mailerblend.com | mailerblend-sgtm-serving, mailerblend-sgtm-preview | Parcial: observación verificada; funcionalidad pendiente | [615-LXC-INVENTORY.md](../../docs/inventory/615-LXC-INVENTORY.md) |
 | 616 | infra-blackbox | Sondas HTTP externas de disponibilidad | 192.168.1.116 | Not verified | infra-blackbox | Parcial: observación verificada; funcionalidad pendiente | [CRITICAL-D039-EXECUTION.md](../../docs/roadmap/CRITICAL-D039-EXECUTION.md) |
 | 617 | infra-orbit | Pasarela de ingestión de analítica y proxy de acceso | 192.168.1.117 | edge.nucleotecnologico.es | analytics-ingest-gateway, orbit-gateway-proxy | Parcial: observación verificada; funcionalidad pendiente | [EXPORTERS-D041-CLOSURE.md](../../docs/roadmap/EXPORTERS-D041-CLOSURE.md) |
@@ -79,10 +78,6 @@ Dependencias externas y su disponibilidad: Not verified.
 **Conservados detenidos (no reactivar automáticamente):** node_exporter-pre-phase4-613, cadvisor-pre-phase4-613
 
 **Nota previa conservada:** Managed by Terraform - Service: infra-hola
-
-## CT 614 — infra-nucleoedge
-
-Ficha principal: [614-LXC-INVENTORY.md](../../docs/inventory/614-LXC-INVENTORY.md). No duplicar aquí su contenido.
 
 ## CT 615 — infra-mailerblend-edge
 

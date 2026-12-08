@@ -24,9 +24,9 @@ def eligible(state,root=ROOT):
 def build(baseline,state,services,root=ROOT):
     ids=eligible(state,root)
     inventory={int(s['vmid']):s for s in services}
-    assert ids<=inventory.keys() and len(inventory)==17
+    assert ids<=inventory.keys() and len(inventory)==16
     remaining=state['remaining_order']
-    assert len(remaining)==len(set(remaining)) and not ids.intersection(remaining) and ids|set(remaining)==inventory.keys(), 'Migration registry must cover all 17 exactly'
+    assert len(remaining)==len(set(remaining)) and not ids.intersection(remaining) and ids|set(remaining)==inventory.keys(), 'Migration registry must cover all 16 exactly'
     files=copy.deepcopy(baseline['files'])
     for path in files:assert not Path(path).is_absolute() and '..' not in Path(path).parts
     config=yaml.safe_load(files['prometheus.yml'])
@@ -51,7 +51,7 @@ def build(baseline,state,services,root=ROOT):
         for old in json.loads(files[key]):
             ct=next((i for i,s in inventory.items() if old['targets']==[s['ip']+':'+str(port)]),None)
             if ct not in ids:assert old in rows
-        assert len(rows)==17 and len({r['labels']['service'] for r in rows})==17,'Inventory/discovery mismatch'
+        assert len(rows)==16 and len({r['labels']['service'] for r in rows})==16,'Inventory/discovery mismatch'
         files[key]=json.dumps(rows,indent=2)+'\n'
     old_rules=yaml.safe_load(baseline['files']['rules/infra-hosts.yml'])
     new_rules=yaml.safe_load((root/'services/infra-prom/config/rules/infra-hosts.yml').read_text())
@@ -80,7 +80,7 @@ def build(baseline,state,services,root=ROOT):
     for path,old in baseline['files'].items():
         if path not in ['targets/node-exporter.json','targets/cadvisor.json','rules/infra-hosts.yml','rules/lxc-cpu.yml','rules/lxc-cpu-inventory.yml','rules/lxc-cpu-targets.yml']:assert files[path]==old
     return files,{'mode':'PREPARED_NOT_DEPLOYED','reliable_exporters_cts':sorted(ids),'prometheus_chain_verified_cts':state['telegram_chain_verified'],
-                  'pending_unverified_cts':sorted(set(inventory)-ids),'node_targets':17,'cadvisor_targets':17,
+                  'pending_unverified_cts':sorted(set(inventory)-ids),'node_targets':16,'cadvisor_targets':16,
                   'grafana_or_blackbox_changes':False,'baseline_sha256':{k:checksum(v) for k,v in baseline['files'].items()},
                   'candidate_sha256':{k:checksum(v) for k,v in files.items()}}
 
@@ -93,4 +93,4 @@ if __name__=='__main__':
         f=a.output/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(body);f.chmod(0o600)
     # Validation copy only; the deployment candidate retains the real paths unchanged.
     (a.output/'check-prometheus.yml').write_text(files['prometheus.yml'].replace('/etc/prometheus/',str(a.output.resolve())+'/'))
-    a.report.write_text(json.dumps(report,indent=2)+'\n');print('Prepared: 17 mixed-state targets, only validated exporters promoted; no deployment')
+    a.report.write_text(json.dumps(report,indent=2)+'\n');print('Prepared: 16 mixed-state targets, only validated exporters promoted; no deployment')

@@ -5,7 +5,7 @@ def load(filename):
  s=importlib.util.spec_from_file_location(filename,ROOT/'scripts'/filename);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 g=load('generate-lxc-inventory.py');p=load('validate-lxc-notes-plan.py')
 class InventoryTests(unittest.TestCase):
- def test_legacy_17_preserved_and_new_services_have_notes(self):
+ def test_legacy_16_preserved_and_new_services_have_notes(self):
   notes,md=g.build();declared=g.load()[0];self.assertEqual(set(notes),set(declared));self.assertTrue(g.EXPECTED <= {d['service']['vmid'] for d in declared.values()});self.assertIn('CT 61211',md)
   self.assertEqual(notes,json.loads((ROOT/'inventory/generated/lxc-notes.json').read_text()))
  def test_new_service_notes_and_observed_state(self):
@@ -13,17 +13,8 @@ class InventoryTests(unittest.TestCase):
   self.assertEqual('# '+v['title']+'\n\n'+'\n\n'.join(v['sections'])+'\n',(ROOT/'services/infra-voicebox/NOTES.md').read_text())
   row=next(line for line in markdown.splitlines() if line.startswith('| 627 |'))
   self.assertIn('Observado RUNNING',row);self.assertNotIn('no desplegado',row)
- def test_ct614_notes_equal_the_service_source(self):
-  notes,_=g.build();v=notes['infra-nucleoedge']
-  text='# '+v['title']+'\n\n'+'\n\n'.join(v['sections'])+'\n'
-  self.assertEqual(text,(ROOT/'services/infra-nucleoedge/NOTES.md').read_text())
  def test_service_scope_rejects_other_resource_notes(self):
   self.assertFalse(p.review(self.plan(),{'infra-nucleoedge':'new'})['apply_permitted'])
- def test_ct614_individual_inventory_is_primary(self):
-  _,markdown=g.build()
-  section=markdown.split('## CT 614 — infra-nucleoedge',1)[1].split('\n## ',1)[0]
-  self.assertIn('614-LXC-INVENTORY.md',section)
-  self.assertNotIn('## Applications',section)
  def test_ct615_notes_equal_source(self):
   notes,_=g.build();v=notes['infra-mailerblend-edge']
   self.assertEqual('# '+v['title']+'\n\n'+'\n\n'.join(v['sections'])+'\n',(ROOT/'services/infra-mailerblend-edge/NOTES.md').read_text())

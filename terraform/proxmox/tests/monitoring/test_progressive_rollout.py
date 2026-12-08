@@ -19,7 +19,7 @@ class ProgressiveTests(unittest.TestCase):
   with patch.object(subprocess,'run') as run:
    plan=m.build();self.assertEqual(plan,m.build());run.assert_not_called()
   batches=plan['remaining_batches'];ids=[r['ct'] for b in batches for r in b['ct_order']]
-  self.assertEqual(len(set(ids+[624,625,626])),17)
+  self.assertEqual(len(set(ids+[624,625,626])),16)
   self.assertEqual([r['ct'] for r in batches[-2]['ct_order']],[618,622])
   self.assertEqual(ids[-1],610)
   self.assertTrue(all(b['execution']=='NOT_AUTHORIZED' for b in batches))

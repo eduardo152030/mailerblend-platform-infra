@@ -111,38 +111,6 @@
   },
   {
     "targets": [
-      "https://edge.nucleotecnologico.es/g/collect?v=2&en=page_view&tid=G-SVDYWQXM1W&cid=blackbox-test&dl=https%3A%2F%2Fnucleotecnologico.es"
-    ],
-    "labels": {
-      "job": "blackbox",
-      "module": "http_collect_200",
-      "probe_type": "collect",
-      "scope": "external",
-      "service": "edge-nucleotecnologico-collect",
-      "source": "repository",
-      "probe_id": "nucleo-collect-blackbox",
-      "alert_target": "https://edge.nucleotecnologico.es/g/collect",
-      "tls_target": "https://edge.nucleotecnologico.es"
-    }
-  },
-  {
-    "targets": [
-      "https://edge.nucleotecnologico.es/g/collect?v=2&en=page_view&tid=G-SVDYWQXM1W&cid=local-cli-test&dl=https://nucleotecnologico.es"
-    ],
-    "labels": {
-      "job": "blackbox",
-      "module": "http_collect_200",
-      "probe_type": "collect",
-      "scope": "external",
-      "service": "edge-nucleotecnologico-collect",
-      "source": "repository",
-      "probe_id": "nucleo-collect-local-client",
-      "alert_target": "https://edge.nucleotecnologico.es/g/collect",
-      "tls_target": "https://edge.nucleotecnologico.es"
-    }
-  },
-  {
-    "targets": [
       "https://infra-pulpo.mailerblend.com/"
     ],
     "labels": {
