@@ -103,6 +103,7 @@ PY
     bash "$0" monitoring-case unknown
     bash "$0" monitoring-case slow-document
     ;;
+  real-up)
     test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
     test "$(stat -c %a "$REAL_ENV")" = 600 || { echo 'real env must have mode 0600' >&2; exit 2; }
     pending=$("${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -Atc "SELECT count(*) FROM agent_notifications.requests WHERE status IN ('QUEUED','RETRYING','PROCESSING')")
