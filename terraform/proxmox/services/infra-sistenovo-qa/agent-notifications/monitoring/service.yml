@@ -9,7 +9,7 @@ services:
     <<: *qa-service
     profiles: [monitoring-acceptance]
     image: ${AGENT_QA_PROMETHEUS_IMAGE:-prom/prometheus:v3.12.0}
-    command: ["--config.file=/generated/prometheus.yml"]
+    command: ["--config.file=/generated/prometheus.yml", "--storage.tsdb.path=/prometheus"]
     mem_limit: 256m
     cpus: 0.35
     pids_limit: 64
