@@ -483,8 +483,13 @@ def case_body_limits():
     assert response.status in {400, 422}
     # n8n gateway is independently capped at 3 MiB.
     body["full_result"] = "x" * 3_300_000
-    code, _, _ = http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers(), "Content-Type": "application/json"})
-    assert code in {413, 500}, code  # n8n 2.8.3 raw-body cap can return a generic workflow 500.
+    try:
+        code, _, _ = http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers(), "Content-Type": "application/json"})
+    except urllib.error.URLError as exc:
+        if not isinstance(exc.reason, ConnectionResetError):
+            raise
+        code = "connection_reset"
+    assert code in {413, 500, "connection_reset"}, code  # n8n raw-body cap may reset or return generic 500.
     with db_connect() as conn:
         assert conn.execute("SELECT count(*) FROM agent_notifications.requests WHERE notification_id=%s", (body["notification_id"],)).fetchone()[0] == 0
     return {"direct_oversized": 422, "chunked_oversized": 422, "malformed": 422,
