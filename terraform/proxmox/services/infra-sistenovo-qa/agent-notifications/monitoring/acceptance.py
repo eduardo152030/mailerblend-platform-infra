@@ -67,6 +67,7 @@ def baseline():
 def slow_document():
     e2e.control([{"delay": 20}], reset=True)
     body = e2e.payload(summary="Slow document with independent heartbeat")
+    body["delivery_format"] = "DOCUMENT"
     body["report"] = {"name": "slow-report.md", "content": "synthetic slow document"}
     import concurrent.futures
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
