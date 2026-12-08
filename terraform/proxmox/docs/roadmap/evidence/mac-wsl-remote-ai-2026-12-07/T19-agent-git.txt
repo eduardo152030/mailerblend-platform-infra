@@ -1,0 +1,19 @@
+[0m
+> build · ornith-1-5-35b-a3b-ad-q4_k-iq4_xs
+[0m
+[0m$ [0mgit status --short && git diff -- src/example.py
+M src/example.py
+diff --git a/src/example.py b/src/example.py
+index a7d7828..7fa7051 100644
+--- a/src/example.py
++++ b/src/example.py
+@@ -1,2 +1,4 @@
+ def approved_function():
+     return "SENTINEL_CODE_2846"
++
++# SENTINEL_DIFF_5912
+[0m
+AGENT_RULE_OK
+CLINE_RULE_OK
+
+Estado: `src/example.py` modificada (M). El diff añade una línea en blanco y un comentario: `# SENTINEL_DIFF_5912`.

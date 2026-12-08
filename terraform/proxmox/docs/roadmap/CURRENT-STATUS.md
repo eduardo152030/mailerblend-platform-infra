@@ -1,3 +1,11 @@
+## Fase 7 · Mac–WSL Qwen4 · ACCEPTED / REVIEW PENDING
+
+8 de diciembre de 2026 (Europe/Madrid). [Issue #312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) · [PR #313](https://github.com/eduardo152030/mailerblend-platform-infra/pull/313) · [evidencia Qwen4](evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md). Owner: health/auth/Qwen4/chat PASS. Ejecución secuencial MCA CLI, OpenCode Read y tarea aislada PASS: Read ×3, Write ×1, Bash ×1, archivos de escritura/comando verificados por bytes y solo contenido text. Conflictos de roadmap resueltos por unión sin perder cambios de `main`. Comercial/Codex y Mac sin cambios; VS Code GUI NOT_TESTED. Pendientes regresión final, revisión independiente y merge ya autorizado condicionalmente por PO; #312 se cierra tras el merge.
+
+## Fase 7 · Mac–WSL Remote AI · IN PROGRESS
+
+7 de diciembre de 2026 (Europe/Madrid). [Issue #312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) · [plan](planes/MAC-WSL-REMOTE-AI-PLAN.md) · [aceptación](evidence/mac-wsl-remote-ai-2026-12-07/ACCEPTANCE.md). `mac-ai 1.0.0` y OpenCode `1.19.6` instalados en WSL real. Chat, agente, permisos, sesiones, paths, terminal nueva y rollback: 34/34 PASS; 12/12 tests locales. Sin cambios Mac/Cline, SSH, túneles ni credenciales expuestas en artefactos. Riesgos residuales: HTTP LAN sin cifrar, controles de aplicación no sandbox y clave preexistente en historial local. Outline pendiente por falta de credencial autorizada. Siguiente paso: PR y revisión independiente reforzada; merge bloqueado hasta aceptación del SHA final.
+
 # Fase 7 · #314 Agent Notifications · DONE
 
 `OWNER_ACCEPTANCE_PASS`: confirmación humana del PO para Telegram 4430 y documento 4431. Producción saludable, outbox sin pendientes, n8n activo y Prometheus UP. Issue #314 cerrado; #316 y Outline continúan seguimiento independiente. [Evidencia final](evidence/2026-12-08-agent-notifications-owner-acceptance.json).

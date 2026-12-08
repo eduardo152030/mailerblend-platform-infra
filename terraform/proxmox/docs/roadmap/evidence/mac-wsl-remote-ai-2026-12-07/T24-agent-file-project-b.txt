@@ -1,0 +1,5 @@
+[0m
+> build · ornith-1-5-35b-a3b-ad-q4_k-iq4_xs
+[0m
+[0m→ [0mRead architecture.md
+TOKEN_B_9527 PROJECT_B_OK

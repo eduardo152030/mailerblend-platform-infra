@@ -1,0 +1,19 @@
+test_guide_has_26_sections_and_only_implemented_commands (test_documentation.DocumentationAndPolicyTests) ... ok
+test_policy_is_fail_closed_and_version_is_pinned (test_documentation.DocumentationAndPolicyTests) ... ok
+test_bootstrap_requires_full_commit_without_network (test_installer.InstallerTests) ... ok
+test_install_reinstall_new_shell_and_rollback (test_installer.InstallerTests) ... ok
+test_agent_preserves_cwd_prompt_and_never_enables_auto (test_mac_ai.MacAIUnitTests) ... ok
+test_credential_is_never_in_error_and_permissions_are_enforced (test_mac_ai.MacAIUnitTests) ... ok
+test_file_prompt_with_spaces_and_direct_multiline_are_preserved (test_mac_ai.MacAIUnitTests) ... ok
+test_global_parser_has_only_implemented_commands (test_mac_ai.MacAIUnitTests) ... ok
+test_history_trimming_retains_system_and_latest_exchange (test_mac_ai.MacAIUnitTests) ... ok
+test_models_uses_authenticated_get_without_body (test_mac_ai.MacAIUnitTests) ... ok
+test_stdin_is_used_when_no_prompt_is_given (test_mac_ai.MacAIUnitTests) ... ok
+test_streaming_parses_sse_and_retries_busy_slot (test_mac_ai.MacAIUnitTests) ...
+[Inferencia ocupada o no disponible; reintento 2/3 en 1s]
+ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.291s
+
+OK

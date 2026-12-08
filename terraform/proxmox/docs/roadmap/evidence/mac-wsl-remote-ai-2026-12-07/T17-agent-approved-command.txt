@@ -1,0 +1,5 @@
+PASS
+Permission required: True
+Allow once option: True
+Expected marker observed: True
+Marker: COMMAND_APPROVED_4820

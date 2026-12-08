@@ -1,0 +1,8 @@
+[0m
+> build · ornith-1-5-35b-a3b-ad-q4_k-iq4_xs
+[0m
+[0m✱ [0mGlob "**/*SENTINEL_CODE_2846*"[90m 0 matches[0m
+[0m✱ [0mGrep "SENTINEL_CODE_2846"[90m 1 match[0m
+[0m→ [0mRead src/example.py
+Ruta relativa: `src/example.py`
+Sentinel: `SENTINEL_CODE_2846`

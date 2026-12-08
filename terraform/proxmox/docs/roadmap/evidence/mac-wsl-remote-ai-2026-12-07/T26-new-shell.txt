@@ -1,0 +1,2 @@
+/home/jainer/.local/bin/mac-ai
+NEW_SHELL_OK
