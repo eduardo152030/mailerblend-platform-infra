@@ -34,7 +34,7 @@ print(new[0]["volid"])
 archive=$(pvesm path "$new_volid")
 [[ -f "$archive" && ! -L "$archive" ]]
 zstd -q -t "$archive"
-tar --zstd -tf "$archive" | grep -q '^etc/vzdump/pct.conf$'
+tar --zstd -tf "$archive" | grep -E '^(\./)?etc/vzdump/pct.conf$' >/dev/null
 sha256sum "$archive"
 printf 'NEW_ARCHIVE=%s\n' "$archive"
 printf '%s\n' 'Preserve this PVE archive and create the verified off-host copy before any destruction.'

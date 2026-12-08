@@ -12,7 +12,7 @@ vmid=90614
 [[ "$(sha256sum "$archive" | awk '{print $1}')" == "$expected" ]]
 ! pct status "$vmid" >/dev/null 2>&1
 zstd -q -t "$archive"
-tar --zstd -tf "$archive" | grep -q '^etc/vzdump/pct.conf$'
+tar --zstd -tf "$archive" | grep -E '^(\./)?etc/vzdump/pct.conf$' >/dev/null
 pct restore "$vmid" "$archive" --storage local-lvm --unique 1 \
   --net0 name=eth0,bridge=vmbr0,link_down=1
 [[ "$(pct status "$vmid")" == "status: stopped" ]]
