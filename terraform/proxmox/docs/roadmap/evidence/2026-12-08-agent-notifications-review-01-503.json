@@ -4,7 +4,7 @@
   "issue": 314,
   "review_round": "review-01",
   "project": "agent-notifications-qa",
-  "candidate_commit": "0d876dcf240111d9980ed10f80e4a02060333760",
+  "candidate_commit": "66e5a7890ecfe4588ad38331b0281de580751e8c",
   "webhook_status": 503,
   "cli_status": 503,
   "api_restarted_by_guard": true,
