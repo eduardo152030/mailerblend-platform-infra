@@ -1,3 +1,11 @@
+## #314 · Despliegue productivo autorizado y primera entrega
+
+8 de diciembre de 2026. El PO autorizó merge #317, despliegue CT622/619/610, backups, migración, credenciales, activación y prueba real. Se preservó el alcance Cline/Kimi y la configuración propietaria original `Blazer1x`, sin copiar chat_id. El workflow se desplegó por CLI oficial n8n; N8N_API_KEY no es dependencia runtime y queda no creada para futura automatización API.
+
+Resultado: backup/restauración PASS, imagen SHA aprobada, migración aditiva, API/worker/n8n/Prometheus saludables. Notificación `7e553b67-eb07-4fd2-be9e-8ec04793985d` DELIVERED, mensaje 4430 y documento 4431. #314 permanece abierto hasta confirmación humana; #316 y Outline conservan seguimiento independiente.
+
+
+
 ## #314 · Merge de Agent Notifications y gate productivo
 
 8 de diciembre de 2026 (Europe/Madrid). El reviewer independiente emitió APPROVED_FOR_MERGE sobre `89093bc281fc81b1c0d353b5f643555705b19bdb` y el PO autorizó el cierre de implementación. PR #315 se integró por squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`, con árbol idéntico. Alcance inicial Cline/Kimi; Codex/OpenCode se difieren a #316.

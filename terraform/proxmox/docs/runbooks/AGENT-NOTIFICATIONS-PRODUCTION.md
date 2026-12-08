@@ -3,7 +3,7 @@
 - **Issue:** #314 · **Merge:** `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`
 - **SHA aprobado:** `89093bc281fc81b1c0d353b5f643555705b19bdb`
 - **Árbol aprobado/main:** `38af3efb8fc20c118cb45e50aec616f655de442f` (idéntico)
-- **Estado:** `READY_FOR_PRODUCTION_DEPLOYMENT`; **sin autorización de apply ni prueba real**.
+- **Estado:** `PRODUCTION_DEPLOYED`; informe real DELIVERED 4430/documento 4431; `OWNER_ACCEPTANCE_PASS` pendiente de confirmación PO.
 - **Alcance:** Cline/Kimi únicamente. Codex/OpenCode permanecen en #316.
 
 ## Referencias inmutables
