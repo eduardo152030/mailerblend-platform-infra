@@ -38,8 +38,13 @@ class TelegramResultTests(unittest.TestCase):
         self.assertEqual(7, result["retry_after"])
         self.assertFalse(result["unknown_result"])
 
-    def test_server_error_retryable_client_error_permanent(self):
-        self.assertTrue(telegram._response_result(FakeResponse(503, {}))["retryable"])
+    def test_server_error_valid_envelope_retryable_but_empty_is_ambiguous(self):
+        valid = telegram._response_result(FakeResponse(503, {"ok": False, "error_code": 503, "description": "Unavailable"}))
+        self.assertTrue(valid["retryable"])
+        self.assertFalse(valid["unknown_result"])
+        empty = telegram._response_result(FakeResponse(503, {}))
+        self.assertFalse(empty["retryable"])
+        self.assertTrue(empty["unknown_result"])
         self.assertFalse(telegram._response_result(FakeResponse(400, {"description": "bad"}))["retryable"])
 
     def test_transport_outcome_is_unknown_not_blindly_retried(self):
@@ -66,6 +71,16 @@ class ArtifactTests(unittest.TestCase):
         schema = json.loads((ROOT / "services/infra-eva-assistant-bot/agent-notifications/contract.schema.json").read_text())
         self.assertFalse(schema["additionalProperties"])
         self.assertIn("chat_id", json.dumps(schema["not"]))
+        self.assertEqual("uuid", schema["properties"]["notification_id"]["format"])
+
+    def test_workflow_propagates_status_and_monitoring_is_gated(self):
+        raw = (ROOT / "services/infra-pulpo/workflows/AI Agent Notifications - EVA Telegram.json").read_text()
+        self.assertEqual(2, raw.count('"include": "both"'))
+        self.assertEqual(2, raw.count('"responseCode": "={{ $json.statusCode }}"'))
+        compose = (ROOT / "services/infra-eva-assistant-bot/compose/docker-compose.yml").read_text()
+        self.assertEqual(4, compose.count("${EVA_BACKEND_IMAGE:-eva-backend:latest}"))
+        metrics = (ROOT / "services/infra-prom/config/scrapes/agent-notifications.yml").read_text()
+        self.assertIn("credentials_file: /etc/prometheus/secrets/eva-agent-notifications-gateway", metrics)
 
 
 if __name__ == "__main__":

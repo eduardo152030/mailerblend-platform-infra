@@ -125,6 +125,7 @@ services:
       N8N_HOST: 127.0.0.1
       N8N_PROTOCOL: http
       N8N_SECURE_COOKIE: "false"
+      N8N_PAYLOAD_SIZE_MAX: "3"
       N8N_EDITOR_BASE_URL: http://127.0.0.1:18120/
       WEBHOOK_URL: http://127.0.0.1:18120/
       N8N_DIAGNOSTICS_ENABLED: "false"
@@ -158,6 +159,7 @@ services:
     volumes:
       - ./e2e.py:/qa/e2e.py:ro
       - ./real_test.py:/qa/real_test.py:ro
+      - ./unavailable_test.py:/qa/unavailable_test.py:ro
       - ../../infra-pulpo/agent-notifications/agent-notify:/usr/local/bin/agent-notify:ro
       - ../../infra-pulpo/workflows:/workflows:ro
       - agent_qa_results:/results

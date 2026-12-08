@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 EVENTS = {
     "TASK_STARTED", "TASK_PROGRESS", "TASK_COMPLETED", "TASK_FAILED",
@@ -24,12 +24,23 @@ STRING_LIMITS = {
 }
 URL_FIELDS = {"github_issue_url", "pull_request_url"}
 PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
+CONNECTION_STRING = re.compile(
+    r"(?i)\b(?P<scheme>postgres(?:ql)?(?:\+[a-z0-9]+)?|mysql|mongodb(?:\+srv)?|redis|rediss|amqp|https?)://[^\s:/@]+:[^\s/@]+@"
+)
 SECRET_PATTERNS = [
+    re.compile(r"(?i)(?P<prefix>[\"'](?:password|passwd|token|secret|api[_-]?key|access_token|refresh_token|client_secret|private_key|authorization|cookie|set-cookie|accountkey)[\"']\s*:\s*[\"'])(?P<value>[^\"']*)(?P<suffix>[\"'])"),
+    re.compile(r"(?i)(?P<prefix>\b(?:password|passwd|token|secret|secret_key|api[_-]?key|access_token|refresh_token|client_secret|accountkey|aws_secret_access_key)\s*[:=]\s*)(?P<value>[^\s,;]+)"),
+    re.compile(r"(?i)(?P<prefix>\b(?:authorization|proxy-authorization)\s*:\s*(?:bearer|basic)\s+)(?P<value>[A-Za-z0-9._~+/=-]+)"),
+    re.compile(r"(?i)(?P<prefix>\b(?:cookie|set-cookie)\s*:\s*)(?P<value>[^\r\n]+)"),
+    re.compile(r"(?i)(?P<prefix>[?&](?:x-amz-[^=&]+|x-goog-[^=&]+|token|key|signature|sig|secret|password)=)(?P<value>[^&\s]+)"),
     re.compile(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b"),
     re.compile(r"\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}\b"),
-    re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}", re.I),
-    re.compile(r"(?i)\b(password|passwd|token|secret|api[_-]?key)\s*[:=]\s*([^\s,;]+)"),
-    re.compile(r"(?i)([?&](?:token|key|signature|sig|secret|password)=)[^&\s]+"),
+    re.compile(r"\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}", re.I),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{25,}\b"),
+    re.compile(r"\b(?:sk-ant-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})\b"),
+    re.compile(r"\b(?:xox[baprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{20,}|pypi-[A-Za-z0-9_-]{20,}|dop_v1_[a-f0-9]{32,}|whsec_[A-Za-z0-9]{16,})\b"),
+    re.compile(r"\bSG\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
 ]
 
 
@@ -41,14 +52,15 @@ def redact(value: str) -> tuple[str, int]:
     count = 0
     value, n = PRIVATE_KEY.subn("[REDACTED PRIVATE KEY]", value)
     count += n
+    value, n = CONNECTION_STRING.subn(lambda m: f"{m.group('scheme')}://[REDACTED]@", value)
+    count += n
     for pattern in SECRET_PATTERNS:
         def replacement(match: re.Match) -> str:
             nonlocal count
             count += 1
-            if pattern is SECRET_PATTERNS[3]:
-                return f"{match.group(1)}=[REDACTED]"
-            if pattern is SECRET_PATTERNS[4]:
-                return f"{match.group(1)}[REDACTED]"
+            groups = match.groupdict()
+            if "prefix" in groups:
+                return groups["prefix"] + "[REDACTED]" + (groups.get("suffix") or "")
             return "[REDACTED]"
         value = pattern.sub(replacement, value)
     return value, count
@@ -96,16 +108,16 @@ def normalize(payload: Any) -> tuple[dict, int]:
         raise ContractError("notification destination is centrally managed")
     allowed = set(STRING_LIMITS) | {
         "event", "severity", "evidence_links", "start_time", "completion_time",
-        "timestamp", "idempotency_key", "report",
+        "timestamp", "idempotency_key", "report", "delivery_format",
     }
     unknown = set(payload) - allowed
     if unknown:
         raise ContractError(f"unsupported fields: {', '.join(sorted(unknown))}")
     event = payload.get("event")
-    if event not in EVENTS:
+    if not isinstance(event, str) or event not in EVENTS:
         raise ContractError("unsupported event")
     severity = payload.get("severity", "INFO")
-    if severity not in SEVERITIES:
+    if not isinstance(severity, str) or severity not in SEVERITIES:
         raise ContractError("unsupported severity")
     result = {"notification_id": payload.get("notification_id") or str(uuid4()), "event": event, "severity": severity}
     redactions = 0
@@ -118,6 +130,10 @@ def normalize(payload: Any) -> tuple[dict, int]:
     for key in ("agent", "project", "title"):
         if not result.get(key):
             raise ContractError(f"{key} is required")
+    try:
+        result["notification_id"] = str(UUID(result["notification_id"]))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ContractError("notification_id must be a valid UUID") from exc
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", result["agent"]):
         raise ContractError("invalid agent name")
     if event != "CUSTOM_MESSAGE" and not result.get("task_id"):
@@ -150,7 +166,14 @@ def normalize(payload: Any) -> tuple[dict, int]:
         if not isinstance(report, dict) or set(report) != {"name", "content"}:
             raise ContractError("report requires exactly name and content")
         name, content = report["name"], report["content"]
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}\.(?:md|txt)", name):
+        if not isinstance(name, str):
+            raise ContractError("report name must be a string")
+        extension = ".txt" if name.lower().endswith(".txt") else (".md" if name.lower().endswith(".md") else "")
+        stem = name[:-len(extension)] if extension else name
+        stem, count = redact(stem)
+        redactions += count
+        name = re.sub(r"[^A-Za-z0-9._-]+", "_", stem) + extension
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}\.(?:md|txt)", name):
             raise ContractError("report name must end in .md or .txt")
         if not isinstance(content, str) or not content or len(content.encode()) > 2_000_000:
             raise ContractError("report content must be 1 byte to 2 MB")
@@ -161,6 +184,14 @@ def normalize(payload: Any) -> tuple[dict, int]:
             result["full_result"] = content
     else:
         result["report"] = None
+    delivery_format = payload.get("delivery_format", "AUTO")
+    if not isinstance(delivery_format, str) or delivery_format not in {"AUTO", "TEXT", "DOCUMENT"}:
+        raise ContractError("delivery_format must be AUTO, TEXT or DOCUMENT")
+    result["delivery_format"] = delivery_format
+    if result["report"] is None and result.get("full_result") and (
+        delivery_format == "DOCUMENT" or (delivery_format == "AUTO" and len(result["full_result"]) > 12000)
+    ):
+        result["report"] = {"name": "eva-full-result.txt", "content": result["full_result"]}
     if not any((result.get("summary"), result.get("full_result"), result.get("report"))):
         raise ContractError("summary, full_result or report is required")
     return result, redactions

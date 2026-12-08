@@ -23,6 +23,8 @@ class Settings:
     requests_per_minute: int = 30
     content_retention_days: int = 30
     metadata_retention_days: int = 90
+    recovery_interval_seconds: float = 5.0
+    heartbeat_stale_seconds: int = 15
 
     @classmethod
     def load(cls) -> "Settings":
@@ -44,6 +46,8 @@ class Settings:
             requests_per_minute=int(os.getenv("AGENT_NOTIFICATIONS_REQUESTS_PER_MINUTE", "30")),
             content_retention_days=int(os.getenv("AGENT_NOTIFICATIONS_CONTENT_RETENTION_DAYS", "30")),
             metadata_retention_days=int(os.getenv("AGENT_NOTIFICATIONS_METADATA_RETENTION_DAYS", "90")),
+            recovery_interval_seconds=float(os.getenv("AGENT_NOTIFICATIONS_RECOVERY_INTERVAL_SECONDS", "5")),
+            heartbeat_stale_seconds=int(os.getenv("AGENT_NOTIFICATIONS_HEARTBEAT_STALE_SECONDS", "15")),
         )
 
     def require_ready(self) -> None:

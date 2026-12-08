@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
+from uuid import uuid4
 
 from sqlalchemy import text
 
@@ -14,6 +16,20 @@ from .render import render, split_message
 from .security import Settings
 
 LOG = logging.getLogger("agent-notifications")
+
+
+class LeaseLost(RuntimeError):
+    """Another worker recovered/replaced this lease; do not overwrite its state."""
+
+
+def heartbeat(db, instance_id: str) -> None:
+    db.execute(text("""
+        INSERT INTO agent_notifications.worker_state(id,instance_id,heartbeat_at,updated_at)
+        VALUES ('worker',:instance,now(),now())
+        ON CONFLICT (id) DO UPDATE SET instance_id=EXCLUDED.instance_id,
+            heartbeat_at=EXCLUDED.heartbeat_at,updated_at=EXCLUDED.updated_at
+    """), {"instance": instance_id})
+    db.commit()
 
 
 def owner_chat_id(db, settings: Settings) -> int:
@@ -28,7 +44,7 @@ def owner_chat_id(db, settings: Settings) -> int:
 def recover_interrupted(db) -> dict:
     unknown = db.execute(text("""
         UPDATE agent_notifications.requests AS r
-        SET status='DELIVERY_UNKNOWN', leased_until=NULL,
+        SET status='DELIVERY_UNKNOWN', leased_until=NULL, lease_token=NULL,
             last_error='Interrupted while Telegram delivery outcome was unknown', updated_at=now()
         WHERE r.status='PROCESSING' AND r.leased_until < now()
           AND (SELECT a.outcome FROM agent_notifications.attempts a
@@ -36,7 +52,7 @@ def recover_interrupted(db) -> dict:
     """)).rowcount
     retry = db.execute(text("""
         UPDATE agent_notifications.requests
-        SET status='RETRYING', leased_until=NULL, next_attempt_at=now(),
+        SET status='RETRYING', leased_until=NULL, lease_token=NULL, next_attempt_at=now(),
             last_error='Recovered interrupted queue item', updated_at=now()
         WHERE status='PROCESSING' AND leased_until < now()
     """)).rowcount
@@ -54,22 +70,28 @@ def claim(db, settings: Settings):
             FOR UPDATE SKIP LOCKED
         )
         UPDATE agent_notifications.requests AS r
-        SET status='PROCESSING', leased_until=now() + interval '90 seconds', updated_at=now()
+        SET status='PROCESSING', leased_until=now() + interval '90 seconds',
+            lease_token=:lease, updated_at=now()
         FROM candidate WHERE r.notification_id=candidate.notification_id
         RETURNING r.*
-    """), {"max_attempts": settings.max_attempts}).mappings().first()
+    """), {"max_attempts": settings.max_attempts, "lease": str(uuid4())}).mappings().first()
 
 
-def begin_attempt(db, notification_id: str, operation: str) -> int:
-    number = db.execute(text("""
+def begin_attempt(db, row, operation: str) -> int:
+    result = db.execute(text("""
         UPDATE agent_notifications.requests
         SET attempt_count=attempt_count+1, updated_at=now()
-        WHERE notification_id=:id RETURNING attempt_count
-    """), {"id": notification_id}).scalar_one()
+        WHERE notification_id=:id AND lease_token=:lease
+        RETURNING attempt_count
+    """), {"id": row["notification_id"], "lease": row["lease_token"]})
+    if result.rowcount != 1:
+        db.rollback()
+        raise LeaseLost(row["notification_id"])
+    number = result.scalar_one()
     db.execute(text("""
         INSERT INTO agent_notifications.attempts(notification_id,attempt_number,operation,outcome)
         VALUES (:id,:number,:operation,'SENDING')
-    """), {"id": notification_id, "number": number, "operation": operation})
+    """), {"id": row["notification_id"], "number": number, "operation": operation, "lease": row["lease_token"]})
     db.commit()
     return number
 
@@ -80,28 +102,33 @@ def safe_error(response: dict) -> str:
 
 
 def finish_success(db, row, operation: str, number: int, message_id: str, more: bool):
+    if operation == "MESSAGE":
+        result = db.execute(text("""
+            UPDATE agent_notifications.requests
+            SET status=:status, next_chunk_index=next_chunk_index+1,
+                message_ids=message_ids || CAST(:ids AS jsonb), failure_count=0,
+                leased_until=NULL, lease_token=NULL, last_error=NULL, updated_at=now(),
+                delivered_at=CASE WHEN :done THEN now() ELSE delivered_at END
+            WHERE notification_id=:id AND lease_token=:lease
+        """), {"id": row["notification_id"], "ids": json.dumps([message_id]),
+               "status": "QUEUED" if more else "DELIVERED", "done": not more,
+               "lease": row["lease_token"]})
+    else:
+        result = db.execute(text("""
+            UPDATE agent_notifications.requests
+            SET status='DELIVERED', document_message_id=:message_id, failure_count=0,
+                leased_until=NULL, lease_token=NULL, last_error=NULL, updated_at=now(), delivered_at=now()
+            WHERE notification_id=:id AND lease_token=:lease
+        """), {"id": row["notification_id"], "message_id": message_id,
+               "lease": row["lease_token"]})
+    if result.rowcount != 1:
+        db.rollback()
+        raise LeaseLost(row["notification_id"])
     db.execute(text("""
         INSERT INTO agent_notifications.attempts(
             notification_id,attempt_number,operation,outcome,telegram_message_id
         ) VALUES (:id,:number,:operation,'DELIVERED',:message_id)
     """), {"id": row["notification_id"], "number": number, "operation": operation, "message_id": message_id})
-    if operation == "MESSAGE":
-        db.execute(text("""
-            UPDATE agent_notifications.requests
-            SET status=:status, next_chunk_index=next_chunk_index+1,
-                message_ids=message_ids || CAST(:ids AS jsonb), failure_count=0,
-                leased_until=NULL, last_error=NULL, updated_at=now(),
-                delivered_at=CASE WHEN :done THEN now() ELSE delivered_at END
-            WHERE notification_id=:id
-        """), {"id": row["notification_id"], "ids": json.dumps([message_id]),
-               "status": "QUEUED" if more else "DELIVERED", "done": not more})
-    else:
-        db.execute(text("""
-            UPDATE agent_notifications.requests
-            SET status='DELIVERED', document_message_id=:message_id, failure_count=0,
-                leased_until=NULL, last_error=NULL, updated_at=now(), delivered_at=now()
-            WHERE notification_id=:id
-        """), {"id": row["notification_id"], "message_id": message_id})
     db.commit()
 
 
@@ -117,6 +144,19 @@ def finish_failure(db, row, operation: str, number: int, response: dict, setting
     except (TypeError, ValueError):
         delay = 30
     message = safe_error(response)
+    result = db.execute(text("""
+        UPDATE agent_notifications.requests
+        SET status=:status, failure_count=:failures, leased_until=NULL, lease_token=NULL,
+            last_error=:message,
+            next_attempt_at=CASE WHEN :retry THEN now() + make_interval(secs => :delay)
+                                 ELSE next_attempt_at END,
+            updated_at=now()
+        WHERE notification_id=:id AND lease_token=:lease
+    """), {"id": row["notification_id"], "status": status, "failures": failures,
+           "message": message, "retry": retry, "delay": delay, "lease": row["lease_token"]})
+    if result.rowcount != 1:
+        db.rollback()
+        raise LeaseLost(row["notification_id"])
     db.execute(text("""
         INSERT INTO agent_notifications.attempts(
             notification_id,attempt_number,operation,outcome,error_type,error_message,retry_after_seconds
@@ -124,15 +164,6 @@ def finish_failure(db, row, operation: str, number: int, response: dict, setting
     """), {"id": row["notification_id"], "number": number, "operation": operation,
            "outcome": outcome, "error_type": response.get("error_type", "telegram_error")[:80],
            "message": message, "delay": delay if retry else None})
-    db.execute(text("""
-        UPDATE agent_notifications.requests
-        SET status=:status, failure_count=:failures, leased_until=NULL, last_error=:message,
-            next_attempt_at=CASE WHEN :retry THEN now() + make_interval(secs => :delay)
-                                 ELSE next_attempt_at END,
-            updated_at=now()
-        WHERE notification_id=:id
-    """), {"id": row["notification_id"], "status": status, "failures": failures,
-           "message": message, "retry": retry, "delay": delay})
     db.commit()
     return status
 
@@ -150,7 +181,7 @@ async def process_one(settings: Settings) -> bool:
         chunks = split_message(render(payload))
         index = row["next_chunk_index"]
         operation = "MESSAGE" if index < len(chunks) else "DOCUMENT"
-        number = begin_attempt(db, row["notification_id"], operation)
+        number = begin_attempt(db, row, operation)
         if operation == "MESSAGE":
             response = await telegram.send_message(chat_id, chunks[index])
         else:
@@ -208,9 +239,22 @@ async def run() -> None:
     finally:
         db.close()
     LOG.info("agent notification worker started; recovery=%s", recovered)
+    instance_id = str(uuid4())
+    last_maintenance = 0.0
     loops = 0
     while True:
         try:
+            now = time.monotonic()
+            if now - last_maintenance >= settings.recovery_interval_seconds:
+                db = SessionLocal()
+                try:
+                    recovered = recover_interrupted(db)
+                    heartbeat(db, instance_id)
+                    if any(recovered.values()):
+                        LOG.info("periodic lease recovery=%s", recovered)
+                finally:
+                    db.close()
+                last_maintenance = now
             worked = await process_one(settings)
             loops += 1
             if loops % 1800 == 0:

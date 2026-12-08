@@ -58,15 +58,29 @@ def _response_result(resp: httpx.Response) -> dict:
         data = resp.json()
     except ValueError:
         data = {}
+    if not isinstance(data, dict):
+        data = {}
     if resp.status_code == 200 and data.get("ok") is True:
         return data
-    parameters = data.get("parameters") or {}
+    valid_rejection = (
+        data.get("ok") is False and isinstance(data.get("error_code"), int)
+        and isinstance(data.get("description"), str) and bool(data["description"].strip())
+    )
+    parameters = data.get("parameters") if isinstance(data.get("parameters"), dict) else {}
+    ambiguous = resp.status_code >= 500 or resp.status_code == 200
+    if ambiguous and not valid_rejection:
+        return {
+            "ok": False, "error_type": "invalid_telegram_response",
+            "http_status": resp.status_code, "error_code": data.get("error_code", resp.status_code),
+            "error": "Telegram outcome is unknown after an invalid or empty response",
+            "retryable": False, "unknown_result": True,
+        }
     return {
         "ok": False, "error_type": "telegram_http", "http_status": resp.status_code,
         "error_code": data.get("error_code", resp.status_code),
         "error": data.get("description", "Telegram rejected the request")[:300],
         "retry_after": parameters.get("retry_after"),
-        "retryable": resp.status_code == 429 or resp.status_code >= 500,
+        "retryable": resp.status_code == 429 or (resp.status_code >= 500 and valid_rejection),
         "unknown_result": False,
     }
 

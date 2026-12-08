@@ -43,10 +43,18 @@ def main() -> int:
     workflow = json.loads(raw.replace("__EVA_GATEWAY_CREDENTIAL_ID__", credential))
     active = workflow.pop("active", False)
     existing = None
-    for candidate in api(base, key, "GET", "/workflows?limit=250").get("data", []):
-        if candidate.get("name") == workflow["name"]:
-            existing = candidate
+    cursor = None
+    while True:
+        from urllib.parse import urlencode
+        query = urlencode({"limit": 100, **({"cursor": cursor} if cursor else {})})
+        page = api(base, key, "GET", f"/workflows?{query}")
+        for candidate in page.get("data", []):
+            if candidate.get("name") == workflow["name"]:
+                existing = candidate
+                break
+        if existing or not page.get("nextCursor"):
             break
+        cursor = page["nextCursor"]
     if existing:
         if not args.backup_dir:
             raise SystemExit("--backup-dir is required before updating an existing workflow")
@@ -55,7 +63,7 @@ def main() -> int:
         backup = args.backup_dir / f"agent-notifications-{int(time.time())}.json"
         backup.write_text(json.dumps(current, indent=2), encoding="utf-8")
         backup.chmod(stat.S_IRUSR | stat.S_IWUSR)
-        saved = api(base, key, "PATCH", f"/workflows/{existing['id']}", workflow)
+        saved = api(base, key, "PUT", f"/workflows/{existing['id']}", workflow)
     else:
         saved = api(base, key, "POST", "/workflows", workflow)
     desired = bool(args.activate)

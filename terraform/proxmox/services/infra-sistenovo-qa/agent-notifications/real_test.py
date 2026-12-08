@@ -19,6 +19,7 @@ def deliver(event, summary, report=None, full_result=None, pr=None):
         body["report"] = report
     if full_result:
         body["full_result"] = full_result
+        body["delivery_format"] = "TEXT"
     if pr:
         body["pull_request_url"] = pr
     code, response = e2e.send(body, via_n8n=True)

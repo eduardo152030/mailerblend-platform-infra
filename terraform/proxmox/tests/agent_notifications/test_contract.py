@@ -62,7 +62,7 @@ class ContractTests(unittest.TestCase):
 
     def test_hash_ignores_generated_identity_but_not_content(self):
         first, _ = normalize(valid())
-        second_data = valid(); second_data["notification_id"] = "different"; second_data["timestamp"] = "2027-01-01T00:00:00+00:00"
+        second_data = valid(); second_data["notification_id"] = "22222222-2222-4222-8222-222222222222"; second_data["timestamp"] = "2027-01-01T00:00:00+00:00"
         second, _ = normalize(second_data)
         self.assertEqual(request_hash(first), request_hash(second))
         second["summary"] = "changed"
@@ -70,6 +70,7 @@ class ContractTests(unittest.TestCase):
 
     def test_long_message_is_fragmented_below_telegram_limit(self):
         data = valid(); data["full_result"] = "\n\n".join(f"Section {i}: " + "x" * 300 for i in range(50))
+        data["delivery_format"] = "TEXT"
         normalized, _ = normalize(data)
         chunks = split_message(render(normalized))
         self.assertGreater(len(chunks), 2)

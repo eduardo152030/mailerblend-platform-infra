@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from db import SessionLocal
 from .contract import ContractError, normalize, request_hash
@@ -10,6 +10,7 @@ from .repository import (
     IdempotencyConflict, RateLimitExceeded, enqueue, get_for_agent, public_view,
 )
 from .security import AuthError, Settings, authenticate, secure_equal
+from .operations import operational_status, prometheus_text
 
 router = APIRouter(prefix="/internal/agent-notifications/v1", tags=["agent-notifications"])
 
@@ -27,12 +28,30 @@ def credentials(request: Request):
 
 
 async def json_body(request: Request):
-    length = int(request.headers.get("Content-Length", "0") or 0)
-    if length > 2_200_000:
-        raise ContractError("request body too large")
+    raw_length = request.headers.get("Content-Length")
+    if raw_length is not None:
+        try:
+            length = int(raw_length)
+        except (TypeError, ValueError) as exc:
+            raise ContractError("invalid Content-Length") from exc
+        if length < 0:
+            raise ContractError("invalid Content-Length")
+        if length > 2_200_000:
+            raise ContractError("request body too large")
+    body = bytearray()
     try:
-        return await request.json()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 2_200_000:
+                raise ContractError("request body too large")
+            body.extend(chunk)
+    except ContractError:
+        raise
     except Exception as exc:
+        raise ContractError("could not read request body") from exc
+    try:
+        import json
+        return json.loads(bytes(body))
+    except (ValueError, UnicodeDecodeError) as exc:
         raise ContractError("valid JSON required") from exc
 
 
@@ -94,8 +113,25 @@ async def notification_health(request: Request):
     settings = Settings.load()
     if not secure_equal(request.headers.get("X-EVA-Agent-Gateway", ""), settings.gateway_token):
         return error(401, "unauthorized", "invalid gateway credentials")
+    db = SessionLocal()
     try:
-        settings.require_ready()
-        return {"ok": True, "status": "ready"}
+        status = operational_status(db, settings)
+        return status if status["ok"] else JSONResponse(status_code=503, content=status)
     except (AuthError, RuntimeError):
         return error(503, "not_ready", "agent notification service is not ready")
+    finally:
+        db.close()
+
+
+@router.get("/metrics")
+async def notification_metrics(request: Request):
+    settings = Settings.load()
+    if not secure_equal(request.headers.get("X-EVA-Agent-Gateway", ""), settings.gateway_token):
+        return error(401, "unauthorized", "invalid gateway credentials")
+    db = SessionLocal()
+    try:
+        return PlainTextResponse(prometheus_text(operational_status(db, settings)), media_type="text/plain; version=0.0.4")
+    except (AuthError, RuntimeError):
+        return PlainTextResponse("eva_agent_notifications_ready 0\n", status_code=503)
+    finally:
+        db.close()

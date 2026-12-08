@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS agent_notifications.requests (
     failure_count INTEGER NOT NULL DEFAULT 0,
     next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     leased_until TIMESTAMPTZ,
+    lease_token TEXT,
     next_chunk_index INTEGER NOT NULL DEFAULT 0,
     message_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
     document_message_id TEXT,
@@ -49,3 +50,10 @@ CREATE TABLE IF NOT EXISTS agent_notifications.attempts (
 
 CREATE INDEX IF NOT EXISTS agent_attempts_notification_idx
     ON agent_notifications.attempts (notification_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS agent_notifications.worker_state (
+    id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    heartbeat_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
+);

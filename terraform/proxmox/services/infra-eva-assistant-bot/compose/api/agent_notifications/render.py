@@ -53,15 +53,17 @@ def split_message(text: str, limit: int = 3900) -> list[str]:
     if not text:
         return [""]
     chunks, remaining = [], text
-    while len(remaining) > limit:
-        cut = remaining.rfind("\n", 0, limit - 40)
-        if cut < limit // 2:
-            cut = remaining.rfind(" ", 0, limit - 40)
-        if cut < limit // 2:
-            cut = limit - 40
-        part = remaining[:cut].rstrip()
-        chunks.append(part)
-        remaining = remaining[cut:].lstrip()
+    allowance = limit - 40
+    while len(remaining) > allowance:
+        newline = remaining.rfind("\n", 0, allowance)
+        space = remaining.rfind(" ", 0, allowance)
+        cut = max(newline, space)
+        if cut < allowance // 2:
+            cut = allowance
+        else:
+            cut += 1  # Preserve the separator exactly; never strip content.
+        chunks.append(remaining[:cut])
+        remaining = remaining[cut:]
     chunks.append(remaining)
     if len(chunks) == 1:
         return chunks
@@ -70,3 +72,9 @@ def split_message(text: str, limit: int = 3900) -> list[str]:
     if any(len(header) + len(chunk) > 4096 for header, chunk in zip(headers, chunks)):
         return split_message(text, limit - 100)
     return [header + chunk for header, chunk in zip(headers, chunks)]
+
+
+def unsplit_message(chunks: list[str]) -> str:
+    """Test/audit helper proving lossless payload reconstruction."""
+    import re
+    return "".join(re.sub(r"^\[Part \d+/\d+\]\n", "", chunk, count=1) for chunk in chunks) if len(chunks) > 1 else (chunks[0] if chunks else "")

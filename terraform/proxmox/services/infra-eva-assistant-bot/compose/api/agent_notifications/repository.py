@@ -50,6 +50,20 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
         if existing["request_hash"] != digest:
             raise IdempotencyConflict("idempotency key already has a different payload")
         return existing, True
+    primary = db.execute(text(
+        "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
+    ), {"id": payload["notification_id"]}).mappings().first()
+    if primary:
+        raise IdempotencyConflict("notification_id already exists")
+    # Serialize rate checks per agent for the whole transaction, not just INSERT.
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:agent))"), {"agent": payload["agent"]})
+    existing = _existing(db, payload["agent"], payload["idempotency_key"])
+    if existing:
+        if existing["request_hash"] != digest:
+            db.rollback()
+            raise IdempotencyConflict("idempotency key already has a different payload")
+        db.commit()
+        return existing, True
     count = db.execute(text("""
         SELECT count(*) FROM agent_notifications.requests
         WHERE agent_name=:agent AND created_at >= now() - interval '1 minute'
@@ -65,7 +79,7 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
             :id, :agent, :key, :hash, :project, :task, :event,
             CAST(:payload AS jsonb), :redactions
         )
-        ON CONFLICT (agent_name, idempotency_key) DO NOTHING
+        ON CONFLICT DO NOTHING
         RETURNING *
     """), {
         "id": payload["notification_id"], "agent": payload["agent"],
@@ -75,11 +89,13 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
         "redactions": redactions,
     }).mappings().first()
     if row is None:
-        existing = _existing(db, payload["agent"], payload["idempotency_key"])
-        if existing and existing["request_hash"] == digest:
+        primary = db.execute(text(
+            "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
+        ), {"id": payload["notification_id"]}).mappings().first()
+        if primary and primary["agent_name"] == payload["agent"] and primary["idempotency_key"] == payload["idempotency_key"] and primary["request_hash"] == digest:
             db.commit()
-            return existing, True
+            return primary, True
         db.rollback()
-        raise IdempotencyConflict("idempotency key already has a different payload")
+        raise IdempotencyConflict("notification identity or idempotency key already exists")
     db.commit()
     return row, False

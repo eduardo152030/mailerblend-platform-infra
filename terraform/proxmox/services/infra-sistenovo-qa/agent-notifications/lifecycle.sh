@@ -61,6 +61,11 @@ PY
   up)
     "${COMPOSE[@]}" up -d --no-build postgres mock-telegram agent-api worker n8n-postgres n8n
     ;;
+  test-503)
+    "${COMPOSE[@]}" stop agent-api
+    trap '"${COMPOSE[@]}" up -d --no-build agent-api' EXIT
+    "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import unavailable_test'
+    ;;
   real-up)
     test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
     test "$(stat -c %a "$REAL_ENV")" = 600 || { echo 'real env must have mode 0600' >&2; exit 2; }
@@ -103,5 +108,5 @@ PY
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
 esac

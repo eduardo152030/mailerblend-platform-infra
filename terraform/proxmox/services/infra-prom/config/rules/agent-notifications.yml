@@ -1,0 +1,25 @@
+groups:
+  - name: agent-notifications-operational-health
+    rules:
+      - alert: EvaAgentNotificationsNotReady
+        expr: eva_agent_notifications_ready == 0
+        for: 3m
+        labels: {severity: critical, service: infra-eva-assistant-bot}
+        annotations:
+          summary: EVA agent notification service is not operationally ready
+      - alert: EvaAgentNotificationsQueueBacklog
+        expr: eva_agent_notifications_queue_depth > 100 or eva_agent_notifications_oldest_pending_age_seconds > 900
+        for: 10m
+        labels: {severity: warning, service: infra-eva-assistant-bot}
+        annotations:
+          summary: EVA agent notification queue has depth or age backlog
+      - alert: EvaAgentNotificationsDeliveryUnknown
+        expr: increase(eva_agent_notifications_delivery_unknown[10m]) > 0
+        labels: {severity: warning, service: infra-eva-assistant-bot}
+        annotations:
+          summary: EVA agent notification has an ambiguous Telegram delivery requiring reconciliation
+      - alert: EvaAgentNotificationsFailed
+        expr: increase(eva_agent_notifications_failed[10m]) > 0
+        labels: {severity: warning, service: infra-eva-assistant-bot}
+        annotations:
+          summary: EVA agent notification failed permanently

@@ -30,6 +30,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--status", dest="task_status", default="")
     p.add_argument("--environment", default="")
     p.add_argument("--severity", default="INFO")
+    p.add_argument("--delivery-format", choices=["AUTO", "TEXT", "DOCUMENT"], default="AUTO")
     p.add_argument("--start-time", default="")
     p.add_argument("--completion-time", default="")
     p.add_argument("--duration", default="")
@@ -121,6 +122,7 @@ def main() -> int:
             "notification_id": args.notification_id or str(uuid4()),
             "task_id": args.task_id or None, "agent": args.agent,
             "project": args.project, "event": args.event, "severity": args.severity,
+            "delivery_format": args.delivery_format,
             "title": args.title, "summary": args.summary or None,
             "full_result": full_result or None, "task_status": args.task_status or None,
             "environment": args.environment or None, "start_time": args.start_time or None,

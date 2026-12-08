@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import http.cookiejar
 import http.cookiejar as cookiejar
+import http.client
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -20,7 +22,11 @@ from sqlalchemy import text
 
 from db import SessionLocal
 from agent_notifications.security import Settings
-from agent_notifications.worker import cleanup_retention, recover_interrupted
+from agent_notifications.contract import normalize, request_hash
+from agent_notifications.repository import enqueue, RateLimitExceeded
+from agent_notifications.worker import (
+    LeaseLost, cleanup_retention, claim, finish_success, recover_interrupted,
+)
 
 DIRECT = "http://agent-api:8000/internal/agent-notifications/v1"
 N8N = "http://n8n:5678/webhook/agent-notifications/v1"
@@ -99,6 +105,56 @@ def mock_state():
 
 def db_connect():
     return psycopg.connect(os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://"))
+
+
+def n8n_db_connect():
+    return psycopg.connect(f"postgresql://agent_n8n:{os.environ['AGENT_QA_N8N_DB_PASSWORD']}@n8n-postgres:5432/agent_n8n_qa")
+
+
+def http_text(url, headers=None):
+    request = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return response.status, response.read().decode(), dict(response.headers)
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode(), dict(exc.headers)
+
+
+def http_raw(url, data, headers, chunked=False):
+    body = data if isinstance(data, bytes) else data.encode()
+    request = urllib.request.Request(url, data=body, method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return response.status, response.read().decode(), dict(response.headers)
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode(), dict(exc.headers)
+
+
+def http_chunked(url, data, headers):
+    connection = http.client.HTTPConnection("agent-api", 8000, timeout=25)
+    connection.request("POST", "/internal/agent-notifications/v1/notifications", body=data, headers={**headers, "Transfer-Encoding": "chunked"}, encode_chunked=True)
+    response = connection.getresponse()
+    raw = response.read().decode()
+    connection.close()
+    return response.status, raw, dict(response.getheaders())
+
+
+def insert_fixture(body, status="QUEUED", lease_expired=False, sending=False):
+    leased = "now()-interval '2 minutes'" if lease_expired else "NULL"
+    next_attempt = "now()+interval '1 hour'" if status == "QUEUED" else "now()"
+    with db_connect() as conn:
+        conn.execute(f"""
+            INSERT INTO agent_notifications.requests(
+                notification_id,agent_name,idempotency_key,request_hash,project_name,task_id,
+                event_type,status,payload,leased_until,next_attempt_at
+            ) VALUES (%s,'codex',%s,'0','agent-notifications-qa','qa-314','TASK_PROGRESS',
+                      %s,%s::jsonb,{leased},{next_attempt})
+        """, (body["notification_id"], body["idempotency_key"], status, json.dumps(body)))
+        if sending:
+            conn.execute("""
+                INSERT INTO agent_notifications.attempts(notification_id,attempt_number,operation,outcome)
+                VALUES (%s,1,'MESSAGE','SENDING')
+            """, (body["notification_id"],))
 
 
 def bootstrap_n8n():
@@ -239,6 +295,7 @@ def case_long_message():
     control(reset=True)
     body = payload(summary="Long synthetic result")
     body["full_result"] = "\n\n".join(f"Section {i}: " + "x" * 500 for i in range(30))
+    body["delivery_format"] = "TEXT"
     send(body)
     delivered = wait(body["notification_id"], timeout=35)
     messages = [r for r in mock_state()["requests"] if r["method"] == "sendMessage"]
@@ -249,7 +306,7 @@ def case_long_message():
 
 
 def case_retry_and_duplicate_prevention():
-    control([{"status": 429, "body": {"ok": False, "description": "Too Many Requests", "parameters": {"retry_after": 1}}}], reset=True)
+    control([{"status": 429, "body": {"ok": False, "error_code": 429, "description": "Too Many Requests", "parameters": {"retry_after": 1}}}], reset=True)
     body = payload(summary="Retry once then succeed")
     send(body)
     delivered = wait(body["notification_id"], timeout=20)
@@ -297,39 +354,88 @@ def case_persistence():
 
 
 def case_recovery_and_unknown_outcome():
-    body = payload(summary="Recover lease before any Telegram request")
-    with db_connect() as conn:
-        conn.execute("""
-            INSERT INTO agent_notifications.requests(
-                notification_id,agent_name,idempotency_key,request_hash,project_name,task_id,
-                event_type,status,payload,leased_until
-            ) VALUES (%s,'codex',%s,'0', 'agent-notifications-qa','qa-314','TASK_PROGRESS',
-                      'PROCESSING',%s::jsonb,now()-interval '2 minutes')
-        """, (body["notification_id"], body["idempotency_key"], json.dumps(body)))
+    # Expired lease without SENDING: the live periodic loop must recover it.
+    body = payload(summary="Recover expired lease without restarting worker")
+    insert_fixture(body, status="PROCESSING", lease_expired=True)
+    delivered = wait(body["notification_id"], timeout=20)
+    # Expired lease after SENDING is ambiguous, never blindly retried.
+    ambiguous = payload(summary="Recover expired sending lease as unknown")
+    insert_fixture(ambiguous, status="PROCESSING", lease_expired=True, sending=True)
+    unknown = wait(ambiguous["notification_id"], expected="DELIVERY_UNKNOWN", timeout=20)
+    assert unknown["attempt_count"] == 0 or unknown["attempt_count"] == 1
+    # Invalid 503 is ambiguous; valid Telegram 503 envelope may be retried.
+    control([{"status": 503, "body": {}}], reset=True)
+    invalid = payload(summary="Invalid 503 response")
+    send(invalid)
+    invalid_state = wait(invalid["notification_id"], expected="DELIVERY_UNKNOWN")
+    assert invalid_state["attempt_count"] == 1
+    control([{"status": 503, "body": {"ok": False, "error_code": 503, "description": "Unavailable"}}], reset=True)
+    valid = payload(summary="Valid 503 rejection followed by success")
+    send(valid)
+    valid_state = wait(valid["notification_id"], timeout=20)
+    assert valid_state["attempt_count"] == 2
+    # Two recovery actors and an old worker must not overwrite the new lease.
+    fenced = payload(summary="Fencing after concurrent recovery")
+    insert_fixture(fenced)
     db = SessionLocal()
     try:
-        recovered = recover_interrupted(db)
+        db.execute(text("UPDATE agent_notifications.requests SET next_attempt_at=now() WHERE notification_id=:id"), {"id": fenced["notification_id"]})
+        old = dict(claim(db, Settings.load()))
+        db.commit()
+        db.execute(text("UPDATE agent_notifications.requests SET leased_until=now()-interval '2 minutes' WHERE notification_id=:id"), {"id": fenced["notification_id"]})
+        db.commit()
     finally:
         db.close()
-    assert recovered == {"unknown": 0, "retrying": 1}
-    delivered = wait(body["notification_id"])
-    control([{"close": True}], reset=True)
-    unknown = payload(summary="Synthetic connection loss after request")
-    send(unknown)
-    state = wait(unknown["notification_id"], expected="DELIVERY_UNKNOWN")
-    time.sleep(1)
-    assert state["attempt_count"] == 1 and status(unknown["notification_id"])[1]["notification"]["status"] == "DELIVERY_UNKNOWN"
-    return {"recovered_message_ids": delivered["telegram_message_ids"], "unknown_not_retried": True}
+    def recover_actor():
+        session = SessionLocal()
+        try:
+            return recover_interrupted(session)
+        finally:
+            session.close()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        recoveries = list(pool.map(lambda _: recover_actor(), range(2)))
+    assert sum(item["retrying"] for item in recoveries) == 1
+    db = SessionLocal()
+    try:
+        try:
+            finish_success(db, old, "MESSAGE", 1, "old-worker-message", False)
+            raise AssertionError("stale worker completed without LeaseLost")
+        except LeaseLost:
+            pass
+    finally:
+        db.close()
+    fenced_state = wait(fenced["notification_id"])
+    assert "old-worker-message" not in fenced_state["telegram_message_ids"]
+    return {
+        "periodic_recovery_message_ids": delivered["telegram_message_ids"],
+        "ambiguous_recovery": True, "invalid_503_unknown": True,
+        "valid_503_attempts": valid_state["attempt_count"],
+        "concurrent_recoveries": recoveries, "stale_fencing_rejected": True,
+        "fenced_message_ids": fenced_state["telegram_message_ids"],
+    }
 
 
 def case_rate_limit():
-    codes = []
-    for _ in range(35):
-        body = payload(agent="kimi", summary="Synthetic rate-limit fixture")
-        code, _ = send(body, agent="kimi")
-        codes.append(code)
-    assert 429 in codes and 202 in codes
-    return {"accepted": codes.count(202), "rate_limited": codes.count(429)}
+    def submit(index):
+        body, _ = normalize(payload(agent="kimi", summary="Concurrent PostgreSQL rate fixture"))
+        db = SessionLocal()
+        try:
+            enqueue(db, body, request_hash(body), 0, 30)
+            return 202
+        except RateLimitExceeded:
+            db.rollback()
+            return 429
+        finally:
+            db.close()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+        codes = list(pool.map(submit, range(45)))
+    assert codes.count(202) == 30 and codes.count(429) == 15, {code: codes.count(code) for code in set(codes)}
+    body = payload(agent="kimi", summary="Rate response through n8n")
+    code, raw, headers = http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers("kimi"), "Content-Type": "application/json"})
+    lower = {key.lower(): value for key, value in headers.items()}
+    assert code == 429 and lower.get("retry-after") == "60", {"code": code, "headers": lower}
+    return {"accepted": codes.count(202), "rate_limited": codes.count(429), "n8n_429_retry_after": lower.get("retry-after")}
+
 
 
 def case_retention():
@@ -357,6 +463,111 @@ def case_retention():
     return result
 
 
+def case_body_limits():
+    body = payload(summary="Oversized direct request")
+    body["full_result"] = "x" * 2_300_000
+    code, _, _ = http_raw(DIRECT + "/notifications", json.dumps(body), {**direct_headers(), "Content-Type": "application/json"})
+    assert code == 422
+    body["full_result"] = "x" * 2_300_000
+    code, _, _ = http_chunked(DIRECT + "/notifications", json.dumps(body).encode(), {**direct_headers(), "Content-Type": "application/json"})
+    assert code == 422
+    code, _, _ = http_raw(DIRECT + "/notifications", b'{"event":', {**direct_headers(), "Content-Type": "application/json"})
+    assert code == 422
+    # Invalid Content-Length is rejected by HTTP parsing or the contract, never 500.
+    connection = http.client.HTTPConnection("agent-api", 8000, timeout=20)
+    connection.putrequest("POST", "/internal/agent-notifications/v1/notifications")
+    for key, value in {**direct_headers(), "Content-Type": "application/json", "Content-Length": "invalid"}.items():
+        connection.putheader(key, value)
+    connection.endheaders(b"{}")
+    response = connection.getresponse(); response.read(); connection.close()
+    assert response.status in {400, 422}
+    # n8n gateway is independently capped at 3 MiB.
+    body["full_result"] = "x" * 3_300_000
+    code, _, _ = http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers(), "Content-Type": "application/json"})
+    assert code == 413, code
+    with db_connect() as conn:
+        assert conn.execute("SELECT count(*) FROM agent_notifications.requests WHERE notification_id=%s", (body["notification_id"],)).fetchone()[0] == 0
+    return {"direct_oversized": 422, "chunked_oversized": 422, "malformed": 422,
+            "invalid_content_length": response.status, "n8n_oversized": 413}
+
+
+def case_readiness_and_metrics():
+    code, health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    assert code == 200 and health["checks"]["postgresql"] and health["checks"]["worker_heartbeat"]
+    for key in ("queue_depth", "oldest_pending_age_seconds", "failed", "delivery_unknown"):
+        assert key in health["metrics"]
+    code, metrics, _ = http_text(DIRECT + "/metrics", {"X-EVA-Agent-Gateway": GATEWAY})
+    assert code == 200 and "eva_agent_notifications_queue_depth" in metrics and "eva_agent_notifications_ready 1" in metrics
+    with db_connect() as conn:
+        conn.execute("UPDATE agent_notifications.worker_state SET heartbeat_at=now()-interval '1 hour' WHERE id='worker'")
+    code, stale, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    assert code == 503 and stale["ok"] is False
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        code, health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+        if code == 200:
+            break
+        time.sleep(0.5)
+    assert code == 200
+    return {"ready": True, "stale_heartbeat_rejected": True, "metrics_exposed": True}
+
+
+def case_n8n_status_and_primary_conflicts():
+    body = payload(summary="n8n status propagation fixture")
+    code, first = send(body, via_n8n=True)
+    assert code == 202, code
+    wait(body["notification_id"])
+    code, duplicate = send(body, via_n8n=True)
+    assert code == 200 and duplicate.get("duplicate") is True
+    code, _ = send(payload(), via_n8n=True, token="invalid-synthetic-token")
+    assert code == 401
+    changed = dict(body); changed["summary"] = "conflict through n8n"
+    code, _ = send(changed, via_n8n=True)
+    assert code == 409
+    primary = dict(body); primary["idempotency_key"] = "different-key-for-same-uuid"
+    code, _ = send(primary, via_n8n=True)
+    assert code == 409
+    invalid = payload(); invalid["chat_id"] = 999
+    code, _ = send(invalid, via_n8n=True)
+    assert code == 422
+    invalid_uuid = payload(); invalid_uuid["notification_id"] = "not-a-uuid"
+    code, _ = send(invalid_uuid, via_n8n=True)
+    assert code == 422
+    invalid_types = payload(); invalid_types["event"] = []
+    code, _ = send(invalid_types, via_n8n=True)
+    assert code == 422
+    return {"accepted": 202, "duplicate": 200, "unauthorized": 401,
+            "idempotency_conflict": 409, "primary_conflict": 409, "invalid_payload": 422}
+
+
+def case_auto_long_document():
+    control(reset=True)
+    body = payload(summary="Automatic long report as document")
+    body["full_result"] = "x" * 13000
+    send(body)
+    delivered = wait(body["notification_id"])
+    assert delivered["document_message_id"]
+    messages = [r for r in mock_state()["requests"] if r["method"] == "sendMessage"]
+    documents = [r for r in mock_state()["requests"] if r["method"] == "sendDocument"]
+    assert len(messages) == 1 and len(documents) == 1
+    return {"summary_messages": 1, "document_message_id": delivered["document_message_id"]}
+
+
+def case_n8n_persistence_and_redaction():
+    body = payload(summary="token=raw-n8n-secret-before-eva-redaction")
+    send(body, via_n8n=True); wait(body["notification_id"])
+    with db_connect() as conn:
+        stored = conn.execute("SELECT payload::text FROM agent_notifications.requests WHERE notification_id=%s", (body["notification_id"],)).fetchone()[0]
+    with n8n_db_connect() as n8n_db:
+        settings_row = n8n_db.execute("SELECT settings FROM workflow_entity WHERE name='AI Agent Notifications - EVA Telegram'").fetchone()[0]
+        execution_count = n8n_db.execute("SELECT count(*) FROM execution_entity").fetchone()[0]
+    assert "raw-n8n-secret-before-eva-redaction" not in stored
+    assert "raw-n8n-secret-before-eva-redaction" not in json.dumps(mock_state())
+    assert settings_row["saveDataSuccessExecution"] == "none" and settings_row["saveDataErrorExecution"] == "none"
+    assert settings_row["saveManualExecutions"] is False and execution_count == 0, execution_count
+    return {"n8n_execution_rows": execution_count, "raw_secret_not_persisted": True}
+
+
 def main():
     record("n8n isolated bootstrap and workflow activation", bootstrap_n8n)
     record("TASK_COMPLETED and status through n8n", case_completed_via_n8n)
@@ -366,10 +577,15 @@ def main():
     record("429 retry, idempotency and conflicting payload", case_retry_and_duplicate_prevention)
     record("unauthorized, destination rejection and redaction", case_auth_destination_and_redaction)
     record("persistent request, delivery and attempts", case_persistence)
-    record("interruption recovery and unknown outcome safety", case_recovery_and_unknown_outcome)
-    record("per-agent request rate limit", case_rate_limit)
+    record("streaming body limits and malformed requests", case_body_limits)
+    record("periodic recovery, concurrent fencing and ambiguous 5xx", case_recovery_and_unknown_outcome)
+    record("concurrent PostgreSQL rate limiting and n8n 429", case_rate_limit)
+    record("operational readiness, heartbeat and Prometheus metrics", case_readiness_and_metrics)
+    record("n8n HTTP status propagation and primary conflicts", case_n8n_status_and_primary_conflicts)
+    record("automatic long report document", case_auto_long_document)
+    record("n8n execution non-persistence and redaction", case_n8n_persistence_and_redaction)
     record("30-day content and 90-day metadata retention", case_retention)
-    summary = {"issue": 314, "project": "agent-notifications-qa", "mode": "hermetic-synthetic",
+    summary = {"issue": 314, "review_round": "review-01", "project": "agent-notifications-qa", "mode": "hermetic-synthetic",
                "passed": sum(r["result"] == "PASS" for r in RESULTS),
                "failed": sum(r["result"] == "FAIL" for r in RESULTS), "cases": RESULTS}
     path = pathlib.Path(os.environ.get("RESULT_PATH", "/results/evidence.json"))
