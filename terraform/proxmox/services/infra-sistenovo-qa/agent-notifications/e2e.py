@@ -486,7 +486,7 @@ def case_body_limits():
     try:
         code, _, _ = http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers(), "Content-Type": "application/json"})
     except urllib.error.URLError as exc:
-        if not isinstance(exc.reason, ConnectionResetError):
+        if not isinstance(exc.reason, OSError) or exc.reason.errno != 104:
             raise
         code = "connection_reset"
     assert code in {413, 500, "connection_reset"}, code  # n8n raw-body cap may reset or return generic 500.
