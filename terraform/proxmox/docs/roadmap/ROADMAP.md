@@ -1,3 +1,7 @@
+## Fase 7 · Mac–WSL Qwen4 · BLOCKED EN ACEPTACIÓN LIVE
+
+8 de diciembre de 2026 (Europe/Madrid), ronda `qwen4-sync` de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) y [PR #313](https://github.com/eduardo152030/mailerblend-platform-infra/pull/313). [Evidencia](evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md). Clientes WSL/Windows y fuentes del instalador sincronizados a `qwen4-35b-a3b-ud-iq4_xs`, Thinking OFF; 14/14 tests y validación estática PASS. Cline local, VS Code, OpenCode, aislamiento comercial y rollback Ornith verificados. La API existente acepta TCP pero no devuelve bytes HTTP desde WSL ni Windows, incluso tras 60 s; health, autenticación, inferencia y herramientas reales quedan BLOCKED. VS Code GUI NOT_TESTED. No se ejecutaron operaciones Mac, benchmarks, SSH/túneles, reinstalaciones ni cambios comerciales. Siguiente paso: reintentar aceptación cuando la API responda; merge e integración requieren revisión independiente y aceptación separadas.
+
 ## Fase 7 · Mac–WSL Remote AI · IN PROGRESS
 
 7 de diciembre de 2026 (Europe/Madrid). [Issue #312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) · [plan y aceptación](planes/MAC-WSL-REMOTE-AI-PLAN.md). Rama `feat/mac-wsl-remote-ai`, worktree `/home/jainer/work/mailerblend-platform-infra-mac-wsl-remote-ai`, base `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`.

@@ -8,6 +8,18 @@
 - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-mac-wsl-remote-ai`
 - **Ámbito:** WSL `jainer@Jainer`; Mac únicamente como proveedor HTTP de inferencia
 
+## Ronda `qwen4-sync` · 8 de diciembre de 2026
+
+- **SHA inicial:** `6f22c982ff637a3ceb4fb31b0c7d348087e021c7`.
+- **Autorización y alcance:** el propietario seleccionó Qwen4-35B-A3B UD-IQ4_XS como baseline operativo del 8 al 15 de diciembre. Actualizar los clientes WSL/Windows ya instalados y estas fuentes del instalador, sin reinstalar aplicaciones, cambiar el Mac, usar SSH/túneles, ejecutar benchmarks ni modificar Codex o Kimi_Moonshot AI.
+- **Contrato:** alias exacto `qwen4-35b-a3b-ud-iq4_xs`, endpoint `http://192.168.1.61:8080/v1`, Thinking OFF, reasoning budget 0, MTP OFF, contexto 65536, entrada cliente 57344, salida 4096 y reserva 8192. Conservar credencial, streaming, visión declarada, tool calling, permisos, MCP, historias e identidad MCA.
+- **Evidencia de decisión:** tres experimentos EvalPlus completos de 542 ejercicios cada uno. Thinking OFF obtuvo Combined Plus 80,81 % en 1 h 32 min; Unlimited 77,68 % en 5 h 55 min; Thinking 512 obtuvo 77,31 % en 3 h 59 min. No repetir benchmarks.
+- **Criterios:** health/modelos autenticados, completion breve, ambos CLI, agente de solo lectura, herramientas reales en workspace aislado, Thinking OFF, VS Code/Cline, aislamiento comercial, preservación de rollback y documentación. GUI VS Code se distingue de validación de configuración.
+- **Notificación:** obligación full_result persistida en `/home/jainer/work/mac-coding-agent-lab/QWEN4-OPERATIONAL-SYNC-2026-12-08.md`; evento terminal mediante EVA con estado DELIVERED e IDs.
+- **Incidencia inicial:** TCP 8080 conecta, pero las primeras lecturas HTTP agotaron timeout sin bytes. Continuar solo cambios de cliente seguros y repetir sondas acotadas; ninguna acción Mac está autorizada.
+- **Resultado estático:** clientes instalados y fuentes sincronizados; 14/14 tests, alias/contexto, VS Code/Cline, aislamiento y rollback PASS. Evidencia en `../evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md`.
+- **Bloqueo vivo:** WSL y Windows agotan `/health` sin bytes; `/v1/models` también expira y `mac-ai status` sale 1. Health, autenticación viva, inferencia, agentes y tool execution quedan BLOCKED; GUI VS Code NOT_TESTED. No se declara sincronización E2E completa.
+
 ## Alcance aprobado
 
 Implementar e instalar `mac-ai` para chat y coding agent desde cualquier directorio WSL. Se reutilizan la credencial privada existente y los componentes funcionales de `mac-coding-agent`; OpenCode `1.19.6` es el primer candidato de agente y solo se acepta tras tool calling nativo y ejecución multi-step reales con Ornith.

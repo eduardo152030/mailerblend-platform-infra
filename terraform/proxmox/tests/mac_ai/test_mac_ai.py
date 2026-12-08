@@ -37,6 +37,12 @@ class Response:
 
 
 class MacAIUnitTests(unittest.TestCase):
+    def test_qwen4_baseline_and_context_contract(self):
+        self.assertEqual(mac_ai.BASE_URL, 'http://192.168.1.61:8080/v1')
+        self.assertEqual(mac_ai.MODEL, 'qwen4-35b-a3b-ud-iq4_xs')
+        self.assertEqual(mac_ai.MAX_CONTEXT_TOKENS, 57344)
+        self.assertEqual(mac_ai.MAX_OUTPUT_TOKENS, 4096)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

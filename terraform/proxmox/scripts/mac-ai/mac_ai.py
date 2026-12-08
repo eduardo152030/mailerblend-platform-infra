@@ -16,13 +16,13 @@ from urllib.request import Request, urlopen
 
 VERSION = "1.0.0"
 BASE_URL = "http://192.168.1.61:8080/v1"
-MODEL = "ornith-1-5-35b-a3b-ad-q4_k-iq4_xs"
+MODEL = "qwen4-35b-a3b-ud-iq4_xs"
 HOME = Path.home()
 CONFIG_FILE = HOME / ".config" / "mac-ai" / "config.json"
 OPENCODE_CONFIG = HOME / ".config" / "mac-ai" / "opencode.jsonc"
 DEFAULT_KEY_FILE = HOME / ".config" / "mac-coding-agent" / "api-key"
 DEFAULT_OPENCODE = HOME / ".local" / "lib" / "mac-ai" / "runtime" / "node_modules" / ".bin" / "opencode"
-MAX_CONTEXT_TOKENS = 56000
+MAX_CONTEXT_TOKENS = 57344
 MAX_OUTPUT_TOKENS = 4096
 
 
@@ -430,7 +430,7 @@ def command_test() -> int:
         raise MacAIError("El modelo aprobado no está disponible.")
     print("PASS health, autenticación y descubrimiento de modelo")
     prompt = "Responde exactamente MAC_AI_OK. No uses herramientas ni añadas explicación."
-    print("Respuesta real de Ornith:")
+    print("Respuesta real de Qwen4:")
     result = chat_once(config, prompt)
     if result == 0:
         print("PASS inferencia real")
@@ -440,7 +440,7 @@ def command_test() -> int:
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(
         prog="mac-ai",
-        description="Chat y coding agent locales en WSL usando Ornith en el Mac.",
+        description="Chat y coding agent locales en WSL usando Qwen4 en el Mac.",
         epilog=(
             "Ejemplos:\n"
             "  mac-ai chat\n"

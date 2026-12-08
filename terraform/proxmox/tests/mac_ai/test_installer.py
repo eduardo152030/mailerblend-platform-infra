@@ -58,6 +58,7 @@ class InstallerTests(unittest.TestCase):
         config_path = self.home / '.config/mac-ai/config.json'
         config = json.loads(config_path.read_text())
         self.assertEqual(config['key_file'], str(self.key))
+        self.assertEqual(config['model'], 'qwen4-35b-a3b-ud-iq4_xs')
         self.assertEqual(stat.S_IMODE(config_path.stat().st_mode), 0o600)
         opencode = self.home / '.config/mac-ai/opencode.jsonc'
         self.assertNotIn('synthetic-install-secret', opencode.read_text())
@@ -87,6 +88,20 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(config_path.exists())
         self.assertTrue(self.key.exists())
         self.assertNotIn('# mac-ai managed PATH', rc.read_text())
+
+    def test_install_migrates_only_the_previous_active_ornith_default(self):
+        config_dir = self.home / '.config/mac-ai'
+        config_dir.mkdir(parents=True)
+        config_path = config_dir / 'config.json'
+        config_path.write_text(json.dumps({
+            'model': 'ornith-1-5-35b-a3b-ad-q4_k-iq4_xs',
+            'base_url': 'http://192.168.1.61:8080/v1',
+        }))
+        result = self.run_script('install.sh')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = json.loads(config_path.read_text())
+        self.assertEqual(config['model'], 'qwen4-35b-a3b-ud-iq4_xs')
+        self.assertEqual(config['base_url'], 'http://192.168.1.61:8080/v1')
 
     def test_bootstrap_requires_full_commit_without_network(self):
         result = self.run_script('bootstrap.sh', 'main')

@@ -24,9 +24,15 @@ class DocumentationAndPolicyTests(unittest.TestCase):
         self.assertNotIn('`mac-ai disconnect`', text)
         self.assertIn('HTTP', text)
         self.assertIn('no cifra', text)
+        self.assertIn('qwen4-35b-a3b-ud-iq4_xs', text)
+        self.assertIn('Thinking OFF', text)
 
     def test_policy_is_fail_closed_and_version_is_pinned(self):
         policy = json.loads((ROOT / 'scripts/mac-ai/opencode.jsonc').read_text())
+        self.assertEqual(policy['model'], 'mac/qwen4-35b-a3b-ud-iq4_xs')
+        model = policy['provider']['mac']['models']['qwen4-35b-a3b-ud-iq4_xs']
+        self.assertEqual(model['limit'], {'context': 65536, 'output': 4096})
+        self.assertTrue(model['tool_call'])
         self.assertEqual(policy['permission']['edit'], 'ask')
         self.assertEqual(policy['permission']['bash']['*'], 'ask')
         self.assertEqual(policy['permission']['external_directory'], 'deny')

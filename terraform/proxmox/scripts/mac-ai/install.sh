@@ -74,9 +74,12 @@ try:
     config = json.loads(path.read_text()) if path.exists() else {}
 except json.JSONDecodeError:
     config = {}
+model = config.get('model')
+if model in (None, 'ornith-1-5-35b-a3b-ad-q4_k-iq4_xs'):
+    model = 'qwen4-35b-a3b-ud-iq4_xs'
 config.update({
     'base_url': config.get('base_url', 'http://192.168.1.61:8080/v1'),
-    'model': config.get('model', 'ornith-1-5-35b-a3b-ad-q4_k-iq4_xs'),
+    'model': model,
     'key_file': os.environ['KEY_SOURCE'],
     'opencode_bin': os.environ['OPENCODE_BIN'],
     'opencode_config': os.environ['OPENCODE_CONFIG'],

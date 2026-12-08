@@ -1,6 +1,6 @@
 # Cómo hablar con Mac
 
-Guía práctica de **#312** para usar desde WSL la inferencia Ornith que ya se ejecuta en el Mac. `mac-ai` ofrece conversación y un coding agent local sin VS Code, entornos virtuales, contraseñas ni preparación manual diaria.
+Guía práctica de **#312** para usar desde WSL la inferencia Qwen4 que ya se ejecuta en el Mac. `mac-ai` ofrece conversación y un coding agent local sin VS Code, entornos virtuales, contraseñas ni preparación manual diaria.
 
 > **Transporte y seguridad:** se reutiliza el endpoint HTTP existente en la LAN, que no cifra el tráfico. Úsalo únicamente en la red local de confianza; no lo publiques, no abras puertos del router ni expongas la API a Internet. La autenticación sigue siendo obligatoria.
 
@@ -21,7 +21,7 @@ Guía práctica de **#312** para usar desde WSL la inferencia Ornith que ya se e
 └──────────┬───────────────────────────────────────────────────────────────┘
            ▼
 ┌──────────────────────── Mac: solo inferencia ────────────────────────────┐
-│ llama-server existente · 192.168.1.61:8080/v1 · Ornith · un slot         │
+│ llama-server existente · 192.168.1.61:8080/v1 · Qwen4 · un slot          │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -30,11 +30,12 @@ No se copian repositorios al Mac, no se sincronizan workspaces y no se crean tú
 ## 3. Hardware y modelo
 
 - Apple M1 Pro, 32 GiB de memoria unificada.
-- Modelo `ornith-1-5-35b-a3b-ad-q4_k-iq4_xs`.
-- Endpoint `http://192.168.1.61:8080/v1`.
-- Configuración existente documentada: contexto 65536, batch 4096, micro-batch 1024, 8 threads, 1 slot, GPU layers 99, Flash Attention y KV q8_0/q8_0.
-- El cliente limita el historial a unas 56 000 tokens estimados y la salida a 4096 tokens; no cambia los parámetros del servidor.
-- La diferencia histórica entre el projector multimodal del perfil y los argumentos observados no se ha revalidado: esta tarea no accede al Mac, no habilita visión ni reinicia inferencia.
+- Modelo Qwen4-35B-A3B, cuantización UD-IQ4_XS y alias exacto `qwen4-35b-a3b-ud-iq4_xs`.
+- Endpoint `http://192.168.1.61:8080/v1`; chat completions en `/v1/chat/completions`.
+- Baseline congelado del 8 al 15 de diciembre de 2026: Thinking OFF, reasoning budget 0 y MTP OFF. La semana se dedica a tareas reales de ingeniería, no a más optimización de inferencia.
+- Configuración del servidor: contexto 65536, batch 4096, micro-batch 1024, 8 threads, 1 slot, GPU layers 99, Flash Attention y KV q8_0/q8_0.
+- El cliente limita el historial a 57 344 tokens estimados y la salida a 4096 tokens; MCA reserva 8192 tokens de contexto. No cambia los parámetros del servidor.
+- El servidor declara visión habilitada. La capacidad declarada no equivale a una prueba visual ejecutada en cada cliente.
 
 ## 4. Instalación reproducible
 
@@ -279,6 +280,8 @@ bash terraform/proxmox/scripts/mac-ai/uninstall.sh --purge
 
 El desinstalador no toca `~/.config/mac-coding-agent`, Cline, proyectos, el Mac ni otras credenciales. Si el instalador tuvo que modificar Bash/Zsh, conserva una copia `~/.bashrc.mac-ai-backup-*` o `~/.zshrc.mac-ai-backup-*`; el desinstalador elimina únicamente su bloque gestionado.
 
+Ornith-1.5 permanece disponible en el Mac como alternativa futura. Los backups y perfiles Ornith existentes se conservan como rollback; no se borran ni se reescriben sus evidencias. Volver a Ornith exige una operación de modelo autorizada y separada en el Mac: `mac-ai` nunca la ejecuta.
+
 ## 25. Limitaciones conocidas
 
 - HTTP LAN sin cifrado: otras personas con acceso a la red podrían observar tráfico; no uses secretos en prompts.
@@ -286,7 +289,8 @@ El desinstalador no toca `~/.config/mac-coding-agent`, Cline, proyectos, el Mac 
 - Estimación local de tokens, no tokenizador exacto del modelo.
 - El chat no tiene historial persistente; las sesiones OpenCode son nativas y locales.
 - Los permisos del agente no sustituyen aislamiento OS, revisión humana ni gobernanza.
-- Sin visión nueva, cambios de modelo, benchmarks, acceso macOS ni administración del servidor.
+- Sin acceso macOS ni administración del servidor. Thinking OFF es el baseline operativo; no habilites Thinking/MTP ni ejecutes benchmarks desde este cliente.
+- La evaluación operativa de siete días debe registrar resultados de ingeniería reales sin alterar el baseline congelado.
 
 ## 26. Memoria y continuidad futura
 

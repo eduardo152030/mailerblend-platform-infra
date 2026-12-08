@@ -1,6 +1,6 @@
 # mac-ai · fuentes de instalación
 
-`mac_ai.py` implementa chat, diagnóstico y lanzamiento del agente. `opencode.jsonc` fija el proveedor Ornith y permisos restrictivos; la clave se sustituye por una referencia a archivo privado durante la instalación.
+`mac_ai.py` implementa chat, diagnóstico y lanzamiento del agente. `opencode.jsonc` fija el proveedor Qwen4 y permisos restrictivos; la clave se sustituye por una referencia a archivo privado durante la instalación.
 
 - Instalación: `bash install.sh`
 - Reinstalación idempotente: repetir el mismo comando.
