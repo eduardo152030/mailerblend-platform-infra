@@ -1,0 +1,26 @@
+diff --git a/terraform/proxmox/scripts/backup-ct614-decommission.sh b/terraform/proxmox/scripts/backup-ct614-decommission.sh
+index b3bfc346..b11a4e34 100755
+--- a/terraform/proxmox/scripts/backup-ct614-decommission.sh
++++ b/terraform/proxmox/scripts/backup-ct614-decommission.sh
+@@ -34,7 +34,7 @@ print(new[0]["volid"])
+ archive=$(pvesm path "$new_volid")
+ [[ -f "$archive" && ! -L "$archive" ]]
+ zstd -q -t "$archive"
+-tar --zstd -tf "$archive" | grep -q '^etc/vzdump/pct.conf$'
++tar --zstd -tf "$archive" | grep -Eq '^(\./)?etc/vzdump/pct.conf$'
+ sha256sum "$archive"
+ printf 'NEW_ARCHIVE=%s\n' "$archive"
+ printf '%s\n' 'Preserve this PVE archive and create the verified off-host copy before any destruction.'
+diff --git a/terraform/proxmox/scripts/rehearse-ct614-restore.sh b/terraform/proxmox/scripts/rehearse-ct614-restore.sh
+index d9f4b627..abd31783 100755
+--- a/terraform/proxmox/scripts/rehearse-ct614-restore.sh
++++ b/terraform/proxmox/scripts/rehearse-ct614-restore.sh
+@@ -12,7 +12,7 @@ vmid=90614
+ [[ "$(sha256sum "$archive" | awk '{print $1}')" == "$expected" ]]
+ ! pct status "$vmid" >/dev/null 2>&1
+ zstd -q -t "$archive"
+-tar --zstd -tf "$archive" | grep -q '^etc/vzdump/pct.conf$'
++tar --zstd -tf "$archive" | grep -Eq '^(\./)?etc/vzdump/pct.conf$'
+ pct restore "$vmid" "$archive" --storage local-lvm --unique 1 \
+   --net0 name=eth0,bridge=vmbr0,link_down=1
+ [[ "$(pct status "$vmid")" == "status: stopped" ]]
