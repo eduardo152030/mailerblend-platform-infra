@@ -36,6 +36,9 @@ CREATE INDEX IF NOT EXISTS agent_requests_queue_idx
 CREATE INDEX IF NOT EXISTS agent_requests_agent_created_idx
     ON agent_notifications.requests (agent_name, created_at DESC);
 
+ALTER TABLE agent_notifications.requests
+    ADD COLUMN IF NOT EXISTS occurrence_key TEXT;
+
 CREATE UNIQUE INDEX IF NOT EXISTS agent_requests_occurrence_unique_idx
     ON agent_notifications.requests (project_name, occurrence_key)
     WHERE occurrence_key IS NOT NULL;

@@ -102,6 +102,10 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
         "redactions": redactions,
     }).mappings().first()
     if row is None:
+        existing = _existing_occurrence(db, payload["project"], payload["occurrence_key"])
+        if existing and existing["request_hash"] == digest:
+            db.commit()
+            return existing, True
         primary = db.execute(text(
             "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
         ), {"id": payload["notification_id"]}).mappings().first()

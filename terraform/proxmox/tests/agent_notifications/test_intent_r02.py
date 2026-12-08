@@ -53,11 +53,20 @@ class DurableObligationTests(unittest.TestCase):
         intent.record_delivery(self.path, "TASK_COMPLETED", "notif-unknown", "DELIVERY_UNKNOWN", "2026-12-08T00:00:00+00:00")
         loaded = intent.load_intent(self.path)
         self.assertTrue(intent.should_reconcile(loaded, "TASK_COMPLETED"))
+        self.assertIsNone(intent.pending_notification(loaded, "TASK_COMPLETED"))
         self.assertFalse(intent.should_notify(loaded, "TASK_COMPLETED"))
         with self.assertRaises(ValueError):
             intent.record_delivery(self.path, "TASK_COMPLETED", "notif-unknown", "DELIVERED", "2026-12-08T00:01:00+00:00")
         intent.record_delivery(self.path, "TASK_COMPLETED", "notif-unknown", "DELIVERED", "2026-12-08T00:02:00+00:00", reconciled=True)
         self.assertFalse(intent.should_reconcile(intent.load_intent(self.path), "TASK_COMPLETED"))
+
+    def test_periodic_unknown_stays_due_for_reconciliation(self):
+        before = intent.load_intent(self.path)["periodic"]["next_due_at"]
+        intent.mark_periodic_sent(self.path, before, "periodic-unknown", status="DELIVERY_UNKNOWN")
+        loaded = intent.load_intent(self.path)
+        self.assertEqual(before, loaded["periodic"]["next_due_at"])
+        self.assertTrue(intent.should_reconcile(loaded, "TASK_PROGRESS"))
+        self.assertFalse(intent.should_send_periodic(loaded, "2026-12-08T02:00:00+00:00"))
 
     def test_periodic_occurrences_are_distinct_and_stop(self):
         self.assertTrue(intent.should_send_periodic(intent.load_intent(self.path), "2026-12-08T00:00:00+00:00"))

@@ -499,7 +499,16 @@ def case_handoff_dedup():
     changed = dict(handoff); changed["summary"] = "different content for same occurrence"
     code, _ = send(changed, agent="kimi", via_n8n=True)
     assert code == 409
-    return {"handoff_duplicate": True, "original_notification_id": delivered["notification_id"], "extra_telegram_calls": 0}
+    concurrent_body = payload(summary="Concurrent cross-agent occurrence")
+    def handoff_send(agent):
+        item = dict(concurrent_body); item["agent"] = agent; item["idempotency_key"] = f"handoff-{agent}-{uuid4().hex}"
+        return send(item, agent=agent, via_n8n=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        concurrent_results = list(pool.map(handoff_send, ["codex", "kimi"]))
+    assert sorted(code for code, _ in concurrent_results) == [200, 202], concurrent_results
+    accepted = next(body for code, body in concurrent_results if code == 202)["notification"]
+    wait(concurrent_body["notification_id"], agent=accepted["agent"])
+    return {"handoff_duplicate": True, "concurrent_handoff_duplicate": True, "original_notification_id": delivered["notification_id"], "extra_telegram_calls": 0}
 
 
 def case_body_limits():

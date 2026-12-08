@@ -114,7 +114,7 @@ def should_reconcile(intent: dict, event: str, occurrence: str | None = None) ->
 
 def pending_notification(intent: dict, event: str, occurrence: str | None = None) -> dict | None:
     previous = latest_delivery(intent, event, occurrence)
-    return previous if previous and previous["status"] != "DELIVERED" else None
+    return previous if previous and previous["status"] not in {"DELIVERED", "DELIVERY_UNKNOWN"} else None
 
 
 def record_delivery(path: str | Path, event: str, notification_id: str, status: str, timestamp: str, reconciled: bool = False) -> dict:
@@ -161,6 +161,8 @@ def should_send_periodic(intent: dict, now: str) -> bool:
 def mark_periodic_sent(path: str | Path, timestamp: str, notification_id: str, status: str = "DELIVERED", reconciled: bool = False) -> None:
     intent = load_intent(path)
     record_delivery(path, "TASK_PROGRESS", notification_id, status, timestamp, reconciled)
+    if status == "DELIVERY_UNKNOWN":
+        return  # Keep the same occurrence due until explicit reconciliation.
     intent = load_intent(path)
     periodic = intent["periodic"]
     interval = int(periodic["interval_seconds"])
