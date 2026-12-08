@@ -1,3 +1,9 @@
+## #314 · OWNER_ACCEPTANCE_PASS y cierre DONE
+
+8 de diciembre de 2026. El Product Owner confirmó recepción correcta del mensaje 4430 y documento 4431. Se acepta formalmente la entrega productiva y se cierra #314 como DONE. Estado verificado: EVA 200, outbox 0 pendientes, n8n activo y Prometheus UP. #316 permanece abierto; Outline conserva seguimiento documental independiente.
+
+
+
 ## #314 · Despliegue productivo autorizado y primera entrega
 
 8 de diciembre de 2026. El PO autorizó merge #317, despliegue CT622/619/610, backups, migración, credenciales, activación y prueba real. Se preservó el alcance Cline/Kimi y la configuración propietaria original `Blazer1x`, sin copiar chat_id. El workflow se desplegó por CLI oficial n8n; N8N_API_KEY no es dependencia runtime y queda no creada para futura automatización API.

@@ -1,0 +1,21 @@
+{
+  "issue": 314,
+  "status": "DONE",
+  "owner_acceptance": "OWNER_ACCEPTANCE_PASS",
+  "human_confirmation": "listo me ha llegado el mensaje, todo correcto",
+  "confirmed_on": "2026-12-08",
+  "notification_id": "7e553b67-eb07-4fd2-be9e-8ec04793985d",
+  "telegram_message_id": "4430",
+  "document_message_id": "4431",
+  "full_markdown_received": true,
+  "production": {
+    "eva_health": 200,
+    "outbox_pending": 0,
+    "n8n_workflow_active": true,
+    "prometheus_target_up": 1
+  },
+  "issue_314_closed": true,
+  "issue_316_open": true,
+  "outline_follow_up": "PENDING_CONTENT_AGENT_CREDENTIAL",
+  "result": "OWNER_ACCEPTANCE_PASS_DONE"
+}

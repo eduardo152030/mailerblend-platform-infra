@@ -1,3 +1,9 @@
+# Fase 7 · #314 Agent Notifications · DONE / OWNER_ACCEPTANCE_PASS
+
+8 de diciembre de 2026 (Europe/Madrid). El Product Owner confirma recepción correcta del mensaje Telegram 4430 y del documento Markdown completo 4431: «listo me ha llegado el mensaje, todo correcto». Se registra `OWNER_ACCEPTANCE_PASS`, issue #314 cerrado como **DONE**. Verificación final: EVA 200, outbox 0 pendientes, workflow n8n activo y Prometheus target UP. [Evidencia](evidence/2026-12-08-agent-notifications-owner-acceptance.json). #316 permanece abierto para Codex/OpenCode; Outline conserva seguimiento por credencial Content Agent.
+
+
+
 # Fase 7 · #314 Agent Notifications · PRODUCTION_DEPLOYED
 
 8 de diciembre de 2026 (Europe/Madrid). Despliegue controlado autorizado por PO completado en CT622/CT619/CT610. Backup lógico/configuración/imagen, restauración aislada y copia externa cifrada PASS. Imagen `eva-backend:sha-0c9097fd…`, migración 016, API/worker saludables; workflow n8n `N9OljCbcROqlr1Ra` activo mediante CLI oficial; Prometheus target UP y cinco reglas válidas. Sin cambios en Codex/OpenCode ni Outline.
