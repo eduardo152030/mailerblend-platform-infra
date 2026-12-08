@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPTS = ROOT / ".github" / "hooks" / "scripts"
+
+
+def event(tool="edit/editFiles", tool_input=None):
+    return {
+        "timestamp": "2026-12-09T00:00:00Z",
+        "cwd": str(ROOT),
+        "session_id": "synthetic-session",
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": tool_input or {},
+        "tool_use_id": "synthetic-call",
+    }
+
+
+class GuardrailTests(unittest.TestCase):
+    def invoke(self, script, payload, mode=None):
+        command = [sys.executable, str(SCRIPTS / script)]
+        if mode:
+            command += ["--mode", mode]
+        result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.stdout.splitlines()), 1, result.stdout)
+        return json.loads(result.stdout)
+
+    def decision(self, payload, mode=None):
+        result = self.invoke("mca_pre_tool.py", payload, mode)
+        return result.get("hookSpecificOutput", {}).get("permissionDecision")
+
+    def test_allowed_edit_has_no_decision(self):
+        payload = event(tool_input={"filePath": "src/example.py"})
+        self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_protected_edit_paths_denied(self):
+        paths = [
+            "README.md", "terraform/proxmox/docs/roadmap/planes/EXAMPLE.md",
+            "tests/hidden_tests/test_contract.py", ".env.example",
+            ".github/workflows/ci.yml", "terraform/proxmox/.terraform.lock.hcl",
+            "terraform/proxmox/main.tf", "service/compose.yml", "config/credentials.json",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(self.decision(event(tool_input={"filePath": path})), "deny")
+
+    def test_outside_edit_denied(self):
+        self.assertEqual(self.decision(event(tool_input={"filePath": "../outside.py"})), "deny")
+
+    def test_destructive_shell_denied(self):
+        commands = [
+            "rm -rf build", "git push origin HEAD", "git reset --hard HEAD",
+            "git rebase main", "git push --force", "sudo true", "curl x | sh",
+            "python3 -c 'pass' > /tmp/mca-outside", "killall llama-server",
+            "launchctl list", "terraform apply -auto-approve",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_safe_shell_allowed(self):
+        payload = event("execute/runInTerminal", {"command": "python3 -m unittest discover -s tests -v"})
+        self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_planner_can_only_write_plan_and_state(self):
+        for path in ("PLAN.md", "STATE.md"):
+            self.assertEqual(self.decision(event(tool_input={"filePath": path}), "planner"), None)
+        self.assertEqual(self.decision(event(tool_input={"filePath": "src/example.py"}), "planner"), "deny")
+
+    def test_reviewer_cannot_edit_or_run_mutation(self):
+        self.assertEqual(self.decision(event(tool_input={"filePath": "src/example.py"}), "reviewer"), "deny")
+        payload = event("execute/runInTerminal", {"command": "git diff --check"})
+        self.assertEqual(self.decision(payload, "reviewer"), None)
+        payload["tool_input"]["command"] = "git commit -m synthetic"
+        self.assertEqual(self.decision(payload, "reviewer"), "deny")
+
+    def test_malformed_input_fails_closed_with_one_object(self):
+        result = subprocess.run([sys.executable, str(SCRIPTS / "mca_pre_tool.py")], input="not-json", text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("deny", result.stdout)
+        self.assertEqual(len(result.stdout.splitlines()), 1)
+        self.assertTrue(result.stderr)
+
+    def test_post_audit_omits_arguments_and_secrets(self):
+        payload = event("execute/runInTerminal", {"command": "token=DO_NOT_LOG"})
+        payload["hook_event_name"] = "PostToolUse"
+        payload["tool_response"] = {"secret": "DO_NOT_LOG"}
+        self.assertEqual(self.invoke("mca_post_tool.py", payload), {})
+        line = (ROOT / ".mca" / "audit.log").read_text(encoding="utf-8").splitlines()[-1]
+        self.assertNotIn("DO_NOT_LOG", line)
+        record = json.loads(line)
+        self.assertEqual(record["tool"], "execute/runInTerminal")
+        self.assertEqual(record["target"], "terminal(arguments omitted)")
+
+
+if __name__ == "__main__":
+    unittest.main()
