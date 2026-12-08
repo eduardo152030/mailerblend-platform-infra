@@ -30,8 +30,7 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json.body }}",
-        "include": "both",
-        "options": {"timeout": 20000, "response": {"response": {"neverError": true}}}
+        "options": {"timeout": 20000, "response": {"response": {"neverError": true, "fullResponse": true}}}
       },
       "id": "22222222-2222-4222-8222-222222222222",
       "name": "EVA authenticated outbox",
@@ -87,8 +86,7 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json.body }}",
-        "include": "both",
-        "options": {"timeout": 20000, "response": {"response": {"neverError": true}}}
+        "options": {"timeout": 20000, "response": {"response": {"neverError": true, "fullResponse": true}}}
       },
       "id": "55555555-5555-4555-8555-555555555555",
       "name": "EVA authenticated status",

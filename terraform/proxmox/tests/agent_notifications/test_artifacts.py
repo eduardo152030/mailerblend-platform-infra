@@ -75,7 +75,7 @@ class ArtifactTests(unittest.TestCase):
 
     def test_workflow_propagates_status_and_monitoring_is_gated(self):
         raw = (ROOT / "services/infra-pulpo/workflows/AI Agent Notifications - EVA Telegram.json").read_text()
-        self.assertEqual(2, raw.count('"include": "both"'))
+        self.assertEqual(2, raw.count('"fullResponse": true'))
         self.assertEqual(2, raw.count('"responseCode": "={{ $json.statusCode }}"'))
         compose = (ROOT / "services/infra-eva-assistant-bot/compose/docker-compose.yml").read_text()
         self.assertEqual(4, compose.count("${EVA_BACKEND_IMAGE:-eva-backend:latest}"))

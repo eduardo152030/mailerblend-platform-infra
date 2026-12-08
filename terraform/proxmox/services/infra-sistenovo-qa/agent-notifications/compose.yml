@@ -167,6 +167,7 @@ services:
       <<: *agent-environment
       RESULT_PATH: /results/evidence.json
       AGENT_QA_N8N_OWNER_PASSWORD: ${AGENT_QA_N8N_OWNER_PASSWORD:?synthetic n8n owner password required}
+      AGENT_QA_N8N_DB_PASSWORD: ${AGENT_QA_N8N_DB_PASSWORD}
     mem_limit: 128m
     cpus: 0.20
     pids_limit: 64

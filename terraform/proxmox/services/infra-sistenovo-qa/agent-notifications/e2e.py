@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import http.cookiejar
 import http.cookiejar as cookiejar
-import http.client
+import http.client as http_client
 import concurrent.futures
 import json
 import os
@@ -131,7 +131,7 @@ def http_raw(url, data, headers, chunked=False):
 
 
 def http_chunked(url, data, headers):
-    connection = http.client.HTTPConnection("agent-api", 8000, timeout=25)
+    connection = http_client.HTTPConnection("agent-api", 8000, timeout=25)
     connection.request("POST", "/internal/agent-notifications/v1/notifications", body=data, headers={**headers, "Transfer-Encoding": "chunked"}, encode_chunked=True)
     response = connection.getresponse()
     raw = response.read().decode()
@@ -474,7 +474,7 @@ def case_body_limits():
     code, _, _ = http_raw(DIRECT + "/notifications", b'{"event":', {**direct_headers(), "Content-Type": "application/json"})
     assert code == 422
     # Invalid Content-Length is rejected by HTTP parsing or the contract, never 500.
-    connection = http.client.HTTPConnection("agent-api", 8000, timeout=20)
+    connection = http_client.HTTPConnection("agent-api", 8000, timeout=20)
     connection.putrequest("POST", "/internal/agent-notifications/v1/notifications")
     for key, value in {**direct_headers(), "Content-Type": "application/json", "Content-Length": "invalid"}.items():
         connection.putheader(key, value)
@@ -492,7 +492,8 @@ def case_body_limits():
 
 
 def case_readiness_and_metrics():
-    code, health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    code, raw_health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    health = json.loads(raw_health)
     assert code == 200 and health["checks"]["postgresql"] and health["checks"]["worker_heartbeat"]
     for key in ("queue_depth", "oldest_pending_age_seconds", "failed", "delivery_unknown"):
         assert key in health["metrics"]
@@ -500,11 +501,13 @@ def case_readiness_and_metrics():
     assert code == 200 and "eva_agent_notifications_queue_depth" in metrics and "eva_agent_notifications_ready 1" in metrics
     with db_connect() as conn:
         conn.execute("UPDATE agent_notifications.worker_state SET heartbeat_at=now()-interval '1 hour' WHERE id='worker'")
-    code, stale, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    code, raw_stale, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    stale = json.loads(raw_stale)
     assert code == 503 and stale["ok"] is False
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
-        code, health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+        code, raw_health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+        health = json.loads(raw_health)
         if code == 200:
             break
         time.sleep(0.5)
