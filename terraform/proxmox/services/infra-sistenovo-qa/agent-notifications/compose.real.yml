@@ -1,0 +1,6 @@
+services:
+  worker:
+    environment:
+      TELEGRAM_BOT_TOKEN: ${AGENT_QA_REAL_TELEGRAM_TOKEN:?private real-test token required}
+      TELEGRAM_API_BASE_URL: https://api.telegram.org
+      AGENT_NOTIFICATIONS_SEND_INTERVAL_SECONDS: "1.1"

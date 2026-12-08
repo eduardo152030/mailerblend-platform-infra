@@ -1,0 +1,34 @@
+@startuml
+!theme plain
+title AI Agent Notifications - EVA Telegram (#314)
+
+actor "Propietario" as owner
+agent "Cline / Kimi / Codex\nOpenCode / Mac AI / WSL" as agents
+node "Estación / script" {
+  [agent-notify\nAPI key individual] as cli
+}
+node "CT619 · infra-pulpo" {
+  [n8n webhook\nAI Agent Notifications] as n8n
+  [Header Auth\ngateway credential] as cred
+}
+node "CT622 · infra-eva-assistant-bot" {
+  [EVA API\nauth + validate + enqueue] as api
+  database "PostgreSQL\noutbox + attempts + deliveries" as db
+  [Notification worker\nlease + retry + pacing] as worker
+  [Telegram client\ntoken + owner resolver] as telegram
+}
+cloud "Telegram Bot API" as tg
+actor "Destinatario\nautorizado central" as recipient
+
+owner --> agents : instrucción explícita opt-in
+agents --> cli : evento / resultado / informe
+cli --> n8n : HTTPS + Bearer + Agent + Idempotency-Key
+n8n --> cred : referencia, sin secretos en workflow
+n8n --> api : HTTPS + agent auth + gateway auth
+api --> db : INSERT idempotente / SELECT estado
+worker --> db : SKIP LOCKED + lease + audit
+worker --> telegram : texto fragmentado / documento
+telegram --> tg : token solo dentro de EVA
+tg --> recipient : mensaje o Markdown/TXT
+api --> cli : notification_id + estado real
+@enduml

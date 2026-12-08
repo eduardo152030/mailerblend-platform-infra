@@ -23,12 +23,16 @@ Se sincronizaron los clientes instalados MCA, `mac-ai`, OpenCode gestionado, VS 
 | Aislamiento comercial | PASS | Kimi conserva `managed:kimi-code` y `kimi-code/kimi-for-coding`; hashes de Kimi/Codex OK; hogares separados |
 | Rollback Ornith | PASS | Backups, `config/ornith-adq4.json`, archivos y evidencias históricas conservados |
 | Mac sin cambios | PASS | Ningún SSH, túnel, reinicio, cambio de modelo/runtime/parámetros ni operación Mac ejecutada |
-| Health/modelos/autenticación | BLOCKED | WSL y Windows conectan TCP 8080 pero reciben cero bytes HTTP hasta timeout; `/v1/models` también expira |
-| Inferencia CLI/agentes/herramientas | BLOCKED | No se puede ejecutar sin API; no se afirma éxito ni se consumen reintentos largos |
+| Health/modelos/autenticación | PASS | El PO ejecutó `mac-ai status`: HTTP 200, autenticación OK, Qwen4 activo y OpenCode 1.19.6 |
+| `mac-ai chat` | PASS | El PO obtuvo exactamente `MCA_QWEN4_OK`; generación Python operativa, con error algorítmico menor ajeno a infraestructura |
+| MCA CLI | PASS | `mac-coding-agent --prompt`: `MCA_QWEN4_OK`, salida 0; sesión `session_67d6e113-95ac-4878-b1ae-5fc66ddd83bc` |
+| `mac-ai agent` solo lectura | PASS | Tool `Read input.txt` visible y sentinel `MCA_INPUT_SENTINEL_7419`, salida 0 |
+| Tools MCA reales | PASS | Traza: Read ×3, Write ×1, Bash ×1 y cinco resultados; archivos verificados por bytes |
+| Thinking OFF / identidad live | PASS | Traza Qwen4 exacta, solo partes `text`, sin partes reasoning/thinking |
 
-`mac-ai status` a `2026-12-08T11:57:07Z` informó `Inferencia: NO DISPONIBLE · timed out`, error de modelos por timeout y OpenCode 1.19.6 presente; salida 1 a los 20 segundos. Un retry `/health` de 60 segundos también expiró sin bytes. El fallo es externo a la configuración cliente modificada y no autoriza administrar el Mac.
+El bloqueo HTTP inicial quedó superado y se conserva como antecedente. En la reanudación se ejecutaron secuencialmente MCA CLI, OpenCode read-only y una tarea aislada en `/tmp/mca-qwen4-live-acceptance`. Esta leyó `input.txt`, creó `created-by-agent-qwen4.txt` (`MCA_QWEN4_FILE_OK`), ejecutó `printf` para crear `command-evidence-qwen4.txt` (`MCA_QWEN4_COMMAND_OK`) y releyó ambos. La verificación local independiente comprobó contenido exacto; la sesión `session_d9ce337f-1841-4b56-ac74-27493b8ed4cc` acredita herramientas reales, no afirmaciones del modelo. Los hashes de Kimi comercial y Codex permanecen OK.
 
-## Uso cuando la API vuelva
+## Uso operativo
 
 ```bash
 mac-ai status

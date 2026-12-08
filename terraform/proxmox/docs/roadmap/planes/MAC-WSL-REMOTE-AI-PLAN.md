@@ -18,7 +18,8 @@
 - **Notificación:** obligación full_result persistida en `/home/jainer/work/mac-coding-agent-lab/QWEN4-OPERATIONAL-SYNC-2026-12-08.md`; evento terminal mediante EVA con estado DELIVERED e IDs.
 - **Incidencia inicial:** TCP 8080 conecta, pero las primeras lecturas HTTP agotaron timeout sin bytes. Continuar solo cambios de cliente seguros y repetir sondas acotadas; ninguna acción Mac está autorizada.
 - **Resultado estático:** clientes instalados y fuentes sincronizados; 14/14 tests, alias/contexto, VS Code/Cline, aislamiento y rollback PASS. Evidencia en `../evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md`.
-- **Bloqueo vivo:** WSL y Windows agotan `/health` sin bytes; `/v1/models` también expira y `mac-ai status` sale 1. Health, autenticación viva, inferencia, agentes y tool execution quedan BLOCKED; GUI VS Code NOT_TESTED. No se declara sincronización E2E completa.
+- **Bloqueo vivo superado:** el PO verificó health/auth/Qwen4 y chat exacto. Reanudación secuencial: MCA CLI PASS (`MCA_QWEN4_OK`), OpenCode Read PASS y tarea aislada con Read ×3, Write ×1, Bash ×1 y archivos exactos PASS. Solo partes text y modelo Qwen4 en la traza. VS Code GUI NOT_TESTED.
+- **Integración:** SHA previo `992cd5643d76135f2d8f93ef807d2acff361b416`; `origin/main` `e1500e79a572e1375f7087554281dd756aedfb30`. Conflictos limitados a ROADMAP/CURRENT-STATUS/DECISIONS resueltos conservando ambos historiales completos. PO autorizó merge condicionado a aceptación y revisión independiente. Cierre #312 y notificación final quedan posteriores al merge.
 
 ## Alcance aprobado
 

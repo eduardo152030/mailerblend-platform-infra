@@ -1,12 +1,56 @@
-## Fase 7 · Mac–WSL Qwen4 · BLOCKED EN ACEPTACIÓN LIVE
+## Fase 7 · Mac–WSL Qwen4 · ACCEPTED / REVIEW PENDING
 
-8 de diciembre de 2026 (Europe/Madrid), ronda `qwen4-sync` de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) y [PR #313](https://github.com/eduardo152030/mailerblend-platform-infra/pull/313). [Evidencia](evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md). Clientes WSL/Windows y fuentes del instalador sincronizados a `qwen4-35b-a3b-ud-iq4_xs`, Thinking OFF; 14/14 tests y validación estática PASS. Cline local, VS Code, OpenCode, aislamiento comercial y rollback Ornith verificados. La API existente acepta TCP pero no devuelve bytes HTTP desde WSL ni Windows, incluso tras 60 s; health, autenticación, inferencia y herramientas reales quedan BLOCKED. VS Code GUI NOT_TESTED. No se ejecutaron operaciones Mac, benchmarks, SSH/túneles, reinstalaciones ni cambios comerciales. Siguiente paso: reintentar aceptación cuando la API responda; merge e integración requieren revisión independiente y aceptación separadas.
+8 de diciembre de 2026 (Europe/Madrid), reanudación `qwen4-sync` de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) y [PR #313](https://github.com/eduardo152030/mailerblend-platform-infra/pull/313). [Evidencia](evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md). El PO verificó health/auth/Qwen4 y chat exacto. MCA CLI y OpenCode read-only PASS; tarea aislada real con Read ×3, Write ×1, Bash ×1, cinco resultados y archivos exactos PASS. Thinking OFF consistente y aislamiento comercial preservado. Los conflictos con `origin/main` se resolvieron conservando íntegros los cambios ajenos y las entradas Qwen4. VS Code GUI NOT_TESTED. Siguiente paso: regresión final, revisión independiente del SHA reconciliado y merge autorizado por PO; issue se cerrará después del merge.
 
 ## Fase 7 · Mac–WSL Remote AI · IN PROGRESS
 
 7 de diciembre de 2026 (Europe/Madrid). [Issue #312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) · [plan y aceptación](planes/MAC-WSL-REMOTE-AI-PLAN.md). Rama `feat/mac-wsl-remote-ai`, worktree `/home/jainer/work/mailerblend-platform-infra-mac-wsl-remote-ai`, base `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`.
 
 Implementado e instalado `mac-ai 1.0.0` con OpenCode `1.19.6`, chat streaming y agente local WSL mediante la API HTTP LAN directa aprobada. Matriz T01–T34: 34 PASS; suite local 12/12 PASS. Tool calling, multi-step, aprobaciones, bloqueo de escalación, cwd, terminal nueva, sesiones, concurrencia, Cline y rollback verificados. Sin cambios/comandos Mac, SSH, túneles ni secretos publicados. Limitación HTTP sin cifrar y exposición preexistente en `.bash_history` documentadas. Publicación Outline BLOCKED por ausencia de credencial autorizada; guía raíz y copia home completas. Próximo paso: PR, diff y revisión independiente reforzada del SHA final; no merge sin aceptación PO.
+
+# Fase 7 · #314 Agent Notifications · DONE / OWNER_ACCEPTANCE_PASS
+
+8 de diciembre de 2026 (Europe/Madrid). El Product Owner confirma recepción correcta del mensaje Telegram 4430 y del documento Markdown completo 4431: «listo me ha llegado el mensaje, todo correcto». Se registra `OWNER_ACCEPTANCE_PASS`, issue #314 cerrado como **DONE**. Verificación final: EVA 200, outbox 0 pendientes, workflow n8n activo y Prometheus target UP. [Evidencia](evidence/2026-12-08-agent-notifications-owner-acceptance.json). #316 permanece abierto para Codex/OpenCode; Outline conserva seguimiento por credencial Content Agent.
+
+
+
+# Fase 7 · #314 Agent Notifications · PRODUCTION_DEPLOYED
+
+8 de diciembre de 2026 (Europe/Madrid). Despliegue controlado autorizado por PO completado en CT622/CT619/CT610. Backup lógico/configuración/imagen, restauración aislada y copia externa cifrada PASS. Imagen `eva-backend:sha-0c9097fd…`, migración 016, API/worker saludables; workflow n8n `N9OljCbcROqlr1Ra` activo mediante CLI oficial; Prometheus target UP y cinco reglas válidas. Sin cambios en Codex/OpenCode ni Outline.
+
+Aceptación real Cline con intención PENDING previa: notification `7e553b67-eb07-4fd2-be9e-8ec04793985d` DELIVERED; mensaje 4430 y documento Markdown completo 4431. Outbox 0 pendientes. [Evidencia](evidence/2026-12-08-agent-notifications-production-deployed.json) · [informe](evidence/2026-12-08-agent-notifications-production-report.md). Issue #314 permanece abierto hasta confirmación humana `OWNER_ACCEPTANCE_PASS`. N8N_API_KEY no es necesaria en runtime; queda no creada para futura automatización API.
+
+
+
+# Fase 7 · #314 AI Agent Notifications · MERGED; despliegue preparado
+
+8 de diciembre de 2026 (Europe/Madrid). PR #315 integrado mediante squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; el árbol `38af3efb8fc20c118cb45e50aec616f655de442f` es idéntico al SHA aprobado `89093bc281fc81b1c0d353b5f643555705b19bdb`. Veredicto independiente APPROVED_FOR_MERGE, 42 tests, 18/18 QA y CI 2/2. [Evidencia merge](evidence/2026-12-08-agent-notifications-merge.json).
+
+Preflight productivo read-only y preparación local WSL completados: paquete de fuente, CLI y secretos Cline/Kimi 0600, sin provisionar servidores. CT622/619/610 no fueron modificados. [Plan definitivo](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md) y [preflight](evidence/2026-12-08-agent-notifications-production-preflight.json). Estado `READY_FOR_PRODUCTION_DEPLOYMENT`, condicionado a designación del owner Telegram, N8N_API_KEY y autorización específica de apply. Backup/restauración e imagen productiva se ejecutan después de esa autorización. Prueba real, aceptación PO y cierre #314 siguen pendientes. Codex/OpenCode en #316; Outline bloqueado por credencial Content Agent autorizada.
+
+
+
+# Fase 7 · #314 Review 01 · correcciones QA completadas
+
+8 de diciembre de 2026 (Europe/Madrid). Tras la revisión independiente CHANGES_REQUESTED, la ronda `review-01` corrige los doce hallazgos P1/P2 sin rediseñar arquitectura. [Matriz](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md), [ADR actualizado](planes/AI-AGENT-NOTIFICATIONS-ADR.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+
+Se añaden fencing/periódico, advisory lock, política 5xx ambigua, streaming real, redacción ampliada, readiness/heartbeat/métricas, propagación n8n completa, intención persistente, UUID/PK, fragmentación lossless, informes AUTO/TEXT/DOCUMENT e imagen/despliegue reproducible. QA limpio CT637: **16/16 PASS**, 503 extremo a extremo PASS, **29 pruebas locales PASS**. Sin nuevos envíos reales, merge ni producción. PO confirmó recepción humana del informe y cuatro fragmentos previos.
+
+Siguiente: paquete final/CI y re-revisión independiente. Outline sigue bloqueado por ausencia de credencial autorizada de escritura.
+
+
+# Fase 7 · #314 AI Agent Telegram Notifications · QA DONE; revisión pendiente
+
+7 de diciembre de 2026 (Europe/Madrid). [Issue #314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+y [PR #315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315).
+[Plan](planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+
+Implementación candidata: gateway n8n CT619, outbox PostgreSQL y worker EVA CT622, CLI multiagente, workflow versionado, regla 17 y proyecto aislado `agent-notifications-qa` en CT637. Reutiliza token/destinatario EVA sin distribuirlos. No se añadieron DNS, puertos ni cambios productivos.
+
+Validación: 14 pruebas unitarias/artefactos PASS; import FastAPI y auth PASS; 11/11 casos herméticos PASS desde arranque limpio; 6/6 entregas reales `[TEST]` DELIVERED al propietario central, message IDs 4420–4429, documento 4425 y cuatro fragmentos. Mock, chat sintético y borrado del secreto temporal verificados; 0 pendientes. Proyectos Sistenovo/LSS/monitorización conservados. [Hermético](evidence/2026-12-07-agent-notifications-qa-hermetic.json) · [real](evidence/2026-12-07-agent-notifications-qa-real.json).
+
+Diagrama PlantUML fuente+PNG renderizado en CT635. Publicación Outline pendiente: no hay clave de agente con escritura disponible; no se utilizó sesión humana. Revisión independiente reforzada, aceptación del SHA final, merge y despliegue productivo permanecen BLOCKED. Próximo paso: revisión de PR #315 y provisión documental autorizada.
+
 
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 

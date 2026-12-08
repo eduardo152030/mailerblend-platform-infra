@@ -1,0 +1,29 @@
+{
+  "issue": 314,
+  "pr": 315,
+  "project": "agent-notifications-qa",
+  "mode": "hermetic-synthetic",
+  "candidate_commit": "6bd604476a3cd1cf43406f9d90f18e45137e9dbd",
+  "image_id": "sha256:8b8a1d18cbfe2b08ce7eab8d23424b27f949f19f96568b16a7ff335fc2ad61f5",
+  "passed": 11,
+  "failed": 0,
+  "cases": [
+    {"case": "isolated n8n bootstrap and workflow activation", "result": "PASS", "workflow_id": "3PrJ7mHdVIEW1yxn"},
+    {"case": "TASK_COMPLETED and status through n8n", "result": "PASS", "notification_id": "9d706e3e-1205-40d0-8d10-88769659deca", "message_ids": ["1001"]},
+    {"case": "TASK_FAILED, TASK_BLOCKED and PR_CREATED", "result": "PASS", "message_ids": {"TASK_FAILED": ["1002"], "TASK_BLOCKED": ["1003"], "PR_CREATED": ["1004"]}},
+    {"case": "agent-notify CLI and complete Markdown document", "result": "PASS", "notification_id": "ff696b06-f529-457c-b72e-5d1436ab00cd", "document_message_id": "1006"},
+    {"case": "message above Telegram limit", "result": "PASS", "fragments": 5, "message_ids": ["1007", "1008", "1009", "1010", "1011"]},
+    {"case": "429 retry, idempotency and conflicting payload", "result": "PASS", "attempts": 2, "duplicate_telegram_calls": 0},
+    {"case": "unauthorized, destination rejection and redaction", "result": "PASS", "unauthorized": 401, "destination_rejected": 422, "redactions": 2},
+    {"case": "persistent request, delivery and attempts", "result": "PASS", "attempt_rows": 1, "audit_rows": 2, "message_ids": ["1014"]},
+    {"case": "interruption recovery and unknown outcome safety", "result": "PASS", "recovered_message_ids": ["1015"], "unknown_not_retried": true},
+    {"case": "per-agent request rate limit", "result": "PASS", "accepted": 30, "rate_limited": 5},
+    {"case": "30-day content and 90-day metadata retention", "result": "PASS", "content_and_metadata_assertions": true}
+  ],
+  "postconditions": {
+    "protected_projects": {"lss-integrated-qa": 12, "lss-migration-rehearsal": 1, "sistenovo-crm-qa": 10, "lxc-monitoring": 1},
+    "telegram_provider": "synthetic mock",
+    "real_secret_file_present": false,
+    "pending_outbox_items": 0
+  }
+}

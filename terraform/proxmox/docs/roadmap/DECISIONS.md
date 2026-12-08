@@ -1,10 +1,32 @@
 ## Mac–WSL · baseline operativo Qwen4 aprobado
 
-8 de diciembre de 2026 (Europe/Madrid). Para la continuación de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312), el propietario seleccionó Qwen4-35B-A3B UD-IQ4_XS, alias exacto `qwen4-35b-a3b-ud-iq4_xs`, con Thinking OFF y reasoning budget 0. Los tres experimentos EvalPlus previos (542 ejercicios cada uno) dieron Combined Plus 80,81 % con Thinking OFF en 1 h 32 min, 77,68 % con Thinking Unlimited en 5 h 55 min y 77,31 % con Thinking 512 en 3 h 59 min. Del 8 al 15 de diciembre se congelan modelo/servidor para trabajo real de ingeniería. Solo se sincronizan clientes existentes y su instalador; se conservan endpoint LAN, autenticación, límites 65536/57344/4096/8192, permisos, identidades, rollback Ornith y evidencias históricas. No se autoriza reinicio/configuración Mac, Thinking/MTP, SSH/túneles, benchmarks, cambios comerciales ni merge.
+8 de diciembre de 2026 (Europe/Madrid). Para la continuación de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312), el propietario seleccionó Qwen4-35B-A3B UD-IQ4_XS, alias exacto `qwen4-35b-a3b-ud-iq4_xs`, con Thinking OFF y reasoning budget 0. Los tres experimentos EvalPlus previos (542 ejercicios cada uno) dieron Combined Plus 80,81 % con Thinking OFF en 1 h 32 min, 77,68 % con Thinking Unlimited en 5 h 55 min y 77,31 % con Thinking 512 en 3 h 59 min. Del 8 al 15 de diciembre se congelan modelo/servidor para trabajo real de ingeniería. Solo se sincronizan clientes existentes y su instalador; se conservan endpoint LAN, autenticación, límites 65536/57344/4096/8192, permisos, identidades, rollback Ornith y evidencias históricas. No se autoriza reinicio/configuración Mac, Thinking/MTP, SSH/túneles, benchmarks ni cambios comerciales. Tras superar la conectividad, el PO confirmó health/auth/chat y autorizó expresamente el merge de PR #313 cuando la aceptación obligatoria y la revisión independiente fueran satisfactorias; #312 se cerrará después del merge.
 
 ## Mac–WSL · arquitectura directa aprobada
 
 7 de diciembre de 2026 (Europe/Madrid). Para [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312), el propietario sustituyó expresamente todo el transporte SSH por la API OpenAI-compatible existente `http://192.168.1.61:8080/v1`. Se prohíben cambios/comandos Mac, SSH, túneles, puertos adicionales y modificaciones de llama-server/Cline. Se reutiliza la credencial WSL privada; la limitación HTTP LAN sin cifrar queda aceptada y documentada sin ampliar exposición. OpenCode es candidato condicionado a tool calling real y permisos efectivos. Implementación, instalación y pruebas ocurren exclusivamente en WSL. La decisión no autoriza merge ni cambios productivos y deja #309/#311 fuera de alcance.
+
+## #314 · OWNER_ACCEPTANCE_PASS y cierre DONE
+
+8 de diciembre de 2026. El Product Owner confirmó recepción correcta del mensaje 4430 y documento 4431. Se acepta formalmente la entrega productiva y se cierra #314 como DONE. Estado verificado: EVA 200, outbox 0 pendientes, n8n activo y Prometheus UP. #316 permanece abierto; Outline conserva seguimiento documental independiente.
+
+
+
+## #314 · Despliegue productivo autorizado y primera entrega
+
+8 de diciembre de 2026. El PO autorizó merge #317, despliegue CT622/619/610, backups, migración, credenciales, activación y prueba real. Se preservó el alcance Cline/Kimi y la configuración propietaria original `Blazer1x`, sin copiar chat_id. El workflow se desplegó por CLI oficial n8n; N8N_API_KEY no es dependencia runtime y queda no creada para futura automatización API.
+
+Resultado: backup/restauración PASS, imagen SHA aprobada, migración aditiva, API/worker/n8n/Prometheus saludables. Notificación `7e553b67-eb07-4fd2-be9e-8ec04793985d` DELIVERED, mensaje 4430 y documento 4431. #314 permanece abierto hasta confirmación humana; #316 y Outline conservan seguimiento independiente.
+
+
+
+## #314 · Merge de Agent Notifications y gate productivo
+
+8 de diciembre de 2026 (Europe/Madrid). El reviewer independiente emitió APPROVED_FOR_MERGE sobre `89093bc281fc81b1c0d353b5f643555705b19bdb` y el PO autorizó el cierre de implementación. PR #315 se integró por squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`, con árbol idéntico. Alcance inicial Cline/Kimi; Codex/OpenCode se difieren a #316.
+
+Esta decisión **no autoriza despliegue ni Telegram real**. CT622/CT619/CT610 requieren designación de owner, N8N_API_KEY y autorización específica según [AGENT-NOTIFICATIONS-PRODUCTION](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md). #314 permanece abierto hasta Phase 4 y aceptación humana. Outline conserva su bloqueo de credencial Content Agent.
+
+
 
 ## LSS · Aceptación documental del inventario Sistenovo
 
