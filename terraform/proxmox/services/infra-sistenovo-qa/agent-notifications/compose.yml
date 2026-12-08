@@ -162,11 +162,16 @@ services:
       - ./real_test.py:/qa/real_test.py:ro
       - ./unavailable_test.py:/qa/unavailable_test.py:ro
       - ./monitoring/acceptance.py:/qa/monitoring_acceptance.py:ro
+      - ./monitoring/render_config.py:/qa/monitoring/render_config.py:ro
+      - ../../infra-prom/config:/prom-config:ro
+      - agent_monitoring_generated:/generated
       - ../../infra-pulpo/agent-notifications/agent-notify:/usr/local/bin/agent-notify:ro
       - ../../infra-pulpo/workflows:/workflows:ro
       - agent_qa_results:/results
     environment:
       <<: *agent-environment
+      PROM_CONFIG_ROOT: /prom-config
+      GENERATED_DIR: /generated
       RESULT_PATH: /results/evidence.json
       AGENT_QA_N8N_OWNER_PASSWORD: ${AGENT_QA_N8N_OWNER_PASSWORD:?synthetic n8n owner password required}
       AGENT_QA_N8N_DB_PASSWORD: ${AGENT_QA_N8N_DB_PASSWORD}
@@ -187,3 +192,4 @@ volumes:
   agent_n8n_pg:
   agent_n8n_home:
   agent_qa_results:
+  agent_monitoring_generated:

@@ -73,10 +73,10 @@ PY
     "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import unavailable_test'
     ;;
   monitoring-up)
-    AGENT_NOTIFICATIONS_MONITORING_TOKEN=$(sed -n 's/^AGENT_QA_MONITORING_TOKEN=//p' "$ENV_FILE") python3 "$HERE/monitoring/render_config.py"
+    "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring.render_config'
     "${COMPOSE_MONITORING[@]}" up -d --no-build prometheus
-    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
-    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check rules /etc/prometheus/rules/alerts.yml
+    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check config /generated/prometheus.yml
+    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check rules /generated/alerts.yml
     ;;
   monitoring-case)
     case "${2:?monitoring case required}" in

@@ -5,28 +5,29 @@ import os
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = Path(__file__).resolve().parent / ".generated"
+OUT = Path(os.getenv("GENERATED_DIR", "/generated"))
 OUT.mkdir(mode=0o700, exist_ok=True)
-scrape = yaml.safe_load((ROOT / "services/infra-prom/config/scrapes/agent-notifications.yml").read_text())
+CONFIG = Path(os.getenv("PROM_CONFIG_ROOT", str(ROOT / "services/infra-prom/config")))
+scrape = yaml.safe_load((CONFIG / "scrapes/agent-notifications.yml").read_text())
 valid = scrape[0]
 valid.update({
     "job_name": "eva-agent-notifications", "scheme": "http",
     "static_configs": [{"targets": ["agent-api:8000"], "labels": {"project": "agent-notifications-qa"}}],
     "scrape_interval": "5s", "scrape_timeout": "3s",
-    "authorization": {"type": "Bearer", "credentials_file": "/etc/prometheus/secrets/monitoring-token"},
+    "authorization": {"type": "Bearer", "credentials_file": "/generated/monitoring-token"},
 })
 invalid = dict(valid)
 invalid.update({
     "job_name": "eva-agent-notifications-invalid",
-    "authorization": {"type": "Bearer", "credentials_file": "/etc/prometheus/secrets/invalid-token"},
+    "authorization": {"type": "Bearer", "credentials_file": "/generated/invalid-token"},
 })
 config = {
     "global": {"scrape_interval": "5s", "evaluation_interval": "5s"},
-    "rule_files": ["/etc/prometheus/rules/alerts.yml"],
+    "rule_files": ["/generated/alerts.yml"],
     "scrape_configs": [valid, invalid],
 }
 (OUT / "prometheus.yml").write_text(yaml.safe_dump(config, sort_keys=False))
-rules = yaml.safe_load((ROOT / "services/infra-prom/config/rules/agent-notifications.yml").read_text())
+rules = yaml.safe_load((CONFIG / "rules/agent-notifications.yml").read_text())
 for group in rules["groups"]:
     for rule in group["rules"]:
         if "for" in rule:
