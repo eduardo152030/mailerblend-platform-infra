@@ -1,3 +1,11 @@
+# Fase 7 · #314 AI Agent Notifications · MERGED / READY_FOR_PRODUCTION_DEPLOYMENT
+
+8 de diciembre de 2026 (Europe/Madrid). Merge PR #315: `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`, árbol idéntico al aprobado. Producción **NOT DEPLOYED**. Issue #314 permanece abierto hasta aceptación productiva y confirmación humana.
+
+Preparación sin escrituras productivas: inventario CT622/619/610, CLI y secretos locales Cline/Kimi 0600, paquete de fuente verificado. Gates antes de apply: owner Telegram explícito, N8N_API_KEY, autorización CT622/619/610; después backup restaurable, imagen SHA, migración, workflow inicialmente inactivo y Prometheus. [Runbook productivo](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md). Codex/OpenCode quedan en #316; Outline sigue BLOCKED por identidad Content Agent autorizada.
+
+
+
 # Fase 7 · #314 Review 01 · QA completada; re-revisión pendiente
 
 8 de diciembre de 2026 (Europe/Madrid). Los doce hallazgos P1/P2 quedan corregidos y con regresiones en PR #315. Matriz: [review-01](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md).
