@@ -13,7 +13,7 @@ from db import SessionLocal
 from integrations import telegram_client as telegram
 from .contract import redact
 from .render import render, split_message
-from .security import Settings
+from .security import Settings, require_pinned_image_if_configured
 
 LOG = logging.getLogger("agent-notifications")
 
@@ -230,6 +230,7 @@ def cleanup_retention(db, settings: Settings) -> dict:
 
 
 async def run() -> None:
+    require_pinned_image_if_configured()
     settings = Settings.load()
     settings.require_ready()
     db = SessionLocal()

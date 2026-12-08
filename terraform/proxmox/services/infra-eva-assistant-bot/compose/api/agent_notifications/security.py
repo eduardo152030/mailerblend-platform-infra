@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 from dataclasses import dataclass
 
 
@@ -59,6 +60,14 @@ class Settings:
 
 def secure_equal(left: str, right: str) -> bool:
     return bool(left and right) and hmac.compare_digest(left.encode(), right.encode())
+
+
+def require_pinned_image_if_configured() -> None:
+    if os.getenv("AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE", "false").lower() != "true":
+        return
+    reference = os.getenv("EVA_BACKEND_IMAGE", "eva-backend:latest")
+    if not re.fullmatch(r"eva-backend:sha-[0-9a-f]{40}", reference):
+        raise RuntimeError("agent notifications requires EVA_BACKEND_IMAGE=eva-backend:sha-<40-char-SHA>")
 
 
 def authenticate(settings: Settings, gateway: str, agent: str, authorization: str) -> None:
