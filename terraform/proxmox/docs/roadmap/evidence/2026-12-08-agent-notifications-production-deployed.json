@@ -1,0 +1,57 @@
+{
+  "issue": 314,
+  "status": "PRODUCTION_DEPLOYED",
+  "date": "2026-12-08",
+  "functional_merge": "0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5",
+  "documentation_merge": "d9a662b56e72e856017ee0efff010d1d9c9b5c21",
+  "image_id": "sha256:2e1b5c822e270bd09ded5cd96ab04502eff8599f62cacf69aeba08945e3a56fd",
+  "backup": {
+    "private_directory": "/mnt/storage/agent-notifications/20261208T102844Z",
+    "pg_restore_list": "PASS",
+    "isolated_restore": "PASS: EVA 3 users, n8n 11 workflows",
+    "encrypted_external_copy": "PASS",
+    "encrypted_sha256": "d679f4d6a12b1507756560ac5ca22ef3fcab06089a5147bb4d4bde27f3f59f47"
+  },
+  "ct622": {
+    "migration_016": "APPLIED",
+    "api_health": 200,
+    "readiness": {"postgresql": true, "schema": true, "worker_heartbeat": true},
+    "worker_running": true,
+    "outbox_pending": 0,
+    "other_eva_services_preserved": true
+  },
+  "ct619": {
+    "deployment_mechanism": "official n8n CLI import:credentials/import:workflow/publish:workflow",
+    "workflow_id": "N9OljCbcROqlr1Ra",
+    "workflow_active": true,
+    "n8n_health": 200,
+    "unauthenticated_webhook": 401,
+    "n8n_api_key_required_for_runtime": false,
+    "n8n_api_key_for_future_api_automation": "NOT_CREATED"
+  },
+  "ct610": {
+    "promtool_config": "PASS",
+    "agent_rules": "5 PASS",
+    "target_up": 1,
+    "monitoring_credential": "dedicated private 0600"
+  },
+  "owner": {
+    "username": "Blazer1x",
+    "source": "EVA original scheduler default persona and production user-specific persona",
+    "chat_id_exposed": false
+  },
+  "acceptance": {
+    "agent": "cline",
+    "intent_persisted_before_post": true,
+    "pending_persisted": true,
+    "notification_id": "7e553b67-eb07-4fd2-be9e-8ec04793985d",
+    "status": "DELIVERED",
+    "telegram_message_ids": ["4430"],
+    "document_message_id": "4431",
+    "full_markdown_document": true,
+    "human_owner_confirmation": "PENDING"
+  },
+  "outline": "BLOCKED_CONTENT_AGENT_CREDENTIAL",
+  "issue_314_closed": false,
+  "issue_316_open": true
+}

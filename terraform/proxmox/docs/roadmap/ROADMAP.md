@@ -1,3 +1,11 @@
+# Fase 7 · #314 Agent Notifications · PRODUCTION_DEPLOYED
+
+8 de diciembre de 2026 (Europe/Madrid). Despliegue controlado autorizado por PO completado en CT622/CT619/CT610. Backup lógico/configuración/imagen, restauración aislada y copia externa cifrada PASS. Imagen `eva-backend:sha-0c9097fd…`, migración 016, API/worker saludables; workflow n8n `N9OljCbcROqlr1Ra` activo mediante CLI oficial; Prometheus target UP y cinco reglas válidas. Sin cambios en Codex/OpenCode ni Outline.
+
+Aceptación real Cline con intención PENDING previa: notification `7e553b67-eb07-4fd2-be9e-8ec04793985d` DELIVERED; mensaje 4430 y documento Markdown completo 4431. Outbox 0 pendientes. [Evidencia](evidence/2026-12-08-agent-notifications-production-deployed.json) · [informe](evidence/2026-12-08-agent-notifications-production-report.md). Issue #314 permanece abierto hasta confirmación humana `OWNER_ACCEPTANCE_PASS`. N8N_API_KEY no es necesaria en runtime; queda no creada para futura automatización API.
+
+
+
 # Fase 7 · #314 AI Agent Notifications · MERGED; despliegue preparado
 
 8 de diciembre de 2026 (Europe/Madrid). PR #315 integrado mediante squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; el árbol `38af3efb8fc20c118cb45e50aec616f655de442f` es idéntico al SHA aprobado `89093bc281fc81b1c0d353b5f643555705b19bdb`. Veredicto independiente APPROVED_FOR_MERGE, 42 tests, 18/18 QA y CI 2/2. [Evidencia merge](evidence/2026-12-08-agent-notifications-merge.json).
