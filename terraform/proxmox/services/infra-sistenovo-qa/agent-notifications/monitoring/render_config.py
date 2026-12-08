@@ -39,5 +39,6 @@ for name, value in (
 ):
     path = OUT / name
     path.write_text(value)
+    os.chown(path, 65534, 65534)
     path.chmod(0o600)
 print("QA Prometheus config and private credential files rendered")
