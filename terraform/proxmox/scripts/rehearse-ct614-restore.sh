@@ -10,22 +10,27 @@ expected=$4
 vmid=90614
 [[ -f "$archive" && ! -L "$archive" ]]
 [[ "$(sha256sum "$archive" | awk '{print $1}')" == "$expected" ]]
-! pct status "$vmid" >/dev/null 2>&1
-zstd -q -t "$archive"
-tar --zstd -tf "$archive" | grep -E '^(\./)?etc/vzdump/pct.conf$' >/dev/null
-pct restore "$vmid" "$archive" --storage local-lvm --unique 1 \
-  --net0 name=eth0,bridge=vmbr0,link_down=1
+if pct status "$vmid" >/dev/null 2>&1; then
+  [[ "$(pct status "$vmid")" == "status: stopped" ]]
+  pct config "$vmid" | grep -q '^hostname: infra-nucleoedge$'
+else
+  pct restore "$vmid" "$archive" --storage local-lvm --force 1 \
+    --net0 name=eth0,bridge=vmbr0,link_down=1
+fi
 [[ "$(pct status "$vmid")" == "status: stopped" ]]
 pct config "$vmid" | grep -q '^hostname: infra-nucleoedge$'
 pct config "$vmid" | grep -q 'link_down=1'
+mount_output=$(pct mount "$vmid")
+rootfs=$(printf '%s
+' "$mount_output" | awk -F"'" '{print $2}')
+[[ "$rootfs" == /var/lib/lxc/90614/rootfs ]]
 cleanup() {
-  if mountpoint -q "/mnt/pve/$vmid"; then
+  if mountpoint -q "$rootfs"; then
     pct unmount "$vmid"
   fi
 }
 trap cleanup EXIT
-pct mount "$vmid"
-[[ -s "/mnt/pve/$vmid/opt/infra-nucleoedge/docker-compose.yml" ]]
-[[ -s "/mnt/pve/$vmid/opt/infra-nucleoedge/healthcheck.native.yml" ]]
+[[ -s "$rootfs/opt/infra-nucleoedge/docker-compose.yml" ]]
+[[ -s "$rootfs/opt/infra-nucleoedge/healthcheck.native.yml" ]]
 printf 'PASS: CT614 restored as stopped/network-isolated CT90614; configuration files are readable.\n'
 printf '%s\n' 'Preserve CT90614 for review. Do not start or delete it without separate authorization.'

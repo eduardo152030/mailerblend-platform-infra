@@ -27,6 +27,8 @@ done
 "${SSH[@]}" bash -s -- snapshot "$READINESS_TIMEOUT" "$READINESS_INTERVAL" < scripts/apply-monitoring.sh
 rsync -a -e "$RSH" services/infra-prom/compose/ "root@$PROM_HOST:/opt/infra-prom/"
 rsync -a --checksum --inplace -e "$RSH" services/infra-prom/config/ "root@$PROM_HOST:/opt/infra-prom/config/"
+# Remove only the retired, unreferenced CT614 legacy Blackbox catalog.
+"${SSH[@]}" 'rm -f -- /opt/infra-prom/config/targets/blackbox-edge-nucleotecnologico.json'
 rsync -a --checksum --inplace -e "$RSH" services/infra-prom/.runtime/alertmanager.yml services/infra-prom/.runtime/telegram_bot_token "root@$PROM_HOST:/opt/infra-prom/.runtime/"
 "${SSH[@]}" bash -s -- apply "$READINESS_TIMEOUT" "$READINESS_INTERVAL" < scripts/apply-monitoring.sh
 echo 'Deployment complete. Check targets, rules and Telegram delivery; readiness alone does not prove delivery.'

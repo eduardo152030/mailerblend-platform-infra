@@ -1,3 +1,14 @@
+## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
+
+8 de diciembre de 2026. PR #321 y #322 MERGED. Backup completo/off-host con
+SHA-256 coincidente, CT90614 restaurado detenido/aislado y archivos legibles.
+CT109 devuelve 410 solo en rutas retiradas y conserva CT617. Prometheus sin
+targets ni alertas CT614, CT615/CT617 UP; dashboards provisionados sin reinicios.
+Terraform Apply: 0/0/1, solo CT614; VMID 614 ausente de PVE/state y segundo Plan
+sin cambios. [Resultado y evidencia](CT614-PRODUCTION-RESULT.md). Cierre documental
+y notificación final se registran en el PR de cierre y en issue #320.
+
+
 ## Fase 7 · CT614 retirada permanente · PREPARACIÓN LOCAL; producción PENDIENTE
 
 8 de diciembre de 2026 (Europe/Madrid). [Issue #320](https://github.com/eduardo152030/mailerblend-platform-infra/issues/320)
