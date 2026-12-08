@@ -48,11 +48,17 @@ def write(detail):
 
 
 def baseline():
-    expect("EvaAgentNotificationsScrapeDown", False)
-    values = query('up{job="eva-agent-notifications"}')
+    deadline = time.monotonic() + 75
+    values, invalid = [], []
+    while time.monotonic() < deadline:
+        values = query('up{job="eva-agent-notifications"}')
+        invalid = query('up{job="eva-agent-notifications-invalid"}')
+        if values and values[0]["value"][1] == "1" and invalid and invalid[0]["value"][1] == "0":
+            break
+        time.sleep(1)
     assert values and values[0]["value"][1] == "1", values
-    invalid = query('up{job="eva-agent-notifications-invalid"}')
     assert invalid and invalid[0]["value"][1] == "0", invalid
+    expect("EvaAgentNotificationsScrapeDown", False)
     code, _, _ = e2e.http_text(e2e.DIRECT + "/metrics", {"Authorization": "Bearer invalid-synthetic-monitoring-token"})
     assert code == 401, code
     write({"case": "baseline_scrape_and_invalid_auth", "target_up": 1, "invalid_target_up": 0, "invalid_http": code, "result": "PASS"})
