@@ -77,6 +77,7 @@ class ArtifactTests(unittest.TestCase):
         raw = (ROOT / "services/infra-pulpo/workflows/AI Agent Notifications - EVA Telegram.json").read_text()
         self.assertEqual(2, raw.count('"fullResponse": true'))
         self.assertEqual(2, raw.count('"responseCode": "={{ $json.statusCode }}"'))
+        self.assertEqual(2, raw.count('"options": {"responseCode": "={{ $json.statusCode }}"'))
         compose = (ROOT / "services/infra-eva-assistant-bot/compose/docker-compose.yml").read_text()
         self.assertEqual(4, compose.count("${EVA_BACKEND_IMAGE:-eva-backend:latest}"))
         metrics = (ROOT / "services/infra-prom/config/scrapes/agent-notifications.yml").read_text()

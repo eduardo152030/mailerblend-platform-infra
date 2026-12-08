@@ -51,7 +51,7 @@
       "position": [-100, -120]
     },
     {
-      "parameters": {"respondWith": "json", "responseCode": "={{ $json.statusCode }}", "responseBody": "={{ $json.body }}", "responseHeaders": {"entries": [{"name": "Retry-After", "value": "={{ $json.headers['retry-after'] || '' }}"}]}},
+      "parameters": {"respondWith": "json", "responseBody": "={{ $json.body }}", "options": {"responseCode": "={{ $json.statusCode }}", "responseHeaders": {"entries": [{"name": "Retry-After", "value": "={{ $json.headers['retry-after'] || '' }}"}]}}},
       "id": "33333333-3333-4333-8333-333333333333",
       "name": "Request response",
       "type": "n8n-nodes-base.respondToWebhook",
@@ -107,7 +107,7 @@
       "position": [-100, 220]
     },
     {
-      "parameters": {"respondWith": "json", "responseCode": "={{ $json.statusCode }}", "responseBody": "={{ $json.body }}", "responseHeaders": {"entries": [{"name": "Retry-After", "value": "={{ $json.headers['retry-after'] || '' }}"}]}},
+      "parameters": {"respondWith": "json", "responseBody": "={{ $json.body }}", "options": {"responseCode": "={{ $json.statusCode }}", "responseHeaders": {"entries": [{"name": "Retry-After", "value": "={{ $json.headers['retry-after'] || '' }}"}]}}},
       "id": "66666666-6666-4666-8666-666666666666",
       "name": "Status response",
       "type": "n8n-nodes-base.respondToWebhook",
