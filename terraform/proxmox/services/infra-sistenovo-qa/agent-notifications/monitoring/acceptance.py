@@ -110,7 +110,11 @@ def main():
         delete_terminal("FAILED" if CASE == "failed-recovered" else "DELIVERY_UNKNOWN")
         return expect("EvaAgentNotificationsFailed" if CASE == "failed-recovered" else "EvaAgentNotificationsDeliveryUnknown", False)
     if CASE.endswith("recovered"):
-        return expect("EvaAgentNotificationsScrapeDown" if CASE.startswith("api") else "EvaAgentNotificationsNotReady", False)
+        return expect("EvaAgentNotificationsScrapeDown" if CASE.startswith(("api", "db")) else "EvaAgentNotificationsNotReady", False)
+    if CASE == "db-down":
+        code, _, _ = e2e.http_text(e2e.DIRECT + "/health", e2e.monitoring_headers())
+        assert code == 503, code
+        return expect("EvaAgentNotificationsScrapeDown")
     return expect("EvaAgentNotificationsScrapeDown" if CASE.startswith("api") else "EvaAgentNotificationsNotReady")
 
 
