@@ -1,3 +1,11 @@
+## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
+
+8 de diciembre de 2026. Retirada productiva completada por Terraform: backup y
+restauración aislada PASS, CT109/Prometheus/Grafana actualizados, 0/0/1 solo CT614,
+ausencia PVE/state y segundo Plan sin cambios. CT615/CT617 sanos. Evidencia:
+[CT614-PRODUCTION-RESULT](CT614-PRODUCTION-RESULT.md). PR #321/#322 MERGED.
+
+
 ## Fase 7 · CT614 retirada permanente · PREPARACIÓN LOCAL; producción PENDIENTE
 
 8 de diciembre de 2026. [Issue #320](https://github.com/eduardo152030/mailerblend-platform-infra/issues/320)

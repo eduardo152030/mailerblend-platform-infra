@@ -1,0 +1,115 @@
+groups:
+- name: lxc_cpu_inventory
+  rules:
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.110:9100
+      service: infra-prom
+      ct_id: '610'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.111:9100
+      service: infra-grafana
+      ct_id: '611'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.113:9100
+      service: infra-hola
+      ct_id: '613'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.115:9100
+      service: infra-mailerblend-edge
+      ct_id: '615'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.116:9100
+      service: infra-blackbox
+      ct_id: '616'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.117:9100
+      service: infra-orbit
+      ct_id: '617'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.118:9100
+      service: infra-composable-crm
+      ct_id: '618'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.119:9100
+      service: infra-pulpo
+      ct_id: '619'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.120:9100
+      service: infra-excraper
+      ct_id: '620'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.121:9100
+      service: infra-project-gestion
+      ct_id: '621'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.122:9100
+      service: infra-eva-assistant-bot
+      ct_id: '622'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.123:9100
+      service: infra-gestoria
+      ct_id: '623'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.124:9100
+      service: infra-journal-web
+      ct_id: '624'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.125:9100
+      service: infra-journal-db
+      ct_id: '625'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.126:9100
+      service: infra-journal-api
+      ct_id: '626'
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.112:9100
+      service: svc01
+      ct_id: '61211'

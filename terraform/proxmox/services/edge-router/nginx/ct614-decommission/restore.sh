@@ -5,7 +5,8 @@ set -euo pipefail
 [[ "$(hostname)" == edge-router && "$(id -u)" == 0 ]]
 backup=${1:?Use the backup path printed by apply.sh}
 [[ "$backup" =~ ^/root/ct614-decommission-nginx\.[[:alnum:]]{6}$ && -d "$backup" && ! -L "$backup" ]]
-target=/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf
+target=/etc/nginx/sites-available/edge.nucleotecnologico.es.conf
+enabled=/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf
 source_file="$backup$target"
 [[ -f "$source_file" && ! -L "$source_file" ]]
 [[ "$(sha256sum "$source_file" | awk '{print $1}')" == "$(cat "$backup/active.sha256")" ]]
