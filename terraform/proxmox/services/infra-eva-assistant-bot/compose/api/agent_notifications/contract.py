@@ -146,7 +146,7 @@ def normalize(payload: Any) -> tuple[dict, int]:
     if not isinstance(occurrence_id, str) or len(occurrence_id) > 128:
         raise ContractError("occurrence_id must be a string of at most 128 characters")
     result["occurrence_id"] = occurrence_id
-    occurrence_identity = f"{result['project']}:{result.get('task_id') or 'custom'}:{event}:{occurrence_id}"
+    occurrence_identity = f"{result['project']}:{result.get('task_id') or result['notification_id']}:{event}:{occurrence_id}"
     result["occurrence_key"] = hashlib.sha256(occurrence_identity.encode()).hexdigest()
     for key in ("start_time", "completion_time"):
         result[key] = iso_time(payload.get(key), key)

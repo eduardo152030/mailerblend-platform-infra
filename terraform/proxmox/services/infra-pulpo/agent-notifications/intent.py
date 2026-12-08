@@ -9,7 +9,9 @@ from pathlib import Path
 BEGIN = "<!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->"
 END = "<!-- AGENT_NOTIFICATIONS_INTENT_END -->"
 TERMINAL = {"COMPLETED", "FAILED", "BLOCKED", "CANCELLED"}
-TERMINAL_EVENTS = {"TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED", "PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "APPROVAL_REQUIRED", "CUSTOM_MESSAGE"}
+RESULT_EVENTS = {"COMPLETED": "TASK_COMPLETED", "FAILED": "TASK_FAILED", "BLOCKED": "TASK_BLOCKED"}
+RESULT_EVENT_NAMES = set(RESULT_EVENTS.values())
+TERMINAL_EVENTS = RESULT_EVENT_NAMES | {"PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "APPROVAL_REQUIRED", "CUSTOM_MESSAGE"}
 
 
 def parse_time(value: str) -> datetime:
@@ -30,8 +32,12 @@ def write_intent(path: str | Path, intent: dict) -> None:
         raise ValueError("invalid notification detail")
     intent.setdefault("work_status", intent["status"])
     intent.setdefault("notification_status", "PENDING")
-    intent.setdefault("task_id", "default-task")
+    if not intent.get("task_id"):
+        # Stable per plan, without sharing a global default between independent tasks.
+        intent["task_id"] = "plan-" + sha256(str(target.resolve()).encode()).hexdigest()[:16]
     intent.setdefault("project", "default-project")
+    if intent.get("notification_status") != "CANCELLED":
+        intent["notification_status"] = derive_notification_status(intent)
     block = BEGIN + "\n" + json.dumps(intent, indent=2, ensure_ascii=False) + "\n" + END
     text = target.read_text(encoding="utf-8") if target.exists() else "# Task plan\n"
     if BEGIN in text or END in text:
@@ -73,7 +79,10 @@ def occurrence_key(intent: dict, event: str, occurrence: str | None = None) -> s
         occurrence = intent.get("occurrence_id", "")
     if event == "TASK_PROGRESS" and intent.get("periodic"):
         occurrence = occurrence or intent["periodic"]["next_due_at"]
-    identity = f"{intent.get('project','default-project')}:{intent.get('task_id','default-task')}:{event}:{occurrence}"
+    task_id = intent.get("task_id")
+    if not task_id:
+        raise ValueError("stable intent task_id required")
+    identity = f"{intent.get('project','default-project')}:{task_id}:{event}:{occurrence}"
     return sha256(identity.encode()).hexdigest()
 
 
@@ -85,22 +94,48 @@ def latest_delivery(intent: dict, event: str, occurrence: str | None = None) -> 
     return None
 
 
+def derive_notification_status(intent: dict) -> str:
+    """Aggregate applicable event obligations, never one terminal event globally."""
+    events = intent.get("events", [])
+    work_status = intent.get("work_status", intent.get("status"))
+    expected_result = RESULT_EVENTS.get(work_status)
+    non_result = [event for event in events if event not in RESULT_EVENT_NAMES and event != "TASK_PROGRESS"]
+    applicable = non_result + [event for event in events if event in RESULT_EVENT_NAMES]
+    for event in applicable:
+        delivery = latest_delivery(intent, event)
+        if delivery and delivery.get("status") == "DELIVERY_UNKNOWN":
+            return "DELIVERY_UNKNOWN"
+    for event in non_result:
+        delivery = latest_delivery(intent, event)
+        if not delivery or delivery.get("status") != "DELIVERED":
+            return "PENDING"
+    if any(event in RESULT_EVENT_NAMES for event in events):
+        if not expected_result or expected_result not in events:
+            return "PENDING" if work_status not in TERMINAL else "DELIVERED"
+        delivery = latest_delivery(intent, expected_result)
+        if not delivery or delivery.get("status") != "DELIVERED":
+            return "PENDING"
+    return "DELIVERED"
+
+
 def notification_action(intent: dict, event: str, occurrence: str | None = None) -> str:
     if not intent.get("requested") or (
         event not in intent.get("events", [])
         and not (event == "TASK_PROGRESS" and (intent.get("periodic") or {}).get("enabled"))
     ):
         return "SKIP"
-    if intent.get("notification_status") in {"DELIVERED", "CANCELLED"}:
+    previous = latest_delivery(intent, event, occurrence)
+    if previous and previous.get("status") == "DELIVERY_UNKNOWN":
+        return "RECONCILE"
+    if intent.get("notification_status") == "CANCELLED":
         return "SKIP"
     work_status = intent.get("work_status", intent.get("status"))
+    if event in RESULT_EVENT_NAMES and RESULT_EVENTS.get(work_status) != event:
+        return "SKIP"
     if work_status in TERMINAL and event not in TERMINAL_EVENTS:
         return "SKIP"
-    previous = latest_delivery(intent, event, occurrence)
     if previous is None:
         return "SEND"
-    if previous.get("status") == "DELIVERY_UNKNOWN":
-        return "RECONCILE"
     return "SKIP"
 
 
@@ -135,12 +170,6 @@ def record_delivery(path: str | Path, event: str, notification_id: str, status: 
         existing.update(receipt)
     else:
         intent.setdefault("deliveries", []).append(receipt)
-    if status == "DELIVERY_UNKNOWN":
-        intent["notification_status"] = "DELIVERY_UNKNOWN"
-    elif status == "DELIVERED" and event in TERMINAL_EVENTS:
-        intent["notification_status"] = "DELIVERED"
-    else:
-        intent["notification_status"] = "PENDING"
     write_intent(path, intent)
     return receipt
 
@@ -182,9 +211,4 @@ def complete_intent(path: str | Path, result: str, timestamp: str) -> None:
     intent["completed_at"] = timestamp
     if intent.get("periodic"):
         intent["periodic"]["enabled"] = False
-    required = [event for event in intent["events"] if event in TERMINAL_EVENTS]
-    if required and all(latest_delivery(intent, event) and latest_delivery(intent, event)["status"] == "DELIVERED" for event in required):
-        intent["notification_status"] = "DELIVERED"
-    else:
-        intent.setdefault("notification_status", "PENDING")
     write_intent(path, intent)

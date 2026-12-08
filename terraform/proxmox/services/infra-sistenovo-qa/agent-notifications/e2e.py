@@ -511,6 +511,51 @@ def case_handoff_dedup():
     return {"handoff_duplicate": True, "concurrent_handoff_duplicate": True, "original_notification_id": delivered["notification_id"], "extra_telegram_calls": 0}
 
 
+def case_occurrence_identity_and_handoff():
+    control(reset=True)
+    first = payload("CUSTOM_MESSAGE", agent="cline", summary="First independent custom message")
+    second = payload("CUSTOM_MESSAGE", agent="cline", summary="Second independent custom message")
+    first.pop("task_id"); second.pop("task_id")
+    code, _ = send(first, agent="cline", via_n8n=True); assert code == 202
+    wait(first["notification_id"], agent="cline")
+    code, _ = send(second, agent="cline", via_n8n=True); assert code == 202
+    wait(second["notification_id"], agent="cline")
+    count = len(mock_state()["requests"])
+    code, replay = send(second, agent="cline", via_n8n=True)
+    assert code == 200 and replay.get("duplicate") is True
+    assert len(mock_state()["requests"]) == count
+    conflicting = payload("CUSTOM_MESSAGE", agent="cline", key=second["idempotency_key"], summary="Different payload, same agent key")
+    conflicting.pop("task_id")
+    code, _ = send(conflicting, agent="cline", via_n8n=True); assert code == 409
+
+    control([{"delay": 3}], reset=False)
+    pending = payload(agent="codex", summary="Pending delivery recovered by authorized handoff")
+    code, accepted = send(pending, agent="codex", via_n8n=True); assert code == 202
+    handoff = dict(pending); handoff["agent"] = "kimi"; handoff["idempotency_key"] = "authorized-handoff-recovery"
+    code, recovered = send(handoff, agent="kimi", via_n8n=True)
+    assert code == 200 and recovered.get("duplicate") is True
+    assert recovered["notification"]["notification_id"] == pending["notification_id"]
+    intruder = dict(handoff); intruder["agent"] = "intruder"
+    code, denied = request("POST", WEBHOOK, intruder, agent_headers("intruder", "unauthorized-synthetic"))
+    assert code == 401 and "notification" not in denied
+    status_probe = {"agent": "intruder", "notification_id": pending["notification_id"]}
+    code, denied_status = request("POST", WEBHOOK, status_probe, agent_headers("intruder", "unauthorized-synthetic"))
+    assert code == 401 and "notification" not in denied_status
+    wait(pending["notification_id"], agent="codex")
+
+    interrupted = payload(agent="codex", summary="PENDING persisted before interrupted POST")
+    # No POST occurs before this point: the durable notification_id survives the interruption.
+    code, _ = send(interrupted, agent="codex", via_n8n=True); assert code == 202
+    wait(interrupted["notification_id"], agent="codex")
+    resumed = dict(interrupted); resumed["agent"] = "kimi"; resumed["idempotency_key"] = "resumed-after-interruption"
+    code, resumed_receipt = send(resumed, agent="kimi", via_n8n=True)
+    assert code == 200 and resumed_receipt.get("duplicate") is True
+    control([], reset=False)
+    return {"independent_custom_messages": 2, "replay_duplicate": True, "idempotency_conflict_preserved": True,
+            "authorized_handoff_recovered": True, "unauthorized_handoff_and_status": 401,
+            "interrupted_before_post_recovered": True}
+
+
 def case_body_limits():
     body = payload(summary="Oversized direct request")
     body["full_result"] = "x" * 2_300_000
@@ -636,6 +681,7 @@ def main():
     record("message above Telegram limit", case_long_message)
     record("429 retry, idempotency and conflicting payload", case_retry_and_duplicate_prevention)
     record("cross-agent handoff deduplication", case_handoff_dedup)
+    record("occurrence identity and authorized handoff recovery", case_occurrence_identity_and_handoff)
     record("unauthorized, destination rejection and redaction", case_auth_destination_and_redaction)
     record("persistent request, delivery and attempts", case_persistence)
     record("streaming body limits and malformed requests", case_body_limits)

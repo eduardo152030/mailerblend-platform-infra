@@ -37,11 +37,16 @@ class PersistentIntentTests(unittest.TestCase):
         self.assertEqual("codex", loaded["current_agent"])
         self.assertEqual("cline", loaded["handoffs"][0]["from"])
 
-    def test_completion_only_and_authorized_failure_blocked(self):
+    def test_result_events_wait_for_actual_terminal_result(self):
         self.assertFalse(intent_module.should_notify(self.intent, "TASK_STARTED"))
         self.assertFalse(intent_module.should_notify(self.intent, "TASK_PROGRESS"))
         for event in ("TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED"):
-            self.assertTrue(intent_module.should_notify(self.intent, event))
+            self.assertFalse(intent_module.should_notify(self.intent, event))
+        intent_module.complete_intent(self.path, "COMPLETED", "2026-12-07T21:00:00+00:00")
+        loaded = intent_module.load_intent(self.path)
+        self.assertTrue(intent_module.should_notify(loaded, "TASK_COMPLETED"))
+        self.assertFalse(intent_module.should_notify(loaded, "TASK_FAILED"))
+        self.assertFalse(intent_module.should_notify(loaded, "TASK_BLOCKED"))
 
     def test_delivery_is_recoverable_after_transfer(self):
         intent_module.record_delivery(self.path, "TASK_COMPLETED", "11111111-1111-4111-8111-111111111111", "DELIVERED", "2026-12-07T21:00:00+00:00")
