@@ -81,7 +81,7 @@ class ContractTests(unittest.TestCase):
 
 class AuthTests(unittest.TestCase):
     def settings(self):
-        return Settings(True, "gateway-secret", {"codex": "agent-secret"}, "owner")
+        return Settings(True, "gateway-secret", "monitoring-secret", {"codex": "agent-secret"}, "owner")
 
     def test_auth_success_and_rejection(self):
         authenticate(self.settings(), "gateway-secret", "codex", "Bearer agent-secret")

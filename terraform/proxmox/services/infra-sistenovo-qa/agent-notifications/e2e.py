@@ -59,9 +59,15 @@ def agent_headers(agent="codex", token=None):
     return {"X-Agent-Name": agent, "Authorization": f"Bearer {token or KEYS[agent]}"}
 
 
+def monitoring_headers():
+    return {"Authorization": f"Bearer {os.environ['AGENT_NOTIFICATIONS_MONITORING_TOKEN']}"}
+
+
 def payload(event="TASK_COMPLETED", agent="codex", key=None, summary="Synthetic acceptance"):
+    notification_id = str(uuid4())
     return {
-        "notification_id": str(uuid4()), "idempotency_key": key or uuid4().hex,
+        "notification_id": notification_id,
+        "occurrence_id": notification_id, "idempotency_key": key or uuid4().hex,
         "agent": agent, "project": "agent-notifications-qa", "task_id": "qa-314",
         "event": event, "severity": "SUCCESS", "title": f"Synthetic {event}",
         "summary": summary, "task_status": "PASS",
@@ -429,6 +435,7 @@ def case_recovery_and_unknown_outcome():
 def case_rate_limit():
     def submit(index):
         body, _ = normalize(payload(agent="kimi", summary="Concurrent PostgreSQL rate fixture"))
+        body["occurrence_id"] = f"rate-{index}"
         db = SessionLocal()
         try:
             enqueue(db, body, request_hash(body), 0, 30)
@@ -474,6 +481,27 @@ def case_retention():
     return result
 
 
+def case_handoff_dedup():
+    control(reset=True)
+    body = payload(summary="Stable occurrence across authorized agents")
+    code, first = send(body, agent="codex", via_n8n=True)
+    assert code == 202
+    delivered = wait(body["notification_id"], agent="codex")
+    count = len(mock_state()["requests"])
+    handoff = dict(body)
+    handoff["agent"] = "kimi"
+    handoff["idempotency_key"] = "handoff-different-agent-key"
+    code, second = send(handoff, agent="kimi", via_n8n=True)
+    assert code == 200 and second.get("duplicate") is True
+    assert second["notification"]["notification_id"] == delivered["notification_id"]
+    time.sleep(1)
+    assert len(mock_state()["requests"]) == count
+    changed = dict(handoff); changed["summary"] = "different content for same occurrence"
+    code, _ = send(changed, agent="kimi", via_n8n=True)
+    assert code == 409
+    return {"handoff_duplicate": True, "original_notification_id": delivered["notification_id"], "extra_telegram_calls": 0}
+
+
 def case_body_limits():
     body = payload(summary="Oversized direct request")
     body["full_result"] = "x" * 2_300_000
@@ -512,21 +540,21 @@ def case_body_limits():
 
 
 def case_readiness_and_metrics():
-    code, raw_health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    code, raw_health, _ = http_text(DIRECT + "/health", monitoring_headers())
     health = json.loads(raw_health)
     assert code == 200 and health["checks"]["postgresql"] and health["checks"]["worker_heartbeat"]
     for key in ("queue_depth", "oldest_pending_age_seconds", "failed", "delivery_unknown"):
         assert key in health["metrics"]
-    code, metrics, _ = http_text(DIRECT + "/metrics", {"X-EVA-Agent-Gateway": GATEWAY})
+    code, metrics, _ = http_text(DIRECT + "/metrics", monitoring_headers())
     assert code == 200 and "eva_agent_notifications_queue_depth" in metrics and "eva_agent_notifications_ready 1" in metrics
     with db_connect() as conn:
         conn.execute("UPDATE agent_notifications.worker_state SET heartbeat_at=now()-interval '1 hour' WHERE id='worker'")
-    code, raw_stale, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+    code, raw_stale, _ = http_text(DIRECT + "/health", monitoring_headers())
     stale = json.loads(raw_stale)
     assert code == 503 and stale["ok"] is False
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
-        code, raw_health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
+        code, raw_health, _ = http_text(DIRECT + "/health", monitoring_headers())
         health = json.loads(raw_health)
         if code == 200:
             break
@@ -547,7 +575,7 @@ def case_n8n_status_and_primary_conflicts():
     changed = dict(body); changed["summary"] = "conflict through n8n"
     code, _ = send(changed, via_n8n=True)
     assert code == 409
-    primary = dict(body); primary["idempotency_key"] = "different-key-for-same-uuid"
+    primary = dict(body); primary["idempotency_key"] = "different-key-for-same-uuid"; primary["occurrence_id"] = "different-occurrence"
     code, _ = send(primary, via_n8n=True)
     assert code == 409
     invalid = payload(); invalid["chat_id"] = 999
@@ -598,6 +626,7 @@ def main():
     record("agent-notify CLI and complete Markdown document", case_cli_and_full_report)
     record("message above Telegram limit", case_long_message)
     record("429 retry, idempotency and conflicting payload", case_retry_and_duplicate_prevention)
+    record("cross-agent handoff deduplication", case_handoff_dedup)
     record("unauthorized, destination rejection and redaction", case_auth_destination_and_redaction)
     record("persistent request, delivery and attempts", case_persistence)
     record("streaming body limits and malformed requests", case_body_limits)

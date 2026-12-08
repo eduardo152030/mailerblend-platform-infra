@@ -81,7 +81,7 @@ class ArtifactTests(unittest.TestCase):
         compose = (ROOT / "services/infra-eva-assistant-bot/compose/docker-compose.yml").read_text()
         self.assertEqual(4, compose.count("${EVA_BACKEND_IMAGE:-eva-backend:latest}"))
         metrics = (ROOT / "services/infra-prom/config/scrapes/agent-notifications.yml").read_text()
-        self.assertIn("credentials_file: /etc/prometheus/secrets/eva-agent-notifications-gateway", metrics)
+        self.assertIn("credentials_file: /etc/prometheus/secrets/eva-agent-notifications-monitoring", metrics)
 
 
 if __name__ == "__main__":

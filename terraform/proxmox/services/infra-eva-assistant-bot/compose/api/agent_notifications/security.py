@@ -16,6 +16,7 @@ class AuthError(PermissionError):
 class Settings:
     enabled: bool
     gateway_token: str
+    monitoring_token: str
     agent_keys: dict[str, str]
     owner_username: str
     max_attempts: int = 5
@@ -25,6 +26,7 @@ class Settings:
     content_retention_days: int = 30
     metadata_retention_days: int = 90
     recovery_interval_seconds: float = 5.0
+    heartbeat_interval_seconds: float = 5.0
     heartbeat_stale_seconds: int = 15
 
     @classmethod
@@ -39,6 +41,7 @@ class Settings:
         return cls(
             enabled=enabled,
             gateway_token=os.getenv("AGENT_NOTIFICATIONS_GATEWAY_TOKEN", ""),
+            monitoring_token=os.getenv("AGENT_NOTIFICATIONS_MONITORING_TOKEN", ""),
             agent_keys=keys,
             owner_username=os.getenv("AGENT_NOTIFICATIONS_OWNER_USERNAME", ""),
             max_attempts=int(os.getenv("AGENT_NOTIFICATIONS_MAX_ATTEMPTS", "5")),
@@ -48,13 +51,14 @@ class Settings:
             content_retention_days=int(os.getenv("AGENT_NOTIFICATIONS_CONTENT_RETENTION_DAYS", "30")),
             metadata_retention_days=int(os.getenv("AGENT_NOTIFICATIONS_METADATA_RETENTION_DAYS", "90")),
             recovery_interval_seconds=float(os.getenv("AGENT_NOTIFICATIONS_RECOVERY_INTERVAL_SECONDS", "5")),
+            heartbeat_interval_seconds=float(os.getenv("AGENT_NOTIFICATIONS_HEARTBEAT_INTERVAL_SECONDS", "5")),
             heartbeat_stale_seconds=int(os.getenv("AGENT_NOTIFICATIONS_HEARTBEAT_STALE_SECONDS", "15")),
         )
 
     def require_ready(self) -> None:
         if not self.enabled:
             raise AuthError("agent notifications are disabled")
-        if not self.gateway_token or not self.agent_keys or not self.owner_username:
+        if not self.gateway_token or not self.monitoring_token or not self.agent_keys or not self.owner_username:
             raise RuntimeError("incomplete agent notification configuration")
 
 
@@ -68,6 +72,11 @@ def require_pinned_image_if_configured() -> None:
     reference = os.getenv("EVA_BACKEND_IMAGE", "eva-backend:latest")
     if not re.fullmatch(r"eva-backend:sha-[0-9a-f]{40}", reference):
         raise RuntimeError("agent notifications requires EVA_BACKEND_IMAGE=eva-backend:sha-<40-char-SHA>")
+
+
+def authenticate_monitoring(settings: Settings, authorization: str) -> None:
+    if not authorization.startswith("Bearer ") or not secure_equal(authorization[7:], settings.monitoring_token):
+        raise AuthError("invalid monitoring credentials")
 
 
 def authenticate(settings: Settings, gateway: str, agent: str, authorization: str) -> None:

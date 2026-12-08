@@ -108,7 +108,7 @@ def normalize(payload: Any) -> tuple[dict, int]:
         raise ContractError("notification destination is centrally managed")
     allowed = set(STRING_LIMITS) | {
         "event", "severity", "evidence_links", "start_time", "completion_time",
-        "timestamp", "idempotency_key", "report", "delivery_format",
+        "timestamp", "idempotency_key", "report", "delivery_format", "occurrence_id",
     }
     unknown = set(payload) - allowed
     if unknown:
@@ -142,6 +142,12 @@ def normalize(payload: Any) -> tuple[dict, int]:
     if not isinstance(idem, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", idem):
         raise ContractError("idempotency_key must be 8-128 safe characters")
     result["idempotency_key"] = idem
+    occurrence_id = payload.get("occurrence_id", "")
+    if not isinstance(occurrence_id, str) or len(occurrence_id) > 128:
+        raise ContractError("occurrence_id must be a string of at most 128 characters")
+    result["occurrence_id"] = occurrence_id
+    occurrence_identity = f"{result['project']}:{result.get('task_id') or 'custom'}:{event}:{occurrence_id}"
+    result["occurrence_key"] = hashlib.sha256(occurrence_identity.encode()).hexdigest()
     for key in ("start_time", "completion_time"):
         result[key] = iso_time(payload.get(key), key)
     result["timestamp"] = iso_time(payload.get("timestamp"), "timestamp") or datetime.now(timezone.utc).isoformat()
@@ -198,7 +204,7 @@ def normalize(payload: Any) -> tuple[dict, int]:
 
 
 def request_hash(normalized: dict) -> str:
-    excluded = {"notification_id", "timestamp", "idempotency_key"}
+    excluded = {"notification_id", "timestamp", "idempotency_key", "agent", "occurrence_key"}
     comparable = {k: v for k, v in normalized.items() if k not in excluded}
     encoded = json.dumps(comparable, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(encoded.encode()).hexdigest()

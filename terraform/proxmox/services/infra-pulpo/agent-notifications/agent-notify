@@ -40,6 +40,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--timestamp", default="")
     p.add_argument("--notification-id", default="")
     p.add_argument("--idempotency-key", default="")
+    p.add_argument("--occurrence-id", default="")
     p.add_argument("--wait", action="store_true")
     p.add_argument("--timeout", type=int, default=120)
     return p
@@ -129,6 +130,7 @@ def main() -> int:
             "completion_time": args.completion_time or None, "duration": args.duration or None,
             "github_issue_url": args.issue_url or None, "pull_request_url": args.pr_url or None,
             "evidence_links": args.evidence, "timestamp": args.timestamp or None,
+            "occurrence_id": args.occurrence_id or None,
             "report": report,
         }
         payload = {k: v for k, v in payload.items() if v is not None}

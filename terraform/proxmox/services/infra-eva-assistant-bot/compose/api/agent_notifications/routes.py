@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from db import SessionLocal
 from .contract import ContractError, normalize, request_hash
 from .repository import (
     IdempotencyConflict, RateLimitExceeded, enqueue, get_for_agent, public_view,
 )
-from .security import AuthError, Settings, authenticate, secure_equal
+from .security import AuthError, Settings, authenticate, authenticate_monitoring, secure_equal
 from .operations import operational_status, prometheus_text
 
 router = APIRouter(prefix="/internal/agent-notifications/v1", tags=["agent-notifications"])
@@ -111,13 +112,13 @@ async def notification_status(request: Request):
 @router.get("/health")
 async def notification_health(request: Request):
     settings = Settings.load()
-    if not secure_equal(request.headers.get("X-EVA-Agent-Gateway", ""), settings.gateway_token):
-        return error(401, "unauthorized", "invalid gateway credentials")
-    db = SessionLocal()
     try:
+        authenticate_monitoring(settings, request.headers.get("Authorization", ""))
         status = operational_status(db, settings)
         return status if status["ok"] else JSONResponse(status_code=503, content=status)
-    except (AuthError, RuntimeError):
+    except AuthError as exc:
+        return error(401, "unauthorized", str(exc))
+    except (RuntimeError, SQLAlchemyError):
         return error(503, "not_ready", "agent notification service is not ready")
     finally:
         db.close()
@@ -126,12 +127,12 @@ async def notification_health(request: Request):
 @router.get("/metrics")
 async def notification_metrics(request: Request):
     settings = Settings.load()
-    if not secure_equal(request.headers.get("X-EVA-Agent-Gateway", ""), settings.gateway_token):
-        return error(401, "unauthorized", "invalid gateway credentials")
-    db = SessionLocal()
     try:
+        authenticate_monitoring(settings, request.headers.get("Authorization", ""))
         return PlainTextResponse(prometheus_text(operational_status(db, settings)), media_type="text/plain; version=0.0.4")
-    except (AuthError, RuntimeError):
+    except AuthError as exc:
+        return error(401, "unauthorized", str(exc))
+    except (RuntimeError, SQLAlchemyError):
         return PlainTextResponse("eva_agent_notifications_ready 0\n", status_code=503)
     finally:
         db.close()

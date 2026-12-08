@@ -51,7 +51,7 @@ class PersistentIntentTests(unittest.TestCase):
 
     def test_periodic_update_and_stop_on_completion(self):
         self.assertTrue(intent_module.should_send_periodic(self.intent, "2026-12-07T20:00:00+00:00"))
-        intent_module.mark_periodic_sent(self.path, "2026-12-07T20:00:00+00:00")
+        intent_module.mark_periodic_sent(self.path, "2026-12-07T20:00:00+00:00", "periodic-001")
         loaded = intent_module.load_intent(self.path)
         self.assertFalse(intent_module.should_send_periodic(loaded, "2026-12-07T20:30:00+00:00"))
         self.assertTrue(intent_module.should_send_periodic(loaded, "2026-12-07T21:00:00+00:00"))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCK = threading.Lock()
@@ -53,6 +54,8 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.connection.close()
             return
+        if action.get("delay"):
+            time.sleep(float(action["delay"]))
         if action.get("status"):
             return self.reply(int(action["status"]), action.get("body", {"ok": False, "description": "injected"}))
         is_document = self.path.endswith("sendDocument")

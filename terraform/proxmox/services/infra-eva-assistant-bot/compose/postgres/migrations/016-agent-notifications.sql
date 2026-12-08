@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS agent_notifications.requests (
     project_name TEXT NOT NULL,
     task_id TEXT,
     event_type TEXT NOT NULL,
+    occurrence_key TEXT,
     status TEXT NOT NULL DEFAULT 'QUEUED' CHECK (status IN (
         'QUEUED','PROCESSING','RETRYING','DELIVERED','FAILED','DELIVERY_UNKNOWN'
     )),
@@ -34,6 +35,10 @@ CREATE INDEX IF NOT EXISTS agent_requests_queue_idx
     ON agent_notifications.requests (status, next_attempt_at, created_at);
 CREATE INDEX IF NOT EXISTS agent_requests_agent_created_idx
     ON agent_notifications.requests (agent_name, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS agent_requests_occurrence_unique_idx
+    ON agent_notifications.requests (project_name, occurrence_key)
+    WHERE occurrence_key IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS agent_notifications.attempts (
     id BIGSERIAL PRIMARY KEY,

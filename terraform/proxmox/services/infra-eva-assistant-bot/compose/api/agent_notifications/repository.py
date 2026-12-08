@@ -44,8 +44,19 @@ def _existing(db, agent: str, key: str):
     """), {"agent": agent, "key": key}).mappings().first()
 
 
+def _existing_occurrence(db, project: str, occurrence_key: str):
+    return db.execute(text("""
+        SELECT * FROM agent_notifications.requests
+        WHERE project_name=:project AND occurrence_key=:key
+    """), {"project": project, "key": occurrence_key}).mappings().first()
+
+
 def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
-    existing = _existing(db, payload["agent"], payload["idempotency_key"])
+    existing = _existing_occurrence(db, payload["project"], payload["occurrence_key"])
+    if existing:
+        if existing["request_hash"] != digest:
+            raise IdempotencyConflict("task occurrence already has different content")
+        return existing, True
     if existing:
         if existing["request_hash"] != digest:
             raise IdempotencyConflict("idempotency key already has a different payload")
@@ -54,14 +65,16 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
         "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
     ), {"id": payload["notification_id"]}).mappings().first()
     if primary:
+        if primary["request_hash"] == digest and primary["occurrence_key"] == payload["occurrence_key"]:
+            return primary, True
         raise IdempotencyConflict("notification_id already exists")
     # Serialize rate checks per agent for the whole transaction, not just INSERT.
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:agent))"), {"agent": payload["agent"]})
-    existing = _existing(db, payload["agent"], payload["idempotency_key"])
+    existing = _existing_occurrence(db, payload["project"], payload["occurrence_key"])
     if existing:
         if existing["request_hash"] != digest:
             db.rollback()
-            raise IdempotencyConflict("idempotency key already has a different payload")
+            raise IdempotencyConflict("task occurrence already has different content")
         db.commit()
         return existing, True
     count = db.execute(text("""
@@ -74,9 +87,9 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
     row = db.execute(text("""
         INSERT INTO agent_notifications.requests (
             notification_id, agent_name, idempotency_key, request_hash,
-            project_name, task_id, event_type, payload, redaction_count
+            project_name, task_id, event_type, occurrence_key, payload, redaction_count
         ) VALUES (
-            :id, :agent, :key, :hash, :project, :task, :event,
+            :id, :agent, :key, :hash, :project, :task, :event, :occurrence,
             CAST(:payload AS jsonb), :redactions
         )
         ON CONFLICT DO NOTHING
@@ -85,14 +98,14 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
         "id": payload["notification_id"], "agent": payload["agent"],
         "key": payload["idempotency_key"], "hash": digest,
         "project": payload["project"], "task": payload["task_id"],
-        "event": payload["event"], "payload": json.dumps(payload),
+        "event": payload["event"], "occurrence": payload["occurrence_key"], "payload": json.dumps(payload),
         "redactions": redactions,
     }).mappings().first()
     if row is None:
         primary = db.execute(text(
             "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
         ), {"id": payload["notification_id"]}).mappings().first()
-        if primary and primary["agent_name"] == payload["agent"] and primary["idempotency_key"] == payload["idempotency_key"] and primary["request_hash"] == digest:
+        if primary and primary["request_hash"] == digest and primary["occurrence_key"] == payload["occurrence_key"]:
             db.commit()
             return primary, True
         db.rollback()

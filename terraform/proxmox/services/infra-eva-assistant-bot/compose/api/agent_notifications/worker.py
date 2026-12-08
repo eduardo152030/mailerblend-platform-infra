@@ -229,18 +229,14 @@ def cleanup_retention(db, settings: Settings) -> dict:
     return {"content_purged": purged, "metadata_deleted": deleted}
 
 
-async def run() -> None:
-    require_pinned_image_if_configured()
-    settings = Settings.load()
-    settings.require_ready()
+async def delivery_loop(settings: Settings, instance_id: str) -> None:
     db = SessionLocal()
     try:
         recovered = recover_interrupted(db)
         cleanup_retention(db, settings)
     finally:
         db.close()
-    LOG.info("agent notification worker started; recovery=%s", recovered)
-    instance_id = str(uuid4())
+    LOG.info("agent notification delivery loop started; recovery=%s", recovered)
     last_maintenance = 0.0
     loops = 0
     while True:
@@ -250,7 +246,6 @@ async def run() -> None:
                 db = SessionLocal()
                 try:
                     recovered = recover_interrupted(db)
-                    heartbeat(db, instance_id)
                     if any(recovered.values()):
                         LOG.info("periodic lease recovery=%s", recovered)
                 finally:
@@ -269,6 +264,31 @@ async def run() -> None:
         except Exception as exc:
             LOG.error("worker cycle failed: %s", type(exc).__name__)
             await asyncio.sleep(max(5, settings.poll_seconds))
+
+
+async def heartbeat_loop(settings: Settings, instance_id: str) -> None:
+    """Independent of slow Telegram I/O so healthy workers never look stale."""
+    while True:
+        try:
+            db = SessionLocal()
+            try:
+                heartbeat(db, instance_id)
+            finally:
+                db.close()
+        except Exception as exc:
+            LOG.error("worker heartbeat failed: %s", type(exc).__name__)
+        await asyncio.sleep(settings.heartbeat_interval_seconds)
+
+
+async def run() -> None:
+    require_pinned_image_if_configured()
+    settings = Settings.load()
+    settings.require_ready()
+    instance_id = str(uuid4())
+    await asyncio.gather(
+        delivery_loop(settings, instance_id),
+        heartbeat_loop(settings, instance_id),
+    )
 
 
 if __name__ == "__main__":

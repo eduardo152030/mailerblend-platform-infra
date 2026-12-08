@@ -26,6 +26,7 @@
     "evidence_links": {"type": "array", "maxItems": 20, "items": {"type": "string", "format": "uri", "maxLength": 2048}, "default": []},
     "timestamp": {"type": ["string", "null"], "format": "date-time"},
     "idempotency_key": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{8,128}$"},
+    "occurrence_id": {"type": ["string", "null"], "maxLength": 128},
     "report": {
       "type": ["object", "null"], "additionalProperties": false,
       "required": ["name", "content"],
