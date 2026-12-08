@@ -536,10 +536,10 @@ def case_occurrence_identity_and_handoff():
     assert code == 200 and recovered.get("duplicate") is True
     assert recovered["notification"]["notification_id"] == pending["notification_id"]
     intruder = dict(handoff); intruder["agent"] = "intruder"
-    code, denied = http(WEBHOOK, intruder, agent_headers("intruder", "unauthorized-synthetic"))
+    code, denied = http(N8N, intruder, agent_headers("intruder", "unauthorized-synthetic"))
     assert code == 401 and "notification" not in denied
     status_probe = {"agent": "intruder", "notification_id": pending["notification_id"]}
-    code, denied_status = http(WEBHOOK, status_probe, agent_headers("intruder", "unauthorized-synthetic"))
+    code, denied_status = http(N8N, status_probe, agent_headers("intruder", "unauthorized-synthetic"))
     assert code == 401 and "notification" not in denied_status
     wait(pending["notification_id"], agent="codex")
 
