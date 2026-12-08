@@ -14,7 +14,7 @@ services:
     cpus: 0.35
     pids_limit: 64
     read_only: true
-    tmpfs: ["/tmp:size=32m,mode=1777", "/prometheus:size=128m,mode=0755"]
+    tmpfs: ["/tmp:size=32m,mode=1777", "/prometheus:size=128m,mode=0777"]
     volumes:
       - agent_monitoring_generated:/generated:ro
     depends_on:
