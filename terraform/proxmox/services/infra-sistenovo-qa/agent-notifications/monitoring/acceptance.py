@@ -66,7 +66,8 @@ def slow_document():
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(lambda: (e2e.send(body), e2e.wait(body["notification_id"], timeout=35)))
         time.sleep(2)
-        code, health, _ = e2e.http_text(e2e.DIRECT + "/health", e2e.monitoring_headers())
+        code, raw_health, _ = e2e.http_text(e2e.DIRECT + "/health", e2e.monitoring_headers())
+        health = json.loads(raw_health)
         assert code == 200 and health["checks"]["worker_heartbeat"], health
         future.result()
     write({"case": "slow_document_heartbeat", "healthy_during_20s_delivery": True, "result": "PASS"})
