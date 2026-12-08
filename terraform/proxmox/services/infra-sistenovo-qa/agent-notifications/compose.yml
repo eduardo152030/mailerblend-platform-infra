@@ -11,7 +11,7 @@ x-agent-environment: &agent-environment
   AGENT_NOTIFICATIONS_ENABLED: "true"
   AGENT_NOTIFICATIONS_GATEWAY_TOKEN: ${AGENT_QA_GATEWAY_TOKEN:?synthetic gateway token required}
   AGENT_NOTIFICATIONS_MONITORING_TOKEN: ${AGENT_QA_MONITORING_TOKEN:?synthetic metrics-only token required}
-  AGENT_NOTIFICATIONS_AGENT_KEYS: '{"codex":"${AGENT_QA_CODEX_KEY:?synthetic agent key required}","kimi":"${AGENT_QA_KIMI_KEY:?synthetic agent key required}"}'
+  AGENT_NOTIFICATIONS_AGENT_KEYS: '{"codex":"${AGENT_QA_CODEX_KEY:?synthetic agent key required}","kimi":"${AGENT_QA_KIMI_KEY:?synthetic agent key required}","cline":"${AGENT_QA_CLINE_KEY:?synthetic agent key required}"}'
   AGENT_NOTIFICATIONS_OWNER_USERNAME: qa-owner
   AGENT_NOTIFICATIONS_POLL_SECONDS: "0.2"
   AGENT_NOTIFICATIONS_SEND_INTERVAL_SECONDS: "0.05"

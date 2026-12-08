@@ -15,6 +15,7 @@ keys = {
     "AGENT_QA_MONITORING_TOKEN": secrets.token_urlsafe(32),
     "AGENT_QA_CODEX_KEY": secrets.token_urlsafe(32),
     "AGENT_QA_KIMI_KEY": secrets.token_urlsafe(32),
+    "AGENT_QA_CLINE_KEY": secrets.token_urlsafe(32),
     "AGENT_QA_N8N_DB_PASSWORD": secrets.token_urlsafe(32),
     "AGENT_QA_N8N_ENCRYPTION_KEY": secrets.token_hex(32),
     "AGENT_QA_N8N_OWNER_PASSWORD": "Qa!" + secrets.token_urlsafe(32),
@@ -26,6 +27,9 @@ PY
   fi
   if ! grep -q '^AGENT_QA_MONITORING_TOKEN=' "$ENV_FILE"; then
     python3 -c 'import secrets; print("AGENT_QA_MONITORING_TOKEN=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
+  fi
+  if ! grep -q '^AGENT_QA_CLINE_KEY=' "$ENV_FILE"; then
+    python3 -c 'import secrets; print("AGENT_QA_CLINE_KEY=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
   fi
   chmod 0600 "$ENV_FILE"
   printf 'Synthetic QA secrets ready: %s\n' "$ENV_FILE"
