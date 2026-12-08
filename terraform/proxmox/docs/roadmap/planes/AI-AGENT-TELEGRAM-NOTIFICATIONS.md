@@ -1,9 +1,9 @@
 # AI Agent Notifications — EVA Telegram · Implementation Plan
 
 - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
-- **Estado:** QA técnico DONE · revisión/Outline/producción pendientes
+- **Estado:** `READY_FOR_FINAL_INDEPENDENT_REVIEW` · review-02 técnica DONE · Codex/OpenCode limitados · Outline/merge/producción pendientes
 - **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315)
-- **Ronda/base:** `implementation` · `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`
+- **Ronda/base:** `review-02` · `a875a277653a3f95abbd69caecfd4018fff640f0`
 - **Rama:** `feat/agent-eva-telegram-notifications`
 - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-notifications`
 - **Fecha/riesgo:** 2026-12-07 · Europe/Madrid · alto (auth, secretos y comunicaciones)
@@ -20,7 +20,7 @@
 
 1. Workflow n8n `AI Agent Notifications - EVA Telegram`: entrada de envío/consulta, reenvía auth de agente y añade credencial gateway privada.
 2. Rutas internas EVA: validan gateway + clave individual. El contrato no acepta `chat_id`; EVA resuelve solo el propietario configurado.
-3. Outbox durable en PostgreSQL EVA: solicitudes, entregas e intentos; `(agent,idempotency_key)` único y hash de payload.
+3. Outbox durable en PostgreSQL EVA: solicitudes, entregas e intentos; `(agent,idempotency_key)` y `(project,occurrence_key)` únicos para deduplicar también handoffs; hash de contenido.
 4. Worker separado basado en la imagen EVA, sin puerto: leases, recuperación, pacing, reintentos, fragmentos, documentos y retención. Perfil desactivado por defecto.
 5. Sin nuevos DNS/puertos productivos ni cambios CT109. CLI Python estándar para Linux/macOS/WSL; nunca recibe token Telegram.
 6. Regla 17 opt-in: intención/periodicidad persisten en plan/issue, son criterio de aceptación y terminan con la tarea.

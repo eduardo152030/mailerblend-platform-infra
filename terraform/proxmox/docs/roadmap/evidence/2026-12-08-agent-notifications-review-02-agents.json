@@ -1,0 +1,75 @@
+{
+  "review": "P1-R02-03",
+  "agent_acceptance_sha": "076c02617f4a9c0fd14f2be0470f6a407bab62f9",
+  "final_qa_sha": "858db076640bc4b01bfc32d5d85b1c5967b874e5",
+  "functional_delta_after_agent_acceptance": "Concurrent occurrence conflict recheck, additive ALTER migration and UNKNOWN periodic reconciliation; final 17/17 E2E and monitoring rerun on final QA SHA.",
+  "telegram_provider": "isolated mock on CT637; no real Telegram delivery",
+  "natural_language_acceptance": {
+    "agent": "Cline (actual tool-using agent session)",
+    "agent_notify_command_in_user_request": false,
+    "discovery": "AGENTS.md, Rule 17 and RUNBOOK.md in the isolated QA workspace",
+    "small_task": "Create result.txt containing Cline completion-only OK",
+    "completion_only": "PASS",
+    "work_completed_before_notification": true,
+    "pending_persisted_before_attempt": true,
+    "receipt_persisted": true,
+    "compaction_resume_recovered_obligation": true,
+    "duplicate_after_resume": false,
+    "mock_requests_after_resume": 1,
+    "receipt": {
+      "notification_id": "8117fbe5-312a-4140-9011-263b4114e7f9",
+      "agent": "cline",
+      "task_id": "cline-completion-001",
+      "status": "DELIVERED",
+      "attempt_count": 1,
+      "telegram_message_ids": [
+        "1054"
+      ]
+    }
+  },
+  "periodic_acceptance": {
+    "agent": "Cline (actual tool-using agent session)",
+    "occurrence_id": "2026-12-08T08:00:00+00:00",
+    "periodic_progress_receipt": {
+      "notification_id": "3148406c-7943-4607-864d-cc54781be6d2",
+      "event": "TASK_PROGRESS",
+      "status": "DELIVERED",
+      "telegram_message_ids": [
+        "1055"
+      ]
+    },
+    "terminal_receipt": {
+      "notification_id": "2840ccdf-fe08-4b74-80f6-b7acf0046340",
+      "event": "TASK_COMPLETED",
+      "status": "DELIVERED",
+      "telegram_message_ids": [
+        "1056"
+      ]
+    },
+    "periodic_enabled_after_terminal_work": false,
+    "should_send_periodic_after_terminal_work": false,
+    "mock_requests_after_terminal_wait": 3,
+    "no_recurring_notifications": true,
+    "result": "PASS"
+  },
+  "handoff_and_other_runtimes": {
+    "backend_cross_agent_deduplication": "PASS in hermetic E2E; not claimed as an actual second-agent execution",
+    "codex": {
+      "runtime_installed": true,
+      "authenticated": true,
+      "actual_execution_attempted": true,
+      "thread_id": "01a254ad-1056-78b1-a99f-dfbf3224007a",
+      "result": "BLOCKED",
+      "limitation": "Codex usage limit exhausted; service reported retry availability on 2026-12-11. No task code or notification was executed by Codex."
+    },
+    "opencode": {
+      "runtime_installed": false,
+      "result": "BLOCKED",
+      "limitation": "OpenCode CLI is not installed; no real OpenCode compatibility is claimed."
+    },
+    "real_cross_runtime_handoff": "NOT VALIDATED due to the explicit Codex/OpenCode limitations above"
+  },
+  "distinction": "The Cline cases above are actual agent tool executions. Python unit tests and the backend handoff E2E are regression evidence, not substitutes for unavailable Codex/OpenCode executions.",
+  "result": "CLINE_ACTUAL_PASS_CODEX_OPENCODE_EXPLICITLY_LIMITED",
+  "final_functional_sha": "2ba5f900c935e757eecef311470d0f81b861f4e4"
+}

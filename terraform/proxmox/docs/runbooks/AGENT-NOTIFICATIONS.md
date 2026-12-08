@@ -1,7 +1,7 @@
 # AI Agent Notifications · EVA Telegram
 
 - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
-- **Estado:** `review-01` corregida; QA hermético 16/16 y 503 PASS; revisión independiente pendiente.
+- **Estado:** `review-02` endurecida; 37 pruebas locales, 17/17 hermético, scrape/alertas y Cline real con mock; Codex/OpenCode limitados explícitamente.
 - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
 
 ## Arquitectura y secretos
@@ -40,7 +40,7 @@ agent-notify --agent codex --project sistenovo --task-id issue-100 \
 agent-notify --agent codex --status-id 11111111-1111-4111-8111-111111111111
 ```
 
-Otros campos: `--environment`, `--severity`, tiempos, `--duration`, `--issue-url`, `--evidence`, `--notification-id` e `--idempotency-key`. La clave automática es determinista del contenido; si cambia el contenido durante un retry, conservar explícitamente la clave original.
+Otros campos: `--environment`, `--severity`, tiempos, `--duration`, `--issue-url`, `--evidence`, `--notification-id`, `--occurrence-id` e `--idempotency-key`. La clave automática es determinista del contenido; si cambia el contenido durante un retry, conservar explícitamente la clave original. `task_id + event + occurrence_id` forman la identidad estable de ocurrencia, independiente del agente: usar el mismo `occurrence_id` al reanudar/handoff y uno distinto para cada evento periódico.
 
 ## Estados y evidencia
 
@@ -81,6 +81,11 @@ El E2E activa solo el workflow QA y usa fixtures sintéticas. `stop` conserva da
 
 Tras 11/11 hermético y con autorización del propietario para mensajes externos, la fase real exige un `real.env` privado 0600 y `AGENT_QA_ALLOW_REAL_TELEGRAM=owner-authorized-TEST`: `real-up`, `real-test`, `real-down`. Comprueba cola vacía, solo envía títulos `[TEST]` al propietario central, restaura mock/chat sintético y elimina el archivo real. Evidencia de esta ronda: 6/6 DELIVERED, IDs 4420–4429.
 
+### Aceptación monitoring y agentes
+
+`monitoring-up` deriva la configuración real de scrape/reglas y ejecuta promtool con un Prometheus temporal del mismo proyecto, no otro stack permanente. `monitoring-all` prueba target UP/inválido DOWN, 401, worker/API/PostgreSQL down, recuperación, backlog, FAILED, UNKNOWN y documento lento. `agent-acceptance-up` expone n8n QA solo en `192.168.1.74:18120` con autenticación extremo a extremo para agentes autorizados; `agent-acceptance-down` restaura loopback. El mock permanece loopback y toda evidencia es sintética.
+
+
 ## Recuperación
 
 1. **Fallo antes de enviar:** restaurar por lifecycle; lease expira y vuelve a RETRYING.
@@ -91,22 +96,23 @@ Tras 11/11 hermético y con autorización del propietario para mensajes externos
 
 ## Operación `review-01`
 
-- **Recovery/fencing:** cada claim usa `lease_token` UUID. `begin_attempt` y finalizaciones solo escriben si el lease sigue vigente. Cada cinco segundos se recuperan leases expirados y se actualiza heartbeat. Un lease antiguo lanza `LeaseLost` y no sobrescribe al nuevo.
+- **Recovery/fencing:** cada claim usa `lease_token` UUID. `begin_attempt` y finalizaciones solo escriben si el lease sigue vigente. Cada cinco segundos se recuperan leases expirados. Un lease antiguo lanza `LeaseLost` y no sobrescribe al nuevo.
+- **Heartbeat:** tarea async independiente del delivery loop, cada 5 s y stale a 15 s. Un documento de 20 s mantiene readiness saludable; worker detenido deja heartbeat obsoleto.
 - **Errores ambiguos:** 5xx solo reintenta con sobre Telegram válido (`ok:false`, código y descripción). Vacío/HTML/inválido y 200 inválido quedan `DELIVERY_UNKNOWN`; nunca se promete exactly-once.
 - **Rate limit:** advisory lock transaccional por agente cubre recheck, COUNT e INSERT bajo concurrencia real.
 - **Body:** 2.200.000 bytes por stream EVA; n8n limita 3 MiB. Un cuerpo malformado puede recibir 400/422 o cierre de parser. El límite n8n puede devolver 500 genérico/reset, siempre sin persistencia.
-- **Readiness:** `/health` valida DB, esquema y heartbeat; `/metrics` expone ready, queue depth/age, FAILED, UNKNOWN y heartbeat age. Heartbeat obsoleto produce 503.
+- **Readiness:** `/health` valida DB, esquema y heartbeat; `/metrics` expone gauges ready, queue depth/age, FAILED, UNKNOWN y heartbeat age. Bearer `AGENT_NOTIFICATIONS_MONITORING_TOKEN` dedicado; gateway no es aceptado. Credencial inválida 401; PostgreSQL/readiness 503.
 - **n8n:** status real en `options.responseCode` y `Retry-After`; transporte sin API devuelve 503. Runtime con `execution_entity=0` verifica no persistencia del request original.
 - **Imágenes:** al activar se exige `EVA_BACKEND_IMAGE=eva-backend:sha-<SHA-40>` generado por `prepare-image.sh` en worktree limpio; `latest` es rechazado por el worker cuando `AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true`.
 - **Informes:** `AUTO` usa documento para >12.000 caracteres; `TEXT` fuerza fragmentación; `DOCUMENT` fuerza documento. `--delivery-format` permite elección explícita.
 
 ### Monitorización existente
 
-Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifications.yml` al scrape existente, instalar la credencial gateway en `/etc/prometheus/secrets/eva-agent-notifications-gateway` con mínimo privilegio y registrar `config/rules/agent-notifications.yml`. Validar `promtool check config/rules` antes de recargar. No se instala scrape sin secretos ni se crea otro stack. Las alertas de ready/backlog/UNKNOWN/FAILED permanecen ausentes cuando no hay métricas.
+Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifications.yml` al scrape existente, instalar **solo** la credencial monitoring en `/etc/prometheus/secrets/eva-agent-notifications-monitoring` con mínimo privilegio y registrar `config/rules/agent-notifications.yml`. Validar `promtool check config/rules` antes de recargar. No se instala scrape sin secretos ni se crea otro stack. Alertas: scrape-down explícita, ready/backlog y gauges FAILED/UNKNOWN actuales (`>0`, no `increase()` sobre gauges).
 
 ### Intención persistente en planes
 
-`infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. Incluye agente actual, eventos, detalle, entregas y periodicidad. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` permiten recuperación tras reinicio/compactación/transferencia y detienen timers al terminar. Las pruebas unitarias cubren esos artefactos; no es otro sistema de tareas.
+`infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. `work_status` y `notification_status` son independientes: completar trabajo no cancela su notificación obligatoria. Antes del primer intento se persiste PENDING con notification_id y occurrence_key; después se guarda recibo. Reanudar/handoff consulta entregas y no crea otra ocurrencia. DELIVERY_UNKNOWN exige reconciliación explícita. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` detienen timers al terminar; no es otro sistema de tareas.
 
 ### Recuperación `review-01`
 

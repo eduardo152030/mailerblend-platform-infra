@@ -1,0 +1,1301 @@
+diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+index 1d4db999..7fd193f4 100644
+--- a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+@@ -1,9 +1,9 @@
+ # AI Agent Notifications — EVA Telegram · Implementation Plan
+
+ - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+-- **Estado:** QA técnico DONE · revisión/Outline/producción pendientes
++- **Estado:** `READY_FOR_FINAL_INDEPENDENT_REVIEW` · review-02 técnica DONE · Codex/OpenCode limitados · Outline/merge/producción pendientes
+ - **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315)
+-- **Ronda/base:** `implementation` · `a3ce2b7945ef1e5a0c6893cc650d9f8a7e20d796`
++- **Ronda/base:** `review-02` · `a875a277653a3f95abbd69caecfd4018fff640f0`
+ - **Rama:** `feat/agent-eva-telegram-notifications`
+ - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-notifications`
+ - **Fecha/riesgo:** 2026-12-07 · Europe/Madrid · alto (auth, secretos y comunicaciones)
+@@ -20,7 +20,7 @@
+
+ 1. Workflow n8n `AI Agent Notifications - EVA Telegram`: entrada de envío/consulta, reenvía auth de agente y añade credencial gateway privada.
+ 2. Rutas internas EVA: validan gateway + clave individual. El contrato no acepta `chat_id`; EVA resuelve solo el propietario configurado.
+-3. Outbox durable en PostgreSQL EVA: solicitudes, entregas e intentos; `(agent,idempotency_key)` único y hash de payload.
++3. Outbox durable en PostgreSQL EVA: solicitudes, entregas e intentos; `(agent,idempotency_key)` y `(project,occurrence_key)` únicos para deduplicar también handoffs; hash de contenido.
+ 4. Worker separado basado en la imagen EVA, sin puerto: leases, recuperación, pacing, reintentos, fragmentos, documentos y retención. Perfil desactivado por defecto.
+ 5. Sin nuevos DNS/puertos productivos ni cambios CT109. CLI Python estándar para Linux/macOS/WSL; nunca recibe token Telegram.
+ 6. Regla 17 opt-in: intención/periodicidad persisten en plan/issue, son criterio de aceptación y terminan con la tarea.
+diff --git a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
+index 8814943e..c0ab7d75 100644
+--- a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
+@@ -1,7 +1,7 @@
+ # AI Agent Notifications · EVA Telegram
+
+ - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
+-- **Estado:** `review-01` corregida; QA hermético 16/16 y 503 PASS; revisión independiente pendiente.
++- **Estado:** `review-02` endurecida; 37 pruebas locales, 17/17 hermético, scrape/alertas y Cline real con mock; Codex/OpenCode limitados explícitamente.
+ - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
+
+ ## Arquitectura y secretos
+@@ -40,7 +40,7 @@ agent-notify --agent codex --project sistenovo --task-id issue-100 \
+ agent-notify --agent codex --status-id 11111111-1111-4111-8111-111111111111
+ ```
+
+-Otros campos: `--environment`, `--severity`, tiempos, `--duration`, `--issue-url`, `--evidence`, `--notification-id` e `--idempotency-key`. La clave automática es determinista del contenido; si cambia el contenido durante un retry, conservar explícitamente la clave original.
++Otros campos: `--environment`, `--severity`, tiempos, `--duration`, `--issue-url`, `--evidence`, `--notification-id`, `--occurrence-id` e `--idempotency-key`. La clave automática es determinista del contenido; si cambia el contenido durante un retry, conservar explícitamente la clave original. `task_id + event + occurrence_id` forman la identidad estable de ocurrencia, independiente del agente: usar el mismo `occurrence_id` al reanudar/handoff y uno distinto para cada evento periódico.
+
+ ## Estados y evidencia
+
+@@ -81,6 +81,11 @@ El E2E activa solo el workflow QA y usa fixtures sintéticas. `stop` conserva da
+
+ Tras 11/11 hermético y con autorización del propietario para mensajes externos, la fase real exige un `real.env` privado 0600 y `AGENT_QA_ALLOW_REAL_TELEGRAM=owner-authorized-TEST`: `real-up`, `real-test`, `real-down`. Comprueba cola vacía, solo envía títulos `[TEST]` al propietario central, restaura mock/chat sintético y elimina el archivo real. Evidencia de esta ronda: 6/6 DELIVERED, IDs 4420–4429.
+
++### Aceptación monitoring y agentes
++
++`monitoring-up` deriva la configuración real de scrape/reglas y ejecuta promtool con un Prometheus temporal del mismo proyecto, no otro stack permanente. `monitoring-all` prueba target UP/inválido DOWN, 401, worker/API/PostgreSQL down, recuperación, backlog, FAILED, UNKNOWN y documento lento. `agent-acceptance-up` expone n8n QA solo en `192.168.1.74:18120` con autenticación extremo a extremo para agentes autorizados; `agent-acceptance-down` restaura loopback. El mock permanece loopback y toda evidencia es sintética.
++
++
+ ## Recuperación
+
+ 1. **Fallo antes de enviar:** restaurar por lifecycle; lease expira y vuelve a RETRYING.
+@@ -91,22 +96,23 @@ Tras 11/11 hermético y con autorización del propietario para mensajes externos
+
+ ## Operación `review-01`
+
+-- **Recovery/fencing:** cada claim usa `lease_token` UUID. `begin_attempt` y finalizaciones solo escriben si el lease sigue vigente. Cada cinco segundos se recuperan leases expirados y se actualiza heartbeat. Un lease antiguo lanza `LeaseLost` y no sobrescribe al nuevo.
++- **Recovery/fencing:** cada claim usa `lease_token` UUID. `begin_attempt` y finalizaciones solo escriben si el lease sigue vigente. Cada cinco segundos se recuperan leases expirados. Un lease antiguo lanza `LeaseLost` y no sobrescribe al nuevo.
++- **Heartbeat:** tarea async independiente del delivery loop, cada 5 s y stale a 15 s. Un documento de 20 s mantiene readiness saludable; worker detenido deja heartbeat obsoleto.
+ - **Errores ambiguos:** 5xx solo reintenta con sobre Telegram válido (`ok:false`, código y descripción). Vacío/HTML/inválido y 200 inválido quedan `DELIVERY_UNKNOWN`; nunca se promete exactly-once.
+ - **Rate limit:** advisory lock transaccional por agente cubre recheck, COUNT e INSERT bajo concurrencia real.
+ - **Body:** 2.200.000 bytes por stream EVA; n8n limita 3 MiB. Un cuerpo malformado puede recibir 400/422 o cierre de parser. El límite n8n puede devolver 500 genérico/reset, siempre sin persistencia.
+-- **Readiness:** `/health` valida DB, esquema y heartbeat; `/metrics` expone ready, queue depth/age, FAILED, UNKNOWN y heartbeat age. Heartbeat obsoleto produce 503.
++- **Readiness:** `/health` valida DB, esquema y heartbeat; `/metrics` expone gauges ready, queue depth/age, FAILED, UNKNOWN y heartbeat age. Bearer `AGENT_NOTIFICATIONS_MONITORING_TOKEN` dedicado; gateway no es aceptado. Credencial inválida 401; PostgreSQL/readiness 503.
+ - **n8n:** status real en `options.responseCode` y `Retry-After`; transporte sin API devuelve 503. Runtime con `execution_entity=0` verifica no persistencia del request original.
+ - **Imágenes:** al activar se exige `EVA_BACKEND_IMAGE=eva-backend:sha-<SHA-40>` generado por `prepare-image.sh` en worktree limpio; `latest` es rechazado por el worker cuando `AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true`.
+ - **Informes:** `AUTO` usa documento para >12.000 caracteres; `TEXT` fuerza fragmentación; `DOCUMENT` fuerza documento. `--delivery-format` permite elección explícita.
+
+ ### Monitorización existente
+
+-Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifications.yml` al scrape existente, instalar la credencial gateway en `/etc/prometheus/secrets/eva-agent-notifications-gateway` con mínimo privilegio y registrar `config/rules/agent-notifications.yml`. Validar `promtool check config/rules` antes de recargar. No se instala scrape sin secretos ni se crea otro stack. Las alertas de ready/backlog/UNKNOWN/FAILED permanecen ausentes cuando no hay métricas.
++Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifications.yml` al scrape existente, instalar **solo** la credencial monitoring en `/etc/prometheus/secrets/eva-agent-notifications-monitoring` con mínimo privilegio y registrar `config/rules/agent-notifications.yml`. Validar `promtool check config/rules` antes de recargar. No se instala scrape sin secretos ni se crea otro stack. Alertas: scrape-down explícita, ready/backlog y gauges FAILED/UNKNOWN actuales (`>0`, no `increase()` sobre gauges).
+
+ ### Intención persistente en planes
+
+-`infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. Incluye agente actual, eventos, detalle, entregas y periodicidad. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` permiten recuperación tras reinicio/compactación/transferencia y detienen timers al terminar. Las pruebas unitarias cubren esos artefactos; no es otro sistema de tareas.
++`infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. `work_status` y `notification_status` son independientes: completar trabajo no cancela su notificación obligatoria. Antes del primer intento se persiste PENDING con notification_id y occurrence_key; después se guarda recibo. Reanudar/handoff consulta entregas y no crea otra ocurrencia. DELIVERY_UNKNOWN exige reconciliación explícita. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` detienen timers al terminar; no es otro sistema de tareas.
+
+ ### Recuperación `review-01`
+
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/contract.schema.json b/terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/contract.schema.json
+index 29777994..4dc28aee 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/contract.schema.json
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/contract.schema.json
+@@ -26,6 +26,7 @@
+     "evidence_links": {"type": "array", "maxItems": 20, "items": {"type": "string", "format": "uri", "maxLength": 2048}, "default": []},
+     "timestamp": {"type": ["string", "null"], "format": "date-time"},
+     "idempotency_key": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{8,128}$"},
++    "occurrence_id": {"type": ["string", "null"], "maxLength": 128},
+     "report": {
+       "type": ["object", "null"], "additionalProperties": false,
+       "required": ["name", "content"],
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/.env.example b/terraform/proxmox/services/infra-eva-assistant-bot/compose/.env.example
+index 262d4abc..02d0e70c 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/.env.example
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/.env.example
+@@ -28,6 +28,7 @@ EVA_BACKEND_IMAGE=eva-backend:replace-with-full-approved-git-sha
+ AGENT_NOTIFICATIONS_ENABLED=false
+ AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true
+ AGENT_NOTIFICATIONS_GATEWAY_TOKEN=replace_with_private_gateway_secret
++AGENT_NOTIFICATIONS_MONITORING_TOKEN=replace_with_metrics_only_secret
+ AGENT_NOTIFICATIONS_AGENT_KEYS={}
+ AGENT_NOTIFICATIONS_OWNER_USERNAME=replace_with_registered_owner_username
+ AGENT_NOTIFICATIONS_MAX_ATTEMPTS=5
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py
+index efbbb814..42a9d70e 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py
+@@ -108,7 +108,7 @@ def normalize(payload: Any) -> tuple[dict, int]:
+         raise ContractError("notification destination is centrally managed")
+     allowed = set(STRING_LIMITS) | {
+         "event", "severity", "evidence_links", "start_time", "completion_time",
+-        "timestamp", "idempotency_key", "report", "delivery_format",
++        "timestamp", "idempotency_key", "report", "delivery_format", "occurrence_id",
+     }
+     unknown = set(payload) - allowed
+     if unknown:
+@@ -142,6 +142,12 @@ def normalize(payload: Any) -> tuple[dict, int]:
+     if not isinstance(idem, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", idem):
+         raise ContractError("idempotency_key must be 8-128 safe characters")
+     result["idempotency_key"] = idem
++    occurrence_id = payload.get("occurrence_id", "")
++    if not isinstance(occurrence_id, str) or len(occurrence_id) > 128:
++        raise ContractError("occurrence_id must be a string of at most 128 characters")
++    result["occurrence_id"] = occurrence_id
++    occurrence_identity = f"{result['project']}:{result.get('task_id') or 'custom'}:{event}:{occurrence_id}"
++    result["occurrence_key"] = hashlib.sha256(occurrence_identity.encode()).hexdigest()
+     for key in ("start_time", "completion_time"):
+         result[key] = iso_time(payload.get(key), key)
+     result["timestamp"] = iso_time(payload.get("timestamp"), "timestamp") or datetime.now(timezone.utc).isoformat()
+@@ -198,7 +204,7 @@ def normalize(payload: Any) -> tuple[dict, int]:
+
+
+ def request_hash(normalized: dict) -> str:
+-    excluded = {"notification_id", "timestamp", "idempotency_key"}
++    excluded = {"notification_id", "timestamp", "idempotency_key", "agent", "occurrence_key"}
+     comparable = {k: v for k, v in normalized.items() if k not in excluded}
+     encoded = json.dumps(comparable, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+     return hashlib.sha256(encoded.encode()).hexdigest()
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/repository.py b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/repository.py
+index 6e630869..5e97e30b 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/repository.py
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/repository.py
+@@ -44,8 +44,19 @@ def _existing(db, agent: str, key: str):
+     """), {"agent": agent, "key": key}).mappings().first()
+
+
++def _existing_occurrence(db, project: str, occurrence_key: str):
++    return db.execute(text("""
++        SELECT * FROM agent_notifications.requests
++        WHERE project_name=:project AND occurrence_key=:key
++    """), {"project": project, "key": occurrence_key}).mappings().first()
++
++
+ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
+-    existing = _existing(db, payload["agent"], payload["idempotency_key"])
++    existing = _existing_occurrence(db, payload["project"], payload["occurrence_key"])
++    if existing:
++        if existing["request_hash"] != digest:
++            raise IdempotencyConflict("task occurrence already has different content")
++        return existing, True
+     if existing:
+         if existing["request_hash"] != digest:
+             raise IdempotencyConflict("idempotency key already has a different payload")
+@@ -54,14 +65,16 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
+         "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
+     ), {"id": payload["notification_id"]}).mappings().first()
+     if primary:
++        if primary["request_hash"] == digest and primary["occurrence_key"] == payload["occurrence_key"]:
++            return primary, True
+         raise IdempotencyConflict("notification_id already exists")
+     # Serialize rate checks per agent for the whole transaction, not just INSERT.
+     db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:agent))"), {"agent": payload["agent"]})
+-    existing = _existing(db, payload["agent"], payload["idempotency_key"])
++    existing = _existing_occurrence(db, payload["project"], payload["occurrence_key"])
+     if existing:
+         if existing["request_hash"] != digest:
+             db.rollback()
+-            raise IdempotencyConflict("idempotency key already has a different payload")
++            raise IdempotencyConflict("task occurrence already has different content")
+         db.commit()
+         return existing, True
+     count = db.execute(text("""
+@@ -74,9 +87,9 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
+     row = db.execute(text("""
+         INSERT INTO agent_notifications.requests (
+             notification_id, agent_name, idempotency_key, request_hash,
+-            project_name, task_id, event_type, payload, redaction_count
++            project_name, task_id, event_type, occurrence_key, payload, redaction_count
+         ) VALUES (
+-            :id, :agent, :key, :hash, :project, :task, :event,
++            :id, :agent, :key, :hash, :project, :task, :event, :occurrence,
+             CAST(:payload AS jsonb), :redactions
+         )
+         ON CONFLICT DO NOTHING
+@@ -85,14 +98,18 @@ def enqueue(db, payload: dict, digest: str, redactions: int, per_minute: int):
+         "id": payload["notification_id"], "agent": payload["agent"],
+         "key": payload["idempotency_key"], "hash": digest,
+         "project": payload["project"], "task": payload["task_id"],
+-        "event": payload["event"], "payload": json.dumps(payload),
++        "event": payload["event"], "occurrence": payload["occurrence_key"], "payload": json.dumps(payload),
+         "redactions": redactions,
+     }).mappings().first()
+     if row is None:
++        existing = _existing_occurrence(db, payload["project"], payload["occurrence_key"])
++        if existing and existing["request_hash"] == digest:
++            db.commit()
++            return existing, True
+         primary = db.execute(text(
+             "SELECT * FROM agent_notifications.requests WHERE notification_id=:id"
+         ), {"id": payload["notification_id"]}).mappings().first()
+-        if primary and primary["agent_name"] == payload["agent"] and primary["idempotency_key"] == payload["idempotency_key"] and primary["request_hash"] == digest:
++        if primary and primary["request_hash"] == digest and primary["occurrence_key"] == payload["occurrence_key"]:
+             db.commit()
+             return primary, True
+         db.rollback()
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/routes.py b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/routes.py
+index f454e2cb..5311e2f7 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/routes.py
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/routes.py
+@@ -3,13 +3,14 @@ from __future__ import annotations
+
+ from fastapi import APIRouter, Request
+ from fastapi.responses import JSONResponse, PlainTextResponse
++from sqlalchemy.exc import SQLAlchemyError
+
+ from db import SessionLocal
+ from .contract import ContractError, normalize, request_hash
+ from .repository import (
+     IdempotencyConflict, RateLimitExceeded, enqueue, get_for_agent, public_view,
+ )
+-from .security import AuthError, Settings, authenticate, secure_equal
++from .security import AuthError, Settings, authenticate, authenticate_monitoring, secure_equal
+ from .operations import operational_status, prometheus_text
+
+ router = APIRouter(prefix="/internal/agent-notifications/v1", tags=["agent-notifications"])
+@@ -111,13 +112,14 @@ async def notification_status(request: Request):
+ @router.get("/health")
+ async def notification_health(request: Request):
+     settings = Settings.load()
+-    if not secure_equal(request.headers.get("X-EVA-Agent-Gateway", ""), settings.gateway_token):
+-        return error(401, "unauthorized", "invalid gateway credentials")
+     db = SessionLocal()
+     try:
++        authenticate_monitoring(settings, request.headers.get("Authorization", ""))
+         status = operational_status(db, settings)
+         return status if status["ok"] else JSONResponse(status_code=503, content=status)
+-    except (AuthError, RuntimeError):
++    except AuthError as exc:
++        return error(401, "unauthorized", str(exc))
++    except (RuntimeError, SQLAlchemyError):
+         return error(503, "not_ready", "agent notification service is not ready")
+     finally:
+         db.close()
+@@ -126,12 +128,13 @@ async def notification_health(request: Request):
+ @router.get("/metrics")
+ async def notification_metrics(request: Request):
+     settings = Settings.load()
+-    if not secure_equal(request.headers.get("X-EVA-Agent-Gateway", ""), settings.gateway_token):
+-        return error(401, "unauthorized", "invalid gateway credentials")
+     db = SessionLocal()
+     try:
++        authenticate_monitoring(settings, request.headers.get("Authorization", ""))
+         return PlainTextResponse(prometheus_text(operational_status(db, settings)), media_type="text/plain; version=0.0.4")
+-    except (AuthError, RuntimeError):
++    except AuthError as exc:
++        return error(401, "unauthorized", str(exc))
++    except (RuntimeError, SQLAlchemyError):
+         return PlainTextResponse("eva_agent_notifications_ready 0\n", status_code=503)
+     finally:
+         db.close()
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/security.py b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/security.py
+index 1c477ac2..858ec09d 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/security.py
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/security.py
+@@ -16,6 +16,7 @@ class AuthError(PermissionError):
+ class Settings:
+     enabled: bool
+     gateway_token: str
++    monitoring_token: str
+     agent_keys: dict[str, str]
+     owner_username: str
+     max_attempts: int = 5
+@@ -25,6 +26,7 @@ class Settings:
+     content_retention_days: int = 30
+     metadata_retention_days: int = 90
+     recovery_interval_seconds: float = 5.0
++    heartbeat_interval_seconds: float = 5.0
+     heartbeat_stale_seconds: int = 15
+
+     @classmethod
+@@ -39,6 +41,7 @@ class Settings:
+         return cls(
+             enabled=enabled,
+             gateway_token=os.getenv("AGENT_NOTIFICATIONS_GATEWAY_TOKEN", ""),
++            monitoring_token=os.getenv("AGENT_NOTIFICATIONS_MONITORING_TOKEN", ""),
+             agent_keys=keys,
+             owner_username=os.getenv("AGENT_NOTIFICATIONS_OWNER_USERNAME", ""),
+             max_attempts=int(os.getenv("AGENT_NOTIFICATIONS_MAX_ATTEMPTS", "5")),
+@@ -48,13 +51,14 @@ class Settings:
+             content_retention_days=int(os.getenv("AGENT_NOTIFICATIONS_CONTENT_RETENTION_DAYS", "30")),
+             metadata_retention_days=int(os.getenv("AGENT_NOTIFICATIONS_METADATA_RETENTION_DAYS", "90")),
+             recovery_interval_seconds=float(os.getenv("AGENT_NOTIFICATIONS_RECOVERY_INTERVAL_SECONDS", "5")),
++            heartbeat_interval_seconds=float(os.getenv("AGENT_NOTIFICATIONS_HEARTBEAT_INTERVAL_SECONDS", "5")),
+             heartbeat_stale_seconds=int(os.getenv("AGENT_NOTIFICATIONS_HEARTBEAT_STALE_SECONDS", "15")),
+         )
+
+     def require_ready(self) -> None:
+         if not self.enabled:
+             raise AuthError("agent notifications are disabled")
+-        if not self.gateway_token or not self.agent_keys or not self.owner_username:
++        if not self.gateway_token or not self.monitoring_token or not self.agent_keys or not self.owner_username:
+             raise RuntimeError("incomplete agent notification configuration")
+
+
+@@ -70,6 +74,11 @@ def require_pinned_image_if_configured() -> None:
+         raise RuntimeError("agent notifications requires EVA_BACKEND_IMAGE=eva-backend:sha-<40-char-SHA>")
+
+
++def authenticate_monitoring(settings: Settings, authorization: str) -> None:
++    if not authorization.startswith("Bearer ") or not secure_equal(authorization[7:], settings.monitoring_token):
++        raise AuthError("invalid monitoring credentials")
++
++
+ def authenticate(settings: Settings, gateway: str, agent: str, authorization: str) -> None:
+     settings.require_ready()
+     if not secure_equal(gateway, settings.gateway_token):
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/worker.py b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/worker.py
+index 28ed97be..4267e7a0 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/worker.py
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/worker.py
+@@ -229,18 +229,14 @@ def cleanup_retention(db, settings: Settings) -> dict:
+     return {"content_purged": purged, "metadata_deleted": deleted}
+
+
+-async def run() -> None:
+-    require_pinned_image_if_configured()
+-    settings = Settings.load()
+-    settings.require_ready()
++async def delivery_loop(settings: Settings, instance_id: str) -> None:
+     db = SessionLocal()
+     try:
+         recovered = recover_interrupted(db)
+         cleanup_retention(db, settings)
+     finally:
+         db.close()
+-    LOG.info("agent notification worker started; recovery=%s", recovered)
+-    instance_id = str(uuid4())
++    LOG.info("agent notification delivery loop started; recovery=%s", recovered)
+     last_maintenance = 0.0
+     loops = 0
+     while True:
+@@ -250,7 +246,6 @@ async def run() -> None:
+                 db = SessionLocal()
+                 try:
+                     recovered = recover_interrupted(db)
+-                    heartbeat(db, instance_id)
+                     if any(recovered.values()):
+                         LOG.info("periodic lease recovery=%s", recovered)
+                 finally:
+@@ -271,6 +266,31 @@ async def run() -> None:
+             await asyncio.sleep(max(5, settings.poll_seconds))
+
+
++async def heartbeat_loop(settings: Settings, instance_id: str) -> None:
++    """Independent of slow Telegram I/O so healthy workers never look stale."""
++    while True:
++        try:
++            db = SessionLocal()
++            try:
++                heartbeat(db, instance_id)
++            finally:
++                db.close()
++        except Exception as exc:
++            LOG.error("worker heartbeat failed: %s", type(exc).__name__)
++        await asyncio.sleep(settings.heartbeat_interval_seconds)
++
++
++async def run() -> None:
++    require_pinned_image_if_configured()
++    settings = Settings.load()
++    settings.require_ready()
++    instance_id = str(uuid4())
++    await asyncio.gather(
++        delivery_loop(settings, instance_id),
++        heartbeat_loop(settings, instance_id),
++    )
++
++
+ if __name__ == "__main__":
+     logging.basicConfig(level=logging.INFO)
+     asyncio.run(run())
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql b/terraform/proxmox/services/infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql
+index fb74180c..5e23af1b 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql
+@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS agent_notifications.requests (
+     project_name TEXT NOT NULL,
+     task_id TEXT,
+     event_type TEXT NOT NULL,
++    occurrence_key TEXT,
+     status TEXT NOT NULL DEFAULT 'QUEUED' CHECK (status IN (
+         'QUEUED','PROCESSING','RETRYING','DELIVERED','FAILED','DELIVERY_UNKNOWN'
+     )),
+@@ -35,6 +36,13 @@ CREATE INDEX IF NOT EXISTS agent_requests_queue_idx
+ CREATE INDEX IF NOT EXISTS agent_requests_agent_created_idx
+     ON agent_notifications.requests (agent_name, created_at DESC);
+
++ALTER TABLE agent_notifications.requests
++    ADD COLUMN IF NOT EXISTS occurrence_key TEXT;
++
++CREATE UNIQUE INDEX IF NOT EXISTS agent_requests_occurrence_unique_idx
++    ON agent_notifications.requests (project_name, occurrence_key)
++    WHERE occurrence_key IS NOT NULL;
++
+ CREATE TABLE IF NOT EXISTS agent_notifications.attempts (
+     id BIGSERIAL PRIMARY KEY,
+     notification_id TEXT NOT NULL REFERENCES agent_notifications.requests(notification_id) ON DELETE CASCADE,
+diff --git a/terraform/proxmox/services/infra-prom/config/rules/agent-notifications.yml b/terraform/proxmox/services/infra-prom/config/rules/agent-notifications.yml
+index 6f6fd99a..a5730d15 100644
+--- a/terraform/proxmox/services/infra-prom/config/rules/agent-notifications.yml
++++ b/terraform/proxmox/services/infra-prom/config/rules/agent-notifications.yml
+@@ -1,6 +1,12 @@
+ groups:
+   - name: agent-notifications-operational-health
+     rules:
++      - alert: EvaAgentNotificationsScrapeDown
++        expr: up{job="eva-agent-notifications"} == 0
++        for: 2m
++        labels: {severity: critical, service: infra-eva-assistant-bot}
++        annotations:
++          summary: Prometheus cannot scrape EVA agent notification metrics
+       - alert: EvaAgentNotificationsNotReady
+         expr: eva_agent_notifications_ready == 0
+         for: 3m
+@@ -14,12 +20,14 @@ groups:
+         annotations:
+           summary: EVA agent notification queue has depth or age backlog
+       - alert: EvaAgentNotificationsDeliveryUnknown
+-        expr: increase(eva_agent_notifications_delivery_unknown[10m]) > 0
++        expr: eva_agent_notifications_delivery_unknown > 0
++        for: 5m
+         labels: {severity: warning, service: infra-eva-assistant-bot}
+         annotations:
+           summary: EVA agent notification has an ambiguous Telegram delivery requiring reconciliation
+       - alert: EvaAgentNotificationsFailed
+-        expr: increase(eva_agent_notifications_failed[10m]) > 0
++        expr: eva_agent_notifications_failed > 0
++        for: 5m
+         labels: {severity: warning, service: infra-eva-assistant-bot}
+         annotations:
+           summary: EVA agent notification failed permanently
+diff --git a/terraform/proxmox/services/infra-prom/config/scrapes/agent-notifications.yml b/terraform/proxmox/services/infra-prom/config/scrapes/agent-notifications.yml
+index b89fd414..6b1a236d 100644
+--- a/terraform/proxmox/services/infra-prom/config/scrapes/agent-notifications.yml
++++ b/terraform/proxmox/services/infra-prom/config/scrapes/agent-notifications.yml
+@@ -11,4 +11,4 @@
+         vmid: "622"
+   authorization:
+     type: Bearer
+-    credentials_file: /etc/prometheus/secrets/eva-agent-notifications-gateway
++    credentials_file: /etc/prometheus/secrets/eva-agent-notifications-monitoring
+diff --git a/terraform/proxmox/services/infra-pulpo/agent-notifications/agent-notify b/terraform/proxmox/services/infra-pulpo/agent-notifications/agent-notify
+index dc5f16aa..39825c04 100755
+--- a/terraform/proxmox/services/infra-pulpo/agent-notifications/agent-notify
++++ b/terraform/proxmox/services/infra-pulpo/agent-notifications/agent-notify
+@@ -40,6 +40,7 @@ def parser() -> argparse.ArgumentParser:
+     p.add_argument("--timestamp", default="")
+     p.add_argument("--notification-id", default="")
+     p.add_argument("--idempotency-key", default="")
++    p.add_argument("--occurrence-id", default="")
+     p.add_argument("--wait", action="store_true")
+     p.add_argument("--timeout", type=int, default=120)
+     return p
+@@ -129,6 +130,7 @@ def main() -> int:
+             "completion_time": args.completion_time or None, "duration": args.duration or None,
+             "github_issue_url": args.issue_url or None, "pull_request_url": args.pr_url or None,
+             "evidence_links": args.evidence, "timestamp": args.timestamp or None,
++            "occurrence_id": args.occurrence_id or None,
+             "report": report,
+         }
+         payload = {k: v for k, v in payload.items() if v is not None}
+diff --git a/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py b/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py
+index 0db034b3..1718f1f2 100644
+--- a/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py
++++ b/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py
+@@ -3,11 +3,13 @@ from __future__ import annotations
+
+ import json
+ from datetime import datetime, timedelta, timezone
++from hashlib import sha256
+ from pathlib import Path
+
+ BEGIN = "<!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->"
+ END = "<!-- AGENT_NOTIFICATIONS_INTENT_END -->"
+ TERMINAL = {"COMPLETED", "FAILED", "BLOCKED", "CANCELLED"}
++TERMINAL_EVENTS = {"TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED", "PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "APPROVAL_REQUIRED", "CUSTOM_MESSAGE"}
+
+
+ def parse_time(value: str) -> datetime:
+@@ -26,6 +28,10 @@ def write_intent(path: str | Path, intent: dict) -> None:
+         raise ValueError("at least one authorized event required")
+     if intent["detail"] not in {"summary", "full_result"}:
+         raise ValueError("invalid notification detail")
++    intent.setdefault("work_status", intent["status"])
++    intent.setdefault("notification_status", "PENDING")
++    intent.setdefault("task_id", "default-task")
++    intent.setdefault("project", "default-project")
+     block = BEGIN + "\n" + json.dumps(intent, indent=2, ensure_ascii=False) + "\n" + END
+     text = target.read_text(encoding="utf-8") if target.exists() else "# Task plan\n"
+     if BEGIN in text or END in text:
+@@ -62,27 +68,101 @@ def handoff_intent(path: str | Path, new_agent: str, timestamp: str) -> None:
+     write_intent(path, intent)
+
+
++def occurrence_key(intent: dict, event: str, occurrence: str | None = None) -> str:
++    if occurrence is None:
++        occurrence = intent.get("occurrence_id", "")
++    if event == "TASK_PROGRESS" and intent.get("periodic"):
++        occurrence = occurrence or intent["periodic"]["next_due_at"]
++    identity = f"{intent.get('project','default-project')}:{intent.get('task_id','default-task')}:{event}:{occurrence}"
++    return sha256(identity.encode()).hexdigest()
++
++
++def latest_delivery(intent: dict, event: str, occurrence: str | None = None) -> dict | None:
++    key = occurrence_key(intent, event, occurrence)
++    for delivery in reversed(intent.get("deliveries", [])):
++        if delivery.get("occurrence_key") == key or (not delivery.get("occurrence_key") and delivery.get("event") == event):
++            return delivery
++    return None
++
++
++def notification_action(intent: dict, event: str, occurrence: str | None = None) -> str:
++    if not intent.get("requested") or (
++        event not in intent.get("events", [])
++        and not (event == "TASK_PROGRESS" and (intent.get("periodic") or {}).get("enabled"))
++    ):
++        return "SKIP"
++    if intent.get("notification_status") in {"DELIVERED", "CANCELLED"}:
++        return "SKIP"
++    work_status = intent.get("work_status", intent.get("status"))
++    if work_status in TERMINAL and event not in TERMINAL_EVENTS:
++        return "SKIP"
++    previous = latest_delivery(intent, event, occurrence)
++    if previous is None:
++        return "SEND"
++    if previous.get("status") == "DELIVERY_UNKNOWN":
++        return "RECONCILE"
++    return "SKIP"
++
++
+ def should_notify(intent: dict, event: str) -> bool:
+-    return intent["requested"] is True and intent["status"] not in TERMINAL and event in intent["events"]
++    return event in intent.get("events", []) and notification_action(intent, event) == "SEND"
++
++
++def should_reconcile(intent: dict, event: str, occurrence: str | None = None) -> bool:
++    return notification_action(intent, event, occurrence) == "RECONCILE"
++
+
++def pending_notification(intent: dict, event: str, occurrence: str | None = None) -> dict | None:
++    previous = latest_delivery(intent, event, occurrence)
++    return previous if previous and previous["status"] not in {"DELIVERED", "DELIVERY_UNKNOWN"} else None
+
+-def record_delivery(path: str | Path, event: str, notification_id: str, status: str, timestamp: str) -> None:
++
++def record_delivery(path: str | Path, event: str, notification_id: str, status: str, timestamp: str, reconciled: bool = False) -> dict:
+     intent = load_intent(path)
+-    intent.setdefault("deliveries", []).append({
+-        "event": event, "notification_id": notification_id, "status": status, "at": timestamp,
+-    })
++    key = occurrence_key(intent, event)
++    existing = latest_delivery(intent, event)
++    if existing and existing.get("notification_id") != notification_id and existing.get("status") == "DELIVERED":
++        return existing  # Idempotent receipt replay; never duplicate a delivered occurrence.
++    if existing and existing.get("status") == "DELIVERY_UNKNOWN" and not reconciled:
++        raise ValueError("DELIVERY_UNKNOWN requires explicit reconciliation")
++    receipt = {
++        "event": event, "occurrence_key": key, "notification_id": notification_id,
++        "status": status, "at": timestamp, "reconciled": reconciled,
++    }
++    if existing:
++        if existing.get("status") == "DELIVERED":
++            return existing
++        existing.update(receipt)
++    else:
++        intent.setdefault("deliveries", []).append(receipt)
++    if status == "DELIVERY_UNKNOWN":
++        intent["notification_status"] = "DELIVERY_UNKNOWN"
++    elif status == "DELIVERED" and event in TERMINAL_EVENTS:
++        intent["notification_status"] = "DELIVERED"
++    else:
++        intent["notification_status"] = "PENDING"
+     write_intent(path, intent)
++    return receipt
+
+
+ def should_send_periodic(intent: dict, now: str) -> bool:
+     periodic = intent.get("periodic") or {}
++    previous = latest_delivery(intent, "TASK_PROGRESS")
++    if previous and previous.get("status") == "DELIVERY_UNKNOWN":
++        return False
++    occurrence = intent["periodic"]["next_due_at"]
+     return bool(
+-        periodic.get("enabled") and intent["status"] not in TERMINAL
++        periodic.get("enabled") and intent.get("work_status", intent.get("status")) not in TERMINAL
++        and notification_action(intent, "TASK_PROGRESS", occurrence) == "SEND"
+         and parse_time(now) >= parse_time(periodic["next_due_at"])
+     )
+
+
+-def mark_periodic_sent(path: str | Path, timestamp: str) -> None:
++def mark_periodic_sent(path: str | Path, timestamp: str, notification_id: str, status: str = "DELIVERED", reconciled: bool = False) -> None:
++    intent = load_intent(path)
++    record_delivery(path, "TASK_PROGRESS", notification_id, status, timestamp, reconciled)
++    if status == "DELIVERY_UNKNOWN":
++        return  # Keep the same occurrence due until explicit reconciliation.
+     intent = load_intent(path)
+     periodic = intent["periodic"]
+     interval = int(periodic["interval_seconds"])
+@@ -97,8 +177,14 @@ def complete_intent(path: str | Path, result: str, timestamp: str) -> None:
+     if result not in TERMINAL:
+         raise ValueError("invalid terminal notification state")
+     intent = load_intent(path)
+-    intent["status"] = result
++    intent["work_status"] = result
++    intent["status"] = result  # Backward-compatible work status; notification obligation is separate.
+     intent["completed_at"] = timestamp
+     if intent.get("periodic"):
+         intent["periodic"]["enabled"] = False
++    required = [event for event in intent["events"] if event in TERMINAL_EVENTS]
++    if required and all(latest_delivery(intent, event) and latest_delivery(intent, event)["status"] == "DELIVERED" for event in required):
++        intent["notification_status"] = "DELIVERED"
++    else:
++        intent.setdefault("notification_status", "PENDING")
+     write_intent(path, intent)
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.agent-acceptance.yml b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.agent-acceptance.yml
+new file mode 100644
+index 00000000..e3a8352b
+--- /dev/null
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.agent-acceptance.yml
+@@ -0,0 +1,4 @@
++services:
++  n8n:
++    ports:
++      - "192.168.1.74:18120:5678"
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.yml b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.yml
+index 4714c33b..97259bfe 100644
+--- a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.yml
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.yml
+@@ -10,7 +10,8 @@ x-agent-environment: &agent-environment
+   DATABASE_URL: postgresql+psycopg://agent_qa:${AGENT_QA_DB_PASSWORD:?synthetic password required}@postgres:5432/agent_notifications_qa
+   AGENT_NOTIFICATIONS_ENABLED: "true"
+   AGENT_NOTIFICATIONS_GATEWAY_TOKEN: ${AGENT_QA_GATEWAY_TOKEN:?synthetic gateway token required}
+-  AGENT_NOTIFICATIONS_AGENT_KEYS: '{"codex":"${AGENT_QA_CODEX_KEY:?synthetic agent key required}","kimi":"${AGENT_QA_KIMI_KEY:?synthetic agent key required}"}'
++  AGENT_NOTIFICATIONS_MONITORING_TOKEN: ${AGENT_QA_MONITORING_TOKEN:?synthetic metrics-only token required}
++  AGENT_NOTIFICATIONS_AGENT_KEYS: '{"codex":"${AGENT_QA_CODEX_KEY:?synthetic agent key required}","kimi":"${AGENT_QA_KIMI_KEY:?synthetic agent key required}","cline":"${AGENT_QA_CLINE_KEY:?synthetic agent key required}"}'
+   AGENT_NOTIFICATIONS_OWNER_USERNAME: qa-owner
+   AGENT_NOTIFICATIONS_POLL_SECONDS: "0.2"
+   AGENT_NOTIFICATIONS_SEND_INTERVAL_SECONDS: "0.05"
+@@ -160,11 +161,17 @@ services:
+       - ./e2e.py:/qa/e2e.py:ro
+       - ./real_test.py:/qa/real_test.py:ro
+       - ./unavailable_test.py:/qa/unavailable_test.py:ro
++      - ./monitoring/acceptance.py:/qa/monitoring_acceptance.py:ro
++      - ./monitoring/render_config.py:/qa/monitoring/render_config.py:ro
++      - ../../infra-prom/config:/prom-config:ro
++      - agent_monitoring_generated:/generated
+       - ../../infra-pulpo/agent-notifications/agent-notify:/usr/local/bin/agent-notify:ro
+       - ../../infra-pulpo/workflows:/workflows:ro
+       - agent_qa_results:/results
+     environment:
+       <<: *agent-environment
++      PROM_CONFIG_ROOT: /prom-config
++      GENERATED_DIR: /generated
+       RESULT_PATH: /results/evidence.json
+       AGENT_QA_N8N_OWNER_PASSWORD: ${AGENT_QA_N8N_OWNER_PASSWORD:?synthetic n8n owner password required}
+       AGENT_QA_N8N_DB_PASSWORD: ${AGENT_QA_N8N_DB_PASSWORD}
+@@ -185,3 +192,4 @@ volumes:
+   agent_n8n_pg:
+   agent_n8n_home:
+   agent_qa_results:
++  agent_monitoring_generated:
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py
+index f37a8a9a..7ebf158d 100755
+--- a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py
+@@ -59,9 +59,15 @@ def agent_headers(agent="codex", token=None):
+     return {"X-Agent-Name": agent, "Authorization": f"Bearer {token or KEYS[agent]}"}
+
+
++def monitoring_headers():
++    return {"Authorization": f"Bearer {os.environ['AGENT_NOTIFICATIONS_MONITORING_TOKEN']}"}
++
++
+ def payload(event="TASK_COMPLETED", agent="codex", key=None, summary="Synthetic acceptance"):
++    notification_id = str(uuid4())
+     return {
+-        "notification_id": str(uuid4()), "idempotency_key": key or uuid4().hex,
++        "notification_id": notification_id,
++        "occurrence_id": notification_id, "idempotency_key": key or uuid4().hex,
+         "agent": agent, "project": "agent-notifications-qa", "task_id": "qa-314",
+         "event": event, "severity": "SUCCESS", "title": f"Synthetic {event}",
+         "summary": summary, "task_status": "PASS",
+@@ -134,7 +140,7 @@ def body_rejection(call, allowed):
+     try:
+         code = call()
+     except urllib.error.URLError as exc:
+-        if not isinstance(exc.reason, OSError) or exc.reason.errno != 104:
++        if not isinstance(exc.reason, OSError) or exc.reason.errno not in {32, 104}:
+             raise
+         code = "connection_reset"
+     assert code in allowed, code
+@@ -429,6 +435,7 @@ def case_recovery_and_unknown_outcome():
+ def case_rate_limit():
+     def submit(index):
+         body, _ = normalize(payload(agent="kimi", summary="Concurrent PostgreSQL rate fixture"))
++        body["occurrence_id"] = f"rate-{index}"
+         db = SessionLocal()
+         try:
+             enqueue(db, body, request_hash(body), 0, 30)
+@@ -474,6 +481,36 @@ def case_retention():
+     return result
+
+
++def case_handoff_dedup():
++    control(reset=True)
++    body = payload(summary="Stable occurrence across authorized agents")
++    code, first = send(body, agent="codex", via_n8n=True)
++    assert code == 202
++    delivered = wait(body["notification_id"], agent="codex")
++    count = len(mock_state()["requests"])
++    handoff = dict(body)
++    handoff["agent"] = "kimi"
++    handoff["idempotency_key"] = "handoff-different-agent-key"
++    code, second = send(handoff, agent="kimi", via_n8n=True)
++    assert code == 200 and second.get("duplicate") is True
++    assert second["notification"]["notification_id"] == delivered["notification_id"]
++    time.sleep(1)
++    assert len(mock_state()["requests"]) == count
++    changed = dict(handoff); changed["summary"] = "different content for same occurrence"
++    code, _ = send(changed, agent="kimi", via_n8n=True)
++    assert code == 409
++    concurrent_body = payload(summary="Concurrent cross-agent occurrence")
++    def handoff_send(agent):
++        item = dict(concurrent_body); item["agent"] = agent; item["idempotency_key"] = f"handoff-{agent}-{uuid4().hex}"
++        return send(item, agent=agent, via_n8n=True)
++    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
++        concurrent_results = list(pool.map(handoff_send, ["codex", "kimi"]))
++    assert sorted(code for code, _ in concurrent_results) == [200, 202], concurrent_results
++    accepted = next(body for code, body in concurrent_results if code == 202)["notification"]
++    wait(concurrent_body["notification_id"], agent=accepted["agent"])
++    return {"handoff_duplicate": True, "concurrent_handoff_duplicate": True, "original_notification_id": delivered["notification_id"], "extra_telegram_calls": 0}
++
++
+ def case_body_limits():
+     body = payload(summary="Oversized direct request")
+     body["full_result"] = "x" * 2_300_000
+@@ -512,21 +549,21 @@ def case_body_limits():
+
+
+ def case_readiness_and_metrics():
+-    code, raw_health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
++    code, raw_health, _ = http_text(DIRECT + "/health", monitoring_headers())
+     health = json.loads(raw_health)
+     assert code == 200 and health["checks"]["postgresql"] and health["checks"]["worker_heartbeat"]
+     for key in ("queue_depth", "oldest_pending_age_seconds", "failed", "delivery_unknown"):
+         assert key in health["metrics"]
+-    code, metrics, _ = http_text(DIRECT + "/metrics", {"X-EVA-Agent-Gateway": GATEWAY})
++    code, metrics, _ = http_text(DIRECT + "/metrics", monitoring_headers())
+     assert code == 200 and "eva_agent_notifications_queue_depth" in metrics and "eva_agent_notifications_ready 1" in metrics
+     with db_connect() as conn:
+         conn.execute("UPDATE agent_notifications.worker_state SET heartbeat_at=now()-interval '1 hour' WHERE id='worker'")
+-    code, raw_stale, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
++    code, raw_stale, _ = http_text(DIRECT + "/health", monitoring_headers())
+     stale = json.loads(raw_stale)
+     assert code == 503 and stale["ok"] is False
+     deadline = time.monotonic() + 15
+     while time.monotonic() < deadline:
+-        code, raw_health, _ = http_text(DIRECT + "/health", {"X-EVA-Agent-Gateway": GATEWAY})
++        code, raw_health, _ = http_text(DIRECT + "/health", monitoring_headers())
+         health = json.loads(raw_health)
+         if code == 200:
+             break
+@@ -547,7 +584,7 @@ def case_n8n_status_and_primary_conflicts():
+     changed = dict(body); changed["summary"] = "conflict through n8n"
+     code, _ = send(changed, via_n8n=True)
+     assert code == 409
+-    primary = dict(body); primary["idempotency_key"] = "different-key-for-same-uuid"
++    primary = dict(body); primary["idempotency_key"] = "different-key-for-same-uuid"; primary["occurrence_id"] = "different-occurrence"
+     code, _ = send(primary, via_n8n=True)
+     assert code == 409
+     invalid = payload(); invalid["chat_id"] = 999
+@@ -598,6 +635,7 @@ def main():
+     record("agent-notify CLI and complete Markdown document", case_cli_and_full_report)
+     record("message above Telegram limit", case_long_message)
+     record("429 retry, idempotency and conflicting payload", case_retry_and_duplicate_prevention)
++    record("cross-agent handoff deduplication", case_handoff_dedup)
+     record("unauthorized, destination rejection and redaction", case_auth_destination_and_redaction)
+     record("persistent request, delivery and attempts", case_persistence)
+     record("streaming body limits and malformed requests", case_body_limits)
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/lifecycle.sh b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/lifecycle.sh
+index b5923734..08a8e01e 100755
+--- a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/lifecycle.sh
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/lifecycle.sh
+@@ -12,8 +12,10 @@ import secrets
+ keys = {
+     "AGENT_QA_DB_PASSWORD": secrets.token_urlsafe(32),
+     "AGENT_QA_GATEWAY_TOKEN": secrets.token_urlsafe(32),
++    "AGENT_QA_MONITORING_TOKEN": secrets.token_urlsafe(32),
+     "AGENT_QA_CODEX_KEY": secrets.token_urlsafe(32),
+     "AGENT_QA_KIMI_KEY": secrets.token_urlsafe(32),
++    "AGENT_QA_CLINE_KEY": secrets.token_urlsafe(32),
+     "AGENT_QA_N8N_DB_PASSWORD": secrets.token_urlsafe(32),
+     "AGENT_QA_N8N_ENCRYPTION_KEY": secrets.token_hex(32),
+     "AGENT_QA_N8N_OWNER_PASSWORD": "Qa!" + secrets.token_urlsafe(32),
+@@ -23,6 +25,12 @@ for key, value in keys.items():
+ print("AGENT_QA_API_IMAGE=pending-build")
+ PY
+   fi
++  if ! grep -q '^AGENT_QA_MONITORING_TOKEN=' "$ENV_FILE"; then
++    python3 -c 'import secrets; print("AGENT_QA_MONITORING_TOKEN=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
++  fi
++  if ! grep -q '^AGENT_QA_CLINE_KEY=' "$ENV_FILE"; then
++    python3 -c 'import secrets; print("AGENT_QA_CLINE_KEY=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
++  fi
+   chmod 0600 "$ENV_FILE"
+   printf 'Synthetic QA secrets ready: %s\n' "$ENV_FILE"
+   exit 0
+@@ -30,6 +38,8 @@ fi
+ COMPOSE=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml")
+ REAL_ENV=${AGENT_QA_REAL_ENV:-/opt/agent-notifications-qa/private/real.env}
+ COMPOSE_REAL=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" --env-file "$REAL_ENV" -f "$HERE/compose.yml" -f "$HERE/compose.real.yml")
++COMPOSE_MONITORING=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml" -f "$HERE/monitoring/service.yml")
++COMPOSE_AGENT_ACCEPTANCE=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml" -f "$HERE/compose.agent-acceptance.yml")
+ cd "$HERE/../../.."
+ case "$ACTION" in
+   build)
+@@ -66,6 +76,43 @@ PY
+     trap '"${COMPOSE[@]}" up -d --no-build agent-api' EXIT
+     "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import unavailable_test'
+     ;;
++  agent-acceptance-up)
++    "${COMPOSE_AGENT_ACCEPTANCE[@]}" up -d --no-build n8n
++    ;;
++  agent-acceptance-down)
++    "${COMPOSE[@]}" up -d --no-build n8n
++    ;;
++  monitoring-up)
++    "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring.render_config'
++    "${COMPOSE_MONITORING[@]}" up -d --no-build prometheus
++    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check config /generated/prometheus.yml
++    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check rules /generated/alerts.yml
++    ;;
++  monitoring-case)
++    case "${2:?monitoring case required}" in
++      baseline) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' baseline;;
++      worker-down) "${COMPOSE_MONITORING[@]}" stop worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-down; "${COMPOSE_MONITORING[@]}" up -d --no-build worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-recovered;;
++      api-down) "${COMPOSE_MONITORING[@]}" stop agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-down; "${COMPOSE_MONITORING[@]}" up -d --no-build agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-recovered;;
++      db-down) "${COMPOSE_MONITORING[@]}" stop postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-down; "${COMPOSE_MONITORING[@]}" up -d --no-build postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-recovered;;
++      backlog) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog-recovered;;
++      failed) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed-recovered;;
++      unknown) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown-recovered;;
++      slow-document) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' slow-document;;
++      *) echo 'unknown monitoring case' >&2; exit 2;;
++    esac
++    ;;
++  monitoring-all)
++    trap '"${COMPOSE_MONITORING[@]}" up -d --no-build agent-api worker postgres' EXIT
++    bash "$0" monitoring-up
++    bash "$0" monitoring-case baseline
++    bash "$0" monitoring-case worker-down
++    bash "$0" monitoring-case api-down
++    bash "$0" monitoring-case db-down
++    bash "$0" monitoring-case backlog
++    bash "$0" monitoring-case failed
++    bash "$0" monitoring-case unknown
++    bash "$0" monitoring-case slow-document
++    ;;
+   real-up)
+     test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
+     test "$(stat -c %a "$REAL_ENV")" = 600 || { echo 'real env must have mode 0600' >&2; exit 2; }
+@@ -108,5 +155,5 @@ PY
+     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
+     "${COMPOSE[@]}" down --volumes=false
+     ;;
+-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
++  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
+ esac
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/mock_telegram.py b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/mock_telegram.py
+index 1d623476..3aa05e8b 100755
+--- a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/mock_telegram.py
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/mock_telegram.py
+@@ -5,6 +5,7 @@ from __future__ import annotations
+ import json
+ import re
+ import threading
++import time
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ LOCK = threading.Lock()
+@@ -53,6 +54,8 @@ class Handler(BaseHTTPRequestHandler):
+             self.close_connection = True
+             self.connection.close()
+             return
++        if action.get("delay"):
++            time.sleep(float(action["delay"]))
+         if action.get("status"):
+             return self.reply(int(action["status"]), action.get("body", {"ok": False, "description": "injected"}))
+         is_document = self.path.endswith("sendDocument")
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/acceptance.py b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/acceptance.py
+new file mode 100644
+index 00000000..ed9d5a4a
+--- /dev/null
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/acceptance.py
+@@ -0,0 +1,130 @@
++#!/usr/bin/env python3
++"""Isolated Prometheus scrape/alert acceptance, using only synthetic fixtures."""
++import argparse
++import json
++import os
++import time
++import urllib.parse
++from uuid import uuid4
++
++import e2e
++
++PROM = "http://prometheus:9090"
++CASE = None
++
++
++def query(expression):
++    url = PROM + "/api/v1/query?" + urllib.parse.urlencode({"query": expression})
++    code, raw, _ = e2e.http_text(url)
++    body = json.loads(raw)
++    assert code == 200 and body["status"] == "success", body
++    return body["data"]["result"]
++
++
++def alerts():
++    code, raw, _ = e2e.http_text(PROM + "/api/v1/alerts")
++    body = json.loads(raw)
++    assert code == 200 and body["status"] == "success", body
++    return {item["labels"]["alertname"]: item["state"] for item in body["data"]["alerts"]}
++
++
++def expect(alert, firing=True, timeout=75):
++    deadline = time.monotonic() + timeout
++    seen = {}
++    while time.monotonic() < deadline:
++        seen = alerts()
++        if (seen.get(alert) == "firing") == firing and (firing or seen.get(alert) != "firing"):
++            evidence = {"case": CASE, "alert": alert, "state": seen.get(alert), "result": "PASS"}
++            write(evidence)
++            print(json.dumps(evidence))
++            return
++        time.sleep(1)
++    raise AssertionError(f"alert {alert} did not reach {'firing' if firing else 'recovery'}: {seen}")
++
++
++def write(detail):
++    path = e2e.pathlib.Path(f"/results/monitoring-{CASE}.json")
++    path.write_text(json.dumps(detail, indent=2), encoding="utf-8")
++
++
++def baseline():
++    deadline = time.monotonic() + 75
++    values, invalid = [], []
++    while time.monotonic() < deadline:
++        values = query('up{job="eva-agent-notifications"}')
++        invalid = query('up{job="eva-agent-notifications-invalid"}')
++        if values and values[0]["value"][1] == "1" and invalid and invalid[0]["value"][1] == "0":
++            break
++        time.sleep(1)
++    assert values and values[0]["value"][1] == "1", values
++    assert invalid and invalid[0]["value"][1] == "0", invalid
++    expect("EvaAgentNotificationsScrapeDown", False)
++    code, _, _ = e2e.http_text(e2e.DIRECT + "/metrics", {"Authorization": "Bearer invalid-synthetic-monitoring-token"})
++    assert code == 401, code
++    write({"case": "baseline_scrape_and_invalid_auth", "target_up": 1, "invalid_target_up": 0, "invalid_http": code, "result": "PASS"})
++
++
++def slow_document():
++    e2e.control([{"delay": 20}], reset=True)
++    body = e2e.payload(summary="Slow document with independent heartbeat")
++    body["delivery_format"] = "DOCUMENT"
++    body["report"] = {"name": "slow-report.md", "content": "synthetic slow document"}
++    import concurrent.futures
++    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
++        future = pool.submit(lambda: (e2e.send(body), e2e.wait(body["notification_id"], timeout=35)))
++        time.sleep(2)
++        code, raw_health, _ = e2e.http_text(e2e.DIRECT + "/health", e2e.monitoring_headers())
++        health = json.loads(raw_health)
++        assert code == 200 and health["checks"]["worker_heartbeat"], health
++        future.result()
++    write({"case": "slow_document_heartbeat", "healthy_during_20s_delivery": True, "result": "PASS"})
++
++
++def insert_terminal(status, count=1):
++    for _ in range(count):
++        body = e2e.payload(summary=f"Monitoring {status} fixture")
++        body["occurrence_id"] = str(uuid4())
++        with e2e.db_connect() as conn:
++            conn.execute("""
++                INSERT INTO agent_notifications.requests(
++                    notification_id,agent_name,idempotency_key,request_hash,project_name,task_id,
++                    event_type,status,payload,next_attempt_at
++                ) VALUES (%s,'codex',%s,'0','agent-notifications-qa','qa-monitoring','TASK_PROGRESS',%s,%s::jsonb,now()+interval '1 hour')
++            """, (body["notification_id"], body["idempotency_key"], status, json.dumps(body)))
++
++
++def delete_terminal(status):
++    with e2e.db_connect() as conn:
++        conn.execute("DELETE FROM agent_notifications.requests WHERE status=%s", (status,))
++
++
++def main():
++    global CASE
++    parser = argparse.ArgumentParser()
++    parser.add_argument("case", choices=["baseline", "worker-down", "worker-recovered", "api-down", "api-recovered", "db-down", "db-recovered", "backlog", "backlog-recovered", "failed", "failed-recovered", "unknown", "unknown-recovered", "slow-document"])
++    CASE = parser.parse_args().case
++    if CASE == "baseline": return baseline()
++    if CASE == "slow-document": return slow_document()
++    if CASE == "backlog":
++        insert_terminal("QUEUED", 110)
++        return expect("EvaAgentNotificationsQueueBacklog")
++    if CASE == "backlog-recovered":
++        delete_terminal("QUEUED")
++        return expect("EvaAgentNotificationsQueueBacklog", False)
++    if CASE in {"failed", "unknown"}:
++        insert_terminal("FAILED" if CASE == "failed" else "DELIVERY_UNKNOWN")
++        return expect("EvaAgentNotificationsFailed" if CASE == "failed" else "EvaAgentNotificationsDeliveryUnknown")
++    if CASE in {"failed-recovered", "unknown-recovered"}:
++        delete_terminal("FAILED" if CASE == "failed-recovered" else "DELIVERY_UNKNOWN")
++        return expect("EvaAgentNotificationsFailed" if CASE == "failed-recovered" else "EvaAgentNotificationsDeliveryUnknown", False)
++    if CASE.endswith("recovered"):
++        return expect("EvaAgentNotificationsScrapeDown" if CASE.startswith(("api", "db")) else "EvaAgentNotificationsNotReady", False)
++    if CASE == "db-down":
++        code, _, _ = e2e.http_text(e2e.DIRECT + "/health", e2e.monitoring_headers())
++        assert code == 503, code
++        return expect("EvaAgentNotificationsScrapeDown")
++    return expect("EvaAgentNotificationsScrapeDown" if CASE.startswith("api") else "EvaAgentNotificationsNotReady")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/render_config.py b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/render_config.py
+new file mode 100644
+index 00000000..b97dd854
+--- /dev/null
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/render_config.py
+@@ -0,0 +1,44 @@
++#!/usr/bin/env python3
++"""Render isolated QA scrape/alerts from the actual production candidates."""
++from pathlib import Path
++import os
++import yaml
++
++ROOT = Path(__file__).resolve().parents[2]
++OUT = Path(os.getenv("GENERATED_DIR", "/generated"))
++OUT.mkdir(mode=0o700, exist_ok=True)
++CONFIG = Path(os.getenv("PROM_CONFIG_ROOT", str(ROOT / "services/infra-prom/config")))
++scrape = yaml.safe_load((CONFIG / "scrapes/agent-notifications.yml").read_text())
++valid = scrape[0]
++valid.update({
++    "job_name": "eva-agent-notifications", "scheme": "http",
++    "static_configs": [{"targets": ["agent-api:8000"], "labels": {"project": "agent-notifications-qa"}}],
++    "scrape_interval": "5s", "scrape_timeout": "3s",
++    "authorization": {"type": "Bearer", "credentials_file": "/generated/monitoring-token"},
++})
++invalid = dict(valid)
++invalid.update({
++    "job_name": "eva-agent-notifications-invalid",
++    "authorization": {"type": "Bearer", "credentials_file": "/generated/invalid-token"},
++})
++config = {
++    "global": {"scrape_interval": "5s", "evaluation_interval": "5s"},
++    "rule_files": ["/generated/alerts.yml"],
++    "scrape_configs": [valid, invalid],
++}
++(OUT / "prometheus.yml").write_text(yaml.safe_dump(config, sort_keys=False))
++rules = yaml.safe_load((CONFIG / "rules/agent-notifications.yml").read_text())
++for group in rules["groups"]:
++    for rule in group["rules"]:
++        if "for" in rule:
++            rule["for"] = "5s"
++(OUT / "alerts.yml").write_text(yaml.safe_dump(rules, sort_keys=False))
++for name, value in (
++    ("monitoring-token", os.environ["AGENT_NOTIFICATIONS_MONITORING_TOKEN"]),
++    ("invalid-token", "invalid-synthetic-monitoring-token"),
++):
++    path = OUT / name
++    path.write_text(value)
++    os.chown(path, 65534, 65534)
++    path.chmod(0o600)
++print("QA Prometheus config and private credential files rendered")
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/service.yml b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/service.yml
+new file mode 100644
+index 00000000..4c98b7a8
+--- /dev/null
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/monitoring/service.yml
+@@ -0,0 +1,26 @@
++x-qa-service: &qa-service
++  pull_policy: never
++  restart: "no"
++  security_opt: ["no-new-privileges:true"]
++  networks: [backend]
++
++services:
++  prometheus:
++    <<: *qa-service
++    profiles: [monitoring-acceptance]
++    image: ${AGENT_QA_PROMETHEUS_IMAGE:-prom/prometheus:v3.12.0}
++    command: ["--config.file=/generated/prometheus.yml", "--storage.tsdb.path=/prometheus"]
++    mem_limit: 256m
++    cpus: 0.35
++    pids_limit: 64
++    read_only: true
++    tmpfs: ["/tmp:size=32m,mode=1777", "/prometheus:size=128m,mode=0777"]
++    volumes:
++      - agent_monitoring_generated:/generated:ro
++    depends_on:
++      agent-api: {condition: service_healthy}
++    healthcheck:
++      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
++      interval: 3s
++      timeout: 3s
++      retries: 30
+diff --git a/terraform/proxmox/tests/agent_notifications/test_artifacts.py b/terraform/proxmox/tests/agent_notifications/test_artifacts.py
+index 53c28133..0da6f6cc 100644
+--- a/terraform/proxmox/tests/agent_notifications/test_artifacts.py
++++ b/terraform/proxmox/tests/agent_notifications/test_artifacts.py
+@@ -81,7 +81,7 @@ class ArtifactTests(unittest.TestCase):
+         compose = (ROOT / "services/infra-eva-assistant-bot/compose/docker-compose.yml").read_text()
+         self.assertEqual(4, compose.count("${EVA_BACKEND_IMAGE:-eva-backend:latest}"))
+         metrics = (ROOT / "services/infra-prom/config/scrapes/agent-notifications.yml").read_text()
+-        self.assertIn("credentials_file: /etc/prometheus/secrets/eva-agent-notifications-gateway", metrics)
++        self.assertIn("credentials_file: /etc/prometheus/secrets/eva-agent-notifications-monitoring", metrics)
+
+
+ if __name__ == "__main__":
+diff --git a/terraform/proxmox/tests/agent_notifications/test_contract.py b/terraform/proxmox/tests/agent_notifications/test_contract.py
+index 8d47188f..b8a14c7c 100644
+--- a/terraform/proxmox/tests/agent_notifications/test_contract.py
++++ b/terraform/proxmox/tests/agent_notifications/test_contract.py
+@@ -81,7 +81,7 @@ class ContractTests(unittest.TestCase):
+
+ class AuthTests(unittest.TestCase):
+     def settings(self):
+-        return Settings(True, "gateway-secret", {"codex": "agent-secret"}, "owner")
++        return Settings(True, "gateway-secret", "monitoring-secret", {"codex": "agent-secret"}, "owner")
+
+     def test_auth_success_and_rejection(self):
+         authenticate(self.settings(), "gateway-secret", "codex", "Bearer agent-secret")
+diff --git a/terraform/proxmox/tests/agent_notifications/test_intent.py b/terraform/proxmox/tests/agent_notifications/test_intent.py
+index ae1ed7a5..d7e91f0a 100644
+--- a/terraform/proxmox/tests/agent_notifications/test_intent.py
++++ b/terraform/proxmox/tests/agent_notifications/test_intent.py
+@@ -51,7 +51,7 @@ class PersistentIntentTests(unittest.TestCase):
+
+     def test_periodic_update_and_stop_on_completion(self):
+         self.assertTrue(intent_module.should_send_periodic(self.intent, "2026-12-07T20:00:00+00:00"))
+-        intent_module.mark_periodic_sent(self.path, "2026-12-07T20:00:00+00:00")
++        intent_module.mark_periodic_sent(self.path, "2026-12-07T20:00:00+00:00", "periodic-001")
+         loaded = intent_module.load_intent(self.path)
+         self.assertFalse(intent_module.should_send_periodic(loaded, "2026-12-07T20:30:00+00:00"))
+         self.assertTrue(intent_module.should_send_periodic(loaded, "2026-12-07T21:00:00+00:00"))
+diff --git a/terraform/proxmox/tests/agent_notifications/test_intent_r02.py b/terraform/proxmox/tests/agent_notifications/test_intent_r02.py
+new file mode 100644
+index 00000000..1f29580c
+--- /dev/null
++++ b/terraform/proxmox/tests/agent_notifications/test_intent_r02.py
+@@ -0,0 +1,82 @@
++import importlib.util
++import pathlib
++import tempfile
++import unittest
++
++ROOT = pathlib.Path(__file__).resolve().parents[2]
++spec = importlib.util.spec_from_file_location("agent_intent", ROOT / "services/infra-pulpo/agent-notifications/intent.py")
++intent = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(intent)
++
++
++class DurableObligationTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory()
++        self.path = pathlib.Path(self.temp.name) / "plan.md"
++        intent.write_intent(self.path, {
++            "requested": True, "task_id": "task-314", "project": "agent-notifications-qa",
++            "events": ["TASK_COMPLETED", "TASK_PROGRESS"], "detail": "summary",
++            "current_agent": "cline", "status": "IN_PROGRESS",
++            "periodic": {"enabled": True, "interval_seconds": 3600, "next_due_at": "2026-12-08T00:00:00+00:00"},
++        })
++
++    def tearDown(self):
++        self.temp.cleanup()
++
++    def test_pending_receipt_and_interruption_resume(self):
++        intent.record_delivery(self.path, "TASK_COMPLETED", "notif-1", "PENDING", "2026-12-08T00:00:00+00:00")
++        loaded = intent.load_intent(self.path)
++        self.assertEqual("PENDING", loaded["notification_status"])
++        self.assertFalse(intent.should_notify(loaded, "TASK_COMPLETED"))
++        pending = intent.pending_notification(loaded, "TASK_COMPLETED")
++        self.assertEqual("notif-1", pending["notification_id"])
++        intent.record_delivery(self.path, "TASK_COMPLETED", "notif-1", "DELIVERED", "2026-12-08T00:01:00+00:00")
++        self.assertFalse(intent.should_notify(intent.load_intent(self.path), "TASK_COMPLETED"))
++
++    def test_completion_does_not_suppress_required_notification(self):
++        intent.complete_intent(self.path, "COMPLETED", "2026-12-08T00:00:00+00:00")
++        loaded = intent.load_intent(self.path)
++        self.assertEqual("COMPLETED", loaded["work_status"])
++        self.assertTrue(intent.should_notify(loaded, "TASK_COMPLETED"))
++        intent.record_delivery(self.path, "TASK_COMPLETED", "notif-completion", "DELIVERED", "2026-12-08T00:01:00+00:00")
++        self.assertFalse(intent.should_notify(intent.load_intent(self.path), "TASK_COMPLETED"))
++
++    def test_handoff_deduplicates_same_occurrence(self):
++        intent.record_delivery(self.path, "TASK_COMPLETED", "notif-shared", "DELIVERED", "2026-12-08T00:00:00+00:00")
++        intent.handoff_intent(self.path, "codex", "2026-12-08T00:01:00+00:00")
++        self.assertFalse(intent.should_notify(intent.load_intent(self.path), "TASK_COMPLETED"))
++        receipt = intent.record_delivery(self.path, "TASK_COMPLETED", "notif-shared", "DELIVERED", "2026-12-08T00:02:00+00:00")
++        self.assertEqual("notif-shared", receipt["notification_id"])
++        self.assertEqual(1, len(intent.load_intent(self.path)["deliveries"]))
++
++    def test_unknown_requires_reconciliation_not_blind_retry(self):
++        intent.record_delivery(self.path, "TASK_COMPLETED", "notif-unknown", "DELIVERY_UNKNOWN", "2026-12-08T00:00:00+00:00")
++        loaded = intent.load_intent(self.path)
++        self.assertTrue(intent.should_reconcile(loaded, "TASK_COMPLETED"))
++        self.assertIsNone(intent.pending_notification(loaded, "TASK_COMPLETED"))
++        self.assertFalse(intent.should_notify(loaded, "TASK_COMPLETED"))
++        with self.assertRaises(ValueError):
++            intent.record_delivery(self.path, "TASK_COMPLETED", "notif-unknown", "DELIVERED", "2026-12-08T00:01:00+00:00")
++        intent.record_delivery(self.path, "TASK_COMPLETED", "notif-unknown", "DELIVERED", "2026-12-08T00:02:00+00:00", reconciled=True)
++        self.assertFalse(intent.should_reconcile(intent.load_intent(self.path), "TASK_COMPLETED"))
++
++    def test_periodic_unknown_stays_due_for_reconciliation(self):
++        before = intent.load_intent(self.path)["periodic"]["next_due_at"]
++        intent.mark_periodic_sent(self.path, before, "periodic-unknown", status="DELIVERY_UNKNOWN")
++        loaded = intent.load_intent(self.path)
++        self.assertEqual(before, loaded["periodic"]["next_due_at"])
++        self.assertTrue(intent.should_reconcile(loaded, "TASK_PROGRESS"))
++        self.assertFalse(intent.should_send_periodic(loaded, "2026-12-08T02:00:00+00:00"))
++
++    def test_periodic_occurrences_are_distinct_and_stop(self):
++        self.assertTrue(intent.should_send_periodic(intent.load_intent(self.path), "2026-12-08T00:00:00+00:00"))
++        intent.mark_periodic_sent(self.path, "2026-12-08T00:00:00+00:00", "periodic-001")
++        loaded = intent.load_intent(self.path)
++        self.assertFalse(intent.should_send_periodic(loaded, "2026-12-08T00:30:00+00:00"))
++        self.assertTrue(intent.should_send_periodic(loaded, "2026-12-08T01:00:00+00:00"))
++        intent.complete_intent(self.path, "COMPLETED", "2026-12-08T01:00:00+00:00")
++        self.assertFalse(intent.should_send_periodic(intent.load_intent(self.path), "2026-12-08T02:00:00+00:00"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/terraform/proxmox/tests/agent_notifications/test_monitoring_r02.py b/terraform/proxmox/tests/agent_notifications/test_monitoring_r02.py
+new file mode 100644
+index 00000000..946d2b19
+--- /dev/null
++++ b/terraform/proxmox/tests/agent_notifications/test_monitoring_r02.py
+@@ -0,0 +1,33 @@
++import pathlib
++import sys
++import unittest
++
++API = pathlib.Path(__file__).resolve().parents[2] / "services/infra-eva-assistant-bot/compose/api"
++sys.path.insert(0, str(API))
++from agent_notifications.security import AuthError, Settings, authenticate_monitoring
++
++
++class MonitoringAuthTests(unittest.TestCase):
++    def settings(self):
++        return Settings(True, "full-gateway", "metrics-only", {"codex": "agent"}, "owner")
++
++    def test_metrics_only_credential_required(self):
++        authenticate_monitoring(self.settings(), "Bearer metrics-only")
++        for authorization in ("Bearer full-gateway", "X-EVA-Agent-Gateway: metrics-only", "Bearer invalid"):
++            with self.assertRaises(AuthError):
++                authenticate_monitoring(self.settings(), authorization)
++
++    def test_scrape_and_alert_semantics(self):
++        root = pathlib.Path(__file__).resolve().parents[2]
++        scrape = (root / "services/infra-prom/config/scrapes/agent-notifications.yml").read_text()
++        rules = (root / "services/infra-prom/config/rules/agent-notifications.yml").read_text()
++        self.assertIn("type: Bearer", scrape)
++        self.assertIn("eva-agent-notifications-monitoring", scrape)
++        self.assertNotIn("eva-agent-notifications-gateway", scrape)
++        self.assertIn("EvaAgentNotificationsScrapeDown", rules)
++        self.assertNotIn("increase(eva_agent_notifications_failed", rules)
++        self.assertNotIn("increase(eva_agent_notifications_delivery_unknown", rules)
++
++
++if __name__ == "__main__":
++    unittest.main()
