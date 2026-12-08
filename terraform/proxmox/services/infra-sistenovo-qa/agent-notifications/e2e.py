@@ -140,7 +140,7 @@ def body_rejection(call, allowed):
     try:
         code = call()
     except urllib.error.URLError as exc:
-        if not isinstance(exc.reason, OSError) or exc.reason.errno != 104:
+        if not isinstance(exc.reason, OSError) or exc.reason.errno not in {32, 104}:
             raise
         code = "connection_reset"
     assert code in allowed, code

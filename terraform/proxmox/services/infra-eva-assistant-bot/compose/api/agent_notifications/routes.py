@@ -112,6 +112,7 @@ async def notification_status(request: Request):
 @router.get("/health")
 async def notification_health(request: Request):
     settings = Settings.load()
+    db = SessionLocal()
     try:
         authenticate_monitoring(settings, request.headers.get("Authorization", ""))
         status = operational_status(db, settings)
@@ -127,6 +128,7 @@ async def notification_health(request: Request):
 @router.get("/metrics")
 async def notification_metrics(request: Request):
     settings = Settings.load()
+    db = SessionLocal()
     try:
         authenticate_monitoring(settings, request.headers.get("Authorization", ""))
         return PlainTextResponse(prometheus_text(operational_status(db, settings)), media_type="text/plain; version=0.0.4")
