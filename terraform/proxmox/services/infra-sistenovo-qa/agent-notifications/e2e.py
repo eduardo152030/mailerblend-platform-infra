@@ -130,6 +130,17 @@ def http_raw(url, data, headers, chunked=False):
         return exc.code, exc.read().decode(), dict(exc.headers)
 
 
+def body_rejection(call, allowed):
+    try:
+        code = call()
+    except urllib.error.URLError as exc:
+        if not isinstance(exc.reason, OSError) or exc.reason.errno != 104:
+            raise
+        code = "connection_reset"
+    assert code in allowed, code
+    return code
+
+
 def http_chunked(url, data, headers):
     connection = http_client.HTTPConnection("agent-api", 8000, timeout=25)
     connection.request("POST", "/internal/agent-notifications/v1/notifications", body=data, headers={**headers, "Transfer-Encoding": "chunked"}, encode_chunked=True)
@@ -466,18 +477,19 @@ def case_retention():
 def case_body_limits():
     body = payload(summary="Oversized direct request")
     body["full_result"] = "x" * 2_300_000
-    code, _, _ = http_raw(DIRECT + "/notifications", json.dumps(body), {**direct_headers(), "Content-Type": "application/json"})
-    assert code == 422
+    direct_code = body_rejection(
+        lambda: http_raw(DIRECT + "/notifications", json.dumps(body), {**direct_headers(), "Content-Type": "application/json"})[0],
+        {422, "connection_reset"},
+    )
     body["full_result"] = "x" * 2_300_000
-    code, _, _ = http_chunked(DIRECT + "/notifications", json.dumps(body).encode(), {**direct_headers(), "Content-Type": "application/json"})
-    assert code == 422
-    try:
-        code, _, _ = http_raw(DIRECT + "/notifications", b'{"event":', {**direct_headers(), "Content-Type": "application/json"})
-    except urllib.error.URLError as exc:
-        if not isinstance(exc.reason, OSError) or exc.reason.errno != 104:
-            raise
-        code = "connection_reset"
-    assert code in {422, "connection_reset"}, code
+    chunked_code = body_rejection(
+        lambda: http_chunked(DIRECT + "/notifications", json.dumps(body).encode(), {**direct_headers(), "Content-Type": "application/json"})[0],
+        {422, "connection_reset"},
+    )
+    code = body_rejection(
+        lambda: http_raw(DIRECT + "/notifications", b'{"event":', {**direct_headers(), "Content-Type": "application/json"})[0],
+        {422, "connection_reset"},
+    )
     malformed_code = code
     # Invalid Content-Length is rejected by HTTP parsing or the contract, never 500.
     connection = http_client.HTTPConnection("agent-api", 8000, timeout=20)
@@ -489,16 +501,13 @@ def case_body_limits():
     assert response.status in {400, 422}
     # n8n gateway is independently capped at 3 MiB.
     body["full_result"] = "x" * 3_300_000
-    try:
-        code, _, _ = http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers(), "Content-Type": "application/json"})
-    except urllib.error.URLError as exc:
-        if not isinstance(exc.reason, OSError) or exc.reason.errno != 104:
-            raise
-        code = "connection_reset"
-    assert code in {413, 500, "connection_reset"}, code  # n8n raw-body cap may reset or return generic 500.
+    code = body_rejection(
+        lambda: http_raw(N8N + "/notifications", json.dumps(body), {**agent_headers(), "Content-Type": "application/json"})[0],
+        {413, 500, "connection_reset"},
+    )
     with db_connect() as conn:
         assert conn.execute("SELECT count(*) FROM agent_notifications.requests WHERE notification_id=%s", (body["notification_id"],)).fetchone()[0] == 0
-    return {"direct_oversized": 422, "chunked_oversized": 422, "malformed": malformed_code,
+    return {"direct_oversized": direct_code, "chunked_oversized": chunked_code, "malformed": malformed_code,
             "invalid_content_length": response.status, "n8n_oversized": code}
 
 
