@@ -37,4 +37,6 @@
 - VMID 614 ausente en Proxmox y en state. Segundo Plan: **No changes**.
 
 La evidencia estructurada está en `evidence/2026-12-08-ct614-production-result.json`.
-La notificación final y el cierre del issue se registran después de publicar esta evidencia.
+Issue #320: **CLOSED**. EVA/Telegram: **DELIVERED**, notificación
+`46ca5d9e-bcd2-4bfc-a44e-f43b2e10f6c2`, resumen `4443` y documento completo `4444`,
+entregado el `2026-12-08T23:05:12.114774+01:00`.

@@ -62,6 +62,10 @@
     "post_apply_plan": "No changes"
   },
   "production_verified": true,
-  "issue_closed": false,
-  "telegram_delivered": false
+  "issue_closed": true,
+  "telegram_delivered": true,
+  "telegram_notification_id": "46ca5d9e-bcd2-4bfc-a44e-f43b2e10f6c2",
+  "telegram_summary_message_id": "4443",
+  "telegram_document_message_id": "4444",
+  "telegram_delivered_at": "2026-12-08T23:05:12.114774+01:00"
 }
