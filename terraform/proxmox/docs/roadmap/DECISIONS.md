@@ -1,3 +1,13 @@
+## CT614 · DECOMMISSIONING APPROVED por Product Owner
+
+8 de diciembre de 2026. El Product Owner confirmó que CT614/infra-nucleoedge es
+obsoleto y aprobó su retirada permanente, incluida la monitorización asociada.
+La decisión no silencia una alerta para mantener el servicio: retira la infraestructura.
+No equivale a autorización de merge o producción. Se exigen revisión independiente
+del SHA final, aceptación exacta para integrar, backup completo recuperable y permisos
+separados para CT109/Prometheus y destrucción Terraform. [Plan](planes/CT614-DECOMMISSION-PLAN.md).
+
+
 ## Mac–WSL · baseline operativo Qwen4 aprobado
 
 8 de diciembre de 2026 (Europe/Madrid). Para la continuación de [#312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312), el propietario seleccionó Qwen4-35B-A3B UD-IQ4_XS, alias exacto `qwen4-35b-a3b-ud-iq4_xs`, con Thinking OFF y reasoning budget 0. Los tres experimentos EvalPlus previos (542 ejercicios cada uno) dieron Combined Plus 80,81 % con Thinking OFF en 1 h 32 min, 77,68 % con Thinking Unlimited en 5 h 55 min y 77,31 % con Thinking 512 en 3 h 59 min. Del 8 al 15 de diciembre se congelan modelo/servidor para trabajo real de ingeniería. Solo se sincronizan clientes existentes y su instalador; se conservan endpoint LAN, autenticación, límites 65536/57344/4096/8192, permisos, identidades, rollback Ornith y evidencias históricas. No se autoriza reinicio/configuración Mac, Thinking/MTP, SSH/túneles, benchmarks ni cambios comerciales. Tras superar la conectividad, el PO confirmó health/auth/chat y autorizó expresamente el merge de PR #313 cuando la aceptación obligatoria y la revisión independiente fueran satisfactorias; #312 se cerrará después del merge.

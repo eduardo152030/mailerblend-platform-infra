@@ -8,7 +8,7 @@ def load(n):
 class ApprovedRolloutTests(unittest.TestCase):
  def test_scope_excludes_recovered_apps_and_has_exact_order(self):
   m=load('rollout-approved-exporters.py')
-  self.assertEqual(m.ORDER,[621,620,619,623,617,615,614,61211,611,616,610])
+  self.assertEqual(m.ORDER,[621,620,619,623,617,615,61211,611,616,610])
   for ct in [618,622,624,613,100]:
    with self.assertRaises(AssertionError):m.allowed(ct)
   self.assertIn('StrictHostKeyChecking=yes',m.SSH);self.assertIn('UserKnownHostsFile='+str(Path.home()/'.ssh/known_hosts'),m.SSH);self.assertIn('BatchMode=yes',m.SSH)
@@ -41,7 +41,7 @@ class ApprovedRolloutTests(unittest.TestCase):
   rows=json.loads((ROOT/'docs/roadmap/evidence/2026-11-02-rollout-authenticated-preflight.json').read_text())
   # No calls to servers: validate all prepared target-specific model and collector contracts.
   lock=json.loads((ROOT/'services/common/phase4-images.json').read_text())
-  for ct in [619,623,617,615,614,61211,611,616,610]:
+  for ct in [619,623,617,615,61211,611,616,610]:
    a=next(r for r in rows if r['ct']==ct)
    with tempfile.TemporaryDirectory() as d:
     out=Path(d);r=m.render(ct,out,a);cpu=int(a['allocation']['cores']);mem=int(a['allocation']['memory'])

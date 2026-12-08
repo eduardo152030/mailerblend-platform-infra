@@ -21,7 +21,7 @@ ram=onlyct(identify(f'(100 * (1 - node_memory_MemAvailable_bytes{{job="node_expo
 disk=onlyct(identify(f'(100 * (1 - node_filesystem_avail_bytes{{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay|squashfs|aufs|ramfs"}} / (node_filesystem_size_bytes{{job="node_exporter",mountpoint="/",fstype!~"tmpfs|overlay|squashfs|aufs|ramfs"}} > 0))) and on(service) ({N} == 1)'))
 # Explicit semantic aliases, never IP/CT guesses. Preserve original component names elsewhere.
 def probe_alias(q):
- for source,dest in [('edge-nucleotecnologico-collect','infra-nucleoedge'),('edge-mailerblend-collect','infra-mailerblend-edge'),('infra-prometheus|infra-alertmanager','infra-prom')]:
+ for source,dest in [('edge-mailerblend-collect','infra-mailerblend-edge'),('infra-prometheus|infra-alertmanager','infra-prom')]:
   q=f'label_replace({q},"service","{dest}","service","{source}")'
  return q
 p='(probe_success{job="blackbox"} and on(instance,module,service) (up{job="blackbox"} == 1))'

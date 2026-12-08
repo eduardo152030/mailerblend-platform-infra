@@ -28,6 +28,7 @@ class Phase4Tests(unittest.TestCase):
     def setUp(self):
         self.runtime = json.loads((ROOT / 'docs/roadmap/evidence/2026-11-02-runtime-audit.json').read_text())
         self.expected = [s['name'] for s in generator.load_services()]
+        self.runtime['services'] = [s for s in self.runtime['services'] if s['service'] in self.expected]
 
     def good_evidence(self):
         runtime = copy.deepcopy(self.runtime)
@@ -47,7 +48,7 @@ class Phase4Tests(unittest.TestCase):
         probes = [{'metric': {'service': name}, 'value': [0, '1']} for name in self.expected if name.startswith('infra-journal-')]
         return runtime, {'targets': targets, 'journal_probe_success': probes}
 
-    def test_generation_covers_17_and_preserves_base_blackbox(self):
+    def test_generation_covers_16_and_preserves_base_blackbox(self):
         base = blackbox.CATALOG.read_bytes()
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
@@ -55,9 +56,9 @@ class Phase4Tests(unittest.TestCase):
             first = {p.name: p.read_bytes() for p in output.iterdir()}
             generator.generate(ROOT / 'inventory/services', output)
             self.assertEqual(first, {p.name: p.read_bytes() for p in output.iterdir()})
-            self.assertEqual(counts, {'node-exporter.json': 17, 'cadvisor.json': 17, 'grafana.json': 1, 'blackbox-journal.json': 3})
+            self.assertEqual(counts, {'node-exporter.json': 16, 'cadvisor.json': 16, 'grafana.json': 1, 'blackbox-journal.json': 3})
             journal = json.loads(first['blackbox-journal.json'])
-            self.assertEqual(blackbox.validate(json.loads(base) + journal), 14)
+            self.assertEqual(blackbox.validate(json.loads(base) + journal), 17)
         self.assertEqual(blackbox.CATALOG.read_bytes(), base)
 
     def test_duplicate_inventory_fails_before_writing(self):

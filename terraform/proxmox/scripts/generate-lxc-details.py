@@ -100,7 +100,8 @@ p['targets']=[target(' or '.join(alert_rows))];p['transformations']=[{'id':'filt
 p['links']=[{'title':'Estado, descripción y tiempo activo en Prometheus','url':'http://192.168.1.110:9090/alerts','targetBlank':True}]
 override(p,'alertname',{'links':[{'title':'Abrir regla en Prometheus','url':'http://192.168.1.110:9090/alerts','targetBlank':True}]})
 # Optional documentation discovered from actual files, never links to absent/unpublished inventory pages.
-doc_ids=sorted(p.name.split('-')[0] for p in (ROOT/'docs/inventory').glob('[0-9]*-LXC-INVENTORY.md'))
+active_ids={str(s['vmid']) for s in (yaml.safe_load(p.read_text())['service'] for p in (ROOT/'inventory/services').glob('*.yml'))}
+doc_ids=sorted(p.name.split('-')[0] for p in (ROOT/'docs/inventory').glob('[0-9]*-LXC-INVENTORY.md') if p.name.split('-')[0] in active_ids)
 doc_regex='|'.join(doc_ids) or 'no_inventory_exists'
 doc=f'label_replace(({I} and on(ct_id) label_replace(up{{job="node_exporter",vmid=~"{doc_regex}"}},"ct_id","$1","vmid","(.+)")),"inventory_path","docs/inventory/$1-LXC-INVENTORY.md","ct_id","(.+)")'
 doc=f'({doc}) or on(ct_id) label_replace({I},"inventory_path","Sin ficha individual en repositorio","ct_id",".*")'

@@ -5,7 +5,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 import yaml
 ROOT=Path(__file__).resolve().parents[1]
-ORDER=[621,620,619,623,617,615,614,61211,611,616,610]
+ORDER=[621,620,619,623,617,615,61211,611,616,610]
 EXCLUDED={618,622}
 SSH=['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UserKnownHostsFile='+str(Path.home()/'.ssh/known_hosts'),'-o','ConnectTimeout=10','-o','ServerAliveInterval=30','pve']
 def load(name):
@@ -90,7 +90,7 @@ print(json.dumps({n:(cg/n).read_text().strip() for n in ['memory.events','memory
   assert self.state['application_preflight']['ok'],'Application preflight failed; no exporter changes permitted'
   self.mark('preflight')
  def render_bundle(self):
-  if self.ct in [618,622,617,615,614,61211,611,616,610]:return load('prepare-aligned-exporters.py').render(self.here/'bundle',self.audit)
+  if self.ct in [618,622,617,615,61211,611,616,610]:return load('prepare-aligned-exporters.py').render(self.here/'bundle',self.audit)
   return load('prepare-approved-exporters.py').render(self.ct,self.here/'bundle',self.audit)
  def prepare(self):
   if not getattr(self,'manifest',None):self.manifest=self.render_bundle()
@@ -290,14 +290,14 @@ for name,c in base['exporters'].items():
    if self.ct not in d[k]:d[k].append(self.ct)
   d['remaining_order'].remove(self.ct);registry.write_text(yaml.safe_dump(d,sort_keys=False))
   load('report-approved-rollout.py').update(self.run)
-  print('PASS CT',self.ct,'duration',self.state['duration_seconds'],'coverage',len(d['telegram_chain_verified']),'/17',flush=True)
+  print('PASS CT',self.ct,'duration',self.state['duration_seconds'],'coverage',len(d['telegram_chain_verified']),'/16',flush=True)
  def execute(self):
   try:
    execution_gate(self.ct)
    self.preflight();self.prepare();self.start_cpu_history();self.pull();self.mutate();self.observe_and_telegram();self.finish()
   except BaseException as exc:
    self.state['result']='BLOCKED';self.state['failure_type']=type(exc).__name__;self.state['duration_seconds']=round(time.monotonic()-self.start,3) if hasattr(self,'start') else 0;save(self.here/'state.json',self.state);print('HALT CT',self.ct,type(exc).__name__,'private state retained; no further CT',flush=True)
-   if self.ct in [617,615,614,61211]:
+   if self.ct in [617,615,61211]:
     api=__import__('types').SimpleNamespace(execution_gate=execution_gate,digest=digest,load=load,SSH=SSH,save=save)
     load('recover-approved-wave.py').recover(self,api)
    raise

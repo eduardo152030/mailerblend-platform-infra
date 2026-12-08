@@ -46,20 +46,20 @@ tests:
 - name: Health minus one is unknown; persistent unhealthy is warning and sGTM critical
   interval: 30s
   input_series:
-  - series: lxc:cpu_inventory:expected{service="infra-nucleoedge",ct_id="614",instance="node"}
+  - series: lxc:cpu_inventory:expected{service="infra-mailerblend-edge",ct_id="615",instance="node"}
     values: 1x24
-  - series: container_health_state{job="cadvisor",service="infra-nucleoedge",name="serving",instance="cadvisor",container_label_com_docker_compose_service="sgtm"}
+  - series: container_health_state{job="cadvisor",service="infra-mailerblend-edge",name="serving",instance="cadvisor",container_label_com_docker_compose_service="sgtm"}
     values: -1x4 0x14 1x6
   promql_expr_test:
   - expr: ALERTS{alertstate="firing",alertname=~"SgtmHealthFailed|DockerContainerUnhealthy"}
     eval_time: 2m
     exp_samples: []
-  - expr: count(ALERTS{alertstate="firing",alertname="SgtmHealthFailed",ct_id="614"})
+  - expr: count(ALERTS{alertstate="firing",alertname="SgtmHealthFailed",ct_id="615"})
     eval_time: 5m
     exp_samples:
     - labels: '{}'
       value: 1
-  - expr: count(ALERTS{alertstate="firing",alertname="DockerContainerUnhealthy",ct_id="614"})
+  - expr: count(ALERTS{alertstate="firing",alertname="DockerContainerUnhealthy",ct_id="615"})
     eval_time: 8m
     exp_samples:
     - labels: '{}'
@@ -95,17 +95,17 @@ tests:
 - name: Expected Serving absent alerts, presence clears without requiring an outage
   interval: 30s
   input_series:
-  - series: container_last_seen{job="cadvisor",service="infra-nucleoedge",name="infra-nucleoedge-sgtm-1",instance="cadvisor"}
+  - series: container_last_seen{job="cadvisor",service="infra-mailerblend-edge",name="mailerblend-sgtm-serving",instance="cadvisor"}
     values: _ _ _ _ _ _ 1x6
   promql_expr_test:
-  - expr: ALERTS{alertstate="firing",alertname="ApplicationContainerMissing",name="infra-nucleoedge-sgtm-1"}
+  - expr: ALERTS{alertstate="firing",alertname="ApplicationContainerMissing",name="mailerblend-sgtm-serving"}
     eval_time: 1m
     exp_samples: []
-  - expr: count(ALERTS{alertstate="firing",alertname="ApplicationContainerMissing",name="infra-nucleoedge-sgtm-1"})
+  - expr: count(ALERTS{alertstate="firing",alertname="ApplicationContainerMissing",name="mailerblend-sgtm-serving"})
     eval_time: 2m30s
     exp_samples:
     - labels: '{}'
       value: 1
-  - expr: ALERTS{alertstate="firing",alertname="ApplicationContainerMissing",name="infra-nucleoedge-sgtm-1"}
+  - expr: ALERTS{alertstate="firing",alertname="ApplicationContainerMissing",name="mailerblend-sgtm-serving"}
     eval_time: 5m
     exp_samples: []

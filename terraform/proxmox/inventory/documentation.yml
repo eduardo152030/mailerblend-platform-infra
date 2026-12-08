@@ -238,28 +238,6 @@ services:
     - Repositorio de aplicación independiente por confirmar
     - Prueba funcional y dependencias externas pendientes
     legacy_notes: 'Managed by Terraform - Service: infra-mailerblend-edge'
-  infra-nucleoedge:
-    function: Google Tag Manager Server-Side de Núcleo Tecnológico
-    environment: Production
-    category: Analítica
-    project: infra-nucleoedge
-    lifecycle: En servicio (LXC en ejecución; aceptación funcional independiente)
-    code_repository: https://github.com/eduardo152030/mailerblend-platform-infra
-    application_repository: Not verified
-    applications:
-      sgtm: Procesamiento sGTM Serving
-      sgtm_preview: Depuración sGTM Preview
-    declared_dependencies:
-      sgtm:
-      - sgtm_preview
-    runbook: docs/roadmap/CT614-SGTM-D044-RECOVERY.md
-    functional_status: Salud nativa recuperada D044; entrega GA4 extremo a extremo
-      Not verified
-    pending:
-    - Responsable operativo por confirmar
-    - Repositorio de aplicación independiente por confirmar
-    - Prueba funcional y dependencias externas pendientes
-    legacy_notes: 'Managed by Terraform - Service: infra-nucleoedge'
   infra-orbit:
     function: Pasarela de ingestión de analítica y proxy de acceso
     environment: Not verified

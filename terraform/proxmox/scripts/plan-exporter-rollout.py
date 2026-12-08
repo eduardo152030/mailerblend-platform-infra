@@ -12,7 +12,7 @@ BATCHES=[
  ('R1','Canario sin aplicaciones', ['infra-hola']),
  ('R2','Gestión interna y workers', ['infra-project-gestion','infra-excraper']),
  ('R3','Aplicaciones con almacenamiento', ['infra-pulpo','infra-gestoria']),
- ('R4','Entrada y analítica pública', ['infra-orbit','infra-mailerblend-edge','infra-nucleoedge']),
+ ('R4','Entrada y analítica pública', ['infra-orbit','infra-mailerblend-edge']),
  ('R5','Plataforma multiusuario con base de datos', ['svc01']),
  ('R6','Último lote de aplicaciones: recuperadas recientemente', ['infra-composable-crm','infra-eva-assistant-bot']),
  ('R7','Plano de observabilidad, Prometheus al final', ['infra-grafana','infra-blackbox','infra-prom']),
@@ -25,14 +25,17 @@ STEPS=['scope_and_live_preflight','freeze_model_and_exact_images','snapshot_orig
 
 def build():
     inventory={}
-    for path in sorted((ROOT/'inventory/services').glob('*.yml')):
-        s=yaml.safe_load(path.read_text())['service']
-        assert s['name'] not in inventory
-        inventory[s['name']]={'service':s['name'],'ct':int(s['vmid']),'ip':s['ip'].split('/')[0]}
     accepted_names={'infra-journal-web','infra-journal-api','infra-journal-db'}
     ordered=[n for _,_,names in BATCHES for n in names]
+    legacy_names=accepted_names|set(ordered)
+    for path in sorted((ROOT/'inventory/services').glob('*.yml')):
+        s=yaml.safe_load(path.read_text())['service']
+        if s['name'] not in legacy_names:
+            continue
+        assert s['name'] not in inventory
+        inventory[s['name']]={'service':s['name'],'ct':int(s['vmid']),'ip':s['ip'].split('/')[0]}
     assert len(ordered)==len(set(ordered)) and set(ordered)|accepted_names==set(inventory)
-    assert len(inventory)==17 and len({s['ct'] for s in inventory.values()})==17
+    assert len(inventory)==16 and len({s['ct'] for s in inventory.values()})==16
     ps=importlib.util.spec_from_file_location('window_policy',ROOT/'scripts/rollout-observation-policy.py');pm=importlib.util.module_from_spec(ps);ps.loader.exec_module(pm)
     lock=json.loads((ROOT/'services/common/phase4-images.json').read_text())
     historical=json.loads((ROOT/'docs/roadmap/evidence/2026-11-02-runtime-audit.json').read_text())
@@ -49,12 +52,12 @@ def build():
             r['application_contract']='REQUIRES_CT_SPECIFIC_BASELINE_AND_READ_ONLY_PROBE'
             rows.append(r)
         batches.append({'batch':ident,'reason':reason,'approval':'PENDING','execution':'NOT_AUTHORIZED','ct_order':rows,'steps_per_ct':STEPS,'observation':pm.policy(ident),'technical_result':'PASS' if ident=='R1' else 'NOT_EXECUTED'})
-    return {'schema':1,'mode':'PLAN_ONLY_NO_REMOTE_ACTIONS','required_total_lxc':17,'journal_order':[624,626,625],
-            'remaining_ct_count':14,'remaining_batches':batches,'concurrency':1,
+    return {'schema':1,'mode':'PLAN_ONLY_NO_REMOTE_ACTIONS','required_total_lxc':16,'journal_order':[624,626,625],
+            'remaining_ct_count':13,'remaining_batches':batches,'concurrency':1,
             'stop_on_failure':True,'force_stop_allowed':False,'apps_or_volumes_may_change':False,
             'incremental_integration':{'bootstrap_cts':[624,626,625],'required_before_next_ct':True,'complete_chain_required_per_ct':True},
-            'global_integration':{'after_all_17_validated':True,'independent_validation_required':True,
-              'scope':['17 Node','17 cAdvisor','Grafana job','Journal probes','lxc_cpu compatible rules','FIRING/RESOLVED Telegram delivery'],
+            'global_integration':{'after_all_16_validated':True,'independent_validation_required':True,
+              'scope':['16 Node','16 cAdvisor','Grafana job','Journal probes','lxc_cpu compatible rules','FIRING/RESOLVED Telegram delivery'],
               'execution_in_current_batch':False}}
 
 

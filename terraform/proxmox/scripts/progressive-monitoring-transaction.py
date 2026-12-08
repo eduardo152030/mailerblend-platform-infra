@@ -10,7 +10,7 @@ def load(name):
 def save(p,data):p.write_text(json.dumps(data,indent=2)+'\n');p.chmod(0o600)
 class Transaction:
  def __init__(self,run,ct,here,lock_root=None):
-  assert ct in [618,622,621,620,619,623,617,615,614,61211,611,616,610]
+  assert ct in [618,622,621,620,619,623,617,615,61211,611,616,610]
   self.ct=ct;self.run=run;self.here=here;self.lock_root=lock_root or here.parents[1];here.mkdir(mode=0o700,exist_ok=True)
   self.p=load('run-incremental-p0.py');self.p.HERE=here;self.p.CTDIR='/opt/infra-prom/.runtime/'+run+'-'+str(ct)
   original_helper=self.p.helper
@@ -55,7 +55,7 @@ class Transaction:
     for ct in set(self.registry['prometheus_integrated'])|{self.ct}:
      d=chain.collect('http://192.168.1.110:9090',ct,svcs[ct]);assert not chain.assess(d),str(ct)+':'+','.join(chain.assess(d))
     t=self.p.get('http://192.168.1.110:9090','/api/v1/targets')['data']['activeTargets']
-    for job,n in [('node_exporter',17),('cadvisor',17),('blackbox',11)]:assert len([x for x in t if x['labels']['job']==job])==n
+    for job,n in [('node_exporter',16),('cadvisor',16),('blackbox',11)]:assert len([x for x in t if x['labels']['job']==job])==n
     return
    except (AssertionError,OSError,ValueError):
     assert time.monotonic()<end,'Monitoring integration readiness timeout';time.sleep(3)

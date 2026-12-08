@@ -1,3 +1,21 @@
+## Fase 7 · CT614 retirada permanente · PREPARACIÓN LOCAL; producción PENDIENTE
+
+8 de diciembre de 2026 (Europe/Madrid). [Issue #320](https://github.com/eduardo152030/mailerblend-platform-infra/issues/320)
+· [PR #321](https://github.com/eduardo152030/mailerblend-platform-infra/pull/321)
+· [plan vigente](planes/CT614-DECOMMISSION-PLAN.md). Rama `ops/ct614-decommission`,
+worktree `/home/jainer/work/mailerblend-platform-infra-ct614-decommission`.
+El Product Owner aprobó la retirada permanente; la ejecución productiva requiere gates separados.
+
+Inventario activo reconciliado a 16 LXC, targets y reglas CT614 retirados, receta compartida
+CT615 preservada y dashboards regenerados. Existe candidato CT109 que devuelve 410 solo
+en rutas CT614 y conserva CT617 `/orbit/*`. Terraform Plan privado contra state vigente:
+0 altas, 0 cambios, 1 destrucción, exclusivamente CT614; no aplicado. Backup D044 histórico
+verificado, pero se exige nuevo vzdump completo, copia off-host y ensayo aislado antes del destroy.
+La sesión que completa esta implementación no puede emitir la siguiente revisión independiente.
+Siguiente paso: revisión independiente del nuevo SHA, aceptación exacta de merge y autorizaciones
+separadas para backup/ensayo, CT109/Prometheus y destrucción Terraform.
+
+
 ## Fase 7 · Mac–WSL Qwen4 · ACCEPTED / REVIEW PENDING
 
 8 de diciembre de 2026 (Europe/Madrid). [Issue #312](https://github.com/eduardo152030/mailerblend-platform-infra/issues/312) · [PR #313](https://github.com/eduardo152030/mailerblend-platform-infra/pull/313) · [evidencia Qwen4](evidence/mac-wsl-remote-ai-2026-12-08/QWEN4-SYNC.md). Owner: health/auth/Qwen4/chat PASS. Ejecución secuencial MCA CLI, OpenCode Read y tarea aislada PASS: Read ×3, Write ×1, Bash ×1, archivos de escritura/comando verificados por bytes y solo contenido text. Conflictos de roadmap resueltos por unión sin perder cambios de `main`. Comercial/Codex y Mac sin cambios; VS Code GUI NOT_TESTED. Pendientes regresión final, revisión independiente y merge ya autorizado condicionalmente por PO; #312 se cierra tras el merge.

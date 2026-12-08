@@ -23,7 +23,7 @@ class Resume623Tests(unittest.TestCase):
         import yaml
         m=load('rollout-approved-exporters.py')
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d);p=root/'services/common';p.mkdir(parents=True);(p/'phase4-execution-policy.yml').write_text(yaml.safe_dump({'status':'BLOCKED','allowed_mutation_cts':[623,617,615,614,61211],'allowed_recovery_cts':[617],'automatic_rollout':False}))
+            root=Path(d);p=root/'services/common';p.mkdir(parents=True);(p/'phase4-execution-policy.yml').write_text(yaml.safe_dump({'status':'BLOCKED','allowed_mutation_cts':[623,617,615,61211],'allowed_recovery_cts':[617],'automatic_rollout':False}))
             with patch.object(m,'ROOT',root):
                 m.execution_gate(617,recovery=True)
                 with self.assertRaises(RuntimeError):m.execution_gate(617)
@@ -42,7 +42,7 @@ class Resume623Tests(unittest.TestCase):
     def test_fixed_cadence_is_scoped_to_new_r4_r5_candidates(self):
         import yaml
         m=load('prepare-approved-exporters.py');rows=json.loads((ROOT/'docs/roadmap/evidence/2026-11-02-rollout-authenticated-preflight.json').read_text())
-        for ct in [617,615,614,61211,610]:
+        for ct in [617,615,61211,610]:
             with tempfile.TemporaryDirectory() as d:
                 out=Path(d);m.render(ct,out,next(r for r in rows if r['ct']==ct));args=yaml.safe_load((out/'cadvisor.yml').read_text())['services']['cadvisor']['command']
                 self.assertEqual('--allow_dynamic_housekeeping=false' in args,ct!=610)

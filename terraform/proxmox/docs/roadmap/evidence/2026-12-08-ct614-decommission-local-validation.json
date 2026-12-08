@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "issue": 320,
+  "pr": 321,
+  "base_sha": "9bfd781eda19e9742d24c33899c84286d4dda0f0",
+  "scope": "CT614 local decommissioning preparation; no production mutation",
+  "terraform": {
+    "validate": "PASS",
+    "tls": "strict PVE CA read over strict SSH",
+    "parallelism": 1,
+    "target": "proxmox_virtual_environment_container.svc[\"infra-nucleoedge\"]",
+    "add": 0,
+    "change": 0,
+    "destroy": 1,
+    "resource_changes": [
+      {
+        "address": "proxmox_virtual_environment_container.svc[\"infra-nucleoedge\"]",
+        "actions": ["delete"],
+        "vmid_before": 614
+      }
+    ],
+    "plan_sha256": "3a0e3d175ab1e3ef4a86b1cfcc88c87d6cbfeba4da0e24a016c957cca67a0701",
+    "applied": false
+  },
+  "monitoring": {
+    "repository_validate_monitoring": "PASS",
+    "prometheus_version": "v3.12.0",
+    "alertmanager_version": "v0.33.0",
+    "rule_files": 19,
+    "promtool_rule_test_files_success": 3,
+    "blackbox_requests": 17,
+    "blackbox_duplicate_requests": 0,
+    "ct614_target_references": 0,
+    "ct614_rule_references": 0,
+    "dashboard_references": 0,
+    "full_unittest_comparison": {
+      "base": "276 tests: 5 failures and 35 errors",
+      "candidate": "280 tests: 1 failure and 13 errors",
+      "new_failure_or_error_names": [],
+      "remaining_failure_or_error_names_all_present_in_base": true,
+      "fixed_base_failure_or_error_names": 26
+    }
+  },
+  "tests": {
+    "inventory": "27/27 PASS",
+    "blackbox_catalog": "7/7 PASS",
+    "ct615_recovery": "10/10 PASS",
+    "ct614_decommission_safety": "5/5 PASS",
+    "bash_syntax": "PASS",
+    "generated_inventory_freshness": "PASS",
+    "diff_check": "PASS"
+  },
+  "dependencies": {
+    "ct615_healthcheck_recipe": "preserved under services/infra-mailerblend-edge/recovery",
+    "ct614_recovery": "refused explicitly",
+    "ct109_candidate": "410 only for retired routes; CT617 orbit upstreams preserved",
+    "ct109_deployed": false,
+    "historical_evidence_preserved": true
+  },
+  "backup_rollback": {
+    "d044_sha256_verified_on_pve_and_operator": "776a8c4a69506d0f4e190dd08ee44c283568e30ffc073f9b13293f8fb39ffcb9",
+    "d044_is_current_full_lxc_backup": false,
+    "new_full_backup_script": "scripts/backup-ct614-decommission.sh",
+    "isolated_restore_script": "scripts/rehearse-ct614-restore.sh",
+    "retention_days_minimum": 30,
+    "rto_hours_objective": 4,
+    "new_backup_created": false,
+    "offhost_copy_created": false,
+    "restore_rehearsal_executed": false,
+    "required_before_destroy": true
+  },
+  "governance": {
+    "implementation_session_may_independently_approve_new_sha": false,
+    "new_independent_review_required": true,
+    "merge_authorized": false,
+    "production_authorized": false,
+    "ready_for_production": false
+  }
+}
