@@ -1,0 +1,849 @@
+diff --git a/terraform/proxmox/docs/roadmap/planes/CT614-DECOMMISSION-PLAN.md b/terraform/proxmox/docs/roadmap/planes/CT614-DECOMMISSION-PLAN.md
+new file mode 100644
+index 00000000..0dd3c2a4
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/planes/CT614-DECOMMISSION-PLAN.md
+@@ -0,0 +1,127 @@
++# CT614 Decommissioning Implementation Plan
++
++**Issue:** #320  
++**Branch:** ops/ct614-decommission  
++**Starting SHA:** 9bfd781eda19e9742d24c33899c84286d4dda0f0  
++**Date:** 2026-12-04  
++**Author:** Mac Coding Agent (MCA)
++
++## Objective
++
++Permanently remove the obsolete monitoring rules and targets associated with CT614 (infra-nucleoedge-sgtm_preview-1), an obsolete sGTM service generating critical production alerts. Decommission CT614 following official infrastructure documentation, remove obsolete infrastructure configuration and dependencies, ensure that the retired service no longer generates alerts, and preserve all unrelated services and monitoring rules.
++
++## Scope
++
++### In Scope
++- Remove Terraform service definition for CT614 (`inventory/services/infra-nucleoedge.yml`)
++- Remove Docker Compose configuration for sGTM services (`services/infra-nucleoedge/compose/docker-compose.yml`)
++- Remove monitoring targets from Prometheus configuration:
++  - `services/infra-prom/config/targets/node-exporter.json` (CT614 entry)
++  - `services/infra-prom/config/targets/cadvisor.json` (CT614 entry)
++  - `services/infra-prom/config/targets/blackbox.json` (nucleo-collect-blackbox and nucleo-collect-local-client entries)
++- Remove alert rules referencing CT614 containers (`services/infra-prom/config/rules/container-availability.yml`)
++- Archive or mark service directory as decommissioned (`services/infra-nucleoedge/`)
++- Update documentation to reflect decommissioning status
++- Generate diff artifact for review
++
++### Out of Scope
++- Production decommissioning (requires separate authorization)
++- DNS record changes (edge.nucleotecnologico.es)
++- Firewall rule modifications
++- Backup schedule changes
++- Grafana dashboard updates (unless directly referencing CT614)
++
++## Implementation Steps
++
++### Step 1: Remove Terraform Service Definition
++**File:** `inventory/services/infra-nucleoedge.yml`  
++**Action:** Delete the file  
++**Verification:** Ensure no other files reference this service definition
++
++### Step 2: Remove Docker Compose Configuration
++**File:** `services/infra-nucleoedge/compose/docker-compose.yml`  
++**Action:** Delete the file  
++**Verification:** Ensure no other files reference this compose configuration
++
++### Step 3: Remove Monitoring Targets
++**Files:**
++- `services/infra-prom/config/targets/node-exporter.json`
++- `services/infra-prom/config/targets/cadvisor.json`
++- `services/infra-prom/config/targets/blackbox.json`
++
++**Action:** Remove CT614 entries from each file  
++**Verification:** Ensure JSON remains valid and no other services are affected
++
++### Step 4: Remove Alert Rules
++**File:** `services/infra-prom/config/rules/container-availability.yml`  
++**Action:** Remove the two `app:container:expected` records for CT614 (infra-nucleoedge-sgtm-1 and infra-nucleoedge-sgtm_preview-1)  
++**Verification:** Ensure YAML remains valid and no other services are affected
++
++### Step 5: Archive Service Directory
++**Directory:** `services/infra-nucleoedge/`  
++**Action:** Move to archive location or mark as decommissioned in documentation  
++**Verification:** Ensure historical documentation is preserved
++
++### Step 6: Update Documentation
++**Files:**
++- `docs/inventory/LXC-INVENTORY.md` (update CT614 status)
++- `docs/inventory/614-LXC-INVENTORY.md` (mark as decommissioned)
++- `docs/roadmap/CURRENT-STATUS.md` (add decommissioning note)
++
++**Action:** Update documentation to reflect decommissioning status  
++**Verification:** Ensure documentation is accurate and complete
++
++### Step 7: Generate Diff Artifact
++**Location:** `reasoning-content/Diff/`  
++**Action:** Generate diff file with timestamp naming per `.clinerules/10-review-diff-artifact.md`  
++**Verification:** Ensure diff artifact is complete and readable
++
++### Step 8: Create PR and Request Review
++**Action:** Create PR with issue link, request independent review from Kimi_Moonshot AI  
++**Verification:** Ensure PR is properly linked to issue #320
++
++## Acceptance Criteria
++
++- [ ] All CT614 references removed from Terraform inventory
++- [ ] Monitoring targets for CT614 removed from Prometheus configuration
++- [ ] Alert rules referencing CT614 containers removed
++- [ ] Service directory archived or marked as decommissioned
++- [ ] Documentation updated to reflect decommissioning status
++- [ ] Diff artifact generated and reviewed
++- [ ] PR created with independent review by Kimi_Moonshot AI
++- [ ] Production decommissioning completed (after approval)
++- [ ] Telegram notifications sent for implementation and production changes
++
++## Testing Strategy
++
++### Pre-Implementation Tests
++1. Verify current state of CT614 in Terraform state
++2. Confirm monitoring targets are active
++3. Document current alert rules
++
++### Post-Implementation Tests
++1. Run `terraform plan` to verify removal (do NOT run `terraform apply`)
++2. Validate JSON/YAML syntax of modified files
++3. Verify no other services are affected
++4. Generate diff artifact for review
++
++## Rollback Strategy
++
++If issues arise during implementation:
++1. Revert changes using git
++2. Restore original files from backup
++3. Document any issues encountered
++4. Adjust plan as needed
++
++## Dependencies
++
++- GitHub issue #320 (created)
++- Worktree `ops/ct614-decommission` (created)
++- Independent review by Kimi_Moonshot AI (required before production changes)
++
++## Notes
++
++- This plan covers implementation only; production decommissioning requires separate authorization
++- All changes must be declarative and versioned per `.clinerules/08-iac-only.md`
++- Follow strict Git workflow per `.clinerules/03-git-workflow.md`
++- Generate diff artifact per `.clinerules/10-review-diff-artifact.md`
+\ No newline at end of file
+diff --git a/terraform/proxmox/inventory/services/infra-nucleoedge.yml b/terraform/proxmox/inventory/services/infra-nucleoedge.yml
+deleted file mode 100644
+index b047871a..00000000
+--- a/terraform/proxmox/inventory/services/infra-nucleoedge.yml
++++ /dev/null
+@@ -1,18 +0,0 @@
+-service:
+-  name: infra-nucleoedge
+-  vmid: 614
+-  ip: 192.168.1.114/24
+-
+-resources:
+-  cpu: 2
+-  memory: 2048
+-  disk_gb: 16
+-
+-tags:
+-  - nucleo
+-  - sgtm
+-  - prod
+-
+-documentation:
+-  notes_file: services/infra-nucleoedge/NOTES.md
+-  inventory_file: docs/inventory/614-LXC-INVENTORY.md
+diff --git a/terraform/proxmox/services/infra-nucleoedge/NOTES-IAC.md b/terraform/proxmox/services/infra-nucleoedge/NOTES-IAC.md
+deleted file mode 100644
+index 39212684..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/NOTES-IAC.md
++++ /dev/null
+@@ -1,73 +0,0 @@
+-# Notes de CT 614 — estado vigente D-047
+-
+-Notes actualizadas mediante plan exclusivo description el 06/11/2026; comprobación
+-exacta y plan posterior sin cambios. Fuente: [NOTES.md](NOTES.md); ficha principal:
+-[614-LXC-INVENTORY](../../docs/inventory/614-LXC-INVENTORY.md).
+-[Evidencia D047](../../docs/roadmap/evidence/2026-11-06-d047-result.json).
+-No cambios de tags/recursos/apps/contenedores/Compose/Nginx; sin reinicios.
+-
+-Los comandos y respaldos D046 siguientes son históricos y no deben sobrescribirse
+-ni aplicarse de nuevo por consultar esta guía. La ejecución D047 usa su propio
+-respaldo y plan privado en `~/.local/share/mailerblend-recovery/inventory-614-d047/`.
+-Para futuras Notes, crear un nuevo directorio privado y plan dirigido a CT614;
+-validar con `validate-lxc-notes-plan.py --service infra-nucleoedge` y exigir cambios
+-exclusivos description antes de cualquier aplicación autorizada.
+-
+-## Historial D-046
+-
+-
+-**Aplicadas y verificadas el 06/11/2026.** Fuente exacta: [NOTES.md](NOTES.md).
+-La sección `documentation.notes_file` del inventario del servicio selecciona ese
+-archivo; el generador lo incorpora a Notes y al inventario Markdown. Terraform
+-renderiza mediante la plantilla común. Los hashes impiden aplicar datos obsoletos.
+-
+-D-046 autoriza exclusivamente CT 614, incluida consulta del bloque Nginx de su
+-URL pública. Serving/Preview healthy, healthz local/público 200; configuración
+-Compose y dependencias verificadas sin publicar variables. Production y el dominio
+-principal fueron confirmados expresamente por el propietario.
+-
+-## Procedimiento reproducible acotado
+-
+-Desde `terraform/proxmox`:
+-
+-```bash
+-python3 scripts/generate-lxc-inventory.py
+-python3 scripts/generate-lxc-inventory.py --check
+-terraform validate
+-umask 077
+-terraform plan -input=false -target='proxmox_virtual_environment_container.svc["infra-nucleoedge"]' -var-file=inventory/notes-614.tfvars.json -out="$HOME/.local/share/mailerblend-recovery/notes-614-d046/notes.tfplan"
+-terraform show -json "$HOME/.local/share/mailerblend-recovery/notes-614-d046/notes.tfplan" > "$HOME/.local/share/mailerblend-recovery/notes-614-d046/plan.json"
+-python3 scripts/validate-lxc-notes-plan.py "$HOME/.local/share/mailerblend-recovery/notes-614-d046/plan.json" --service infra-nucleoedge --report docs/roadmap/evidence/2026-11-06-d046-plan-review.json
+-```
+-
+-Mantener directorio privado 0700 y archivos sensibles 0600. El var-file conserva
+-los tags reales de CT614, sin modificar inventario de recursos ni etiquetas.
+-El uso dirigido es una excepción explícita D046 al procedimiento global D045:
+-evita refrescar otros LXC, no elimina validaciones ni autoriza su modificación.
+-No aplicar un plan global ni el var-file propuesto para 17 CT.
+-
+-Aplicar únicamente el plan revisado si todos sus cambios son `description` de
+-CT614 y coinciden con NOTES.md. En D046 fue 1 update, cero creación/destrucción,
+-sin tags; apply PASS y plan dirigido posterior con cero cambios. No repetir apply
+-por consultar esta documentación. La autorización no cubre nuevos cambios futuros.
+-
+-## Evidencias y recuperación
+-
+-- [Plan aprobado](../../docs/roadmap/evidence/2026-11-06-d046-plan-review.json).
+-- [Resultado y Notes exactas](../../docs/roadmap/evidence/2026-11-06-d046-result.json).
+-- [Observación inicial filtrada](../../docs/roadmap/evidence/2026-11-06-d046-614-before.json).
+-- Privados: `~/.local/share/mailerblend-recovery/notes-614-d046/`, con configuración
+-  inicial/final de CT614, copia del estado Terraform, plan y logs. No publicarlos.
+-
+-Verificado: solo cambia description en configuración PVE completa de CT614;
+-boot ID, IDs/fechas de arranque/restarts/imágenes/entornos/HostConfig de todos sus
+-contenedores y hashes Compose idénticos. Estado Terraform de otros recursos
+-idéntico, sin consultarlos por API ni SSH. Nginx solo lectura. No cambios de tags,
+-CPU/RAM/disco/red, aplicaciones, contenedores, imágenes ni reinicios. Sin commit/push.
+-
+-Para revertir Notes, recuperar únicamente la descripción anterior del respaldo,
+-representarla en IaC y volver a revisar un plan dirigido exclusivamente a description.
+-No restaurar el estado completo ni recrear el LXC por un cambio de notas.
+-
+-La recuperación de sGTM y su prevención pendiente siguen en D043/D044 e Issue #1;
+-esta tarea no prueba entrega GA4 ni instala reinicios automáticos.
+diff --git a/terraform/proxmox/services/infra-nucleoedge/NOTES.md b/terraform/proxmox/services/infra-nucleoedge/NOTES.md
+deleted file mode 100644
+index 6edf1c1d..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/NOTES.md
++++ /dev/null
+@@ -1,48 +0,0 @@
+-# Purpose
+-
+-Server-Side Google Tag Manager para Núcleo Tecnológico.
+-
+-## Environment
+-
+-Production
+-
+-## Network
+-
+-- CT 614 — infra-nucleoedge — IP 192.168.1.114
+-- Main domain: nucleotecnologico.es
+-- Public URL: https://edge.nucleotecnologico.es
+-- Nginx en EdgeRouter: `/` → Serving; `/preview/` → Preview, elimina el prefijo.
+-- `/orbit/healthz` y `/orbit/ingest` pertenecen a CT617, no a este LXC.
+-
+-## Applications
+-
+-- sGTM Serving — 8091 → 8080/tcp — Procesamiento de tracking.
+-- sGTM Preview — 8092 → 8080/tcp — Depuración GTM.
+-- Node Exporter 1.10.2 — 9100; cAdvisor v0.60.6 — 8085.
+-- Salud nativa: GET `/healthz`; Preview público: `/preview/healthz`. Esperado HTTP200.
+-
+-## Dependencies
+-
+-Proxmox/LXC, Docker, red interna, DNS, EdgeRouter/Nginx, TLS Let's Encrypt y Google Tag Manager. Serving depende de Preview.
+-
+-## Monitoring
+-
+-Prometheus → Alertmanager / Telegram; Node Exporter y cAdvisor; Blackbox HEAD `/g/collect` (200/204). Estas sondas no certifican entrega GA4 ni toda la salud del bootstrap.
+-
+-## Infrastructure as Code
+-
+-- `terraform/proxmox/services/infra-nucleoedge/`
+-- Inventario: `terraform/proxmox/inventory/services/infra-nucleoedge.yml`.
+-- Compose activo: `/opt/infra-nucleoedge/docker-compose.yml` + `healthcheck.native.yml`.
+-- No desplegar el Compose histórico sin contrastarlo con el activo.
+-
+-## Documentation
+-
+-`docs/inventory/614-LXC-INVENTORY.md`, desde `terraform/proxmox/`: arquitectura, configuración, diagnóstico y recuperación.
+-
+-## Known Issues
+-
+-- Bootstrap recuperado el 06/11/2026 tras probable caducidad; healthcheck Node nativo aplicado. Prevención automática pendiente.
+-- Disco real 10 GiB, declarado 16 GiB; discrepancia documentada, sin corregir.
+-- Entrega GA4 extremo a extremo pendiente de validación.
+-- GitHub Issue #1: https://github.com/eduardo152030/mailerblend-platform-infra/issues/1
+diff --git a/terraform/proxmox/services/infra-nucleoedge/compose/docker-compose.yml b/terraform/proxmox/services/infra-nucleoedge/compose/docker-compose.yml
+deleted file mode 100644
+index ab33f5a5..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/compose/docker-compose.yml
++++ /dev/null
+@@ -1,38 +0,0 @@
+-services:
+-  # 1) Preview server (DEBE ser 1 instancia)
+-  sgtm_preview:
+-    image: gcr.io/cloud-tagging-10302018/gtm-cloud-image:stable
+-    restart: unless-stopped
+-    ports:
+-      - "8093:8080"     # Host 8093 -> Contenedor 8080
+-    environment:
+-      - PORT=8080
+-      - CONTAINER_CONFIG=aWQ9R1RNLVRKNkRXOExCJmVudj0xJmF1dGg9RjlvZ19HTWsxNkN5Q3NZVzY1U2pIUQ==
+-      - RUN_AS_PREVIEW_SERVER=true
+-      - HEALTH_CHECK_PATH=/healthy
+-      - TZ=Europe/Madrid
+-    healthcheck:
+-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthy"]
+-      interval: 30s
+-      timeout: 5s
+-      retries: 3
+-
+-  # 2) Serving / Cluster entrypoint (tu endpoint principal)
+-  sgtm:
+-    image: gcr.io/cloud-tagging-10302018/gtm-cloud-image:stable
+-    restart: unless-stopped
+-    ports:
+-      - "8094:8080"     # Host 8094 -> Contenedor 8080
+-    environment:
+-      - PORT=8080
+-      - CONTAINER_CONFIG=aWQ9R1RNLVRKNkRXOExCJmVudj0xJmF1dGg9RjlvZ19HTWsxNkN5Q3NZVzY1U2pIUQ==
+-      - PREVIEW_SERVER_URL=https://edge.mailerblend.com
+-      - HEALTH_CHECK_PATH=/healthy
+-      - TZ=Europe/Madrid
+-    depends_on:
+-      - sgtm_preview
+-    healthcheck:
+-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthy"]
+-      interval: 30s
+-      timeout: 5s
+-      retries: 3
+\ No newline at end of file
+diff --git a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/README.md b/terraform/proxmox/services/infra-nucleoedge/proposals/d043/README.md
+deleted file mode 100644
+index ec55aa43..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/README.md
++++ /dev/null
+@@ -1,56 +0,0 @@
+-# CT614 — overlay aplicado D044; sondas opcionales NO aplicadas
+-
+-El healthcheck nativo está aplicado sobre la base activa, como documenta
+-[el cierre D044](../../../../docs/roadmap/CT614-SGTM-D044-RECOVERY.md).
+-Las otras tres propuestas Blackbox permanecen diferidas y sin aplicar.
+-El procedimiento siguiente se conserva como referencia; no repetir recreaciones
+-sin autorización de mantenimiento.
+-
+-
+-Prioridad: recuperar la salud nativa del runtime, no cambiar las sondas para ocultar503.
+-
+-1. `healthcheck.native.yml`: única corrección de Compose propuesta. Sustituye curl
+-   por el comprobador Node que YA contiene la imagen instalada. Se ha validado con
+-   `docker compose config` porstdin contra elCompose REAL sin escribir enproducción:
+-   imágenes/puertos/environment/recursos idénticos. Por sí sola no elimina caducidad:
+-   suaplicación recrea elservicio yrenueva elbootstrap cargado alarranque.
+-2. Los otros tres archivos son **complementos opcionales diferidos**, no requisitos
+-   pararecuperar sGTM ni config activa. Conservan las11sondas actuales íntegramente
+-   yproponen2adicionales GETnativo (13total),nuevomódulo GET200sinheadersdebypass y
+-   alertaSgtmRuntimeUnhealthy. Hoy esoschecks devolverían503 ydebenfallar; noGA4payload.
+-   No sustituir nidesactivar lasHEADexistentes; están200actualmente. Antes de usar
+-   estoscomplementos,separar autorización,validaciónBlackbox/promtool eintegración:
+-   elvalidadoractual deliberadamente NO acepta aún elnuevomódulo.
+-
+-Usar la base **real** `/opt/infra-nucleoedge/docker-compose.yml`, NO elCompose
+-local histórico conpuertos8093/8094/otraPreviewURL yconfiguración incrustada.
+-No copiar secretos alrepositorio. Nativecheckerobservado usa`/healthz`; ambasrutas
+-`/healthz` y`/healthy` son atendidas por elbootstrap. NoHTTPHEAD paralivenessnativa.
+-
+-Procedimiento propuesto para otra intervención autorizada:
+-
+-- Backupprivado verificable deCompose/config/env,imageIDs yestado/montajes.
+-  Confirmar que `stable` local sigue apuntando a la misma imagen activa. Conservar
+-  configuración/originales; no pull,build,volúmenes/DNS/proxy/GoogleCloud changes.
+-- Comprobar accesoTLSGoogle desdeCT614 paraarranque ycapturarbaseline.
+-- Copiar solooverlay aldirectorio deoperaciónprivado;configvalidada sinvalores
+-  sensibles enstdout. Revisardiffestructural: únicamentehealthchecks.
+-- RecrearPreview primero conimagenlocal existente, después servir SOLOsiNativeGET
+-  Previewdevuelve200. Ejemplo,con rutas yaaprobadas:
+-
+-  ```bash
+-  docker compose -f /opt/infra-nucleoedge/docker-compose.yml -f /ruta/aprobada/healthcheck.native.yml config --quiet
+-  docker compose -f /opt/infra-nucleoedge/docker-compose.yml -f /ruta/aprobada/healthcheck.native.yml up -d --no-deps --no-build --pull never sgtm_preview
+-  # Validar /healthz local8092 y /preview/healthz público antes de seguir.
+-  docker compose -f /opt/infra-nucleoedge/docker-compose.yml -f /ruta/aprobada/healthcheck.native.yml up -d --no-deps --no-build --pull never sgtm
+-  ```
+-
+-- ExigirGETsinheadersespeciales200 en8091/8092 yambasrutaspúblicas,Dockerhealthy,
+-  mismosimageIDs/env/puertos/recursos,sinrestartsinesperados/erroresdebootstrap.
+-  Si fallaPreview,no avanzar alprincipal. Si fallaarranque,restaurarCompose/imagen
+-  anteriores medianteprocedimiento acordado; noactualizarimagen poriniciativa.
+-  Conservarlosbackups: unarranque nuevo depende delbootstrapGoogle disponible.
+-- RevisarPreviewUI yclienteGA4/tagspublicados porlectura. Aceptarhealth200NOprueba
+-  eventosGA4 recibidos. No cambiarHEADaGETconlosmismosIDs/page_view: podría emitir
+-  datos. Pruebaeventual deeventos requiere advertencia/autorización ypropiedadtest
+-  oexclusión acordada. NingúneventoGA4válido enviado enD043.
+diff --git a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/blackbox.candidate.yml b/terraform/proxmox/services/infra-nucleoedge/proposals/d043/blackbox.candidate.yml
+deleted file mode 100644
+index c2a43eb0..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/blackbox.candidate.yml
++++ /dev/null
+@@ -1,68 +0,0 @@
+-modules:
+-  http_2xx:
+-    prober: http
+-    timeout: 10s
+-    http:
+-      method: GET
+-      follow_redirects: true
+-      preferred_ip_protocol: ip4
+-      ip_protocol_fallback: true
+-      valid_http_versions:
+-      - HTTP/1.1
+-      - HTTP/2.0
+-      tls_config:
+-        insecure_skip_verify: false
+-      valid_status_codes:
+-      - 200
+-      - 204
+-      - 301
+-      - 302
+-  http_2xx_strict:
+-    prober: http
+-    timeout: 10s
+-    http:
+-      method: GET
+-      follow_redirects: false
+-      preferred_ip_protocol: ip4
+-      ip_protocol_fallback: true
+-      tls_config:
+-        insecure_skip_verify: false
+-      valid_status_codes:
+-      - 200
+-      - 204
+-  http_collect_200:
+-    prober: http
+-    timeout: 10s
+-    http:
+-      method: HEAD
+-      follow_redirects: false
+-      preferred_ip_protocol: ip4
+-      ip_protocol_fallback: true
+-      valid_http_versions:
+-      - HTTP/1.1
+-      - HTTP/2.0
+-      tls_config:
+-        insecure_skip_verify: false
+-      valid_status_codes:
+-      - 200
+-      - 204
+-  tcp_connect:
+-    prober: tcp
+-    timeout: 5s
+-  icmp:
+-    prober: icmp
+-    timeout: 3s
+-    icmp:
+-      preferred_ip_protocol: ip4
+-  http_sgtm_health:
+-    prober: http
+-    timeout: 10s
+-    http:
+-      method: GET
+-      follow_redirects: false
+-      preferred_ip_protocol: ip4
+-      ip_protocol_fallback: true
+-      tls_config:
+-        insecure_skip_verify: false
+-      valid_status_codes:
+-      - 200
+diff --git a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/healthcheck.native.yml b/terraform/proxmox/services/infra-nucleoedge/proposals/d043/healthcheck.native.yml
+deleted file mode 100644
+index 67f02009..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/healthcheck.native.yml
++++ /dev/null
+@@ -1,21 +0,0 @@
+-services:
+-  sgtm_preview:
+-    healthcheck:
+-      test:
+-      - CMD
+-      - /nodejs/bin/node
+-      - /app/health_checker_bin.js
+-      interval: 30s
+-      timeout: 10s
+-      retries: 3
+-      start_period: 30s
+-  sgtm:
+-    healthcheck:
+-      test:
+-      - CMD
+-      - /nodejs/bin/node
+-      - /app/health_checker_bin.js
+-      interval: 30s
+-      timeout: 10s
+-      retries: 3
+-      start_period: 30s
+diff --git a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/sgtm-health.rules.yml b/terraform/proxmox/services/infra-nucleoedge/proposals/d043/sgtm-health.rules.yml
+deleted file mode 100644
+index 1873c2a9..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/sgtm-health.rules.yml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-groups:
+-- name: sgtm_runtime_health_proposal
+-  rules:
+-  - alert: SgtmRuntimeUnhealthy
+-    expr: probe_success{job="blackbox",service="infra-nucleoedge",probe_type="sgtm_health"}
+-      == 0
+-    for: 2m
+-    labels:
+-      severity: critical
+-      category: availability
+-    annotations:
+-      summary: sGTM runtime health is DOWN
+-      description: 'GET nativo de salud no devuelve200: {{ $labels.alert_target }}.
+-        Revisar runtime/caducidad yconectividad. No equivale auna prueba de entregaGA4.'
+diff --git a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/targets.candidate.json b/terraform/proxmox/services/infra-nucleoedge/proposals/d043/targets.candidate.json
+deleted file mode 100644
+index 49ee806e..00000000
+--- a/terraform/proxmox/services/infra-nucleoedge/proposals/d043/targets.candidate.json
++++ /dev/null
+@@ -1,212 +0,0 @@
+-[
+-  {
+-    "targets": [
+-      "https://infra-doc.mailerblend.com/"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx",
+-      "probe_type": "public_url",
+-      "scope": "external",
+-      "service": "infra-doc",
+-      "source": "repository",
+-      "probe_id": "docs-public",
+-      "alert_target": "https://infra-doc.mailerblend.com/",
+-      "tls_target": "https://infra-doc.mailerblend.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://infra-eva.mailerblend.com/"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx",
+-      "probe_type": "public_url",
+-      "scope": "external",
+-      "service": "infra-eva-assistant-bot",
+-      "source": "repository",
+-      "probe_id": "eva-public",
+-      "alert_target": "https://infra-eva.mailerblend.com/",
+-      "tls_target": "https://infra-eva.mailerblend.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "http://192.168.1.110:9093/-/healthy"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx_strict",
+-      "probe_type": "internal",
+-      "scope": "internal",
+-      "service": "infra-alertmanager",
+-      "source": "repository",
+-      "probe_id": "infra-alertmanager-health",
+-      "alert_target": "http://192.168.1.110:9093/-/healthy"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "http://192.168.1.110:9090/-/healthy"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx_strict",
+-      "probe_type": "internal",
+-      "scope": "internal",
+-      "service": "infra-prometheus",
+-      "source": "repository",
+-      "probe_id": "infra-prometheus-health",
+-      "alert_target": "http://192.168.1.110:9090/-/healthy"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://www.google.com/generate_204"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx",
+-      "probe_type": "internet",
+-      "scope": "external",
+-      "service": "internet",
+-      "source": "repository",
+-      "probe_id": "internet-follow-redirects",
+-      "alert_target": "https://www.google.com/generate_204",
+-      "tls_target": "https://www.google.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://www.google.com/generate_204"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx_strict",
+-      "probe_type": "internet",
+-      "scope": "external",
+-      "service": "internet",
+-      "source": "repository",
+-      "probe_id": "internet-no-redirects",
+-      "alert_target": "https://www.google.com/generate_204",
+-      "tls_target": "https://www.google.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://edge.mailerblend.com/g/collect?v=2&tid=G-TEST123&cid=555&t=page_view&en=test_ping"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_collect_200",
+-      "probe_type": "collect",
+-      "scope": "external",
+-      "service": "edge-mailerblend-collect",
+-      "source": "repository",
+-      "probe_id": "mailerblend-collect",
+-      "alert_target": "https://edge.mailerblend.com/g/collect",
+-      "tls_target": "https://edge.mailerblend.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://edge.nucleotecnologico.es/g/collect?v=2&en=page_view&tid=G-SVDYWQXM1W&cid=blackbox-test&dl=https%3A%2F%2Fnucleotecnologico.es"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_collect_200",
+-      "probe_type": "collect",
+-      "scope": "external",
+-      "service": "edge-nucleotecnologico-collect",
+-      "source": "repository",
+-      "probe_id": "nucleo-collect-blackbox",
+-      "alert_target": "https://edge.nucleotecnologico.es/g/collect",
+-      "tls_target": "https://edge.nucleotecnologico.es"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://edge.nucleotecnologico.es/g/collect?v=2&en=page_view&tid=G-SVDYWQXM1W&cid=local-cli-test&dl=https://nucleotecnologico.es"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_collect_200",
+-      "probe_type": "collect",
+-      "scope": "external",
+-      "service": "edge-nucleotecnologico-collect",
+-      "source": "repository",
+-      "probe_id": "nucleo-collect-local-client",
+-      "alert_target": "https://edge.nucleotecnologico.es/g/collect",
+-      "tls_target": "https://edge.nucleotecnologico.es"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://infra-pulpo.mailerblend.com/"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx",
+-      "probe_type": "public_url",
+-      "scope": "external",
+-      "service": "infra-pulpo",
+-      "source": "repository",
+-      "probe_id": "pulpo-public",
+-      "alert_target": "https://infra-pulpo.mailerblend.com/",
+-      "tls_target": "https://infra-pulpo.mailerblend.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://infra-svc01.mailerblend.com/"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_2xx",
+-      "probe_type": "public_url",
+-      "scope": "external",
+-      "service": "svc01",
+-      "source": "repository",
+-      "probe_id": "svc01-public",
+-      "alert_target": "https://infra-svc01.mailerblend.com/",
+-      "tls_target": "https://infra-svc01.mailerblend.com"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://edge.nucleotecnologico.es/healthz"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_sgtm_health",
+-      "probe_type": "sgtm_health",
+-      "scope": "external",
+-      "service": "infra-nucleoedge",
+-      "source": "repository",
+-      "probe_id": "nucleo-serving-health",
+-      "alert_target": "https://edge.nucleotecnologico.es/healthz",
+-      "tls_target": "https://edge.nucleotecnologico.es",
+-      "health_scope": "runtime_only",
+-      "sgtm_role": "serving"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://edge.nucleotecnologico.es/preview/healthz"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_sgtm_health",
+-      "probe_type": "sgtm_health",
+-      "scope": "external",
+-      "service": "infra-nucleoedge",
+-      "source": "repository",
+-      "probe_id": "nucleo-preview-health",
+-      "alert_target": "https://edge.nucleotecnologico.es/preview/healthz",
+-      "tls_target": "https://edge.nucleotecnologico.es",
+-      "health_scope": "runtime_only",
+-      "sgtm_role": "preview"
+-    }
+-  }
+-]
+diff --git a/terraform/proxmox/services/infra-prom/config/rules/container-availability.yml b/terraform/proxmox/services/infra-prom/config/rules/container-availability.yml
+index 867fc1de..ad627053 100644
+--- a/terraform/proxmox/services/infra-prom/config/rules/container-availability.yml
++++ b/terraform/proxmox/services/infra-prom/config/rules/container-availability.yml
+@@ -78,20 +78,6 @@ groups:
+       service: infra-composable-crm
+       name: crm-api
+       ct_id: '618'
+-  - record: app:container:expected
+-    expr: vector(1)
+-    labels:
+-      instance: 192.168.1.114:8085
+-      service: infra-nucleoedge
+-      name: infra-nucleoedge-sgtm-1
+-      ct_id: '614'
+-  - record: app:container:expected
+-    expr: vector(1)
+-    labels:
+-      instance: 192.168.1.114:8085
+-      service: infra-nucleoedge
+-      name: infra-nucleoedge-sgtm_preview-1
+-      ct_id: '614'
+   - record: app:container:expected
+     expr: vector(1)
+     labels:
+diff --git a/terraform/proxmox/services/infra-prom/config/targets/blackbox.json b/terraform/proxmox/services/infra-prom/config/targets/blackbox.json
+index cd49242c..92354f7e 100644
+--- a/terraform/proxmox/services/infra-prom/config/targets/blackbox.json
++++ b/terraform/proxmox/services/infra-prom/config/targets/blackbox.json
+@@ -109,38 +109,6 @@
+       "tls_target": "https://edge.mailerblend.com"
+     }
+   },
+-  {
+-    "targets": [
+-      "https://edge.nucleotecnologico.es/g/collect?v=2&en=page_view&tid=G-SVDYWQXM1W&cid=blackbox-test&dl=https%3A%2F%2Fnucleotecnologico.es"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_collect_200",
+-      "probe_type": "collect",
+-      "scope": "external",
+-      "service": "edge-nucleotecnologico-collect",
+-      "source": "repository",
+-      "probe_id": "nucleo-collect-blackbox",
+-      "alert_target": "https://edge.nucleotecnologico.es/g/collect",
+-      "tls_target": "https://edge.nucleotecnologico.es"
+-    }
+-  },
+-  {
+-    "targets": [
+-      "https://edge.nucleotecnologico.es/g/collect?v=2&en=page_view&tid=G-SVDYWQXM1W&cid=local-cli-test&dl=https://nucleotecnologico.es"
+-    ],
+-    "labels": {
+-      "job": "blackbox",
+-      "module": "http_collect_200",
+-      "probe_type": "collect",
+-      "scope": "external",
+-      "service": "edge-nucleotecnologico-collect",
+-      "source": "repository",
+-      "probe_id": "nucleo-collect-local-client",
+-      "alert_target": "https://edge.nucleotecnologico.es/g/collect",
+-      "tls_target": "https://edge.nucleotecnologico.es"
+-    }
+-  },
+   {
+     "targets": [
+       "https://infra-pulpo.mailerblend.com/"
+diff --git a/terraform/proxmox/services/infra-prom/config/targets/cadvisor.json b/terraform/proxmox/services/infra-prom/config/targets/cadvisor.json
+index ac1c7bce..0baf4e79 100644
+--- a/terraform/proxmox/services/infra-prom/config/targets/cadvisor.json
++++ b/terraform/proxmox/services/infra-prom/config/targets/cadvisor.json
+@@ -79,16 +79,6 @@
+       "service": "infra-mailerblend-edge"
+     }
+   },
+-  {
+-    "targets": [
+-      "192.168.1.114:8085"
+-    ],
+-    "labels": {
+-      "job": "cadvisor",
+-      "source": "inventory",
+-      "service": "infra-nucleoedge"
+-    }
+-  },
+   {
+     "targets": [
+       "192.168.1.117:8085"
+diff --git a/terraform/proxmox/services/infra-prom/config/targets/node-exporter.json b/terraform/proxmox/services/infra-prom/config/targets/node-exporter.json
+index dbfb1c01..cd04f561 100644
+--- a/terraform/proxmox/services/infra-prom/config/targets/node-exporter.json
++++ b/terraform/proxmox/services/infra-prom/config/targets/node-exporter.json
+@@ -95,18 +95,6 @@
+       "vmid": "615"
+     }
+   },
+-  {
+-    "targets": [
+-      "192.168.1.114:9100"
+-    ],
+-    "labels": {
+-      "job": "node_exporter",
+-      "source": "inventory",
+-      "service": "infra-nucleoedge",
+-      "cpu_contract": "lxc_cgroup_v1",
+-      "vmid": "614"
+-    }
+-  },
+   {
+     "targets": [
+       "192.168.1.117:9100"
