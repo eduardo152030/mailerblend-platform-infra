@@ -61,6 +61,10 @@ El encargo autoriza implementación y QA aislado solicitado. Antes del despliegu
 
 Rollback QA: detener solo `agent-notifications-qa` y limpiar exclusivamente recursos propios por lifecycle. Rollback productivo propuesto: desactivar workflow/worker conservando outbox; revertir imagen API verificada; no borrar tablas.
 
-## 7. Siguiente paso
+## 7. Review 01 · correcciones independientes
 
-Implementar contrato y entrega ejecutable con pruebas locales; fijar después el SHA candidato para QA.
+Se reprodujeron los doce hallazgos P1/P2. La [matriz de resolución](AI-AGENT-NOTIFICATIONS-REVIEW-01.md) documenta root cause, archivos/líneas, pruebas y estado RESOLVED para todos.
+
+Cambios: recovery periódico + fencing UUID, advisory lock transaccional, 5xx ambiguos conservadores, streaming limitado, redacción ampliada, readiness/métricas, propagación n8n completa, intención persistente en planes, UUID/PK controlados, fragmentación lossless, informes AUTO/TEXT/DOCUMENT y pin de imagen/despliegue n8n reproducible.
+
+Validación `review-01`: 29 pruebas unitarias/artefactos, 16/16 herméticas limpias y 503 extremo a extremo PASS. No se repitieron mensajes reales. El propietario confirmó recepción humana del documento y cuatro fragmentos previos. Siguiente paso: paquete final, CI y nueva revisión independiente; Outline continúa pendiente de credencial autorizada de escritura. Merge y producción permanecen BLOCKED.

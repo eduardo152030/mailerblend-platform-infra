@@ -1,3 +1,12 @@
+# Fase 7 · #314 Review 01 · correcciones QA completadas
+
+8 de diciembre de 2026 (Europe/Madrid). Tras la revisión independiente CHANGES_REQUESTED, la ronda `review-01` corrige los doce hallazgos P1/P2 sin rediseñar arquitectura. [Matriz](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md), [ADR actualizado](planes/AI-AGENT-NOTIFICATIONS-ADR.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+
+Se añaden fencing/periódico, advisory lock, política 5xx ambigua, streaming real, redacción ampliada, readiness/heartbeat/métricas, propagación n8n completa, intención persistente, UUID/PK, fragmentación lossless, informes AUTO/TEXT/DOCUMENT e imagen/despliegue reproducible. QA limpio CT637: **16/16 PASS**, 503 extremo a extremo PASS, **29 pruebas locales PASS**. Sin nuevos envíos reales, merge ni producción. PO confirmó recepción humana del informe y cuatro fragmentos previos.
+
+Siguiente: paquete final/CI y re-revisión independiente. Outline sigue bloqueado por ausencia de credencial autorizada de escritura.
+
+
 # Fase 7 · #314 AI Agent Telegram Notifications · QA DONE; revisión pendiente
 
 7 de diciembre de 2026 (Europe/Madrid). [Issue #314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)

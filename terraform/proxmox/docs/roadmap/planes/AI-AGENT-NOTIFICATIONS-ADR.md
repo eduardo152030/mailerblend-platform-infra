@@ -28,6 +28,24 @@ n8n publica el workflow común y actúa como gateway. EVA valida cada solicitud,
 - Telegram no ofrece idempotencia de envío. Los duplicados de solicitud se impiden de forma transaccional; los resultados de red ambiguos no se reenvían ciegamente.
 - QA exige proyecto aislado y proveedor Telegram simulado. Las pruebas reales son una fase separada, etiquetada `TEST`.
 
+## Revisión independiente 01
+
+La ronda `review-01` mantiene la arquitectura y añade controles exigidos por seguridad/fiabilidad:
+
+- Leases UUID con fencing en todas las escrituras y recuperación periódica; heartbeat operativo.
+- Rate limiting serializado por advisory lock transaccional por agente.
+- Retry 5xx solo con sobre Telegram inequívoco; respuestas ambiguas quedan `DELIVERY_UNKNOWN` sin exactly-once prometido.
+- Streaming limitado a 2,2 MB EVA y 3 MiB n8n; respuestas de parser/corte no se confunden con entregas.
+- Redacción ampliada y verificación de no persistencia n8n en runtime, sin afirmar cobertura universal ni borrado de memoria transitoria.
+- Readiness DB/esquema/heartbeat y métricas/alerts integradas en Prometheus existente.
+- n8n `fullResponse`, `options.responseCode` y Retry-After; errores de transporte normalizados a 503.
+- Intención opt-in persistida en planes mediante bloque JSON gestionado, con compactación/handoff/parada.
+- UUID y conflictos PK controlados, fragmentación lossless y AUTO/TEXT/DOCUMENT para informes extensos.
+- `PUT` + paginación + backup en despliegue n8n y pin obligatorio `eva-backend:sha-<40-SHA>` al activar.
+
+Estas decisiones quedan **propuestas para re-revisión**, no aprobadas para merge ni producción. QA `review-01`: 16/16 casos herméticos y 503 PASS; no se repitieron mensajes reales. La recepción humana del informe y los cuatro fragmentos de la ronda anterior quedó confirmada por el Product Owner.
+
+
 ## Reversibilidad
 
 Desactivar workflow y worker detiene nuevas entregas conservando el outbox. La reversión de API no elimina datos. La migración no se destruye en rollback ordinario.

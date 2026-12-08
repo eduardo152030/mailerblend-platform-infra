@@ -1,7 +1,7 @@
 # AI Agent Notifications · EVA Telegram
 
 - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
-- **Estado:** QA hermético 11/11 y pruebas reales TEST 6/6 PASS; producción no desplegada.
+- **Estado:** `review-01` corregida; QA hermético 16/16 y 503 PASS; revisión independiente pendiente.
 - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
 
 ## Arquitectura y secretos
@@ -88,6 +88,34 @@ Tras 11/11 hermético y con autorización del propietario para mensajes externos
 3. **429/5xx:** worker aplica backoff; no crear otra notification.
 4. **Rollback:** desactivar workflow/perfil worker, preservar DB y revertir imagen API a previa verificada. No eliminar tablas.
 5. **Restauración DB:** seguir procedimiento EVA y validar aislado; no restaurar sobre producción por esta funcionalidad.
+
+## Operación `review-01`
+
+- **Recovery/fencing:** cada claim usa `lease_token` UUID. `begin_attempt` y finalizaciones solo escriben si el lease sigue vigente. Cada cinco segundos se recuperan leases expirados y se actualiza heartbeat. Un lease antiguo lanza `LeaseLost` y no sobrescribe al nuevo.
+- **Errores ambiguos:** 5xx solo reintenta con sobre Telegram válido (`ok:false`, código y descripción). Vacío/HTML/inválido y 200 inválido quedan `DELIVERY_UNKNOWN`; nunca se promete exactly-once.
+- **Rate limit:** advisory lock transaccional por agente cubre recheck, COUNT e INSERT bajo concurrencia real.
+- **Body:** 2.200.000 bytes por stream EVA; n8n limita 3 MiB. Un cuerpo malformado puede recibir 400/422 o cierre de parser. El límite n8n puede devolver 500 genérico/reset, siempre sin persistencia.
+- **Readiness:** `/health` valida DB, esquema y heartbeat; `/metrics` expone ready, queue depth/age, FAILED, UNKNOWN y heartbeat age. Heartbeat obsoleto produce 503.
+- **n8n:** status real en `options.responseCode` y `Retry-After`; transporte sin API devuelve 503. Runtime con `execution_entity=0` verifica no persistencia del request original.
+- **Imágenes:** al activar se exige `EVA_BACKEND_IMAGE=eva-backend:sha-<SHA-40>` generado por `prepare-image.sh` en worktree limpio; `latest` es rechazado por el worker cuando `AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true`.
+- **Informes:** `AUTO` usa documento para >12.000 caracteres; `TEXT` fuerza fragmentación; `DOCUMENT` fuerza documento. `--delivery-format` permite elección explícita.
+
+### Monitorización existente
+
+Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifications.yml` al scrape existente, instalar la credencial gateway en `/etc/prometheus/secrets/eva-agent-notifications-gateway` con mínimo privilegio y registrar `config/rules/agent-notifications.yml`. Validar `promtool check config/rules` antes de recargar. No se instala scrape sin secretos ni se crea otro stack. Las alertas de ready/backlog/UNKNOWN/FAILED permanecen ausentes cuando no hay métricas.
+
+### Intención persistente en planes
+
+`infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. Incluye agente actual, eventos, detalle, entregas y periodicidad. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` permiten recuperación tras reinicio/compactación/transferencia y detienen timers al terminar. Las pruebas unitarias cubren esos artefactos; no es otro sistema de tareas.
+
+### Recuperación `review-01`
+
+- Si un worker antiguo pierde lease, no reintentar ni sobrescribir manualmente: revisar quién posee el nuevo lease y los IDs de Telegram. La pérdida tras envío puede seguir siendo ambigua y exige reconciliación.
+- Para `DELIVERY_UNKNOWN` de 5xx inválido/200 inválido/timeout, no reclasificar como fallo Telegram definitivo sin evidencia. Revisar attempts y recepción antes de reenviar.
+- Readiness 503 por heartbeat: primero comprobar DB/esquema y actividad del worker; no activar scrape/workflow para ocultar la causa.
+- Despliegue n8n existente requiere backup previo, paginación completa y `PUT`; activar solo con aprobación y versión verificada.
+
+
 
 ## Producción: gates pendientes
 

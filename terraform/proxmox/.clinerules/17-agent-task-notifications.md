@@ -44,6 +44,8 @@ agent-notify --agent codex --status-id NOTIFICATION_UUID
 
 Configurar `AGENT_NOTIFY_URL` y `AGENT_NOTIFY_TOKEN` mediante el almacén privado aprobado. Los nombres de agente admitidos son los aprovisionados centralmente (por ejemplo `kimi`/`cline`, `codex`, `opencode`, `mac-ai`, `wsl`, `automation` y `n8n`). Consultar el [runbook](../docs/runbooks/AGENT-NOTIFICATIONS.md) para instalación, estados, recuperación y límites.
 
+Para persistencia operativa de la intención se utiliza el bloque JSON gestionado en el plan Markdown (`AGENT_NOTIFICATIONS_INTENT_BEGIN/END`) y las funciones de `services/infra-pulpo/agent-notifications/intent.py`: `write_intent`, `load_intent`, `compact_plan`, `handoff_intent`, `record_delivery`, `mark_periodic_sent` y `complete_intent`. No se crea otro gestor de tareas; los tests de regresión demuestran recuperación tras reinicio/compactación/handoff y parada periódica.
+
 ## Periodicidad y retención de intención
 
 Una petición periódica se registra con `interval`, `started_at`, `expires_at`/condición de parada y PID o ejecución observable cuando corresponda. La parada final es obligatoria y se verifica. La retención de notificaciones y la recuperación operativa pertenecen al runbook; no se usa el historial de chat como almacenamiento de tareas.
