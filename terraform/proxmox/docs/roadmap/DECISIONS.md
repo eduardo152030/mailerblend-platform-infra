@@ -1,3 +1,11 @@
+## #314 · Merge de Agent Notifications y gate productivo
+
+8 de diciembre de 2026 (Europe/Madrid). El reviewer independiente emitió APPROVED_FOR_MERGE sobre `89093bc281fc81b1c0d353b5f643555705b19bdb` y el PO autorizó el cierre de implementación. PR #315 se integró por squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`, con árbol idéntico. Alcance inicial Cline/Kimi; Codex/OpenCode se difieren a #316.
+
+Esta decisión **no autoriza despliegue ni Telegram real**. CT622/CT619/CT610 requieren designación de owner, N8N_API_KEY y autorización específica según [AGENT-NOTIFICATIONS-PRODUCTION](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md). #314 permanece abierto hasta Phase 4 y aceptación humana. Outline conserva su bloqueo de credencial Content Agent.
+
+
+
 ## LSS · Aceptación documental del inventario Sistenovo
 
 5 de diciembre de 2026 (Europe/Madrid). El propietario aprobó la integración

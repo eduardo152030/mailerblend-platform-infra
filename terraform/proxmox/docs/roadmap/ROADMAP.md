@@ -1,3 +1,11 @@
+# Fase 7 · #314 AI Agent Notifications · MERGED; despliegue preparado
+
+8 de diciembre de 2026 (Europe/Madrid). PR #315 integrado mediante squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; el árbol `38af3efb8fc20c118cb45e50aec616f655de442f` es idéntico al SHA aprobado `89093bc281fc81b1c0d353b5f643555705b19bdb`. Veredicto independiente APPROVED_FOR_MERGE, 42 tests, 18/18 QA y CI 2/2. [Evidencia merge](evidence/2026-12-08-agent-notifications-merge.json).
+
+Preflight productivo read-only y preparación local WSL completados: paquete de fuente, CLI y secretos Cline/Kimi 0600, sin provisionar servidores. CT622/619/610 no fueron modificados. [Plan definitivo](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md) y [preflight](evidence/2026-12-08-agent-notifications-production-preflight.json). Estado `READY_FOR_PRODUCTION_DEPLOYMENT`, condicionado a designación del owner Telegram, N8N_API_KEY y autorización específica de apply. Backup/restauración e imagen productiva se ejecutan después de esa autorización. Prueba real, aceptación PO y cierre #314 siguen pendientes. Codex/OpenCode en #316; Outline bloqueado por credencial Content Agent autorizada.
+
+
+
 # Fase 7 · #314 Review 01 · correcciones QA completadas
 
 8 de diciembre de 2026 (Europe/Madrid). Tras la revisión independiente CHANGES_REQUESTED, la ronda `review-01` corrige los doce hallazgos P1/P2 sin rediseñar arquitectura. [Matriz](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md), [ADR actualizado](planes/AI-AGENT-NOTIFICATIONS-ADR.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).

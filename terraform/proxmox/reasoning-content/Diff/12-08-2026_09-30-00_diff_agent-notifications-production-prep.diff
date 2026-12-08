@@ -1,0 +1,236 @@
+diff --git a/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md b/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
+index 6944437b..0644da6c 100644
+--- a/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
++++ b/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
+@@ -1,3 +1,11 @@
++# Fase 7 · #314 AI Agent Notifications · MERGED / READY_FOR_PRODUCTION_DEPLOYMENT
++
++8 de diciembre de 2026 (Europe/Madrid). Merge PR #315: `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`, árbol idéntico al aprobado. Producción **NOT DEPLOYED**. Issue #314 permanece abierto hasta aceptación productiva y confirmación humana.
++
++Preparación sin escrituras productivas: inventario CT622/619/610, CLI y secretos locales Cline/Kimi 0600, paquete de fuente verificado. Gates antes de apply: owner Telegram explícito, N8N_API_KEY, autorización CT622/619/610; después backup restaurable, imagen SHA, migración, workflow inicialmente inactivo y Prometheus. [Runbook productivo](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md). Codex/OpenCode quedan en #316; Outline sigue BLOCKED por identidad Content Agent autorizada.
++
++
++
+ # Fase 7 · #314 Review 01 · QA completada; re-revisión pendiente
+
+ 8 de diciembre de 2026 (Europe/Madrid). Los doce hallazgos P1/P2 quedan corregidos y con regresiones en PR #315. Matriz: [review-01](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md).
+diff --git a/terraform/proxmox/docs/roadmap/DECISIONS.md b/terraform/proxmox/docs/roadmap/DECISIONS.md
+index 2758d645..4e10db57 100644
+--- a/terraform/proxmox/docs/roadmap/DECISIONS.md
++++ b/terraform/proxmox/docs/roadmap/DECISIONS.md
+@@ -1,3 +1,11 @@
++## #314 · Merge de Agent Notifications y gate productivo
++
++8 de diciembre de 2026 (Europe/Madrid). El reviewer independiente emitió APPROVED_FOR_MERGE sobre `89093bc281fc81b1c0d353b5f643555705b19bdb` y el PO autorizó el cierre de implementación. PR #315 se integró por squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`, con árbol idéntico. Alcance inicial Cline/Kimi; Codex/OpenCode se difieren a #316.
++
++Esta decisión **no autoriza despliegue ni Telegram real**. CT622/CT619/CT610 requieren designación de owner, N8N_API_KEY y autorización específica según [AGENT-NOTIFICATIONS-PRODUCTION](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md). #314 permanece abierto hasta Phase 4 y aceptación humana. Outline conserva su bloqueo de credencial Content Agent.
++
++
++
+ ## LSS · Aceptación documental del inventario Sistenovo
+
+ 5 de diciembre de 2026 (Europe/Madrid). El propietario aprobó la integración
+diff --git a/terraform/proxmox/docs/roadmap/ROADMAP.md b/terraform/proxmox/docs/roadmap/ROADMAP.md
+index 6831ac31..0d7832ba 100644
+--- a/terraform/proxmox/docs/roadmap/ROADMAP.md
++++ b/terraform/proxmox/docs/roadmap/ROADMAP.md
+@@ -1,3 +1,11 @@
++# Fase 7 · #314 AI Agent Notifications · MERGED; despliegue preparado
++
++8 de diciembre de 2026 (Europe/Madrid). PR #315 integrado mediante squash como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; el árbol `38af3efb8fc20c118cb45e50aec616f655de442f` es idéntico al SHA aprobado `89093bc281fc81b1c0d353b5f643555705b19bdb`. Veredicto independiente APPROVED_FOR_MERGE, 42 tests, 18/18 QA y CI 2/2. [Evidencia merge](evidence/2026-12-08-agent-notifications-merge.json).
++
++Preflight productivo read-only y preparación local WSL completados: paquete de fuente, CLI y secretos Cline/Kimi 0600, sin provisionar servidores. CT622/619/610 no fueron modificados. [Plan definitivo](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md) y [preflight](evidence/2026-12-08-agent-notifications-production-preflight.json). Estado `READY_FOR_PRODUCTION_DEPLOYMENT`, condicionado a designación del owner Telegram, N8N_API_KEY y autorización específica de apply. Backup/restauración e imagen productiva se ejecutan después de esa autorización. Prueba real, aceptación PO y cierre #314 siguen pendientes. Codex/OpenCode en #316; Outline bloqueado por credencial Content Agent autorizada.
++
++
++
+ # Fase 7 · #314 Review 01 · correcciones QA completadas
+
+ 8 de diciembre de 2026 (Europe/Madrid). Tras la revisión independiente CHANGES_REQUESTED, la ronda `review-01` corrige los doce hallazgos P1/P2 sin rediseñar arquitectura. [Matriz](planes/AI-AGENT-NOTIFICATIONS-REVIEW-01.md), [ADR actualizado](planes/AI-AGENT-NOTIFICATIONS-ADR.md) y [runbook](../runbooks/AGENT-NOTIFICATIONS.md).
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-merge.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-merge.json
+new file mode 100644
+index 00000000..1bd3a858
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-merge.json
+@@ -0,0 +1,18 @@
++{
++  "issue": 314,
++  "pr": 315,
++  "approved_sha": "89093bc281fc81b1c0d353b5f643555705b19bdb",
++  "merge_sha": "0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5",
++  "approved_tree": "38af3efb8fc20c118cb45e50aec616f655de442f",
++  "merge_tree": "38af3efb8fc20c118cb45e50aec616f655de442f",
++  "tree_equivalent": true,
++  "merge_method": "squash",
++  "merged_at": "2026-12-08T09:15:56Z",
++  "independent_verdict": "APPROVED_FOR_MERGE",
++  "local_tests": 42,
++  "hermetic_qa": "18/18 PASS",
++  "github_ci": "2/2 PASS",
++  "production_deployed": false,
++  "issue_closed": false,
++  "result": "MERGED"
++}
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-production-preflight.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-production-preflight.json
+new file mode 100644
+index 00000000..4c114262
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-production-preflight.json
+@@ -0,0 +1,46 @@
++{
++  "date": "2026-12-08",
++  "merge_sha": "0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5",
++  "mode": "read-only production inspection and local preparation",
++  "ct622": {
++    "api_postgres_healthy": true,
++    "free_space_gib": 14,
++    "agent_schema_present": false,
++    "rollback_image": "sha256:aa054e4001f73fc2b3a62ea1e347b3701e2e9f01afeeae9d5678e095df058fdb",
++    "registered_telegram_usernames": ["Blazer1x", "c9_9yi", "smoketest"],
++    "owner_selected": false
++  },
++  "ct619": {
++    "n8n_postgres_running": true,
++    "public_url": "https://infra-pulpo.mailerblend.com",
++    "agent_workflow_present": false,
++    "n8n_api_key_available": false
++  },
++  "ct610": {
++    "prometheus_version": "3.12.0",
++    "promtool_available": true,
++    "agent_scrape_installed": false,
++    "agent_rules_installed": false
++  },
++  "wsl": {
++    "cli_installed_from_merge": true,
++    "private_files_mode": "0600",
++    "cline_kimi_credentials_prepared_locally": true,
++    "codex_opencode_credentials_prepared": false,
++    "server_credentials_provisioned": false,
++    "owner_username": "PENDING_OWNER_SELECTION"
++  },
++  "source_archive": {
++    "path": "/home/jainer/.cache/agent-notifications/0c9097fd-source.tar.gz",
++    "sha256": "a97411763300d6f386d50dc771274ae3f7c72fbcf8dd464b4dfd0fd608f3deaf"
++  },
++  "workflow_sha256": "8e3d335fe77c67018adff540efdcc0426e0c034ea1cd437543fc84b9ec2aa87d",
++  "migration_sha256": "804dad9fbfdc70d6d171eaea1f81347017360b3595ecb72c1f7cb6bf557c37e7",
++  "backup_executed": false,
++  "production_image_built": false,
++  "production_changed": false,
++  "outline_blocked": true,
++  "deployment_authorized": false,
++  "real_telegram_authorized": false,
++  "result": "READY_FOR_PRODUCTION_DEPLOYMENT_WITH_EXPLICIT_GATES"
++}
+diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+index 02d0c060..a6dc7efd 100644
+--- a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+@@ -1,8 +1,9 @@
+ # AI Agent Notifications — EVA Telegram · Implementation Plan
+
+ - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+-- **Estado:** `READY_FOR_MERGE_REVIEW` · aceptación final focalizada DONE · Codex/OpenCode diferidos a #316 · Outline/producción pendientes
+-- **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315)
++- **Estado:** `MERGED` como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; árbol idéntico al aprobado. `READY_FOR_PRODUCTION_DEPLOYMENT` con owner/API key/autorización pendientes; producción no modificada.
++- **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315) · **MERGED** `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`
++- **Despliegue:** [plan productivo y gates](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md)
+ - **Ronda/base:** `review-02` · `a875a277653a3f95abbd69caecfd4018fff640f0`
+ - **Rama:** `feat/agent-eva-telegram-notifications`
+ - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-notifications`
+diff --git a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md
+new file mode 100644
+index 00000000..7f8a5816
+--- /dev/null
++++ b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md
+@@ -0,0 +1,77 @@
++# Agent Notifications · despliegue productivo controlado
++
++- **Issue:** #314 · **Merge:** `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`
++- **SHA aprobado:** `89093bc281fc81b1c0d353b5f643555705b19bdb`
++- **Árbol aprobado/main:** `38af3efb8fc20c118cb45e50aec616f655de442f` (idéntico)
++- **Estado:** `READY_FOR_PRODUCTION_DEPLOYMENT`; **sin autorización de apply ni prueba real**.
++- **Alcance:** Cline/Kimi únicamente. Codex/OpenCode permanecen en #316.
++
++## Referencias inmutables
++
++- Imagen a construir: `eva-backend:sha-0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`.
++- Imagen rollback EVA observada: `sha256:aa054e4001f73fc2b3a62ea1e347b3701e2e9f01afeeae9d5678e095df058fdb`.
++- Migración `016-agent-notifications.sql`: SHA256 `804dad9fbfdc70d6d171eaea1f81347017360b3595ecb72c1f7cb6bf557c37e7`.
++- Workflow inactivo: SHA256 `8e3d335fe77c67018adff540efdcc0426e0c034ea1cd437543fc84b9ec2aa87d`.
++- Paquete local: `/home/jainer/.cache/agent-notifications/0c9097fd-source.tar.gz`, SHA256 `a97411763300d6f386d50dc771274ae3f7c72fbcf8dd464b4dfd0fd608f3deaf`.
++
++## Preflight read-only · 2026-12-08
++
++- CT622: API/PostgreSQL saludables; 14 GiB libres; esquema `agent_notifications` ausente; configuración de agentes ausente. Hay tres usuarios Telegram registrados: **el PO debe designar explícitamente uno**; no se selecciona automáticamente.
++- CT619: n8n/PostgreSQL activos; URL `https://infra-pulpo.mailerblend.com`; workflow de agentes ausente. Se requieren `N8N_API_KEY` y credencial Header Auth dedicada, sin usar secretos de otro workflow.
++- CT610: Prometheus 3.12.0/promtool disponibles; scrape y reglas de agentes ausentes.
++- WSL: CLI instalada desde el merge. `/home/jainer/.config/agent-notify/{production-secrets.env,config.env,config.kimi.env}` tienen modo 0600; contienen gateway, monitoring y claves Cline/Kimi, todavía **no provisionados** en servidores. Owner=`PENDING_OWNER_SELECTION`.
++- Outline: bloqueado hasta credencial Content Agent autorizada con escritura. Git conserva toda la documentación.
++
++## Secuencia de apply · requiere autorización específica
++
++### 1. Baseline y backup restaurable
++
++1. Registrar IDs/digests, health, workflows activos, targets Prometheus y volúmenes. Detener si difieren del preflight.
++2. Crear directorio privado en `/mnt/storage/agent-notifications/<UTC>` y copia externa cifrada. Guardar Compose/.env EVA y n8n sin imprimir secretos, configuración Prometheus y workflow n8n actual.
++3. `pg_dump -Fc` de EVA y n8n; verificar con `pg_restore --list`, checksums y restauración funcional en PostgreSQL aislado CT637. Un checksum solo no basta.
++4. Exportar imagen EVA rollback con `docker save`; preservar datos, uploads, persona y volúmenes. No ejecutar prune ni limpieza heredada.
++
++### 2. Imagen y migración aditiva
++
++1. Transferir el paquete verificado a un worktree limpio CT622 del commit de merge; ejecutar `prepare-image.sh --commit 0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5` y registrar `IMAGE_ID`.
++2. Mantener `AGENT_NOTIFICATIONS_ENABLED=false` hasta completar validación.
++3. Aplicar `016-agent-notifications.sql` con `psql`, una sola vez, después del backup. Verificar tablas/índices y que objetos EVA previos siguen presentes. No hay `DROP` ni cambios destructivos.
++
++### 3. Secretos y API/worker
++
++1. Instalar en `.env` privado: imagen SHA-40, gateway, monitoring, owner designado y mapa JSON **solo Cline/Kimi**. `AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true`.
++2. Desplegar API con la imagen nueva y feature desactivada; validar `/health` previo y rutas internas sin activar tráfico.
++3. Habilitar configuración, iniciar solo perfil `agent-notifications`; validar worker heartbeat, `/internal/agent-notifications/v1/health` y Bearer monitoring inválido=401.
++4. Conservar imagen anterior y configuración para rollback; no borrar outbox aceptado.
++
++### 4. n8n inicialmente inactivo
++
++1. Crear/recuperar credencial Header Auth dedicada usando gateway privado. No registrar su valor.
++2. Ejecutar `deploy-workflow.py` **sin `--activate`**, con backup y credencial ID. Comprobar nombre, versión y `active=false`.
++3. Activar workflow solamente después de API/worker/DB saludables y autorización de activación incluida en el apply.
++
++### 5. Prometheus existente
++
++1. Instalar únicamente monitoring token en `/etc/prometheus/secrets/eva-agent-notifications-monitoring`, propietario/modos mínimos.
++2. Instalar scrape/reglas versionados; `promtool check config` y `check rules`; recargar solo si ambos PASS.
++3. Validar target UP, métricas, alertas y recuperación. No crear otro stack ni modificar targets ajenos.
++
++## Rollback sin pérdida de aceptadas
++
++1. Desactivar workflow n8n y detener worker; conservar PostgreSQL/outbox y evidencias.
++2. Restaurar imagen/configuración EVA anterior y feature desactivada; validar EVA previo.
++3. Revertir scrape/reglas y credencial dedicada; restaurar configuración Prometheus con promtool.
++4. Mantener migración aditiva y filas aceptadas. Restaurar dump completo solo con autorización separada, porque puede perder escrituras posteriores.
++5. Reanudar solo reconciliando estados; `DELIVERY_UNKNOWN` nunca se reintenta ciegamente.
++
++## Aceptación productiva · gate posterior
++
++Tras despliegue estable y autorización específica de una prueba real, usar exactamente la instrucción natural aprobada:
++
++> Realiza una comprobación de salud de EVA y, cuando termines, envíame el resultado completo por Telegram.
++
++No incluir el comando CLI. Exigir tarea real, intent persistida, n8n→EVA, DELIVERED, message_id, informe completo, confirmación humana PO, target UP, outbox sin pendientes inesperados y ausencia de regresiones. #314 no se cierra antes de esta aceptación.
++
++## Autorización requerida ahora
++
++El PO debe indicar: (a) usuario Telegram propietario entre los registrados, (b) permiso para backup/apply en CT622, CT619 y CT610 con el alcance anterior y workflow activado solo al final, y (c) provisión autorizada de `N8N_API_KEY`. Esta autorización no incluye mensajes reales; Phase 4 se solicitará después del despliegue estable.
+diff --git a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
+index f10ebbe3..ba43ac74 100644
+--- a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
+@@ -1,7 +1,7 @@
+ # AI Agent Notifications · EVA Telegram
+
+ - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
+-- **Estado:** aceptación final focalizada PASS; 42 pruebas locales y 18/18 hermético. `READY_FOR_MERGE_REVIEW`; Codex/OpenCode diferidos a #316.
++- **Estado:** `MERGED` en `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; 42 pruebas y 18/18 QA. [Despliegue productivo y gates](AGENT-NOTIFICATIONS-PRODUCTION.md).
+ - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
+
+ ## Arquitectura y secretos

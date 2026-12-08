@@ -1,8 +1,9 @@
 # AI Agent Notifications — EVA Telegram · Implementation Plan
 
 - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
-- **Estado:** `READY_FOR_MERGE_REVIEW` · aceptación final focalizada DONE · Codex/OpenCode diferidos a #316 · Outline/producción pendientes
-- **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315)
+- **Estado:** `MERGED` como `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; árbol idéntico al aprobado. `READY_FOR_PRODUCTION_DEPLOYMENT` con owner/API key/autorización pendientes; producción no modificada.
+- **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315) · **MERGED** `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`
+- **Despliegue:** [plan productivo y gates](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md)
 - **Ronda/base:** `review-02` · `a875a277653a3f95abbd69caecfd4018fff640f0`
 - **Rama:** `feat/agent-eva-telegram-notifications`
 - **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-notifications`

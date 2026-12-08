@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-08",
+  "merge_sha": "0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5",
+  "mode": "read-only production inspection and local preparation",
+  "ct622": {
+    "api_postgres_healthy": true,
+    "free_space_gib": 14,
+    "agent_schema_present": false,
+    "rollback_image": "sha256:aa054e4001f73fc2b3a62ea1e347b3701e2e9f01afeeae9d5678e095df058fdb",
+    "registered_telegram_usernames": ["Blazer1x", "c9_9yi", "smoketest"],
+    "owner_selected": false
+  },
+  "ct619": {
+    "n8n_postgres_running": true,
+    "public_url": "https://infra-pulpo.mailerblend.com",
+    "agent_workflow_present": false,
+    "n8n_api_key_available": false
+  },
+  "ct610": {
+    "prometheus_version": "3.12.0",
+    "promtool_available": true,
+    "agent_scrape_installed": false,
+    "agent_rules_installed": false
+  },
+  "wsl": {
+    "cli_installed_from_merge": true,
+    "private_files_mode": "0600",
+    "cline_kimi_credentials_prepared_locally": true,
+    "codex_opencode_credentials_prepared": false,
+    "server_credentials_provisioned": false,
+    "owner_username": "PENDING_OWNER_SELECTION"
+  },
+  "source_archive": {
+    "path": "/home/jainer/.cache/agent-notifications/0c9097fd-source.tar.gz",
+    "sha256": "a97411763300d6f386d50dc771274ae3f7c72fbcf8dd464b4dfd0fd608f3deaf"
+  },
+  "workflow_sha256": "8e3d335fe77c67018adff540efdcc0426e0c034ea1cd437543fc84b9ec2aa87d",
+  "migration_sha256": "804dad9fbfdc70d6d171eaea1f81347017360b3595ecb72c1f7cb6bf557c37e7",
+  "backup_executed": false,
+  "production_image_built": false,
+  "production_changed": false,
+  "outline_blocked": true,
+  "deployment_authorized": false,
+  "real_telegram_authorized": false,
+  "result": "READY_FOR_PRODUCTION_DEPLOYMENT_WITH_EXPLICIT_GATES"
+}
