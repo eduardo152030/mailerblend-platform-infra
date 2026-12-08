@@ -72,6 +72,12 @@ PY
     trap '"${COMPOSE[@]}" up -d --no-build agent-api' EXIT
     "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import unavailable_test'
     ;;
+  agent-acceptance-up)
+    "${COMPOSE_AGENT_ACCEPTANCE[@]}" up -d --no-build n8n
+    ;;
+  agent-acceptance-down)
+    "${COMPOSE[@]}" up -d --no-build n8n
+    ;;
   monitoring-up)
     "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring.render_config'
     "${COMPOSE_MONITORING[@]}" up -d --no-build prometheus
