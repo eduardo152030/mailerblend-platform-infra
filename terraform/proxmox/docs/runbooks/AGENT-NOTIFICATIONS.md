@@ -1,7 +1,7 @@
 # AI Agent Notifications · EVA Telegram
 
 - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
-- **Estado:** `review-02` endurecida; 37 pruebas locales, 17/17 hermético, scrape/alertas y Cline real con mock; Codex/OpenCode limitados explícitamente.
+- **Estado:** aceptación final focalizada PASS; 42 pruebas locales y 18/18 hermético. `READY_FOR_MERGE_REVIEW`; Codex/OpenCode diferidos a #316.
 - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
 
 ## Arquitectura y secretos

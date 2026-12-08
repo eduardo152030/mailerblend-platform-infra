@@ -1,0 +1,633 @@
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-final-targeted-qa.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-final-targeted-qa.json
+new file mode 100644
+index 00000000..1e11e7a1
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-final-targeted-qa.json
+@@ -0,0 +1,236 @@
++{
++  "reviewed_sha": "368354c8fdd177bbe7b37cc2504476c1c7a79162",
++  "functional_sha": "456f8d766b6d7b433a74bf16f003ea5e11704265",
++  "qa_package_sha": "59e6798c49e85cd082513f88eec9403b8ac7cfeb",
++  "functional_to_package_delta": "QA e2e.py helper names and direct EVA intruder assertions only; no functional code changes",
++  "image_id": "sha256:2f1409b083f7f6854c2e99e661e5d816a2e411c7b6dcf9d9281cafddf080041c",
++  "local_tests": {
++    "passed": 42,
++    "failed": 0
++  },
++  "multiple_event_acceptance": {
++    "pr_created_then_task_completed": "PASS",
++    "single_actual_result_event": "PASS"
++  },
++  "occurrence_acceptance": {
++    "independent_custom_messages": "PASS",
++    "independent_plan_defaults": "PASS",
++    "same_occurrence_replay": "PASS",
++    "idempotency_key_contract": "PASS",
++    "authorized_handoff_recovery": "PASS",
++    "unauthorized_notification_and_status": 401,
++    "pending_before_post_recovery": "PASS",
++    "delivery_unknown_blind_retry": false
++  },
++  "codex_opencode_follow_up_issue": 316,
++  "hermetic": {
++    "issue": 314,
++    "review_round": "review-01",
++    "project": "agent-notifications-qa",
++    "mode": "hermetic-synthetic",
++    "passed": 18,
++    "failed": 0,
++    "cases": [
++      {
++        "case": "n8n isolated bootstrap and workflow activation",
++        "result": "PASS",
++        "detail": {
++          "workflow_id": "6Zpi872U7hRnB7Lk",
++          "active": true
++        }
++      },
++      {
++        "case": "TASK_COMPLETED and status through n8n",
++        "result": "PASS",
++        "detail": {
++          "notification_id": "25f33257-1887-418e-a26d-274c16eaae03",
++          "message_ids": [
++            "1001"
++          ]
++        }
++      },
++      {
++        "case": "TASK_FAILED, TASK_BLOCKED and PR_CREATED",
++        "result": "PASS",
++        "detail": {
++          "TASK_FAILED": [
++            "1002"
++          ],
++          "TASK_BLOCKED": [
++            "1003"
++          ],
++          "PR_CREATED": [
++            "1004"
++          ]
++        }
++      },
++      {
++        "case": "agent-notify CLI and complete Markdown document",
++        "result": "PASS",
++        "detail": {
++          "notification_id": "79548e3a-8cbe-48fe-9d2f-93ff8ef9cab4",
++          "document_message_id": "1006"
++        }
++      },
++      {
++        "case": "message above Telegram limit",
++        "result": "PASS",
++        "detail": {
++          "fragments": 5,
++          "message_ids": [
++            "1007",
++            "1008",
++            "1009",
++            "1010",
++            "1011"
++          ]
++        }
++      },
++      {
++        "case": "429 retry, idempotency and conflicting payload",
++        "result": "PASS",
++        "detail": {
++          "attempts": 2,
++          "duplicate_telegram_calls": 0
++        }
++      },
++      {
++        "case": "cross-agent handoff deduplication",
++        "result": "PASS",
++        "detail": {
++          "handoff_duplicate": true,
++          "concurrent_handoff_duplicate": true,
++          "original_notification_id": "8c916802-a986-41e8-8b70-2a58e875f360",
++          "extra_telegram_calls": 0
++        }
++      },
++      {
++        "case": "occurrence identity and authorized handoff recovery",
++        "result": "PASS",
++        "detail": {
++          "independent_custom_messages": 2,
++          "replay_duplicate": true,
++          "idempotency_conflict_preserved": true,
++          "authorized_handoff_recovered": true,
++          "unauthorized_handoff_and_status": 401,
++          "interrupted_before_post_recovered": true
++        }
++      },
++      {
++        "case": "unauthorized, destination rejection and redaction",
++        "result": "PASS",
++        "detail": {
++          "unauthorized": 401,
++          "destination_rejected": 422,
++          "redactions": 2
++        }
++      },
++      {
++        "case": "persistent request, delivery and attempts",
++        "result": "PASS",
++        "detail": {
++          "persisted": true,
++          "attempt_rows": 1,
++          "audit_rows": 2,
++          "message_ids": [
++            "1020"
++          ]
++        }
++      },
++      {
++        "case": "streaming body limits and malformed requests",
++        "result": "PASS",
++        "detail": {
++          "direct_oversized": "connection_reset",
++          "chunked_oversized": 422,
++          "malformed": 422,
++          "invalid_content_length": 400,
++          "n8n_oversized": 500
++        }
++      },
++      {
++        "case": "periodic recovery, concurrent fencing and ambiguous 5xx",
++        "result": "PASS",
++        "detail": {
++          "periodic_recovery_message_ids": [
++            "1021"
++          ],
++          "ambiguous_recovery": true,
++          "invalid_503_unknown": true,
++          "valid_503_attempts": 2,
++          "concurrent_recoveries": [
++            {
++              "unknown": 0,
++              "retrying": 1
++            },
++            {
++              "unknown": 0,
++              "retrying": 0
++            }
++          ],
++          "stale_fencing_rejected": true,
++          "fenced_message_ids": [
++            "1023"
++          ]
++        }
++      },
++      {
++        "case": "concurrent PostgreSQL rate limiting and n8n 429",
++        "result": "PASS",
++        "detail": {
++          "accepted": 30,
++          "rate_limited": 15,
++          "n8n_429_retry_after": "60"
++        }
++      },
++      {
++        "case": "operational readiness, heartbeat and Prometheus metrics",
++        "result": "PASS",
++        "detail": {
++          "ready": true,
++          "stale_heartbeat_rejected": true,
++          "metrics_exposed": true
++        }
++      },
++      {
++        "case": "n8n HTTP status propagation and primary conflicts",
++        "result": "PASS",
++        "detail": {
++          "accepted": 202,
++          "duplicate": 200,
++          "unauthorized": 401,
++          "idempotency_conflict": 409,
++          "primary_conflict": 409,
++          "invalid_payload": 422
++        }
++      },
++      {
++        "case": "automatic long report document",
++        "result": "PASS",
++        "detail": {
++          "summary_messages": 1,
++          "document_message_id": "1056"
++        }
++      },
++      {
++        "case": "n8n execution non-persistence and redaction",
++        "result": "PASS",
++        "detail": {
++          "n8n_execution_rows": 0,
++          "raw_secret_not_persisted": true
++        }
++      },
++      {
++        "case": "30-day content and 90-day metadata retention",
++        "result": "PASS",
++        "detail": {
++          "content_purged": 1,
++          "metadata_deleted": 0
++        }
++      }
++    ]
++  },
++  "real_telegram_messages_sent": 0,
++  "production_changed": false,
++  "result": "PASS"
++}
+diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-NOTIFICATIONS-FINAL-ACCEPTANCE.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-NOTIFICATIONS-FINAL-ACCEPTANCE.md
+new file mode 100644
+index 00000000..0a94d263
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-NOTIFICATIONS-FINAL-ACCEPTANCE.md
+@@ -0,0 +1,39 @@
++# Final targeted acceptance · AI Agent Notifications
++
++- **Issue/PR:** #314 / #315
++- **SHA revisado:** `368354c8fdd177bbe7b37cc2504476c1c7a79162`
++- **SHA funcional:** `456f8d766b6d7b433a74bf16f003ea5e11704265`
++- **QA package:** `59e6798c49e85cd082513f88eec9403b8ac7cfeb` (desde funcional solo cambia `e2e.py`)
++- **Estado:** `READY_FOR_MERGE_REVIEW`
++- **Restricciones:** sin ampliar arquitectura, producción ni Telegram real.
++
++## 1. Multiple authorized notification events
++
++**Reproducido:** PR_CREATED entregado marcaba global DELIVERED y suprimía TASK_COMPLETED; los tres eventos de resultado eran notificables simultáneamente.
++
++**Corrección:** `derive_notification_status()` agrega obligaciones aplicables por evento. `RESULT_EVENTS` selecciona exactamente un resultado según `work_status`; DELIVERED global ya no veta otras ocurrencias. UNKNOWN sigue teniendo prioridad de reconciliación.
++
++**Regresiones:**
++- PR_CREATED DELIVERED + trabajo COMPLETED ⇒ TASK_COMPLETED permanece PENDING, se entrega una vez y entonces global DELIVERED.
++- COMPLETED/FAILED/BLOCKED ⇒ solo TASK_COMPLETED/TASK_FAILED/TASK_BLOCKED correspondiente es SEND; los otros dos SKIP.
++- Periodicidad y UNKNOWN conservan sus contratos previos.
++
++## 2. Occurrence identity and handoff recovery
++
++**Corrección:** sin task_id, contrato deriva occurrence identity desde notification_id; CUSTOM_MESSAGE independientes no colisionan y un replay conserva identidad. Planes sin task_id derivan uno estable del path, evitando `default-task` compartido. `idempotency_key` mantiene unicidad por agente y conflicto 409.
++
++**Regresiones:**
++- Dos CUSTOM_MESSAGE del mismo proyecto: dos 202/DELIVERED; replay: 200 duplicate sin Telegram extra.
++- Dos planes independientes: task_id y occurrence_key distintos.
++- Handoff codex→kimi: recupera recibo original PENDING/QUEUED sin duplicar; intruso recibe 401 en `/notifications` y `/status`, sin notification.
++- Interrupción tras PENDING y antes del POST: mismo notification_id recuperado tras handoff, una entrega y un recibo.
++- DELIVERY_UNKNOWN: `RECONCILE`, `pending_notification=None`, sin reenvío ciego; UNKNOWN periódico no avanza ocurrencia.
++
++## Evidencia y cierre
++
++- **42 pruebas locales PASS** (5 nuevas regresiones focalizadas).
++- **18/18 casos herméticos CT637 PASS**, incluido `occurrence identity and authorized handoff recovery`.
++- Evidencia: `2026-12-08-agent-notifications-final-targeted-qa.json`.
++- Aceptación posterior Codex/OpenCode: **issue #316**, no bloquea merge inicial Cline.
++- Outline sigue bloqueado: falta credencial Content Agent autorizada con escritura; no se usó identidad humana ni de otro agente.
++- Merge y producción permanecen gates separados. No se enviaron mensajes Telegram reales.
+diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+index 7fd193f4..02d0c060 100644
+--- a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+@@ -1,7 +1,7 @@
+ # AI Agent Notifications — EVA Telegram · Implementation Plan
+
+ - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+-- **Estado:** `READY_FOR_FINAL_INDEPENDENT_REVIEW` · review-02 técnica DONE · Codex/OpenCode limitados · Outline/merge/producción pendientes
++- **Estado:** `READY_FOR_MERGE_REVIEW` · aceptación final focalizada DONE · Codex/OpenCode diferidos a #316 · Outline/producción pendientes
+ - **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315)
+ - **Ronda/base:** `review-02` · `a875a277653a3f95abbd69caecfd4018fff640f0`
+ - **Rama:** `feat/agent-eva-telegram-notifications`
+diff --git a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
+index c0ab7d75..f10ebbe3 100644
+--- a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS.md
+@@ -1,7 +1,7 @@
+ # AI Agent Notifications · EVA Telegram
+
+ - **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
+-- **Estado:** `review-02` endurecida; 37 pruebas locales, 17/17 hermético, scrape/alertas y Cline real con mock; Codex/OpenCode limitados explícitamente.
++- **Estado:** aceptación final focalizada PASS; 42 pruebas locales y 18/18 hermético. `READY_FOR_MERGE_REVIEW`; Codex/OpenCode diferidos a #316.
+ - **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
+
+ ## Arquitectura y secretos
+diff --git a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py
+index 42a9d70e..e63338c6 100644
+--- a/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py
++++ b/terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/contract.py
+@@ -146,7 +146,7 @@ def normalize(payload: Any) -> tuple[dict, int]:
+     if not isinstance(occurrence_id, str) or len(occurrence_id) > 128:
+         raise ContractError("occurrence_id must be a string of at most 128 characters")
+     result["occurrence_id"] = occurrence_id
+-    occurrence_identity = f"{result['project']}:{result.get('task_id') or 'custom'}:{event}:{occurrence_id}"
++    occurrence_identity = f"{result['project']}:{result.get('task_id') or result['notification_id']}:{event}:{occurrence_id}"
+     result["occurrence_key"] = hashlib.sha256(occurrence_identity.encode()).hexdigest()
+     for key in ("start_time", "completion_time"):
+         result[key] = iso_time(payload.get(key), key)
+diff --git a/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py b/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py
+index 1718f1f2..086e5cb4 100644
+--- a/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py
++++ b/terraform/proxmox/services/infra-pulpo/agent-notifications/intent.py
+@@ -9,7 +9,9 @@ from pathlib import Path
+ BEGIN = "<!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->"
+ END = "<!-- AGENT_NOTIFICATIONS_INTENT_END -->"
+ TERMINAL = {"COMPLETED", "FAILED", "BLOCKED", "CANCELLED"}
+-TERMINAL_EVENTS = {"TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED", "PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "APPROVAL_REQUIRED", "CUSTOM_MESSAGE"}
++RESULT_EVENTS = {"COMPLETED": "TASK_COMPLETED", "FAILED": "TASK_FAILED", "BLOCKED": "TASK_BLOCKED"}
++RESULT_EVENT_NAMES = set(RESULT_EVENTS.values())
++TERMINAL_EVENTS = RESULT_EVENT_NAMES | {"PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "APPROVAL_REQUIRED", "CUSTOM_MESSAGE"}
+
+
+ def parse_time(value: str) -> datetime:
+@@ -30,8 +32,12 @@ def write_intent(path: str | Path, intent: dict) -> None:
+         raise ValueError("invalid notification detail")
+     intent.setdefault("work_status", intent["status"])
+     intent.setdefault("notification_status", "PENDING")
+-    intent.setdefault("task_id", "default-task")
++    if not intent.get("task_id"):
++        # Stable per plan, without sharing a global default between independent tasks.
++        intent["task_id"] = "plan-" + sha256(str(target.resolve()).encode()).hexdigest()[:16]
+     intent.setdefault("project", "default-project")
++    if intent.get("notification_status") != "CANCELLED":
++        intent["notification_status"] = derive_notification_status(intent)
+     block = BEGIN + "\n" + json.dumps(intent, indent=2, ensure_ascii=False) + "\n" + END
+     text = target.read_text(encoding="utf-8") if target.exists() else "# Task plan\n"
+     if BEGIN in text or END in text:
+@@ -73,7 +79,10 @@ def occurrence_key(intent: dict, event: str, occurrence: str | None = None) -> s
+         occurrence = intent.get("occurrence_id", "")
+     if event == "TASK_PROGRESS" and intent.get("periodic"):
+         occurrence = occurrence or intent["periodic"]["next_due_at"]
+-    identity = f"{intent.get('project','default-project')}:{intent.get('task_id','default-task')}:{event}:{occurrence}"
++    task_id = intent.get("task_id")
++    if not task_id:
++        raise ValueError("stable intent task_id required")
++    identity = f"{intent.get('project','default-project')}:{task_id}:{event}:{occurrence}"
+     return sha256(identity.encode()).hexdigest()
+
+
+@@ -85,22 +94,48 @@ def latest_delivery(intent: dict, event: str, occurrence: str | None = None) ->
+     return None
+
+
++def derive_notification_status(intent: dict) -> str:
++    """Aggregate applicable event obligations, never one terminal event globally."""
++    events = intent.get("events", [])
++    work_status = intent.get("work_status", intent.get("status"))
++    expected_result = RESULT_EVENTS.get(work_status)
++    non_result = [event for event in events if event not in RESULT_EVENT_NAMES and event != "TASK_PROGRESS"]
++    applicable = non_result + [event for event in events if event in RESULT_EVENT_NAMES]
++    for event in applicable:
++        delivery = latest_delivery(intent, event)
++        if delivery and delivery.get("status") == "DELIVERY_UNKNOWN":
++            return "DELIVERY_UNKNOWN"
++    for event in non_result:
++        delivery = latest_delivery(intent, event)
++        if not delivery or delivery.get("status") != "DELIVERED":
++            return "PENDING"
++    if any(event in RESULT_EVENT_NAMES for event in events):
++        if not expected_result or expected_result not in events:
++            return "PENDING" if work_status not in TERMINAL else "DELIVERED"
++        delivery = latest_delivery(intent, expected_result)
++        if not delivery or delivery.get("status") != "DELIVERED":
++            return "PENDING"
++    return "DELIVERED"
++
++
+ def notification_action(intent: dict, event: str, occurrence: str | None = None) -> str:
+     if not intent.get("requested") or (
+         event not in intent.get("events", [])
+         and not (event == "TASK_PROGRESS" and (intent.get("periodic") or {}).get("enabled"))
+     ):
+         return "SKIP"
+-    if intent.get("notification_status") in {"DELIVERED", "CANCELLED"}:
++    previous = latest_delivery(intent, event, occurrence)
++    if previous and previous.get("status") == "DELIVERY_UNKNOWN":
++        return "RECONCILE"
++    if intent.get("notification_status") == "CANCELLED":
+         return "SKIP"
+     work_status = intent.get("work_status", intent.get("status"))
++    if event in RESULT_EVENT_NAMES and RESULT_EVENTS.get(work_status) != event:
++        return "SKIP"
+     if work_status in TERMINAL and event not in TERMINAL_EVENTS:
+         return "SKIP"
+-    previous = latest_delivery(intent, event, occurrence)
+     if previous is None:
+         return "SEND"
+-    if previous.get("status") == "DELIVERY_UNKNOWN":
+-        return "RECONCILE"
+     return "SKIP"
+
+
+@@ -135,12 +170,6 @@ def record_delivery(path: str | Path, event: str, notification_id: str, status:
+         existing.update(receipt)
+     else:
+         intent.setdefault("deliveries", []).append(receipt)
+-    if status == "DELIVERY_UNKNOWN":
+-        intent["notification_status"] = "DELIVERY_UNKNOWN"
+-    elif status == "DELIVERED" and event in TERMINAL_EVENTS:
+-        intent["notification_status"] = "DELIVERED"
+-    else:
+-        intent["notification_status"] = "PENDING"
+     write_intent(path, intent)
+     return receipt
+
+@@ -182,9 +211,4 @@ def complete_intent(path: str | Path, result: str, timestamp: str) -> None:
+     intent["completed_at"] = timestamp
+     if intent.get("periodic"):
+         intent["periodic"]["enabled"] = False
+-    required = [event for event in intent["events"] if event in TERMINAL_EVENTS]
+-    if required and all(latest_delivery(intent, event) and latest_delivery(intent, event)["status"] == "DELIVERED" for event in required):
+-        intent["notification_status"] = "DELIVERED"
+-    else:
+-        intent.setdefault("notification_status", "PENDING")
+     write_intent(path, intent)
+diff --git a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py
+index 7ebf158d..97d853f8 100755
+--- a/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py
++++ b/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/e2e.py
+@@ -511,6 +511,51 @@ def case_handoff_dedup():
+     return {"handoff_duplicate": True, "concurrent_handoff_duplicate": True, "original_notification_id": delivered["notification_id"], "extra_telegram_calls": 0}
+
+
++def case_occurrence_identity_and_handoff():
++    control(reset=True)
++    first = payload("CUSTOM_MESSAGE", agent="cline", summary="First independent custom message")
++    second = payload("CUSTOM_MESSAGE", agent="cline", summary="Second independent custom message")
++    first.pop("task_id"); second.pop("task_id")
++    code, _ = send(first, agent="cline", via_n8n=True); assert code == 202
++    wait(first["notification_id"], agent="cline")
++    code, _ = send(second, agent="cline", via_n8n=True); assert code == 202
++    wait(second["notification_id"], agent="cline")
++    count = len(mock_state()["requests"])
++    code, replay = send(second, agent="cline", via_n8n=True)
++    assert code == 200 and replay.get("duplicate") is True
++    assert len(mock_state()["requests"]) == count
++    conflicting = payload("CUSTOM_MESSAGE", agent="cline", key=second["idempotency_key"], summary="Different payload, same agent key")
++    conflicting.pop("task_id")
++    code, _ = send(conflicting, agent="cline", via_n8n=True); assert code == 409
++
++    control([{"delay": 3}], reset=False)
++    pending = payload(agent="codex", summary="Pending delivery recovered by authorized handoff")
++    code, accepted = send(pending, agent="codex", via_n8n=True); assert code == 202
++    handoff = dict(pending); handoff["agent"] = "kimi"; handoff["idempotency_key"] = "authorized-handoff-recovery"
++    code, recovered = send(handoff, agent="kimi", via_n8n=True)
++    assert code == 200 and recovered.get("duplicate") is True
++    assert recovered["notification"]["notification_id"] == pending["notification_id"]
++    intruder = dict(handoff); intruder["agent"] = "intruder"
++    code, denied = http(DIRECT + "/notifications", intruder, direct_headers("intruder", "unauthorized-synthetic"))
++    assert code == 401 and "notification" not in denied
++    status_probe = {"agent": "intruder", "notification_id": pending["notification_id"]}
++    code, denied_status = http(DIRECT + "/status", status_probe, direct_headers("intruder", "unauthorized-synthetic"))
++    assert code == 401 and "notification" not in denied_status, (code, denied_status)
++    wait(pending["notification_id"], agent="codex")
++
++    interrupted = payload(agent="codex", summary="PENDING persisted before interrupted POST")
++    # No POST occurs before this point: the durable notification_id survives the interruption.
++    code, _ = send(interrupted, agent="codex"); assert code == 202
++    wait(interrupted["notification_id"], agent="codex")
++    resumed = dict(interrupted); resumed["agent"] = "kimi"; resumed["idempotency_key"] = "resumed-after-interruption"
++    code, resumed_receipt = send(resumed, agent="kimi")
++    assert code == 200 and resumed_receipt.get("duplicate") is True
++    control([], reset=False)
++    return {"independent_custom_messages": 2, "replay_duplicate": True, "idempotency_conflict_preserved": True,
++            "authorized_handoff_recovered": True, "unauthorized_handoff_and_status": 401,
++            "interrupted_before_post_recovered": True}
++
++
+ def case_body_limits():
+     body = payload(summary="Oversized direct request")
+     body["full_result"] = "x" * 2_300_000
+@@ -636,6 +681,7 @@ def main():
+     record("message above Telegram limit", case_long_message)
+     record("429 retry, idempotency and conflicting payload", case_retry_and_duplicate_prevention)
+     record("cross-agent handoff deduplication", case_handoff_dedup)
++    record("occurrence identity and authorized handoff recovery", case_occurrence_identity_and_handoff)
+     record("unauthorized, destination rejection and redaction", case_auth_destination_and_redaction)
+     record("persistent request, delivery and attempts", case_persistence)
+     record("streaming body limits and malformed requests", case_body_limits)
+diff --git a/terraform/proxmox/tests/agent_notifications/test_final_acceptance.py b/terraform/proxmox/tests/agent_notifications/test_final_acceptance.py
+new file mode 100644
+index 00000000..cf7fc689
+--- /dev/null
++++ b/terraform/proxmox/tests/agent_notifications/test_final_acceptance.py
+@@ -0,0 +1,97 @@
++import importlib.util
++import pathlib
++import sys
++import tempfile
++import unittest
++from uuid import uuid4
++
++ROOT = pathlib.Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT / "services/infra-eva-assistant-bot/compose/api"))
++from agent_notifications.contract import normalize
++
++spec = importlib.util.spec_from_file_location("agent_intent_final", ROOT / "services/infra-pulpo/agent-notifications/intent.py")
++intent = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(intent)
++
++
++def custom_message(summary="Independent custom message"):
++    return {
++        "notification_id": str(uuid4()), "idempotency_key": uuid4().hex,
++        "agent": "cline", "project": "agent-notifications-qa", "event": "CUSTOM_MESSAGE",
++        "title": "Custom QA", "summary": summary,
++    }
++
++
++class FinalTargetedAcceptanceTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory()
++        self.path = pathlib.Path(self.temp.name) / "plan.md"
++
++    def tearDown(self):
++        self.temp.cleanup()
++
++    def write(self, events):
++        intent.write_intent(self.path, {
++            "requested": True, "task_id": "final-targeted-314", "project": "agent-notifications-qa",
++            "events": events, "detail": "summary", "current_agent": "cline", "status": "IN_PROGRESS",
++        })
++
++    def test_pr_created_does_not_suppress_completion_obligation(self):
++        self.write(["PR_CREATED", "TASK_COMPLETED"])
++        intent.record_delivery(self.path, "PR_CREATED", "pr-created-1", "DELIVERED", "2026-12-08T09:00:00+00:00")
++        self.assertEqual("PENDING", intent.load_intent(self.path)["notification_status"])
++        intent.complete_intent(self.path, "COMPLETED", "2026-12-08T09:01:00+00:00")
++        loaded = intent.load_intent(self.path)
++        self.assertTrue(intent.should_notify(loaded, "TASK_COMPLETED"))
++        intent.record_delivery(self.path, "TASK_COMPLETED", "completed-1", "DELIVERED", "2026-12-08T09:02:00+00:00")
++        loaded = intent.load_intent(self.path)
++        self.assertEqual("DELIVERED", loaded["notification_status"])
++        self.assertFalse(intent.should_notify(loaded, "TASK_COMPLETED"))
++        self.assertEqual(2, len(loaded["deliveries"]))
++
++    def test_result_events_follow_actual_terminal_result(self):
++        for work_status, expected in (("COMPLETED", "TASK_COMPLETED"), ("FAILED", "TASK_FAILED"), ("BLOCKED", "TASK_BLOCKED")):
++            with self.subTest(work_status=work_status):
++                self.write(["TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED"])
++                intent.complete_intent(self.path, work_status, "2026-12-08T09:00:00+00:00")
++                loaded = intent.load_intent(self.path)
++                for event in ("TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED"):
++                    self.assertEqual(event == expected, intent.should_notify(loaded, event))
++                intent.record_delivery(self.path, expected, f"result-{expected}", "DELIVERED", "2026-12-08T09:01:00+00:00")
++                self.assertEqual("DELIVERED", intent.load_intent(self.path)["notification_status"])
++
++    def test_custom_messages_have_independent_default_occurrences(self):
++        first_body = custom_message("first")
++        first, _ = normalize(first_body)
++        second, _ = normalize(custom_message("second"))
++        self.assertNotEqual(first["occurrence_key"], second["occurrence_key"])
++        repeated, _ = normalize(dict(first_body))
++        self.assertEqual(first["occurrence_key"], repeated["occurrence_key"])
++        self.assertEqual(first["idempotency_key"], repeated["idempotency_key"])
++
++    def test_independent_plans_do_not_share_default_task_identity(self):
++        other = pathlib.Path(self.temp.name) / "other-plan.md"
++        for path in (self.path, other):
++            intent.write_intent(path, {
++                "requested": True, "events": ["TASK_COMPLETED"], "detail": "summary",
++                "current_agent": "cline", "status": "IN_PROGRESS",
++            })
++        first, second = intent.load_intent(self.path), intent.load_intent(other)
++        self.assertNotEqual(first["task_id"], second["task_id"])
++        self.assertNotEqual(intent.occurrence_key(first, "TASK_COMPLETED"), intent.occurrence_key(second, "TASK_COMPLETED"))
++
++    def test_handoff_recovers_pending_before_post_without_duplicate(self):
++        self.write(["TASK_COMPLETED"])
++        intent.complete_intent(self.path, "COMPLETED", "2026-12-08T09:00:00+00:00")
++        intent.record_delivery(self.path, "TASK_COMPLETED", "pending-before-post", "PENDING", "2026-12-08T09:00:01+00:00")
++        intent.handoff_intent(self.path, "kimi", "2026-12-08T09:00:02+00:00")
++        recovered = intent.load_intent(self.path)
++        pending = intent.pending_notification(recovered, "TASK_COMPLETED")
++        self.assertEqual("pending-before-post", pending["notification_id"])
++        self.assertFalse(intent.should_notify(recovered, "TASK_COMPLETED"))
++        intent.record_delivery(self.path, "TASK_COMPLETED", pending["notification_id"], "DELIVERED", "2026-12-08T09:00:03+00:00")
++        self.assertEqual(1, len(intent.load_intent(self.path)["deliveries"]))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/terraform/proxmox/tests/agent_notifications/test_intent.py b/terraform/proxmox/tests/agent_notifications/test_intent.py
+index d7e91f0a..9156eb31 100644
+--- a/terraform/proxmox/tests/agent_notifications/test_intent.py
++++ b/terraform/proxmox/tests/agent_notifications/test_intent.py
+@@ -37,11 +37,16 @@ class PersistentIntentTests(unittest.TestCase):
+         self.assertEqual("codex", loaded["current_agent"])
+         self.assertEqual("cline", loaded["handoffs"][0]["from"])
+
+-    def test_completion_only_and_authorized_failure_blocked(self):
++    def test_result_events_wait_for_actual_terminal_result(self):
+         self.assertFalse(intent_module.should_notify(self.intent, "TASK_STARTED"))
+         self.assertFalse(intent_module.should_notify(self.intent, "TASK_PROGRESS"))
+         for event in ("TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED"):
+-            self.assertTrue(intent_module.should_notify(self.intent, event))
++            self.assertFalse(intent_module.should_notify(self.intent, event))
++        intent_module.complete_intent(self.path, "COMPLETED", "2026-12-07T21:00:00+00:00")
++        loaded = intent_module.load_intent(self.path)
++        self.assertTrue(intent_module.should_notify(loaded, "TASK_COMPLETED"))
++        self.assertFalse(intent_module.should_notify(loaded, "TASK_FAILED"))
++        self.assertFalse(intent_module.should_notify(loaded, "TASK_BLOCKED"))
+
+     def test_delivery_is_recoverable_after_transfer(self):
+         intent_module.record_delivery(self.path, "TASK_COMPLETED", "11111111-1111-4111-8111-111111111111", "DELIVERED", "2026-12-07T21:00:00+00:00")
