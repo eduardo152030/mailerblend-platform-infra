@@ -49,7 +49,7 @@ Se reutilizó el mismo [recuperador](../../scripts/recover-sgtm-614.py), ahora c
 perfil explícito `--ct 615`; el comportamiento614 por defecto se conserva y **no
 se ejecutó CT614**. Perfil fija host, proyecto, base activa, nombres, puertos y
 selector de sonda. La misma receta
-[healthcheck nativo](../../services/infra-nucleoedge/proposals/d043/healthcheck.native.yml)
+[healthcheck nativo](../../services/infra-mailerblend-edge/recovery/healthcheck.native.yml)
 se aplica en `/opt/infra-mailerblend-edge/healthcheck.native.yml` sobre la base
 ACTIVA `/opt/infra-mailerblend-edge/docker-compose.yml`, no una copia histórica.
 

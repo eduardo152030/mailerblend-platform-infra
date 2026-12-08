@@ -7,7 +7,7 @@ from pathlib import Path
 BASE=Path('/opt/infra-nucleoedge/docker-compose.yml')
 OVERLAY=BASE.parent/'healthcheck.native.yml'
 NAMES={'sgtm_preview':'infra-nucleoedge-sgtm_preview-1','sgtm':'infra-nucleoedge-sgtm-1'}
-RECIPE=Path(__file__).resolve().parents[1]/'services/infra-nucleoedge/proposals/d043/healthcheck.native.yml'
+RECIPE=Path(__file__).resolve().parents[1]/'services/infra-mailerblend-edge/recovery/healthcheck.native.yml'
 CT=614
 PROJECT='infra-nucleoedge'
 PORTS={'sgtm_preview':8092,'sgtm':8091}
