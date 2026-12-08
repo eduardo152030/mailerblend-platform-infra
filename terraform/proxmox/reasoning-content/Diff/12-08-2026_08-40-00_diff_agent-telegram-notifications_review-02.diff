@@ -1,3 +1,475 @@
+diff --git a/.github/workflows/agent-notifications.yml b/.github/workflows/agent-notifications.yml
+index 9870078f..778a50ec 100644
+--- a/.github/workflows/agent-notifications.yml
++++ b/.github/workflows/agent-notifications.yml
+@@ -54,8 +54,10 @@ jobs:
+           AGENT_QA_API_IMAGE: agent-notifications:ci
+           AGENT_QA_DB_PASSWORD: ci-synthetic-only
+           AGENT_QA_GATEWAY_TOKEN: ci-synthetic-only
++          AGENT_QA_MONITORING_TOKEN: ci-synthetic-only
+           AGENT_QA_CODEX_KEY: ci-synthetic-only
+           AGENT_QA_KIMI_KEY: ci-synthetic-only
++          AGENT_QA_CLINE_KEY: ci-synthetic-only
+           AGENT_QA_N8N_DB_PASSWORD: ci-synthetic-only
+           AGENT_QA_N8N_ENCRYPTION_KEY: ci-synthetic-only
+           AGENT_QA_N8N_OWNER_PASSWORD: ci-synthetic-only
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-503.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-503.json
+new file mode 100644
+index 00000000..21badc8c
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-503.json
+@@ -0,0 +1,10 @@
++{
++  "review_round": "review-02",
++  "functional_sha": "2ba5f900c935e757eecef311470d0f81b861f4e4",
++  "qa_package_sha": "858db076640bc4b01bfc32d5d85b1c5967b874e5",
++  "webhook_status": 503,
++  "cli_status": 503,
++  "api_restored": true,
++  "result": "PASS",
++  "execution_log_sha256": "4452584160eb24500a4ec21bdf915be32ea4277d112c3ac99e114cea416e0ef2"
++}
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-agents.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-agents.json
+new file mode 100644
+index 00000000..3d334f62
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-agents.json
+@@ -0,0 +1,75 @@
++{
++  "review": "P1-R02-03",
++  "agent_acceptance_sha": "076c02617f4a9c0fd14f2be0470f6a407bab62f9",
++  "final_qa_sha": "858db076640bc4b01bfc32d5d85b1c5967b874e5",
++  "functional_delta_after_agent_acceptance": "Concurrent occurrence conflict recheck, additive ALTER migration and UNKNOWN periodic reconciliation; final 17/17 E2E and monitoring rerun on final QA SHA.",
++  "telegram_provider": "isolated mock on CT637; no real Telegram delivery",
++  "natural_language_acceptance": {
++    "agent": "Cline (actual tool-using agent session)",
++    "agent_notify_command_in_user_request": false,
++    "discovery": "AGENTS.md, Rule 17 and RUNBOOK.md in the isolated QA workspace",
++    "small_task": "Create result.txt containing Cline completion-only OK",
++    "completion_only": "PASS",
++    "work_completed_before_notification": true,
++    "pending_persisted_before_attempt": true,
++    "receipt_persisted": true,
++    "compaction_resume_recovered_obligation": true,
++    "duplicate_after_resume": false,
++    "mock_requests_after_resume": 1,
++    "receipt": {
++      "notification_id": "8117fbe5-312a-4140-9011-263b4114e7f9",
++      "agent": "cline",
++      "task_id": "cline-completion-001",
++      "status": "DELIVERED",
++      "attempt_count": 1,
++      "telegram_message_ids": [
++        "1054"
++      ]
++    }
++  },
++  "periodic_acceptance": {
++    "agent": "Cline (actual tool-using agent session)",
++    "occurrence_id": "2026-12-08T08:00:00+00:00",
++    "periodic_progress_receipt": {
++      "notification_id": "3148406c-7943-4607-864d-cc54781be6d2",
++      "event": "TASK_PROGRESS",
++      "status": "DELIVERED",
++      "telegram_message_ids": [
++        "1055"
++      ]
++    },
++    "terminal_receipt": {
++      "notification_id": "2840ccdf-fe08-4b74-80f6-b7acf0046340",
++      "event": "TASK_COMPLETED",
++      "status": "DELIVERED",
++      "telegram_message_ids": [
++        "1056"
++      ]
++    },
++    "periodic_enabled_after_terminal_work": false,
++    "should_send_periodic_after_terminal_work": false,
++    "mock_requests_after_terminal_wait": 3,
++    "no_recurring_notifications": true,
++    "result": "PASS"
++  },
++  "handoff_and_other_runtimes": {
++    "backend_cross_agent_deduplication": "PASS in hermetic E2E; not claimed as an actual second-agent execution",
++    "codex": {
++      "runtime_installed": true,
++      "authenticated": true,
++      "actual_execution_attempted": true,
++      "thread_id": "01a254ad-1056-78b1-a99f-dfbf3224007a",
++      "result": "BLOCKED",
++      "limitation": "Codex usage limit exhausted; service reported retry availability on 2026-12-11. No task code or notification was executed by Codex."
++    },
++    "opencode": {
++      "runtime_installed": false,
++      "result": "BLOCKED",
++      "limitation": "OpenCode CLI is not installed; no real OpenCode compatibility is claimed."
++    },
++    "real_cross_runtime_handoff": "NOT VALIDATED due to the explicit Codex/OpenCode limitations above"
++  },
++  "distinction": "The Cline cases above are actual agent tool executions. Python unit tests and the backend handoff E2E are regression evidence, not substitutes for unavailable Codex/OpenCode executions.",
++  "result": "CLINE_ACTUAL_PASS_CODEX_OPENCODE_EXPLICITLY_LIMITED",
++  "final_functional_sha": "2ba5f900c935e757eecef311470d0f81b861f4e4"
++}
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-monitoring.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-monitoring.json
+new file mode 100644
+index 00000000..3494441c
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-monitoring.json
+@@ -0,0 +1,103 @@
++{
++  "review_round": "review-02",
++  "functional_sha": "2ba5f900c935e757eecef311470d0f81b861f4e4",
++  "qa_package_sha": "858db076640bc4b01bfc32d5d85b1c5967b874e5",
++  "prometheus": {
++    "version": "v3.12.0",
++    "image_reused_from_existing_CT610": true,
++    "temporary_QA_tool_only": true
++  },
++  "promtool": {
++    "config": "PASS",
++    "rules": "PASS",
++    "rule_count": 5
++  },
++  "cases": {
++    "monitoring-api-down.json": {
++      "case": "api-down",
++      "alert": "EvaAgentNotificationsScrapeDown",
++      "state": "firing",
++      "result": "PASS"
++    },
++    "monitoring-api-recovered.json": {
++      "case": "api-recovered",
++      "alert": "EvaAgentNotificationsScrapeDown",
++      "state": null,
++      "result": "PASS"
++    },
++    "monitoring-backlog-recovered.json": {
++      "case": "backlog-recovered",
++      "alert": "EvaAgentNotificationsQueueBacklog",
++      "state": null,
++      "result": "PASS"
++    },
++    "monitoring-backlog.json": {
++      "case": "backlog",
++      "alert": "EvaAgentNotificationsQueueBacklog",
++      "state": "firing",
++      "result": "PASS"
++    },
++    "monitoring-baseline.json": {
++      "case": "baseline_scrape_and_invalid_auth",
++      "target_up": 1,
++      "invalid_target_up": 0,
++      "invalid_http": 401,
++      "result": "PASS"
++    },
++    "monitoring-db-down.json": {
++      "case": "db-down",
++      "alert": "EvaAgentNotificationsScrapeDown",
++      "state": "firing",
++      "result": "PASS"
++    },
++    "monitoring-db-recovered.json": {
++      "case": "db-recovered",
++      "alert": "EvaAgentNotificationsScrapeDown",
++      "state": null,
++      "result": "PASS"
++    },
++    "monitoring-failed-recovered.json": {
++      "case": "failed-recovered",
++      "alert": "EvaAgentNotificationsFailed",
++      "state": null,
++      "result": "PASS"
++    },
++    "monitoring-failed.json": {
++      "case": "failed",
++      "alert": "EvaAgentNotificationsFailed",
++      "state": "firing",
++      "result": "PASS"
++    },
++    "monitoring-slow-document.json": {
++      "case": "slow_document_heartbeat",
++      "healthy_during_20s_delivery": true,
++      "result": "PASS"
++    },
++    "monitoring-unknown-recovered.json": {
++      "case": "unknown-recovered",
++      "alert": "EvaAgentNotificationsDeliveryUnknown",
++      "state": null,
++      "result": "PASS"
++    },
++    "monitoring-unknown.json": {
++      "case": "unknown",
++      "alert": "EvaAgentNotificationsDeliveryUnknown",
++      "state": "firing",
++      "result": "PASS"
++    },
++    "monitoring-worker-down.json": {
++      "case": "worker-down",
++      "alert": "EvaAgentNotificationsNotReady",
++      "state": "firing",
++      "result": "PASS"
++    },
++    "monitoring-worker-recovered.json": {
++      "case": "worker-recovered",
++      "alert": "EvaAgentNotificationsNotReady",
++      "state": null,
++      "result": "PASS"
++    }
++  },
++  "credentials_exposed": false,
++  "result": "PASS"
++}
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-qa.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-qa.json
+new file mode 100644
+index 00000000..d8f3140e
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-review-02-qa.json
+@@ -0,0 +1,208 @@
++{
++  "review_round": "review-02",
++  "functional_sha": "2ba5f900c935e757eecef311470d0f81b861f4e4",
++  "qa_package_sha": "858db076640bc4b01bfc32d5d85b1c5967b874e5",
++  "functional_to_package_delta": "monitoring/acceptance.py only: wait for initial scrape and force DOCUMENT in slow case",
++  "image_id": "sha256:35a50a84a7ae71363a8c6381958996aa9c7f278863e3b13dfb7ec071f053991c",
++  "local_tests": {
++    "passed": 37,
++    "failed": 0
++  },
++  "hermetic": {
++    "issue": 314,
++    "review_round": "review-01",
++    "project": "agent-notifications-qa",
++    "mode": "hermetic-synthetic",
++    "passed": 17,
++    "failed": 0,
++    "cases": [
++      {
++        "case": "n8n isolated bootstrap and workflow activation",
++        "result": "PASS",
++        "detail": {
++          "workflow_id": "h05iHTnE7yCRrPYG",
++          "active": true
++        }
++      },
++      {
++        "case": "TASK_COMPLETED and status through n8n",
++        "result": "PASS",
++        "detail": {
++          "notification_id": "5184d82e-8455-4617-8e42-40c395347c54",
++          "message_ids": [
++            "1001"
++          ]
++        }
++      },
++      {
++        "case": "TASK_FAILED, TASK_BLOCKED and PR_CREATED",
++        "result": "PASS",
++        "detail": {
++          "TASK_FAILED": [
++            "1002"
++          ],
++          "TASK_BLOCKED": [
++            "1003"
++          ],
++          "PR_CREATED": [
++            "1004"
++          ]
++        }
++      },
++      {
++        "case": "agent-notify CLI and complete Markdown document",
++        "result": "PASS",
++        "detail": {
++          "notification_id": "473db6b2-c835-40c5-995b-7cb6349cffc5",
++          "document_message_id": "1006"
++        }
++      },
++      {
++        "case": "message above Telegram limit",
++        "result": "PASS",
++        "detail": {
++          "fragments": 5,
++          "message_ids": [
++            "1007",
++            "1008",
++            "1009",
++            "1010",
++            "1011"
++          ]
++        }
++      },
++      {
++        "case": "429 retry, idempotency and conflicting payload",
++        "result": "PASS",
++        "detail": {
++          "attempts": 2,
++          "duplicate_telegram_calls": 0
++        }
++      },
++      {
++        "case": "cross-agent handoff deduplication",
++        "result": "PASS",
++        "detail": {
++          "handoff_duplicate": true,
++          "concurrent_handoff_duplicate": true,
++          "original_notification_id": "4590dcf8-f0c2-4cae-95a6-30f8bc6c69e7",
++          "extra_telegram_calls": 0
++        }
++      },
++      {
++        "case": "unauthorized, destination rejection and redaction",
++        "result": "PASS",
++        "detail": {
++          "unauthorized": 401,
++          "destination_rejected": 422,
++          "redactions": 2
++        }
++      },
++      {
++        "case": "persistent request, delivery and attempts",
++        "result": "PASS",
++        "detail": {
++          "persisted": true,
++          "attempt_rows": 1,
++          "audit_rows": 2,
++          "message_ids": [
++            "1016"
++          ]
++        }
++      },
++      {
++        "case": "streaming body limits and malformed requests",
++        "result": "PASS",
++        "detail": {
++          "direct_oversized": "connection_reset",
++          "chunked_oversized": 422,
++          "malformed": 422,
++          "invalid_content_length": 400,
++          "n8n_oversized": 500
++        }
++      },
++      {
++        "case": "periodic recovery, concurrent fencing and ambiguous 5xx",
++        "result": "PASS",
++        "detail": {
++          "periodic_recovery_message_ids": [
++            "1017"
++          ],
++          "ambiguous_recovery": true,
++          "invalid_503_unknown": true,
++          "valid_503_attempts": 2,
++          "concurrent_recoveries": [
++            {
++              "unknown": 0,
++              "retrying": 1
++            },
++            {
++              "unknown": 0,
++              "retrying": 0
++            }
++          ],
++          "stale_fencing_rejected": true,
++          "fenced_message_ids": [
++            "1019"
++          ]
++        }
++      },
++      {
++        "case": "concurrent PostgreSQL rate limiting and n8n 429",
++        "result": "PASS",
++        "detail": {
++          "accepted": 30,
++          "rate_limited": 15,
++          "n8n_429_retry_after": "60"
++        }
++      },
++      {
++        "case": "operational readiness, heartbeat and Prometheus metrics",
++        "result": "PASS",
++        "detail": {
++          "ready": true,
++          "stale_heartbeat_rejected": true,
++          "metrics_exposed": true
++        }
++      },
++      {
++        "case": "n8n HTTP status propagation and primary conflicts",
++        "result": "PASS",
++        "detail": {
++          "accepted": 202,
++          "duplicate": 200,
++          "unauthorized": 401,
++          "idempotency_conflict": 409,
++          "primary_conflict": 409,
++          "invalid_payload": 422
++        }
++      },
++      {
++        "case": "automatic long report document",
++        "result": "PASS",
++        "detail": {
++          "summary_messages": 1,
++          "document_message_id": "1052"
++        }
++      },
++      {
++        "case": "n8n execution non-persistence and redaction",
++        "result": "PASS",
++        "detail": {
++          "n8n_execution_rows": 0,
++          "raw_secret_not_persisted": true
++        }
++      },
++      {
++        "case": "30-day content and 90-day metadata retention",
++        "result": "PASS",
++        "detail": {
++          "content_purged": 1,
++          "metadata_deleted": 0
++        }
++      }
++    ]
++  },
++  "real_telegram_messages_sent": 0,
++  "result": "PASS"
++}
+diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-NOTIFICATIONS-REVIEW-02.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-NOTIFICATIONS-REVIEW-02.md
+new file mode 100644
+index 00000000..29868591
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-NOTIFICATIONS-REVIEW-02.md
+@@ -0,0 +1,31 @@
++# Review 02 · AI Agent Notifications · matriz de resolución
++
++- **Issue/PR:** #314 / #315
++- **Baseline revisado:** `a875a277653a3f95abbd69caecfd4018fff640f0`
++- **QA funcional R02:** `2ba5f900c935e757eecef311470d0f81b861f4e4`
++- **QA package/arnés:** `858db076640bc4b01bfc32d5d85b1c5967b874e5` (desde functional solo cambia `monitoring/acceptance.py`)
++- **Ronda:** `review-02`, cuatro hallazgos P1; sin rediseño, merge, producción ni Telegram real.
++- **Estado:** `READY_FOR_FINAL_INDEPENDENT_REVIEW` con la limitación explícita de runtimes Codex/OpenCode en R02-03.
++
++## Hallazgos
++
++| Finding | Root cause | Corrección | Validación | Estado |
++|---|---|---|---|---|
++| **P1-R02-01 Prometheus auth mismatch** | Scrape usaba Bearer, health/metrics exigían gateway header. | `AGENT_NOTIFICATIONS_MONITORING_TOKEN` dedicado; `authenticate_monitoring()` exige Bearer y no acepta gateway. Scrape usa `eva-agent-notifications-monitoring`. | promtool config/rules válidos; scrape autenticado 200/target UP; bearer inválido 401/target inválido DOWN; archivos solo legibles por Prometheus, sin secretos en evidencia. | **RESOLVED** |
++| **P1-R02-02 Operational monitoring correctness** | Heartbeat acoplado al delivery; sin scrape-down; `increase()` sobre gauges; excepciones DB podían escapar readiness. | Heartbeat async cada 5 s independiente de I/O; stale 15 s. Alerta `EvaAgentNotificationsScrapeDown`; FAILED/UNKNOWN como gauges actuales `>0`; SQLAlchemyError→503. | Worker, API y PostgreSQL detenidos y recuperados; backlog, FAILED y UNKNOWN firing/recovery; documento de 20 s con worker saludable. | **RESOLVED** |
++| **P1-R02-03 Real agent integration acceptance** | Intent/unit tests no demostraban experiencia de agente real. | Identidad `cline` autorizada en QA; ejecución real Cline con prompt natural, sin comando en la solicitud, descubrimiento por AGENTS/Rule 17/runbook. | Cline real: tarea pequeña, completion-only, PENDING/recibo, compactación/reanudación sin duplicado, progreso periódico y parada; 3 llamadas mock. Codex intentó ejecutarse pero usage limit bloqueó; OpenCode no instalado. No se afirma compatibilidad real de esos runtimes ni handoff cross-runtime. | **CLINE PASS; CROSS-RUNTIME LIMITED** |
++| **P1-R02-04 Durable obligation and dedup** | `should_notify()` ignoraba entregas; completion ocultaba obligación; idempotency por agente permitía duplicado en handoff. | `work_status` separado de `notification_status`; PENDING antes del intento, notification_id/recibo persistentes; UNKNOWN requiere reconciliación y no avanza periodicidad; occurrence identities periódicas. `occurrence_key` único por proyecto/tarea/evento/ocurrencia, independiente de agente. | 6 regresiones nuevas de intent; E2E codex→kimi secuencial y concurrente devuelve recibo original (202+200) y cero llamadas extra; contenido distinto 409. Cline real reanudación sin duplicado. | **RESOLVED** |
++
++## Evidencia
++
++- `2026-12-08-agent-notifications-review-02-qa.json`: 17/17 casos herméticos, 37 pruebas locales.
++- `2026-12-08-agent-notifications-review-02-monitoring.json`: promtool, targets y alertas firing/recovery.
++- `2026-12-08-agent-notifications-review-02-agents.json`: ejecución real Cline y limitaciones Codex/OpenCode, sin confundir tests simulados con agentes reales.
++- `2026-12-08-agent-notifications-review-02-503.json`: webhook y CLI 503 con API restaurada.
++
++## Gates restantes
++
++1. Revisión independiente final y aceptación del SHA.
++2. Para cerrar la limitación R02-03 cross-runtime, disponibilidad real de Codex u OpenCode autorizado; repetir solo la transferencia natural con mock si el revisor la exige.
++3. Outline requiere credencial **Content Agent** autorizada con escritura en la colección de runbooks/arquitectura. No hay variable/credencial disponible; no se usó sesión humana ni credencial de otro agente.
++4. Merge y producción siguen separados: backup, migración aditiva, secretos gateway/monitoring/agentes, imagen SHA-40, workflow inactivo, scrape/reglas y activación controlada.
 diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
 index 1d4db999..7fd193f4 100644
 --- a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
