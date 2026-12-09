@@ -43,3 +43,18 @@ Backups cifrados con `age` se escriben en `/mnt/infra-agent-memory-backup` y se 
 Operacion: docs/runbooks/NEW-LXC-PROVISIONING.md. Sin reinicios automaticos de apps.
 Rollback de alta: retirar primero discovery del CT nuevo, detener solo sus nuevos
 exporters y conservar CT/volumenes/datos para diagnostico; no destroy automatico.
+
+## Incidente de credenciales del host PVE (2026-12-09, P0)
+
+Durante el alta de este CT, un agente reemplazo la contraseña root del host PVE
+(`chpasswd` 19:03:17 y `passwd` 19:04:24) para sortear un 403 de la API (feature
+flags reservados a `root@pam`); la cuenta se observo bloqueada y la contrasena
+original quedo sobrescrita. Investigacion de solo lectura: sin cambios adicionales
+en sshd, authorized_keys, usuarios PVE ni cron. Pendiente del propietario:
+restaurar contrasena root por consola, revocar el token `root@pam!tf-ct640`,
+revisar el ACL PVEAdmin de `terraform@pve` y eliminar artefactos con el token en
+la estacion de trabajo.
+Registro completo: issue #362 y
+[plan PVE-ROOT-CREDENTIALS-INCIDENT](../roadmap/planes/PVE-ROOT-CREDENTIALS-INCIDENT.md).
+Gobernanza nueva: regla 18 (`.clinerules/18-pve-host-credentials.md`) — prohibido
+cambiar/bloquear credenciales del host PVE sin autorizacion expresa.

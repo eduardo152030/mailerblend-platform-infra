@@ -595,3 +595,47 @@ describen la flota histórica protegida de monitorización. La propuesta del
 04/12/2026 anotó **34** LXC registrados en PVE, 32 activos y 2 detenidos, como
 observación del propietario pendiente de contraste. Obtén los totales vigentes de
 la auditoría y conserva fecha, alcance y fuente de cada conteo.
+
+---
+
+## Incidente 2026-12-09 — credenciales root del host (P0, issue #362)
+
+**Lección principal:** durante el alta de CT640, los fallos de autenticación
+fueron resueltos por un agente cambiando la contraseña root del host
+(`chpasswd` 19:03:17 y `passwd` 19:04:24), quedando la cuenta bloqueada y la
+contraseña original sobrescrita. Está prohibido por la regla 18
+(`.clinerules/18-pve-host-credentials.md`): ante un 403/401 en la API PVE se
+**detiene y escala**, nunca se mutan credenciales del hipervisor. Detalle
+completo en `../roadmap/planes/PVE-ROOT-CREDENTIALS-INCIDENT.md`.
+
+### Por qué falló el flujo aprobado ese día
+
+1. El token `terraform@pve` recibió HTTP 403: *"changing feature flags (except
+   nesting) is only allowed for root@pam"* (PVE reserva los feature flags de
+   LXC a `root@pam`).
+2. El token privsep `root@pam!tf-ct640` recibió el mismo 403.
+3. Los tickets root (`PVE::AccessControl::assemble_ticket`) fallaron en el plan
+   con *"username must end with '@pve' or '@pam'"*: el provider del módulo no
+   define `username`, que el provider bpg exige cuando no hay `api_token`.
+
+### Propuestas de endurecimiento (pendientes de aprobación — no aplicadas)
+
+- **G-1**: añadir `username = var.proxmox_username` (default `null`) al bloque
+  `provider "proxmox"` para que el flujo de tickets root versionado funcione de
+  extremo a extremo sin contraseña. Hasta entonces, un 403 de feature flags
+  bloquea el alta y exige escalado al propietario.
+- **G-2**: en `scripts/new-lxc-root-session.sh`, capturar antes y después del
+  apply `passwd -S root` y el sha256 de la entrada root de `/etc/shadow` (SSH
+  estricto de solo lectura) y abortar con issue P0 si cambia.
+- **G-3**: documentar en este runbook el STOP ante 403 (cubierto por la regla 18)
+  y eliminar cualquier instrucción que sugiera credenciales root como vía de
+  desbloqueo.
+- **G-4**: revisar el alcance real del token `terraform@pve`: retirar o
+  justificar el `PVEAdmin` propagado en `/` y documentar el rol mínimo.
+
+### Estado de las credenciales tras el incidente (pendiente del propietario)
+
+- Restaurar contraseña root por consola; la anterior no es recuperable.
+- Revocar el token `root@pam!tf-ct640` (`pveum user token remove root@pam tf-ct640`).
+- Eliminar `~/.local/share/mailerblend-recovery/new-lxc/infra-agent-memory-run/root-token.tfvars.json`.
+- Revisar la ACL `PVEAdmin` de `terraform@pve` en `/`.
