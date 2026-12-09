@@ -40,6 +40,8 @@ class CustomizationFileTests(unittest.TestCase):
                 self.assertEqual(metadata["target"], "vscode")
                 self.assertTrue(metadata["description"])
                 self.assertLessEqual(len(body.splitlines()), 60)
+                self.assertIn("ai-memory", body)
+                self.assertIn("MEMORY: UNAVAILABLE — not queried", body)
                 self.assertLessEqual(set(metadata["tools"]), LOCAL_TOOLS)
                 self.assertNotIn("*", metadata["tools"])
                 self.assertEqual(metadata["agents"], [])

@@ -10,7 +10,7 @@ agents: []
 
 Use only the central `agent-notify` client. Notifications are opt-in.
 
-1. Require explicit owner authorization for the event. Record requested events, `summary` or `full_result`, periodicity, stop condition, stable task ID, and occurrence in the task plan before sending. No unsolicited or duplicate events.
+1. At task start, query synthetic/test ai-memory if available; otherwise record `MEMORY: UNAVAILABLE — not queried` in `STATE.md`. Require explicit owner authorization for the event. Record requested events, `summary` or `full_result`, periodicity, stop condition, stable task ID, and occurrence in the task plan before sending. No unsolicited or duplicate events.
 2. Use agent identity `mac-ai` for MCA unless the owner provisioned another identity. Load connection settings without displaying them: `set -a; . "$HOME/.config/agent-notify/config.env"; set +a`. The client consumes `AGENT_NOTIFY_URL` and `AGENT_NOTIFY_TOKEN`.
 3. Never search source for credentials or use `TELEGRAM_BOT_TOKEN`, `AGENT_NOTIFICATIONS_GATEWAY_TOKEN`, `AGENT_NOTIFICATIONS_AGENT_KEYS`, `X-EVA-Agent-Gateway`, `chat_id`, recipient, or destination. Never request the bot token or chat ID.
 4. Use `agent-notify --agent mac-ai --project PROJECT --task-id ID --event EVENT --title TITLE --status PASS|FAIL|BLOCKED --summary SUMMARY --wait`. Use `--full-result`, `--full-result-file`, or `--report-file` when full results were requested.

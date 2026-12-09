@@ -55,8 +55,8 @@ Copilot Chat is not installed in this execution environment, so actual Local JSO
 | `mca-planner` | 6 | 720–1,320 | 378 |
 | `mca-implementer` | 9 | 1,080–1,980 | 430 |
 | `mca-reviewer` | 7 | 840–1,540 | 384 |
-| `content-agent` | 9 | 1,080–1,980 | 509 |
-| `agent-notifier` | 2 | 240–440 | 464 |
+| `content-agent` | 9 | 1,080–1,980 | 541 |
+| `agent-notifier` | 2 | 240–440 | 496 |
 
 The direct API smoke does not include VS Code tool schemas and cannot validate this proxy. Capture Local debug logs for actual measurements.
 
@@ -166,7 +166,7 @@ The implementation used `max(low, min(high, value))` with an explicit `low > hig
 
 The owner-requested terminal `[TEST]` notification used the central `agent-notify` client with the existing private configuration and `--wait`. Result: **DELIVERED** (HTTP 200 on final status), notification `56a8f638-88b2-4f5e-944c-c743914ef65b`, Telegram message `4449`. The durable intent in `PLAN.md` records the receipt and completion. No bot token, chat ID, gateway secret, or internal agent key was inspected or disclosed.
 
-Package commit: `7a6fc61f` (`chore: add native VS Code agents for MCA`). A subsequent local evidence commit records this delivery. Push/PR: **NOT DONE**, as required.
+Initial package commit: `7a6fc61f` (`chore: add native VS Code agents for MCA`). Subsequent local commits record delivery evidence and the final inline-memory compliance check. Push/PR: **NOT DONE**, as required.
 
 ## Operational next steps
 
