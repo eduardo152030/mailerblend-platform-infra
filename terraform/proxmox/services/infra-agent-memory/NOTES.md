@@ -15,6 +15,10 @@ Estado: OPERATIONAL desde 2026-12-09. Acceso HTTPS en https://192.168.1.76:49374
 healthz UP, MCP endpoints activos, backups cifrados en /mnt/infra-agent-memory-backup,
 monitorizacion Prometheus publicada en CT610. Integracion Codex BLOCKED_BY_PROVIDER_QUOTA.
 
+Cliente WSL para Kimi y MCA disponible en `bin/memory`; usa el endpoint MCP HTTP
+con el CA anclado y una API key nativa por agente. Ver runbook
+`docs/runbooks/AGENT-MEMORY-CLIENT.md`. Integracion MCP nativa cliente seguira en #332.
+
 [Plan de implementacion](../../docs/roadmap/planes/AGENT-MEMORY-IMPLEMENTATION.md) ·
 [Ficha de inventario](../../docs/inventory/640-LXC-INVENTORY.md) ·
 [Runbook de alta](../../docs/runbooks/NEW-LXC-PROVISIONING.md)

@@ -42,6 +42,21 @@ de restauración aislada PASS. Codex queda BLOCKED_BY_PROVIDER_QUOTA.
 Phase 1B sigue **NO-GO** hasta satisfacer sus puertas originales,
 incluido T06-P. El diseño del checkpoint activo se rastrea en #311.
 
+**9 de diciembre de 2026 (Europe/Madrid). CLIENTE WSL PARA KIMI Y MCA.**
+Se entrega un wrapper `memory` en
+`terraform/proxmox/services/infra-agent-memory/bin/memory` que expone
+lectura, búsqueda, escritura, handoffs y estado sobre el endpoint MCP HTTP de
+ai-memory v3.7.4, usando el certificado CA anclado y una API key nativa por
+agente. Se añaden `.ai-memory.toml` en la raíz del repositorio y el runbook
+`docs/runbooks/AGENT-MEMORY-CLIENT.md`. Aceptación cruzada ejecutada contra
+el proyecto sintético restringido `agent-memory-test/cross-agent`: Kimi y MCA
+leen y escriben memoria preservando sus identidades (`agent-kimi` / `agent-mca`).
+Handoff explícito disponible dentro del mismo operador; la aceptación de un
+batón de otro operador requiere root en modo multiusuario. Integración MCP
+nativa diferida a #332; Codex sigue BLOCKED_BY_PROVIDER_QUOTA.
+[Runbook](../runbooks/AGENT-MEMORY-CLIENT.md) ·
+[NOTES](../../services/infra-agent-memory/NOTES.md).
+
 ## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
 
 8 de diciembre de 2026. PR #321 y #322 MERGED. Backup completo/off-host con

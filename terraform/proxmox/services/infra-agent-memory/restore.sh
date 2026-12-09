@@ -114,7 +114,7 @@ val_cleanup() {
 }
 trap 'val_cleanup; rm -rf "$work"' EXIT
 
-docker run -d --name "$val_name" \
+docker run -d --user 0:0 --name "$val_name" \
     -p "127.0.0.1:${val_port}:49374" \
     -v "$data_root:/data" \
     -v "$val_token_file:/run/secrets/auth_token:ro" \
@@ -125,12 +125,12 @@ docker run -d --name "$val_name" \
     "$validate_image" >/dev/null
 
 for i in $(seq 1 30); do
-    if curl -fsSk -H "Authorization: Bearer $val_token" "http://127.0.0.1:${val_port}/api/v1/workspaces" >/dev/null 2>&1; then
+    if curl -fsSk -H "Authorization: Bearer $val_token" "http://127.0.0.1:${val_port}/api/v1/projects" >/dev/null 2>&1; then
         break
     fi
     sleep 1
 done
-if ! curl -fsSk -H "Authorization: Bearer $val_token" "http://127.0.0.1:${val_port}/api/v1/workspaces" >/dev/null 2>&1; then
+if ! curl -fsSk -H "Authorization: Bearer $val_token" "http://127.0.0.1:${val_port}/api/v1/projects" >/dev/null 2>&1; then
     echo "ERROR: restored data failed application validation (API did not respond)"
     exit 1
 fi
