@@ -104,7 +104,7 @@ def outside_write_denial(command: str) -> str | None:
     except ValueError:
         return "Malformed shell quoting is denied fail closed."
     lowered = command.lower()
-    write_operation = bool(re.search(r"(?:^|[;&|]\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\b", lowered))
+    write_operation = bool(re.search(r"(?:^|[;&|]+\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\b", lowered))
     for match in re.finditer(r"(?<![0-9])>>?\s*([^\s;&|]+)|[0-9]>>?\s*([^\s;&|]+)", command):
         target = next(item for item in match.groups() if item)
         if target not in {"/dev/null", "/dev/stdout", "/dev/stderr"} and relative_path(target) is None:
@@ -120,7 +120,7 @@ def outside_write_denial(command: str) -> str | None:
                 target = token.split("=", 1)[1]
                 if relative_path(target) is None:
                     return "Command output outside the repository or through a symlink is forbidden."
-    shell_edit = re.search(r">|(?:^|[;&|]\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
+    shell_edit = re.search(r">|(?:^|[;&|]+\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
     if shell_edit:
         for raw in tokens:
             relative = relative_path(raw.strip("'\""))

@@ -66,6 +66,7 @@ class GuardrailTests(unittest.TestCase):
             r"r\m -rf build", r"\rm -rf build", '"r"m -rf build',
             "echo cm0gLXJmIGJ1aWxk | base64 -d | sh", "bash -c 'echo dynamic'",
             "python3 -c 'print(1)'", "echo $(printf dynamic)",
+            "cat src && cp dst /tmp/outside",
         ]
         for command in commands:
             with self.subTest(command=command):
@@ -91,8 +92,10 @@ class GuardrailTests(unittest.TestCase):
         self.assertEqual(self.decision(payload, "reviewer"), "deny")
 
     def test_quoted_shell_protected_edit_denied(self):
-        payload = event("execute/runInTerminal", {"command": "sed -i 'README.md' ."})
-        self.assertEqual(self.decision(payload), "deny")
+        for command in ("sed -i 'README.md' .", "cat src && sed -i 'README.md' ."):
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
 
     def test_symlink_edit_denied(self):
         (ROOT / ".mca").mkdir(exist_ok=True)
