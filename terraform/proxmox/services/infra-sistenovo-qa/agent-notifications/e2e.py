@@ -288,7 +288,9 @@ def case_failed_blocked_pr():
 
 def case_cli_and_full_report():
     report = pathlib.Path("/tmp/full-report.md")
-    marker = "FULL-REPORT-END-MARKER"
+    # Unique per run: the deterministic auto idempotency key must not collide
+    # with previous suite runs, or the CLI would receive a stale duplicate.
+    marker = "FULL-REPORT-END-MARKER-" + uuid4().hex
     report.write_text("# Complete synthetic report\n" + "line\n" * 3000 + marker, encoding="utf-8")
     env = os.environ.copy()
     env.update({"AGENT_NOTIFY_URL": N8N, "AGENT_NOTIFY_TOKEN": KEYS["codex"]})
@@ -433,6 +435,9 @@ def case_recovery_and_unknown_outcome():
 
 
 def case_rate_limit():
+    # Warm reruns compress the suite below one minute; drain the sliding
+    # per-agent window so the burst observes exactly the 30/minute ceiling.
+    time.sleep(62)
     def submit(index):
         body, _ = normalize(payload(agent="kimi", summary="Concurrent PostgreSQL rate fixture"))
         body["occurrence_id"] = f"rate-{index}"
@@ -677,10 +682,21 @@ def case_identity_display_names():
     """Issue #333: rendered payloads show authenticated logical agent identity."""
     control(reset=True)
     expected = {"kimi": "KIMI_MOONSHOT_AI", "mac-ai": "MCA", "codex": "Codex"}
+
+    def send_identity(body, agent):
+        # 429 means the request was NOT enqueued; wait out the sliding
+        # per-agent window (the rate-limit case bursts 30 kimi inserts).
+        for _ in range(2):
+            code, response = send(body, agent=agent, via_n8n=True)
+            if code != 429:
+                return code, response
+            time.sleep(65)
+        return code, response
+
     for agent, display in expected.items():
         body = payload(agent=agent, summary=f"Identity display acceptance for {agent}")
         body["title"] = f"Identity {agent}"
-        code, response = send(body, agent=agent, via_n8n=True)
+        code, response = send_identity(body, agent)
         assert code in {200, 202} and response.get("ok"), f"enqueue {agent}: {code}"
         wait(body["notification_id"], agent=agent)
     legacy = payload("CUSTOM_MESSAGE", agent="cline", summary="Legacy identity acceptance")
