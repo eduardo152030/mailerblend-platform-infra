@@ -1,0 +1,124 @@
+# Agent MCP configuration runbook — infra-agent-memory
+
+## Prerequisites
+
+- CT640 deployed and reachable at `https://192.168.1.76:49374`.
+- Pinned CA certificate at `~/.config/infra-agent-memory/ca.crt`.
+- Per-agent API key file at `~/.config/infra-agent-memory/agent-<agent>.key`.
+- Key file permissions `0o600` and not a symlink.
+
+## Supported clients
+
+- **WSL wrapper:** `terraform/proxmox/services/infra-agent-memory/bin/memory` (fallback, fully supported).
+- **Native MCP:** configuration files in `clients/kimi-mcp-config.json` and `clients/mca-mcp-config.json` for clients that support MCP over HTTP/SSE.
+
+## Native client configuration
+
+### Kimi (Moonshot Kimi Code CLI)
+
+Use `clients/kimi-mcp-config.json`:
+
+```json
+{
+  "mcpServers": {
+    "infra-agent-memory": {
+      "command": "python3",
+      "args": [
+        "/home/jainer/work/mailerblend-platform-infra/terraform/proxmox/services/infra-agent-memory/bin/memory",
+        "--agent", "kimi",
+        "mcp-bridge"
+      ],
+      "env": {
+        "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",
+        "AI_MEMORY_AGENT": "kimi"
+      }
+    }
+  }
+}
+```
+
+If the native client supports HTTP transport directly:
+
+```json
+{
+  "mcpServers": {
+    "infra-agent-memory": {
+      "url": "https://192.168.1.76:49374/mcp",
+      "headers": {
+        "Authorization": "Bearer ${AI_MEMORY_KIMI_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+### MCA (mac-coding-agent / local Qwen4)
+
+Use `clients/mca-mcp-config.json`:
+
+```json
+{
+  "mcpServers": {
+    "infra-agent-memory": {
+      "command": "python3",
+      "args": [
+        "/home/jainer/work/mailerblend-platform-infra/terraform/proxmox/services/infra-agent-memory/bin/memory",
+        "--agent", "mca",
+        "mcp-bridge"
+      ],
+      "env": {
+        "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",
+        "AI_MEMORY_AGENT": "mca"
+      }
+    }
+  }
+}
+```
+
+## Scope resolution
+
+Create a `.ai-memory.toml` in the repository root or service directory:
+
+```toml
+workspace = "platform"
+project = "agent-memory-platform"
+```
+
+For multi-project work, override per invocation with `--workspace` and `--project`.
+
+## Verification
+
+```bash
+# Tool discovery
+memory --agent kimi status
+
+# Search
+memory --agent kimi search "MCP" --limit 5
+
+# Write a lesson
+memory --agent kimi write --path lessons/mcp-lesson-001.md \
+  --title "MCP native client lesson" \
+  --body "Verified native MCP discovery and tool invocation."
+
+# Read it back
+memory --agent kimi read lessons/mcp-lesson-001.md --path
+```
+
+## Security checks
+
+- Verify key file permissions: `ls -l ~/.config/infra-agent-memory/`.
+- Confirm HTTPS origin rejection: set `AI_MEMORY_SERVER_URL=http://...` and see immediate exit.
+- Confirm invalid token rejection: rename key file temporarily.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `credential file permissions contain disallowed bits` | Key file readable by group/other | `chmod 600` |
+| `refusing to send credentials to unapproved server` | Wrong URL or HTTP | Check `AI_MEMORY_SERVER_URL` |
+| `JSON-RPC error: unauthorized` | Token lacks project access | Request access from CT640 admin |
+| Empty search results | Scope mismatch or no pages | Verify `.ai-memory.toml` |
+
+## Codex compatibility
+
+Codex configuration may be documented but live Codex integration is `BLOCKED_BY_PROVIDER_QUOTA`. Do not attempt live Codex calls.

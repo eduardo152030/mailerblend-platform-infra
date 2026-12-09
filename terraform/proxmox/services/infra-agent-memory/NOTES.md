@@ -18,9 +18,12 @@ monitorizacion Prometheus publicada en CT610. Integracion Codex BLOCKED_BY_PROVI
 Cliente WSL para Kimi y MCA disponible en `bin/memory`; usa el endpoint MCP HTTP
 con el CA anclado y una API key nativa por agente. El wrapper valida origen
 HTTPS aprobado, rechaza redirecciones, maneja errores JSON-RPC/MCP y comprueba
-permisos de credenciales. Ver runbook `docs/runbooks/AGENT-MEMORY-CLIENT.md`.
-Integracion MCP nativa cliente seguira en #332; endurecimiento de autorizacion
-en #329 y reduccion de privilegios en #330.
+permisos de credenciales. Ademas, `bin/memory mcp-bridge` expone un puente MCP
+stdio para clientes nativos (Kimi, MCA), manteniendo el wrapper WSL como
+fallback. Ver runbook `docs/runbooks/AGENT-MEMORY-CLIENT.md` y la nueva
+documentacion de contratos en `docs/`.
+Integracion MCP nativa cliente en progreso en #332; endurecimiento de autorizacion
+en #329 y reduccion de privilegios en #330. Codex BLOCKED_BY_PROVIDER_QUOTA.
 
 [Plan de implementacion](../../docs/roadmap/planes/AGENT-MEMORY-IMPLEMENTATION.md) ·
 [Ficha de inventario](../../docs/inventory/640-LXC-INVENTORY.md) ·
