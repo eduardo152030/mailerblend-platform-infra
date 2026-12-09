@@ -76,18 +76,18 @@ El defecto es de presentación: se renderiza el ID crudo (`kimi`, `mac-ai`,
 
 ## Criterios de aceptación verificables
 
-- [ ] Tres identidades autenticadas (kimi, mac-ai, codex) renderizan exactamente
+- [x] Tres identidades autenticadas (kimi, mac-ai, codex) renderizan exactamente
       `Agent: KIMI_MOONSHOT_AI`, `Agent: MCA`, `Agent: Codex` (payloads reales
       verificados contra mock Telegram).
-- [ ] Cambio de provider/modelo en el registry no altera el display name; un
+- [x] Cambio de provider/modelo en el registry no altera el display name; un
       cuarto agente se añade solo por configuración.
-- [ ] Inyección de `display_name`/suplantación rechazada; legacy `cline`
+- [x] Inyección de `display_name`/suplantación rechazada; legacy `cline`
       determinista sin atribución falsa.
-- [ ] Mensaje, fragmentos `[Part n/N]` y documento/caption coherentes; suite
+- [x] Mensaje, fragmentos `[Part n/N]` y documento/caption coherentes; suite
       existente (42 tests) en verde.
-- [ ] QA aislado CT637 con mock Telegram en verde; fixtures sintéticas para Codex.
-- [ ] Migración/rollback y preservación de evidencia histórica documentados.
-- [ ] Rule 17, runbook y ejemplos de configuración actualizados.
+- [x] QA aislado CT637 con mock Telegram en verde; fixtures sintéticas para Codex.
+- [x] Migración/rollback y preservación de evidencia histórica documentados.
+- [x] Rule 17, runbook y ejemplos de configuración actualizados.
 - [ ] PR, diff diferencial (regla 10), registro CT640 y notificación PO vía EVA.
 
 ## Pruebas
@@ -115,3 +115,20 @@ El defecto es de presentación: se renderiza el ID crudo (`kimi`, `mac-ai`,
 - 2026-12-10: baseline `858fa04b`; worktree creado; flujo trazado; diseño
   registrado. Pendiente: implementación, tests, QA CT637, MCA cross-review,
   PR, notificación PO.
+- 2026-12-10 (cierre implementación): registry + rendering + tests (56/56
+  locales) en `ccee816c`; docs en `40171013`; QA CT637 en `e3217e58`,
+  `e616d26b`, `346910dc` (endurecimiento de reejecución: ventana de rate
+  limit, fixture CLI único, `--occurrence-id` por run, diagnóstico stdout).
+- QA CT637 final (SHA `346910dcf669137bffb88edf03b11048949a52e9`, mock
+  Telegram, fixtures sintéticas): **19/19 PASS**. Caso «authenticated
+  identity display names (#333)»: `kimi→KIMI_MOONSHOT_AI`, `mac-ai→MCA`,
+  `codex→Codex`, `cline→cline (legacy, unattributed)`, caption de documento
+  coherente, spoof 422, impersonación 401, mismatch 403. Codex verificado con
+  fixture autenticada sintética (sin ejecución de Codex). Proyectos LSS de
+  CT637 no interferidos.
+- Lección operativa: la suite e2e asumía ejecución en frío; en reejecuciones
+  en caliente colisionan la ventana de rate limit por agente y la dedup por
+  ocurrencia. Ejecutar una sola instancia y nunca dejar procesos huérfanos.
+- Pendiente: MCA cross-review (solicitado vía CT640), auditoría retrospectiva
+  Codex (cuota pendiente), revisión independiente reforzada y autorización
+  del propietario antes de cualquier despliegue productivo.
