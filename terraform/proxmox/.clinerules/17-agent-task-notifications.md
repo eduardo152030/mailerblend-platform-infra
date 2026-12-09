@@ -44,6 +44,23 @@ agent-notify --agent codex --status-id NOTIFICATION_UUID
 
 Configurar `AGENT_NOTIFY_URL` y `AGENT_NOTIFY_TOKEN` mediante el almacén privado aprobado. Los nombres de agente admitidos son los aprovisionados centralmente (por ejemplo `kimi`/`cline`, `codex`, `opencode`, `mac-ai`, `wsl`, `automation` y `n8n`). Consultar el [runbook](../docs/runbooks/AGENT-NOTIFICATIONS.md) para instalación, estados, recuperación y límites.
 
+## Identidad lógica mostrada en Telegram
+
+El texto renderizado muestra la **identidad lógica autenticada** del emisor, no
+su editor, CLI, harness o modelo de inferencia (issue #333). Contrato de
+display: `kimi` → `Agent: KIMI_MOONSHOT_AI` (incluido cuando Cline invoca a Kimi
+cloud), `mac-ai` → `Agent: MCA` (incluido Kimi Code CLI / VS Code Chat con el
+modelo local, sea cual sea el provider/modelo actual), `codex` → `Agent: Codex`.
+El display se resuelve en EVA desde un **registry central versionado**
+(`agent-identities.json`, override por despliegue vía
+`AGENT_NOTIFICATIONS_IDENTITY_REGISTRY`) indexado por el ID de agente cuya clave
+individual validó; el caller nunca puede aportar ni inyectar un display name y
+el contrato rechaza esos campos. La identidad legacy `cline` se muestra como
+`cline (legacy, unattributed)`: ambigua entre Kimi cloud y MCA, nunca atribuida
+automáticamente. Añadir un agente o cambiar provider/modelo es solo
+configuración del registry + clave; no requiere cambios en el código de
+rendering ni reescribe registros históricos (la DB conserva el ID crudo).
+
 Para persistencia operativa de la intención se utiliza el bloque JSON gestionado en el plan Markdown (`AGENT_NOTIFICATIONS_INTENT_BEGIN/END`) y las funciones de `services/infra-pulpo/agent-notifications/intent.py`: `write_intent`, `load_intent`, `compact_plan`, `handoff_intent`, `record_delivery`, `mark_periodic_sent` y `complete_intent`. No se crea otro gestor de tareas; los tests de regresión demuestran recuperación tras reinicio/compactación/handoff y parada periódica.
 
 ## Periodicidad y retención de intención

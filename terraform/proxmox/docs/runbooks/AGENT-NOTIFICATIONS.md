@@ -42,6 +42,29 @@ agent-notify --agent codex --status-id 11111111-1111-4111-8111-111111111111
 
 Otros campos: `--environment`, `--severity`, tiempos, `--duration`, `--issue-url`, `--evidence`, `--notification-id`, `--occurrence-id` e `--idempotency-key`. La clave automática es determinista del contenido; si cambia el contenido durante un retry, conservar explícitamente la clave original. `task_id + event + occurrence_id` forman la identidad estable de ocurrencia, independiente del agente: usar el mismo `occurrence_id` al reanudar/handoff y uno distinto para cada evento periódico.
 
+## Identidad de agente y display names (issue #333)
+
+Telegram muestra la identidad lógica autenticada del emisor, no el editor, CLI
+o modelo de inferencia. Contrato: `kimi` → `Agent: KIMI_MOONSHOT_AI`,
+`mac-ai` → `Agent: MCA`, `codex` → `Agent: Codex` (exactamente un colon). La
+resolución ocurre en EVA, en tiempo de entrega:
+
+- Registry central versionado: `services/infra-eva-assistant-bot/compose/api/agent_notifications/agent-identities.json`
+  (ID estable == clave de `AGENT_NOTIFICATIONS_AGENT_KEYS`, `display_name`,
+  metadatos opcionales `provider`/`model`/`runtime`/`status`/`aliases`).
+- Override de despliegue opcional: `AGENT_NOTIFICATIONS_IDENTITY_REGISTRY=<ruta JSON>`.
+  Alta de un agente nuevo = entrada del registry + clave individual; sin cambios
+  de código de rendering. Cambiar provider/modelo no altera el display.
+- El display nunca se acepta del caller: el contrato rechaza campos ajenos
+  (p. ej. `display_name`) con 422, la clave individual autentica al agente y
+  EVA exige header == payload (403 en mismatch; 401 sin clave válida).
+- Legacy: `cline` se muestra como `cline (legacy, unattributed)`; es ambigua
+  entre Kimi cloud y MCA y no se atribuye automáticamente. La migración a
+  claves dedicadas `kimi`/`mac-ai` la ejecuta el propietario.
+- Histórico: la DB conserva el ID crudo autenticado; el rendering se resuelve
+  contra el registry versionado en Git, así que los registros antiguos siguen
+  siendo auditables y reproducibles.
+
 ## Estados y evidencia
 
 - `QUEUED`/`PROCESSING`/`RETRYING`: aceptado/en curso, **no entregado**.
