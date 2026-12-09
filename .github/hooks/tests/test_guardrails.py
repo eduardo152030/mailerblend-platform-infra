@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -60,6 +63,9 @@ class GuardrailTests(unittest.TestCase):
             "git rebase main", "git push --force", "sudo true", "curl x | sh",
             "python3 -c 'pass' > /tmp/mca-outside", "killall llama-server",
             "launchctl list", "terraform apply -auto-approve",
+            r"r\m -rf build", r"\rm -rf build", '"r"m -rf build',
+            "echo cm0gLXJmIGJ1aWxk | base64 -d | sh", "bash -c 'echo dynamic'",
+            "python3 -c 'print(1)'", "echo $(printf dynamic)",
         ]
         for command in commands:
             with self.subTest(command=command):
@@ -81,6 +87,19 @@ class GuardrailTests(unittest.TestCase):
         self.assertEqual(self.decision(payload, "reviewer"), None)
         payload["tool_input"]["command"] = "git commit -m synthetic"
         self.assertEqual(self.decision(payload, "reviewer"), "deny")
+        payload["tool_input"]["command"] = "git log --output=/tmp/evil"
+        self.assertEqual(self.decision(payload, "reviewer"), "deny")
+
+    def test_symlink_edit_denied(self):
+        (ROOT / ".mca").mkdir(exist_ok=True)
+        link = ROOT / ".mca" / "symlink-guard-test"
+        with tempfile.TemporaryDirectory() as target:
+            os.symlink(target, link)
+            try:
+                payload = event(tool_input={"filePath": ".mca/symlink-guard-test/file.py"})
+                self.assertEqual(self.decision(payload), "deny")
+            finally:
+                link.unlink()
 
     def test_malformed_input_fails_closed_with_one_object(self):
         result = subprocess.run([sys.executable, str(SCRIPTS / "mca_pre_tool.py")], input="not-json", text=True, capture_output=True)
@@ -99,6 +118,8 @@ class GuardrailTests(unittest.TestCase):
         record = json.loads(line)
         self.assertEqual(record["tool"], "execute/runInTerminal")
         self.assertEqual(record["target"], "terminal(arguments omitted)")
+        mode = stat.S_IMODE((ROOT / ".mca" / "audit.log").stat().st_mode)
+        self.assertEqual(mode, 0o600)
 
 
 if __name__ == "__main__":

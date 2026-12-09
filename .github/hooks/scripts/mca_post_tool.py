@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,7 +65,12 @@ def main() -> None:
         }
         audit = ROOT / ".mca" / "audit.log"
         audit.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with audit.open("a", encoding="utf-8") as stream:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(audit, flags, 0o600)
+        with os.fdopen(descriptor, "a", encoding="utf-8") as stream:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                raise ValueError("Audit target must be a regular file")
+            os.fchmod(descriptor, 0o600)
             stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
     except Exception as exc:
         print(f"mca_post_tool: {type(exc).__name__}: {exc}", file=sys.stderr)

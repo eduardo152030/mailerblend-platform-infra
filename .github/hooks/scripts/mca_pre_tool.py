@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import sys
@@ -49,7 +50,14 @@ def relative_path(raw: str) -> str | None:
     if not candidate.is_absolute():
         candidate = ROOT / candidate
     try:
-        return candidate.resolve(strict=False).relative_to(ROOT).as_posix()
+        lexical = Path(os.path.abspath(candidate))
+        lexical_relative = lexical.relative_to(ROOT)
+        current = ROOT
+        for part in lexical_relative.parts:
+            current = current / part
+            if current.is_symlink():
+                return None
+        return lexical.resolve(strict=False).relative_to(ROOT).as_posix()
     except ValueError:
         return None
 
@@ -106,6 +114,12 @@ def outside_write_denial(command: str) -> str | None:
             clean = token.strip("'\"")
             if clean.startswith(("/", "~/", "../")) and relative_path(clean) is None:
                 return "Commands mutating paths outside the repository are forbidden."
+    for option in ("--output=", "--output-file=", "--file="):
+        for token in tokens:
+            if token.startswith(option):
+                target = token.split("=", 1)[1]
+                if relative_path(target) is None:
+                    return "Command output outside the repository or through a symlink is forbidden."
     shell_edit = re.search(r">|\b(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
     if shell_edit:
         for raw in re.findall(r"[^\s'\"<>;&|]+", command):
@@ -116,7 +130,12 @@ def outside_write_denial(command: str) -> str | None:
 
 
 def command_denial(command: str) -> str | None:
-    lowered = command.lower()
+    variants = {command.lower()}
+    try:
+        variants.add(" ".join(shlex.split(command)).lower())
+    except ValueError:
+        return "Malformed shell quoting is denied fail closed."
+    variants.add(re.sub(r"\\([a-z])", r"\1", command.lower()))
     checks = [
         (r"\brm\s+[^;&|]*-[a-z]*r[a-z]*f|\brm\s+[^;&|]*-[a-z]*f[a-z]*r", "Recursive/forced removal is forbidden."),
         (r"\bgit\b[^;&|]*\bpush\b", "Git push and PR publication are forbidden."),
@@ -126,17 +145,22 @@ def command_denial(command: str) -> str | None:
         (r"\bgit\b[^;&|]*(?:--force|--force-with-lease|\s-f)(?:\s|$)", "Forced Git operations are forbidden."),
         (r"\bsudo\b", "Privilege escalation is forbidden."),
         (r"\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b", "Piping network content into a shell is forbidden."),
+        (r"\b(?:base64|xxd)\b[^|]*\||\b(?:eval|exec)\b|\$\(|`", "Encoded, substituted, or dynamic shell execution is forbidden."),
+        (r"\b(?:ba|z|k)?sh\s+-c\b|\bpython3?\s+-c\b|\bnode\s+-e\b|\bperl\s+-e\b", "Nested interpreters and inline dynamic code are forbidden."),
         (r"\bterraform\b[^;&|]*\b(?:apply|destroy)\b|\bmake\b[^;&|]*\bdeploy-all\b", "Infrastructure mutation is forbidden."),
         (r"\bllama-server\b|\bllama\.cpp\b|\blaunchctl\b|\b(?:pkill|killall|systemctl)\b[^;&|]*\bllama", "The llama-server process and launch configuration are untouchable."),
     ]
-    for pattern, reason in checks:
-        if re.search(pattern, lowered):
-            return reason
+    for variant in variants:
+        for pattern, reason in checks:
+            if re.search(pattern, variant):
+                return reason
     return outside_write_denial(command)
 
 
 def review_command_allowed(command: str) -> bool:
     if re.search(r"&&|\|\||[;|`$><]", command):
+        return False
+    if re.search(r"(?:^|\s)(?:-o\b|--output(?:-file)?\b|--exec\b|--upload-pack\b)", command, re.IGNORECASE):
         return False
     patterns = [
         r"python3?\s+-m\s+(?:unittest|pytest)\b", r"pytest\b",

@@ -3,7 +3,7 @@
 ## Scope
 
 - Base: synced `main` at `8abbfd9e` (PR #325, merged).
-- Branch: `chore/vscode-agent-customizations`; local commit only, no push or PR.
+- Branch: `chore/vscode-agent-customizations`; initial local-only phase superseded by the Product Owner PR-lifecycle authorization below.
 - Review repository governance, workflows, tests, MCP inventories and protected paths.
 - Create five minimal Local-harness agents: planner, implementer, reviewer, Content Agent and Agent Notifier.
 - Add on-demand skills, five pinned prompts, deterministic Local hooks and workspace-only settings.
@@ -30,8 +30,8 @@ Send only the requested terminal result (`TASK_COMPLETED`, `TASK_FAILED` or `TAS
 
 Product Owner approved push, PR creation, independent review, fixes and merge without further approval unless a critical issue or material scope change arises. Accepted follow-ups: native VS Code live validation and synthetic ai-memory integration.
 
-- [ ] Push branch and create PR.
-- [ ] Complete independent read-only AI review and publish its report.
+- [x] Push branch and create PR #326.
+- [x] Complete initial independent MCA review and publish its report.
 - [ ] Resolve findings and re-review any changed SHA.
 - [ ] Verify checks and merge authorization; squash merge.
 - [ ] Verify merged commit in `origin/main` and synchronize primary `main`.
