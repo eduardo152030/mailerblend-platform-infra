@@ -9,8 +9,16 @@ decisión autoriza únicamente el ensayo local de Phase 1A.
 [Plan y condiciones](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md).
 En la ronda T06-P, el propietario aceptó T12-B/C como viabilidad del
 ensayo y mantuvo T12 FAIL histórico. La inferencia local se evalúa
-por separado de la aceptación del núcleo. Sigue pendiente la decisión
-sobre checkpoint durante ejecución, sin autorización de Phase 1B.
+por separado de la aceptación del núcleo.
+
+**Actualización 9 de diciembre de 2026.** Se verificó ai-memory v3.7.4
+(`6f5757cac1ca50b46481ae781d9f846d12a6607e`): sigue sin ofrecer una
+operación de checkpoint no terminal en el workstream gestionado. El
+bloqueo T06-P se reclasifica como **limitación upstream**, no como
+fallo del test. Se aprueba la línea base de infraestructura CT640 /
+192.168.1.76 / ai-memory v3.7.4 / autenticación nativa, con #311
+abierto para el diseño de una extensión upstream compatible. Phase 1B
+sigue sin autorización.
 
 ## LSS · Aceptación documental del inventario Sistenovo
 

@@ -1,4 +1,4 @@
-## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED
+## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
 
 5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
 PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
@@ -10,13 +10,15 @@ la primera búsqueda con las CLI. El modelo se selecciona con
 `LOCAL_LLM_MODEL`.
 [Plan](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md) ·
 [informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION-2.md).
-Sin autorización para Phase 1B ni para provisionar infraestructura.
-Remediación: T12-B/C PASS en 2/2 sesiones por variante. T06 reanuda
-Codex tras expirar el lease, con checkpoint gestionado ausente antes del
-corte. La revisión de v3.7.2 confirmó que el checkpoint de frontera se
-emite al finalizar el run. T06-P bloqueado antes del corte. La Mac sigue
-una matriz independiente. Próximo paso: revisión independiente y decisión
-del propietario sobre una extensión upstream para checkpoint activo.
+
+**Reconciliación 9 de diciembre de 2026.** Rama actualizada a `origin/main`.
+Verificación de ai-memory **v3.7.4** (`6f5757cac1ca50b46481ae781d9f846d12a6607e`):
+no se encontró operación `workstream.checkpoint` o equivalente en las
+rutas gestionadas; el checkpoint del ledger sigue ligado a la
+finalización del run. T06-P sigue bloqueado por capacidad upstream.
+Aprobada la línea base CT640 / 192.168.1.76 / 2 vCPU / 2048 MiB / 10 GiB /
+ai-memory v3.7.4. Implementación IaC en progreso en
+`feat/infra-agent-memory`; Phase 1B permanece **NO-GO**.
 
 ## Fase 7.4 · SSH Operator Access Gate · IN PROGRESS
 
