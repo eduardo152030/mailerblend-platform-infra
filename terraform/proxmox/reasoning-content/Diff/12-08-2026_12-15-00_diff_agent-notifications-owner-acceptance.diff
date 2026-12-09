@@ -1,0 +1,95 @@
+diff --git a/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md b/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
+index c9798f90..b0f2a56a 100644
+--- a/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
++++ b/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
+@@ -1,3 +1,9 @@
++# Fase 7 · #314 Agent Notifications · DONE
++
++`OWNER_ACCEPTANCE_PASS`: confirmación humana del PO para Telegram 4430 y documento 4431. Producción saludable, outbox sin pendientes, n8n activo y Prometheus UP. Issue #314 cerrado; #316 y Outline continúan seguimiento independiente. [Evidencia final](evidence/2026-12-08-agent-notifications-owner-acceptance.json).
++
++
++
+ # Fase 7 · #314 Agent Notifications · PRODUCTION_DEPLOYED / OWNER_ACCEPTANCE PENDING
+
+ 8 de diciembre de 2026. CT622 API+PostgreSQL+worker saludables, CT619 workflow activo y CT610 target UP. Backup/restauración/copia cifrada PASS. Informe productivo real DELIVERED a la configuración propietaria verificada `Blazer1x`: Telegram 4430 y documento 4431. Outbox sin pendientes. Issue #314 no se cierra hasta confirmación de recepción y aceptación PO. #316 sigue abierto; Outline pendiente. [Evidencia](evidence/2026-12-08-agent-notifications-production-deployed.json).
+diff --git a/terraform/proxmox/docs/roadmap/DECISIONS.md b/terraform/proxmox/docs/roadmap/DECISIONS.md
+index 63207da1..67a72fdb 100644
+--- a/terraform/proxmox/docs/roadmap/DECISIONS.md
++++ b/terraform/proxmox/docs/roadmap/DECISIONS.md
+@@ -1,3 +1,9 @@
++## #314 · OWNER_ACCEPTANCE_PASS y cierre DONE
++
++8 de diciembre de 2026. El Product Owner confirmó recepción correcta del mensaje 4430 y documento 4431. Se acepta formalmente la entrega productiva y se cierra #314 como DONE. Estado verificado: EVA 200, outbox 0 pendientes, n8n activo y Prometheus UP. #316 permanece abierto; Outline conserva seguimiento documental independiente.
++
++
++
+ ## #314 · Despliegue productivo autorizado y primera entrega
+
+ 8 de diciembre de 2026. El PO autorizó merge #317, despliegue CT622/619/610, backups, migración, credenciales, activación y prueba real. Se preservó el alcance Cline/Kimi y la configuración propietaria original `Blazer1x`, sin copiar chat_id. El workflow se desplegó por CLI oficial n8n; N8N_API_KEY no es dependencia runtime y queda no creada para futura automatización API.
+diff --git a/terraform/proxmox/docs/roadmap/ROADMAP.md b/terraform/proxmox/docs/roadmap/ROADMAP.md
+index 1e73d803..c82e3607 100644
+--- a/terraform/proxmox/docs/roadmap/ROADMAP.md
++++ b/terraform/proxmox/docs/roadmap/ROADMAP.md
+@@ -1,3 +1,9 @@
++# Fase 7 · #314 Agent Notifications · DONE / OWNER_ACCEPTANCE_PASS
++
++8 de diciembre de 2026 (Europe/Madrid). El Product Owner confirma recepción correcta del mensaje Telegram 4430 y del documento Markdown completo 4431: «listo me ha llegado el mensaje, todo correcto». Se registra `OWNER_ACCEPTANCE_PASS`, issue #314 cerrado como **DONE**. Verificación final: EVA 200, outbox 0 pendientes, workflow n8n activo y Prometheus target UP. [Evidencia](evidence/2026-12-08-agent-notifications-owner-acceptance.json). #316 permanece abierto para Codex/OpenCode; Outline conserva seguimiento por credencial Content Agent.
++
++
++
+ # Fase 7 · #314 Agent Notifications · PRODUCTION_DEPLOYED
+
+ 8 de diciembre de 2026 (Europe/Madrid). Despliegue controlado autorizado por PO completado en CT622/CT619/CT610. Backup lógico/configuración/imagen, restauración aislada y copia externa cifrada PASS. Imagen `eva-backend:sha-0c9097fd…`, migración 016, API/worker saludables; workflow n8n `N9OljCbcROqlr1Ra` activo mediante CLI oficial; Prometheus target UP y cinco reglas válidas. Sin cambios en Codex/OpenCode ni Outline.
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-owner-acceptance.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-owner-acceptance.json
+new file mode 100644
+index 00000000..70dcaffd
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-agent-notifications-owner-acceptance.json
+@@ -0,0 +1,21 @@
++{
++  "issue": 314,
++  "status": "DONE",
++  "owner_acceptance": "OWNER_ACCEPTANCE_PASS",
++  "human_confirmation": "listo me ha llegado el mensaje, todo correcto",
++  "confirmed_on": "2026-12-08",
++  "notification_id": "7e553b67-eb07-4fd2-be9e-8ec04793985d",
++  "telegram_message_id": "4430",
++  "document_message_id": "4431",
++  "full_markdown_received": true,
++  "production": {
++    "eva_health": 200,
++    "outbox_pending": 0,
++    "n8n_workflow_active": true,
++    "prometheus_target_up": 1
++  },
++  "issue_314_closed": true,
++  "issue_316_open": true,
++  "outline_follow_up": "PENDING_CONTENT_AGENT_CREDENTIAL",
++  "result": "OWNER_ACCEPTANCE_PASS_DONE"
++}
+diff --git a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+index f01cbe52..7a273086 100644
+--- a/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
++++ b/terraform/proxmox/docs/roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md
+@@ -1,7 +1,7 @@
+ # AI Agent Notifications — EVA Telegram · Implementation Plan
+
+ - **Issue:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314)
+-- **Estado:** `PRODUCTION_DEPLOYED`; evidencia `2026-12-08-agent-notifications-production-deployed.json`; owner acceptance pendiente.
++- **Estado:** `DONE`; `OWNER_ACCEPTANCE_PASS` confirmado por PO. Evidencia `2026-12-08-agent-notifications-owner-acceptance.json`.
+ - **PR:** [#315](https://github.com/eduardo152030/mailerblend-platform-infra/pull/315) · **MERGED** `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`
+ - **Despliegue:** [plan productivo y gates](../runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md)
+ - **Ronda/base:** `review-02` · `a875a277653a3f95abbd69caecfd4018fff640f0`
+diff --git a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md
+index 2b5e7096..01e70139 100644
+--- a/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md
++++ b/terraform/proxmox/docs/runbooks/AGENT-NOTIFICATIONS-PRODUCTION.md
+@@ -3,7 +3,7 @@
+ - **Issue:** #314 · **Merge:** `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`
+ - **SHA aprobado:** `89093bc281fc81b1c0d353b5f643555705b19bdb`
+ - **Árbol aprobado/main:** `38af3efb8fc20c118cb45e50aec616f655de442f` (idéntico)
+-- **Estado:** `PRODUCTION_DEPLOYED`; informe real DELIVERED 4430/documento 4431; `OWNER_ACCEPTANCE_PASS` pendiente de confirmación PO.
++- **Estado:** `DONE`; `OWNER_ACCEPTANCE_PASS` confirmado por PO para Telegram 4430/documento 4431. Issue #314 cerrado.
+ - **Alcance:** Cline/Kimi únicamente. Codex/OpenCode permanecen en #316.
+
+ ## Referencias inmutables

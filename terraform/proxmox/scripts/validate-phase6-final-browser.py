@@ -46,11 +46,11 @@ with sync_playwright() as p:
  result['checks']['fleet_17_health_real_uptime_and_removals']=True
  page.screenshot(path=str(ROOT/'docs/roadmap/evidence/2026-11-09-d060-fleet.png'),full_page=True)
  # Take the actual table data link and check the selected CT survives navigation.
- page.goto(fleet+'&var-lxc=614&var-service=%24__all&from=now-1h&to=now');page.wait_for_timeout(3500)
- selected['ct']='614';page.get_by_role('link',name='614',exact=True).click();page.wait_for_timeout(4500)
- assert '/d/proxmox-lxc-details/' in page.url and 'var-lxc=614' in page.url and 'from=' in page.url
+ page.goto(fleet+'&var-lxc=617&var-service=%24__all&from=now-1h&to=now');page.wait_for_timeout(3500)
+ selected['ct']='617';page.get_by_role('link',name='617',exact=True).click();page.wait_for_timeout(4500)
+ assert '/d/proxmox-lxc-details/' in page.url and 'var-lxc=617' in page.url and 'from=' in page.url
  result['checks']['fleet_to_details_ct_and_time']=True
- for ct,service,other in [('614','infra-nucleoedge','infra-mailerblend-edge'),('615','infra-mailerblend-edge','infra-nucleoedge'),('618','infra-composable-crm','infra-nucleoedge'),('613','infra-hola','infra-nucleoedge')]:
+ for ct,service,other in [('617','infra-orbit','infra-mailerblend-edge'),('615','infra-mailerblend-edge','infra-orbit'),('618','infra-composable-crm','infra-orbit'),('613','infra-hola','infra-orbit')]:
   selected['ct']=ct;page.goto(details+'&var-lxc='+ct+'&from=now-1h&to=now');page.wait_for_timeout(4000)
   body=page.locator('body').inner_text();assert service in body and other not in body,(ct,'service isolation')
   assert 'CPU asignada' in body and 'RAM asignada' in body and 'Disco raíz' in body

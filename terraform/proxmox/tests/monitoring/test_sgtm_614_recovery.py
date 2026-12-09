@@ -4,7 +4,11 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[2]
 spec=importlib.util.spec_from_file_location('sgtm_recovery',ROOT/'scripts/recover-sgtm-614.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class RecoveryTests(unittest.TestCase):
- def container(self):return {'Config':{'Image':'same','Env':['A=1','B=2'],'Entrypoint':['/nodejs/bin/node'],'Cmd':['/app/server_bin.js']},'HostConfig':{'Memory':0,'MemorySwap':0,'NanoCpus':0,'PortBindings':{'8080/tcp':[{'HostPort':'8091'}]},'NetworkMode':'infra-nucleoedge_default'},'Image':'sha256:same','Mounts':[],'NetworkSettings':{'Networks':{'infra-nucleoedge_default':{}}}}
+ def test_ct614_is_retired_and_cannot_be_recovered(self):
+  with self.assertRaisesRegex(AssertionError,'CT614 is retired'):
+   m.configure_target(614)
+  m.configure_target(615)
+ def container(self):return {'Config':{'Image':'same','Env':['A=1','B=2'],'Entrypoint':['/nodejs/bin/node'],'Cmd':['/app/server_bin.js']},'HostConfig':{'Memory':0,'MemorySwap':0,'NanoCpus':0,'PortBindings':{'8080/tcp':[{'HostPort':'18091'}]},'NetworkMode':'infra-mailerblend-edge_default'},'Image':'sha256:same','Mounts':[],'NetworkSettings':{'Networks':{'infra-mailerblend-edge_default':{}}}}
  def test_configuration_image_ports_secrets_resources_cannot_change(self):
   old=self.container();m.equivalent(old,copy.deepcopy(old))
   for where,key,value in [('Config','Env',['A=changed']),('Config','Image','other'),('HostConfig','Memory',512),('HostConfig','PortBindings',{}),('HostConfig','NetworkMode','other')]:

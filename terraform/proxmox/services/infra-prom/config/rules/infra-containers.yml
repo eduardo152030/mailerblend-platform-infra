@@ -22,7 +22,7 @@ groups:
       dashboard_url: http://192.168.1.110:9090/alerts
   - alert: SgtmHealthFailed
     expr: (min by (instance, service, name, container_label_com_docker_compose_service)
-      (container_health_state{job="cadvisor",name!="",name!~"cadvisor|node_exporter",service=~"infra-nucleoedge|infra-mailerblend-edge"})
+      (container_health_state{job="cadvisor",name!="",name!~"cadvisor|node_exporter",service=~"infra-mailerblend-edge"})
       * on(service) group_left(ct_id) max by(service,ct_id) (lxc:cpu_inventory:expected))
       == 0
     for: 2m

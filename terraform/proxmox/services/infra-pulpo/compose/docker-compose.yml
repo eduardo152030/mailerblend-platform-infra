@@ -37,6 +37,7 @@ services:
 
       # Seguridad / URLs
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_PAYLOAD_SIZE_MAX: "3"
       TZ: Europe/Madrid
       N8N_HOST: ${DOMAIN_NAME}
       N8N_PROTOCOL: https

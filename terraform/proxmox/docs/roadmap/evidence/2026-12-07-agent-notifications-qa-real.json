@@ -1,0 +1,32 @@
+{
+  "issue": 314,
+  "pr": 315,
+  "project": "agent-notifications-qa",
+  "mode": "real-owner-authorized-TEST",
+  "candidate_commit": "07a960c5e54d2677f22916c14cc2ad1bfa5dbe63",
+  "passed": 6,
+  "failed": 0,
+  "all_messages_marked_TEST": true,
+  "destination": "centrally resolved authorized owner; value omitted",
+  "deliveries": [
+    {"notification_id": "afe4840c-a57b-4e4b-aca2-c9058721866c", "event": "TASK_COMPLETED", "status": "DELIVERED", "message_ids": ["4420"]},
+    {"notification_id": "bc628537-bcb2-4c40-ad7b-97d83e6c530e", "event": "TASK_FAILED", "status": "DELIVERED", "message_ids": ["4421"]},
+    {"notification_id": "8e92636a-b1f2-4a8f-a842-d9aba43ea26c", "event": "TASK_BLOCKED", "status": "DELIVERED", "message_ids": ["4422"]},
+    {"notification_id": "d6f09b25-aed3-46c5-a11c-7be6e5e67a83", "event": "PR_CREATED", "status": "DELIVERED", "message_ids": ["4423"]},
+    {"notification_id": "5fd858be-4a5c-4c01-94ec-fc684ce0d2ee", "event": "TASK_COMPLETED_WITH_FULL_MARKDOWN", "status": "DELIVERED", "message_ids": ["4424"], "document_message_id": "4425"},
+    {"notification_id": "bec9c4d4-afbe-46be-9a87-089a3cb4b387", "event": "TEST_COMPLETED_LONG_MESSAGE", "status": "DELIVERED", "message_ids": ["4426", "4427", "4428", "4429"]}
+  ],
+  "postconditions": {
+    "mock_restored": true,
+    "synthetic_chat_restored": true,
+    "real_secret_file_removed": true,
+    "pending_outbox_items": 0,
+    "human_receipt_claimed": false,
+    "human_receipt_confirmed_by_owner": true,
+    "confirmed_notification_ids": [
+      "5fd858be-4a5c-4c01-94ec-fc684ce0d2ee",
+      "bec9c4d4-afbe-46be-9a87-089a3cb4b387"
+    ],
+    "confirmation": "Owner confirmed Markdown document and all four long-message fragments; six cases/ten messages reconciled."
+  }
+}

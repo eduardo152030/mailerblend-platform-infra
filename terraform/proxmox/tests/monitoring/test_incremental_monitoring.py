@@ -20,7 +20,7 @@ class IncrementalTests(unittest.TestCase):
   for key in ['cpu_contract_verified','exporters_validated']:
    self.state[key]={k:v for k,v in self.state[key].items() if str(k) in journals}
   self.state['prometheus_integrated']=[];self.state['telegram_chain_verified']=[]
-  self.state['remaining_order']=[613,621,620,619,623,617,615,614,61211,618,622,611,616,610]
+  self.state['remaining_order']=[613,621,620,619,623,617,615,61211,618,622,611,616,610]
   pending=[s for s in self.services if int(s['vmid']) not in [624,625,626]]
   config={'scrape_configs':[{'job_name':job,'file_sd_configs':[{'files':['/etc/prometheus/targets/'+name+'.json']}]} for job,name in [('node','node-exporter'),('cadvisor','cadvisor')]]}
   self.baseline={'files':{'prometheus.yml':yaml.safe_dump(config),'targets/node-exporter.json':json.dumps(m.generator.groups_for(pending,9100,'node_exporter')),'targets/cadvisor.json':json.dumps(m.generator.groups_for(pending,8085,'cadvisor')),'targets/blackbox.json':'["sentinel-preserve"]','rules/infra-hosts.yml':(ROOT/'services/infra-prom/config/rules/infra-hosts.yml').read_text()}}
@@ -36,7 +36,7 @@ class IncrementalTests(unittest.TestCase):
   self.assertEqual(files['targets/blackbox.json'],'["sentinel-preserve"]')
   rows=json.loads(files['targets/node-exporter.json'])
   for old in json.loads(self.baseline['files']['targets/node-exporter.json']):self.assertIn(old,rows)
-  self.assertEqual(len(rows),17);self.assertEqual(sum(x['labels'].get('cpu_contract')=='lxc_cgroup_v1' for x in rows),3)
+  self.assertEqual(len(rows),16);self.assertEqual(sum(x['labels'].get('cpu_contract')=='lxc_cgroup_v1' for x in rows),3)
   self.assertEqual(report['prometheus_chain_verified_cts'],[])
 
  def test_duplicate_target_is_rejected(self):

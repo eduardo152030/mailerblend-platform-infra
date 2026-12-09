@@ -1,0 +1,14 @@
+# Install only with agent-notifications production activation; no new monitoring stack.
+- job_name: eva-agent-notifications
+  scheme: https
+  metrics_path: /internal/agent-notifications/v1/metrics
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  static_configs:
+    - targets: [infra-eva.mailerblend.com:443]
+      labels:
+        service: infra-eva-assistant-bot
+        vmid: "622"
+  authorization:
+    type: Bearer
+    credentials_file: /etc/prometheus/secrets/eva-agent-notifications-monitoring

@@ -1,0 +1,26 @@
+x-qa-service: &qa-service
+  pull_policy: never
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+  networks: [backend]
+
+services:
+  prometheus:
+    <<: *qa-service
+    profiles: [monitoring-acceptance]
+    image: ${AGENT_QA_PROMETHEUS_IMAGE:-prom/prometheus:v3.12.0}
+    command: ["--config.file=/generated/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    mem_limit: 256m
+    cpus: 0.35
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777", "/prometheus:size=128m,mode=0777"]
+    volumes:
+      - agent_monitoring_generated:/generated:ro
+    depends_on:
+      agent-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 3s
+      timeout: 3s
+      retries: 30

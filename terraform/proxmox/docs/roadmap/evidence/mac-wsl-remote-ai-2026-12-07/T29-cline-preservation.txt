@@ -1,0 +1,4 @@
+/home/jainer/.cline/data/settings/providers.json: OK
+/home/jainer/.config/mac-coding-agent/local-provider.toml: OK
+/home/jainer/.cline/data/settings/providers.json: OK
+/home/jainer/.config/mac-coding-agent/local-provider.toml: OK

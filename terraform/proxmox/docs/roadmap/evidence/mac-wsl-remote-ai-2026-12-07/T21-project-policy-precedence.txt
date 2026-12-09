@@ -1,0 +1,5 @@
+PASS managed policy overrides project allow rules
+edit: ask
+bash wildcard: ask
+external_directory: deny
+webfetch: deny

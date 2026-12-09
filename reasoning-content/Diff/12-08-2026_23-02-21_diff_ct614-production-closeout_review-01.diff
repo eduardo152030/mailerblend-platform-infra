@@ -1,0 +1,362 @@
+diff --git a/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md b/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md
+new file mode 100644
+index 00000000..b9b8cc86
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md
+@@ -0,0 +1,40 @@
++# CT614 · ejecución productiva verificada
++
++**Estado:** `CT614_DECOMMISSIONED → PRODUCTION_VERIFIED`. 08/12/2026.
++
++## Gobernanza
++
++- PR #321 `MERGED`: `c9da87b3bc66ebd460620b6be51d0296c30ba043`.
++- PR #322 `MERGED`: `f0cdb2e84813ec1913dffc76e982c6c816b48d22`.
++- HEAD aprobado: `75a0e59c9273f5b66a7046f5a56409a57b23a8f4`.
++- Autorizaciones del Product Owner registradas en issue #320.
++
++## Backup y restauración
++
++- vzdump completo: `/mnt/storage/dump/vzdump-lxc-614-2026_12_08-22_07_33.tar.zst`.
++- Copia off-host: `~/.local/share/mailerblend-recovery/ct614/2026-12-08T220733Z/vzdump-lxc-614-2026_12_08-22_07_33.tar.zst`.
++- Tamaño: `1621413054` bytes.
++- SHA-256 idéntico en PVE y operador: `66e29997750d1be28f9d2a00c0e0ab0bb08a02a8d1e5881eab6acc9ca1ed51da`.
++- Integridad zstd: PASS en ambos. `tar/grep` original con pipefail: 141 SIGPIPE;
++  lectura completa corregida: 0. CT90614 restaurado detenido, `link_down=1`,
++  archivos Compose/healthcheck legibles y montaje deshecho. Retención mínima: 30 días.
++
++## CT109, Prometheus y Grafana
++
++- `/` y `/preview/`: HTTP 410. `/orbit/healthz`: HTTP 200; CT617 y TLS preservados.
++- Prometheus Ready, despliegue PASS con 20 archivos de reglas y 16 registros de inventario.
++- Targets activos CT614: 0. Alertas activas CT614: 0. Blackbox legacy retirada.
++- CT615 y CT617: todos sus targets UP. Blackbox y servicios restantes preservados.
++- Grafana: backup SQLite/config con restore-check, dashboards provisionados,
++  siete modelos legacy/carpetas/datasources preservados, cero reinicios.
++
++## Terraform
++
++- Plan final: `0 to add, 0 to change, 1 to destroy`, únicamente
++  `proxmox_virtual_environment_container.svc["infra-nucleoedge"]`.
++- Plan SHA-256: `682068f482b58c061d7066a7886c89676608662031e50fc13ae7b6a5c785ede6`.
++- Apply: `0 added, 0 changed, 1 destroyed`; destrucción CT614 en 15 s.
++- VMID 614 ausente en Proxmox y en state. Segundo Plan: **No changes**.
++
++La evidencia estructurada está en `evidence/2026-12-08-ct614-production-result.json`.
++La notificación final y el cierre del issue se registran después de publicar esta evidencia.
+diff --git a/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md b/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
+index 0e24c551..79f03e46 100644
+--- a/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
++++ b/terraform/proxmox/docs/roadmap/CURRENT-STATUS.md
+@@ -1,3 +1,14 @@
++## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
++
++8 de diciembre de 2026. PR #321 y #322 MERGED. Backup completo/off-host con
++SHA-256 coincidente, CT90614 restaurado detenido/aislado y archivos legibles.
++CT109 devuelve 410 solo en rutas retiradas y conserva CT617. Prometheus sin
++targets ni alertas CT614, CT615/CT617 UP; dashboards provisionados sin reinicios.
++Terraform Apply: 0/0/1, solo CT614; VMID 614 ausente de PVE/state y segundo Plan
++sin cambios. [Resultado y evidencia](CT614-PRODUCTION-RESULT.md). Cierre documental
++y notificación final se registran en el PR de cierre y en issue #320.
++
++
+ ## Fase 7 · CT614 retirada permanente · PREPARACIÓN LOCAL; producción PENDIENTE
+
+ 8 de diciembre de 2026 (Europe/Madrid). [Issue #320](https://github.com/eduardo152030/mailerblend-platform-infra/issues/320)
+diff --git a/terraform/proxmox/docs/roadmap/ROADMAP.md b/terraform/proxmox/docs/roadmap/ROADMAP.md
+index 4447c804..57be414c 100644
+--- a/terraform/proxmox/docs/roadmap/ROADMAP.md
++++ b/terraform/proxmox/docs/roadmap/ROADMAP.md
+@@ -1,3 +1,11 @@
++## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
++
++8 de diciembre de 2026. Retirada productiva completada por Terraform: backup y
++restauración aislada PASS, CT109/Prometheus/Grafana actualizados, 0/0/1 solo CT614,
++ausencia PVE/state y segundo Plan sin cambios. CT615/CT617 sanos. Evidencia:
++[CT614-PRODUCTION-RESULT](CT614-PRODUCTION-RESULT.md). PR #321/#322 MERGED.
++
++
+ ## Fase 7 · CT614 retirada permanente · PREPARACIÓN LOCAL; producción PENDIENTE
+
+ 8 de diciembre de 2026. [Issue #320](https://github.com/eduardo152030/mailerblend-platform-infra/issues/320)
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json
+new file mode 100644
+index 00000000..9934d9a5
+--- /dev/null
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json
+@@ -0,0 +1,67 @@
++{
++  "schema": 1,
++  "date": "2026-12-08",
++  "issue": 320,
++  "approved_head": "75a0e59c9273f5b66a7046f5a56409a57b23a8f4",
++  "pr321_merge": "c9da87b3bc66ebd460620b6be51d0296c30ba043",
++  "pr322_merge": "f0cdb2e84813ec1913dffc76e982c6c816b48d22",
++  "backup": {
++    "archive_pve": "/mnt/storage/dump/vzdump-lxc-614-2026_12_08-22_07_33.tar.zst",
++    "archive_operator": "/home/jainer/.local/share/mailerblend-recovery/ct614/2026-12-08T220733Z/vzdump-lxc-614-2026_12_08-22_07_33.tar.zst",
++    "bytes": 1621413054,
++    "sha256_pve_and_operator": "66e29997750d1be28f9d2a00c0e0ab0bb08a02a8d1e5881eab6acc9ca1ed51da",
++    "zstd_pve_and_operator": "PASS",
++    "tar_grep_pipefail_original": 141,
++    "tar_grep_pipefail_corrected": 0,
++    "retention_days_minimum": 30
++  },
++  "restore_rehearsal": {
++    "vmid": 90614,
++    "status": "stopped",
++    "link_down": true,
++    "compose_readable": true,
++    "healthcheck_readable": true,
++    "mounted_after_validation": false,
++    "result": "PASS"
++  },
++  "ct109": {
++    "retired_root_http": 410,
++    "retired_preview_http": 410,
++    "orbit_health_http": 200,
++    "ct617_upstreams_preserved": true,
++    "nginx_active": true
++  },
++  "prometheus": {
++    "ready": true,
++    "deployment_result": "PASS",
++    "rule_files": 20,
++    "lxc_cpu_inventory_records": 16,
++    "ct614_active_targets": 0,
++    "ct614_active_alerts": 0,
++    "legacy_blackbox_absent": true,
++    "ct615_targets_up": true,
++    "ct617_targets_up": true
++  },
++  "grafana": {
++    "baseline_restore_check": "PASS",
++    "provisioned_dashboards": "PASS",
++    "legacy_models_and_folders_preserved": true,
++    "datasources_and_target_set_preserved": true,
++    "restarts": 0
++  },
++  "terraform": {
++    "plan_add": 0,
++    "plan_change": 0,
++    "plan_destroy": 1,
++    "plan_only_resource": "proxmox_virtual_environment_container.svc[\"infra-nucleoedge\"]",
++    "plan_sha256": "682068f482b58c061d7066a7886c89676608662031e50fc13ae7b6a5c785ede6",
++    "apply_result": "0 added, 0 changed, 1 destroyed",
++    "destroy_seconds": 15,
++    "ct614_absent_from_proxmox": true,
++    "ct614_absent_from_state": true,
++    "post_apply_plan": "No changes"
++  },
++  "production_verified": true,
++  "issue_closed": false,
++  "telegram_delivered": false
++}
+diff --git a/terraform/proxmox/scripts/rehearse-ct614-restore.sh b/terraform/proxmox/scripts/rehearse-ct614-restore.sh
+index 139c9fd5..d79ac3d6 100755
+--- a/terraform/proxmox/scripts/rehearse-ct614-restore.sh
++++ b/terraform/proxmox/scripts/rehearse-ct614-restore.sh
+@@ -10,22 +10,27 @@ expected=$4
+ vmid=90614
+ [[ -f "$archive" && ! -L "$archive" ]]
+ [[ "$(sha256sum "$archive" | awk '{print $1}')" == "$expected" ]]
+-! pct status "$vmid" >/dev/null 2>&1
+-zstd -q -t "$archive"
+-tar --zstd -tf "$archive" | grep -E '^(\./)?etc/vzdump/pct.conf$' >/dev/null
+-pct restore "$vmid" "$archive" --storage local-lvm --unique 1 \
+-  --net0 name=eth0,bridge=vmbr0,link_down=1
++if pct status "$vmid" >/dev/null 2>&1; then
++  [[ "$(pct status "$vmid")" == "status: stopped" ]]
++  pct config "$vmid" | grep -q '^hostname: infra-nucleoedge$'
++else
++  pct restore "$vmid" "$archive" --storage local-lvm --force 1 \
++    --net0 name=eth0,bridge=vmbr0,link_down=1
++fi
+ [[ "$(pct status "$vmid")" == "status: stopped" ]]
+ pct config "$vmid" | grep -q '^hostname: infra-nucleoedge$'
+ pct config "$vmid" | grep -q 'link_down=1'
++mount_output=$(pct mount "$vmid")
++rootfs=$(printf '%s
++' "$mount_output" | awk -F"'" '{print $2}')
++[[ "$rootfs" == /var/lib/lxc/90614/rootfs ]]
+ cleanup() {
+-  if mountpoint -q "/mnt/pve/$vmid"; then
++  if mountpoint -q "$rootfs"; then
+     pct unmount "$vmid"
+   fi
+ }
+ trap cleanup EXIT
+-pct mount "$vmid"
+-[[ -s "/mnt/pve/$vmid/opt/infra-nucleoedge/docker-compose.yml" ]]
+-[[ -s "/mnt/pve/$vmid/opt/infra-nucleoedge/healthcheck.native.yml" ]]
++[[ -s "$rootfs/opt/infra-nucleoedge/docker-compose.yml" ]]
++[[ -s "$rootfs/opt/infra-nucleoedge/healthcheck.native.yml" ]]
+ printf 'PASS: CT614 restored as stopped/network-isolated CT90614; configuration files are readable.\n'
+ printf '%s\n' 'Preserve CT90614 for review. Do not start or delete it without separate authorization.'
+diff --git a/terraform/proxmox/services/edge-router/nginx/ct614-decommission/apply.sh b/terraform/proxmox/services/edge-router/nginx/ct614-decommission/apply.sh
+index 18545e83..fea5be0e 100755
+--- a/terraform/proxmox/services/edge-router/nginx/ct614-decommission/apply.sh
++++ b/terraform/proxmox/services/edge-router/nginx/ct614-decommission/apply.sh
+@@ -5,11 +5,13 @@ set -euo pipefail
+ [[ "$(hostname)" == edge-router && "$(id -u)" == 0 ]]
+ [[ "${1:-}" == --approved-reload ]]
+ bundle=$(cd -- "$(dirname -- "$0")" && pwd)
+-target=/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf
++target=/etc/nginx/sites-available/edge.nucleotecnologico.es.conf
++enabled=/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf
+ expected_active_sha=31d6ed2b00e0bb7a746ad7e53e1a33f6c013ebe506cb50097e83796def8db3ac
+ candidate_sha=bbc36b4d5e9e8b6c29fbca2a5febc12fca8021247fe4784af56b80e365fb9c98
+ [[ "$(sha256sum "$bundle/edge.nucleotecnologico.es.conf" | awk '{print $1}')" == "$candidate_sha" ]]
+ [[ -f "$target" && ! -L "$target" ]]
++[[ -L "$enabled" && "$(readlink "$enabled")" == "$target" ]]
+ [[ "$(sha256sum "$target" | awk '{print $1}')" == "$expected_active_sha" ]]
+ nginx -t
+ exec 9>/run/lock/ct614-decommission-nginx.lock
+diff --git a/terraform/proxmox/services/edge-router/nginx/ct614-decommission/restore.sh b/terraform/proxmox/services/edge-router/nginx/ct614-decommission/restore.sh
+index cbfef292..e06b5d83 100755
+--- a/terraform/proxmox/services/edge-router/nginx/ct614-decommission/restore.sh
++++ b/terraform/proxmox/services/edge-router/nginx/ct614-decommission/restore.sh
+@@ -5,7 +5,8 @@ set -euo pipefail
+ [[ "$(hostname)" == edge-router && "$(id -u)" == 0 ]]
+ backup=${1:?Use the backup path printed by apply.sh}
+ [[ "$backup" =~ ^/root/ct614-decommission-nginx\.[[:alnum:]]{6}$ && -d "$backup" && ! -L "$backup" ]]
+-target=/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf
++target=/etc/nginx/sites-available/edge.nucleotecnologico.es.conf
++enabled=/etc/nginx/sites-enabled/edge.nucleotecnologico.es.conf
+ source_file="$backup$target"
+ [[ -f "$source_file" && ! -L "$source_file" ]]
+ [[ "$(sha256sum "$source_file" | awk '{print $1}')" == "$(cat "$backup/active.sha256")" ]]
+diff --git a/terraform/proxmox/services/infra-prom/config/rules/lxc-cpu-inventory.yml b/terraform/proxmox/services/infra-prom/config/rules/lxc-cpu-inventory.yml
+new file mode 100644
+index 00000000..516ce3be
+--- /dev/null
++++ b/terraform/proxmox/services/infra-prom/config/rules/lxc-cpu-inventory.yml
+@@ -0,0 +1,115 @@
++groups:
++- name: lxc_cpu_inventory
++  rules:
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.110:9100
++      service: infra-prom
++      ct_id: '610'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.111:9100
++      service: infra-grafana
++      ct_id: '611'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.113:9100
++      service: infra-hola
++      ct_id: '613'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.115:9100
++      service: infra-mailerblend-edge
++      ct_id: '615'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.116:9100
++      service: infra-blackbox
++      ct_id: '616'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.117:9100
++      service: infra-orbit
++      ct_id: '617'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.118:9100
++      service: infra-composable-crm
++      ct_id: '618'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.119:9100
++      service: infra-pulpo
++      ct_id: '619'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.120:9100
++      service: infra-excraper
++      ct_id: '620'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.121:9100
++      service: infra-project-gestion
++      ct_id: '621'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.122:9100
++      service: infra-eva-assistant-bot
++      ct_id: '622'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.123:9100
++      service: infra-gestoria
++      ct_id: '623'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.124:9100
++      service: infra-journal-web
++      ct_id: '624'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.125:9100
++      service: infra-journal-db
++      ct_id: '625'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.126:9100
++      service: infra-journal-api
++      ct_id: '626'
++  - record: lxc:cpu_inventory:expected
++    expr: vector(1)
++    labels:
++      job: node_exporter
++      instance: 192.168.1.112:9100
++      service: svc01
++      ct_id: '61211'
+diff --git a/terraform/proxmox/services/infra-prom/deploy-prom.sh b/terraform/proxmox/services/infra-prom/deploy-prom.sh
+index 73f04ced..f1f2bbca 100755
+--- a/terraform/proxmox/services/infra-prom/deploy-prom.sh
++++ b/terraform/proxmox/services/infra-prom/deploy-prom.sh
+@@ -27,6 +27,8 @@ done
+ "${SSH[@]}" bash -s -- snapshot "$READINESS_TIMEOUT" "$READINESS_INTERVAL" < scripts/apply-monitoring.sh
+ rsync -a -e "$RSH" services/infra-prom/compose/ "root@$PROM_HOST:/opt/infra-prom/"
+ rsync -a --checksum --inplace -e "$RSH" services/infra-prom/config/ "root@$PROM_HOST:/opt/infra-prom/config/"
++# Remove only the retired, unreferenced CT614 legacy Blackbox catalog.
++"${SSH[@]}" 'rm -f -- /opt/infra-prom/config/targets/blackbox-edge-nucleotecnologico.json'
+ rsync -a --checksum --inplace -e "$RSH" services/infra-prom/.runtime/alertmanager.yml services/infra-prom/.runtime/telegram_bot_token "root@$PROM_HOST:/opt/infra-prom/.runtime/"
+ "${SSH[@]}" bash -s -- apply "$READINESS_TIMEOUT" "$READINESS_INTERVAL" < scripts/apply-monitoring.sh
+ echo 'Deployment complete. Check targets, rules and Telegram delivery; readiness alone does not prove delivery.'

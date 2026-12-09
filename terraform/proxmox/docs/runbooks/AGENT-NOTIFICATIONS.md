@@ -1,0 +1,128 @@
+# AI Agent Notifications · EVA Telegram
+
+- **Issue/plan:** [#314](https://github.com/eduardo152030/mailerblend-platform-infra/issues/314) · [plan y gates](../roadmap/planes/AI-AGENT-TELEGRAM-NOTIFICATIONS.md)
+- **Estado:** `MERGED` en `0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5`; 42 pruebas y 18/18 QA. [Despliegue productivo y gates](AGENT-NOTIFICATIONS-PRODUCTION.md).
+- **Regla obligatoria:** [17-agent-task-notifications](../../.clinerules/17-agent-task-notifications.md).
+
+## Arquitectura y secretos
+
+`agent-notify` llama a n8n `…/webhook/agent-notifications/v1`. El workflow añade Header Auth y reenvía la clave individual a EVA. EVA valida ambas, persiste PostgreSQL y devuelve `202 QUEUED`. El worker resuelve el propietario por `AGENT_NOTIFICATIONS_OWNER_USERNAME` y usa el token ya custodiado por EVA.
+
+Los agentes nunca configuran `TELEGRAM_BOT_TOKEN`, `AGENT_NOTIFICATIONS_GATEWAY_TOKEN`, `chat_id` ni una URL Telegram. No se añaden puertos/DNS productivos: se reutiliza HTTPS de EVA y n8n, con autenticación extremo a extremo. La red y firewall productivos no cambian en esta fase.
+
+## Instalación común
+
+Requiere Python 3.10+; sin paquetes adicionales.
+
+```bash
+install -m 0755 services/infra-pulpo/agent-notifications/agent-notify ~/.local/bin/agent-notify
+install -m 0600 services/infra-pulpo/agent-notifications/agent-notify.env.example ~/.config/agent-notify/config.env
+# Completar solo el archivo privado con URL central y clave individual.
+set -a; . ~/.config/agent-notify/config.env; set +a
+```
+
+WSL/Linux usan el mismo path; macOS puede usar `~/bin` o `/usr/local/bin`. Codex, Cline/Kimi, OpenCode y Mac AI ejecutan el mismo binario. Scripts y otros workflows pueden consumir HTTPS con claves propias. Revocar individualmente una clave comprometida.
+
+## Uso
+
+```bash
+agent-notify --agent kimi --project linkedin-stealth-sourcing \
+  --task-id issue-314 --event TASK_COMPLETED --title "E2E QA completed" \
+  --status PASS --summary "Acceptance tests passed" --pr-url "https://github.com/..." --wait
+
+agent-notify --agent codex --project sistenovo --task-id issue-99 \
+  --event TASK_FAILED --title "QA failed" --status FAIL \
+  --full-result-file ./test-output.txt --wait
+
+agent-notify --agent codex --project sistenovo --task-id issue-100 \
+  --event TASK_COMPLETED --title "Complete report" --report-file ./final-report.md --wait
+
+agent-notify --agent codex --status-id 11111111-1111-4111-8111-111111111111
+```
+
+Otros campos: `--environment`, `--severity`, tiempos, `--duration`, `--issue-url`, `--evidence`, `--notification-id`, `--occurrence-id` e `--idempotency-key`. La clave automática es determinista del contenido; si cambia el contenido durante un retry, conservar explícitamente la clave original. `task_id + event + occurrence_id` forman la identidad estable de ocurrencia, independiente del agente: usar el mismo `occurrence_id` al reanudar/handoff y uno distinto para cada evento periódico.
+
+## Estados y evidencia
+
+- `QUEUED`/`PROCESSING`/`RETRYING`: aceptado/en curso, **no entregado**.
+- `DELIVERED`: todos los fragmentos/documentos confirmados, con IDs.
+- `FAILED`: rechazo definitivo o reintentos agotados.
+- `DELIVERY_UNKNOWN`: timeout/desconexión/interrupción tras iniciar Telegram. Reconciliar; no reenviar ciegamente.
+
+`--wait` sale 0 solo con `DELIVERED`. Un 202 no prueba recepción humana. Registrar notification ID, estado e IDs de entrega, sin contenido sensible.
+
+## Límites y retención
+
+- 30 solicitudes/minuto/agente; 429 con `Retry-After`.
+- Fragmentos <=4096 caracteres; informes `.md`/`.txt` hasta 2 MB con `sendDocument`.
+- Timeout 20 s/60 s; pacing productivo 1,1 s.
+- 429/5xx: hasta cinco fallos consecutivos con backoff y `retry_after`; otros 4xx: FAILED.
+- Contenido terminal purgado a 30 días; metadatos/intentos eliminados a 90. Pendientes nunca se purgan.
+- Redacción previa a persistencia de tokens, contraseñas, claves privadas y query secrets. No garantiza detectar cualquier dato sensible: revisar antes de enviar.
+
+## Auditoría
+
+Usar status API por agente. Para auditoría autorizada, SELECT en `agent_notifications.requests` y `agent_notifications.attempts`: agente, proyecto, tarea, timestamps, payload retenido/redactado, estado, intentos, IDs y errores. No registrar credenciales; permanecen en `.env` privado.
+
+## QA CT637
+
+`agent-notifications-qa` posee PostgreSQL, n8n, red, volúmenes, mock y resultados propios. Puertos loopback 18120 (n8n), 18121 (mock), 18122 (API).
+
+```bash
+export AGENT_QA_ENV=/opt/agent-notifications-qa/private/qa.env
+bash lifecycle.sh build --commit FULL_CANDIDATE_SHA
+# Registrar en qa.env el AGENT_QA_API_IMAGE emitido y secretos sintéticos.
+bash lifecycle.sh up
+bash lifecycle.sh test
+bash lifecycle.sh status
+```
+
+El E2E activa solo el workflow QA y usa fixtures sintéticas. `stop` conserva datos; `down` exige acknowledgment y conserva volúmenes. Prohibidos `prune`, `down -v`, modificar otros Compose o reutilizar sus secretos. `reset` sí permite borrar exclusivamente los volúmenes sintéticos propios con `AGENT_QA_ALLOW_RESET=agent-notifications-qa-synthetic`.
+
+Tras 11/11 hermético y con autorización del propietario para mensajes externos, la fase real exige un `real.env` privado 0600 y `AGENT_QA_ALLOW_REAL_TELEGRAM=owner-authorized-TEST`: `real-up`, `real-test`, `real-down`. Comprueba cola vacía, solo envía títulos `[TEST]` al propietario central, restaura mock/chat sintético y elimina el archivo real. Evidencia de esta ronda: 6/6 DELIVERED, IDs 4420–4429.
+
+### Aceptación monitoring y agentes
+
+`monitoring-up` deriva la configuración real de scrape/reglas y ejecuta promtool con un Prometheus temporal del mismo proyecto, no otro stack permanente. `monitoring-all` prueba target UP/inválido DOWN, 401, worker/API/PostgreSQL down, recuperación, backlog, FAILED, UNKNOWN y documento lento. `agent-acceptance-up` expone n8n QA solo en `192.168.1.74:18120` con autenticación extremo a extremo para agentes autorizados; `agent-acceptance-down` restaura loopback. El mock permanece loopback y toda evidencia es sintética.
+
+
+## Recuperación
+
+1. **Fallo antes de enviar:** restaurar por lifecycle; lease expira y vuelve a RETRYING.
+2. **Interrupción tras iniciar Telegram:** DELIVERY_UNKNOWN. Revisar attempts/Telegram; reclasificar o reintentar solo con acción autorizada tras descartar entrega.
+3. **429/5xx:** worker aplica backoff; no crear otra notification.
+4. **Rollback:** desactivar workflow/perfil worker, preservar DB y revertir imagen API a previa verificada. No eliminar tablas.
+5. **Restauración DB:** seguir procedimiento EVA y validar aislado; no restaurar sobre producción por esta funcionalidad.
+
+## Operación `review-01`
+
+- **Recovery/fencing:** cada claim usa `lease_token` UUID. `begin_attempt` y finalizaciones solo escriben si el lease sigue vigente. Cada cinco segundos se recuperan leases expirados. Un lease antiguo lanza `LeaseLost` y no sobrescribe al nuevo.
+- **Heartbeat:** tarea async independiente del delivery loop, cada 5 s y stale a 15 s. Un documento de 20 s mantiene readiness saludable; worker detenido deja heartbeat obsoleto.
+- **Errores ambiguos:** 5xx solo reintenta con sobre Telegram válido (`ok:false`, código y descripción). Vacío/HTML/inválido y 200 inválido quedan `DELIVERY_UNKNOWN`; nunca se promete exactly-once.
+- **Rate limit:** advisory lock transaccional por agente cubre recheck, COUNT e INSERT bajo concurrencia real.
+- **Body:** 2.200.000 bytes por stream EVA; n8n limita 3 MiB. Un cuerpo malformado puede recibir 400/422 o cierre de parser. El límite n8n puede devolver 500 genérico/reset, siempre sin persistencia.
+- **Readiness:** `/health` valida DB, esquema y heartbeat; `/metrics` expone gauges ready, queue depth/age, FAILED, UNKNOWN y heartbeat age. Bearer `AGENT_NOTIFICATIONS_MONITORING_TOKEN` dedicado; gateway no es aceptado. Credencial inválida 401; PostgreSQL/readiness 503.
+- **n8n:** status real en `options.responseCode` y `Retry-After`; transporte sin API devuelve 503. Runtime con `execution_entity=0` verifica no persistencia del request original.
+- **Imágenes:** al activar se exige `EVA_BACKEND_IMAGE=eva-backend:sha-<SHA-40>` generado por `prepare-image.sh` en worktree limpio; `latest` es rechazado por el worker cuando `AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true`.
+- **Informes:** `AUTO` usa documento para >12.000 caracteres; `TEXT` fuerza fragmentación; `DOCUMENT` fuerza documento. `--delivery-format` permite elección explícita.
+
+### Monitorización existente
+
+Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifications.yml` al scrape existente, instalar **solo** la credencial monitoring en `/etc/prometheus/secrets/eva-agent-notifications-monitoring` con mínimo privilegio y registrar `config/rules/agent-notifications.yml`. Validar `promtool check config/rules` antes de recargar. No se instala scrape sin secretos ni se crea otro stack. Alertas: scrape-down explícita, ready/backlog y gauges FAILED/UNKNOWN actuales (`>0`, no `increase()` sobre gauges).
+
+### Intención persistente en planes
+
+`infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. `work_status` y `notification_status` son independientes: completar trabajo no cancela su notificación obligatoria. Antes del primer intento se persiste PENDING con notification_id y occurrence_key; después se guarda recibo. Reanudar/handoff consulta entregas y no crea otra ocurrencia. DELIVERY_UNKNOWN exige reconciliación explícita. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` detienen timers al terminar; no es otro sistema de tareas.
+
+### Recuperación `review-01`
+
+- Si un worker antiguo pierde lease, no reintentar ni sobrescribir manualmente: revisar quién posee el nuevo lease y los IDs de Telegram. La pérdida tras envío puede seguir siendo ambigua y exige reconciliación.
+- Para `DELIVERY_UNKNOWN` de 5xx inválido/200 inválido/timeout, no reclasificar como fallo Telegram definitivo sin evidencia. Revisar attempts y recepción antes de reenviar.
+- Readiness 503 por heartbeat: primero comprobar DB/esquema y actividad del worker; no activar scrape/workflow para ocultar la causa.
+- Despliegue n8n existente requiere backup previo, paginación completa y `PUT`; activar solo con aprobación y versión verificada.
+
+
+
+## Producción: gates pendientes
+
+Requiere revisión independiente reforzada, aceptación exacta del SHA y autorización de despliegue. Aplicar migración aditiva con backup/rollback, instalar secretos privados, construir imagen trazada, importar workflow inactivo con `deploy-workflow.py`, verificar auth/TLS/health/outbox y activar por separado. Pruebas reales solo con prefijo `TEST` y destinatario central. No se ejecutó producción en la implementación inicial.

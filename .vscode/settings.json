@@ -1,0 +1,7 @@
+{
+  "chat.useHooks": true,
+  "chat.hooks.showWarnings": true,
+  "chat.agentFilesLocations": {
+    ".github/agents": true
+  }
+}

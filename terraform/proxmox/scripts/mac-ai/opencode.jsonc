@@ -1,0 +1,75 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "mac/qwen4-35b-a3b-ud-iq4_xs",
+  "provider": {
+    "mac": {
+      "name": "Mac Qwen4 (LAN)",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://192.168.1.61:8080/v1",
+        "apiKey": "{file:~/.config/mac-coding-agent/api-key}",
+        "timeout": 600000,
+        "headerTimeout": 120000,
+        "chunkTimeout": 300000
+      },
+      "models": {
+        "qwen4-35b-a3b-ud-iq4_xs": {
+          "name": "Qwen4 35B A3B UD IQ4_XS",
+          "tool_call": true,
+          "temperature": true,
+          "limit": {
+            "context": 65536,
+            "output": 4096
+          }
+        }
+      }
+    }
+  },
+  "instructions": [
+    "AGENTS.md",
+    ".clinerules/*.md",
+    ".clinerules/workflows/*.md"
+  ],
+  "permission": {
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+      "*api-key*": "deny",
+      "*id_rsa*": "deny",
+      "*id_ed25519*": "deny",
+      "*credentials*": "deny",
+      "*secrets*": "deny"
+    },
+    "edit": "ask",
+    "bash": {
+      "*": "ask",
+      "git status": "allow",
+      "git status *": "allow",
+      "git diff": "allow",
+      "git diff *": "allow",
+      "git push": "deny",
+      "git push *": "deny",
+      "git merge": "deny",
+      "git merge *": "deny",
+      "terraform apply": "deny",
+      "terraform apply *": "deny",
+      "terraform destroy": "deny",
+      "terraform destroy *": "deny",
+      "ssh": "deny",
+      "ssh *": "deny",
+      "scp": "deny",
+      "scp *": "deny",
+      "sudo": "deny",
+      "sudo *": "deny",
+      "rm -rf *": "deny",
+      "rm -fr *": "deny"
+    },
+    "external_directory": "deny",
+    "webfetch": "deny",
+    "websearch": "deny",
+    "task": "ask",
+    "doom_loop": "deny"
+  }
+}

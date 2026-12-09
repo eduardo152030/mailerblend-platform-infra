@@ -1,0 +1,77 @@
+diff --git a/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md b/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md
+index b9b8cc86..4f37b599 100644
+--- a/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md
++++ b/terraform/proxmox/docs/roadmap/CT614-PRODUCTION-RESULT.md
+@@ -37,4 +37,6 @@
+ - VMID 614 ausente en Proxmox y en state. Segundo Plan: **No changes**.
+
+ La evidencia estructurada está en `evidence/2026-12-08-ct614-production-result.json`.
+-La notificación final y el cierre del issue se registran después de publicar esta evidencia.
++Issue #320: **CLOSED**. EVA/Telegram: **DELIVERED**, notificación
++`46ca5d9e-bcd2-4bfc-a44e-f43b2e10f6c2`, resumen `4443` y documento completo `4444`,
++entregado el `2026-12-08T23:05:12.114774+01:00`.
+diff --git a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json
+index 9934d9a5..453cb357 100644
+--- a/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json
++++ b/terraform/proxmox/docs/roadmap/evidence/2026-12-08-ct614-production-result.json
+@@ -62,6 +62,10 @@
+     "post_apply_plan": "No changes"
+   },
+   "production_verified": true,
+-  "issue_closed": false,
+-  "telegram_delivered": false
++  "issue_closed": true,
++  "telegram_delivered": true,
++  "telegram_notification_id": "46ca5d9e-bcd2-4bfc-a44e-f43b2e10f6c2",
++  "telegram_summary_message_id": "4443",
++  "telegram_document_message_id": "4444",
++  "telegram_delivered_at": "2026-12-08T23:05:12.114774+01:00"
+ }
+diff --git a/terraform/proxmox/scripts/rehearse-ct614-restore.sh b/terraform/proxmox/scripts/rehearse-ct614-restore.sh
+index d79ac3d6..54e273b1 100755
+--- a/terraform/proxmox/scripts/rehearse-ct614-restore.sh
++++ b/terraform/proxmox/scripts/rehearse-ct614-restore.sh
+@@ -13,6 +13,7 @@ vmid=90614
+ if pct status "$vmid" >/dev/null 2>&1; then
+   [[ "$(pct status "$vmid")" == "status: stopped" ]]
+   pct config "$vmid" | grep -q '^hostname: infra-nucleoedge$'
++  pct config "$vmid" | grep -Eq '^rootfs: local-lvm:vm-90614-disk-0,'
+ else
+   pct restore "$vmid" "$archive" --storage local-lvm --force 1 \
+     --net0 name=eth0,bridge=vmbr0,link_down=1
+@@ -20,16 +21,17 @@ fi
+ [[ "$(pct status "$vmid")" == "status: stopped" ]]
+ pct config "$vmid" | grep -q '^hostname: infra-nucleoedge$'
+ pct config "$vmid" | grep -q 'link_down=1'
+-mount_output=$(pct mount "$vmid")
+-rootfs=$(printf '%s
+-' "$mount_output" | awk -F"'" '{print $2}')
+-[[ "$rootfs" == /var/lib/lxc/90614/rootfs ]]
++rootfs=/var/lib/lxc/90614/rootfs
+ cleanup() {
+   if mountpoint -q "$rootfs"; then
+     pct unmount "$vmid"
+   fi
+ }
+ trap cleanup EXIT
++mount_output=$(pct mount "$vmid")
++rootfs=$(printf '%s
++' "$mount_output" | awk -F"'" '{print $2}')
++[[ "$rootfs" == /var/lib/lxc/90614/rootfs ]]
+ [[ -s "$rootfs/opt/infra-nucleoedge/docker-compose.yml" ]]
+ [[ -s "$rootfs/opt/infra-nucleoedge/healthcheck.native.yml" ]]
+ printf 'PASS: CT614 restored as stopped/network-isolated CT90614; configuration files are readable.\n'
+diff --git a/terraform/proxmox/tests/monitoring/test_ct614_decommission.py b/terraform/proxmox/tests/monitoring/test_ct614_decommission.py
+index d583e07f..95c572f5 100644
+--- a/terraform/proxmox/tests/monitoring/test_ct614_decommission.py
++++ b/terraform/proxmox/tests/monitoring/test_ct614_decommission.py
+@@ -59,6 +59,9 @@ class CT614DecommissionTests(unittest.TestCase):
+         self.assertIn('link_down=1', rehearsal)
+         self.assertIn('pct restore "$vmid"', rehearsal)
+         self.assertNotIn('pct start', rehearsal)
++        self.assertIn("^rootfs: local-lvm:vm-90614-disk-0,", rehearsal)
++        self.assertLess(rehearsal.index('trap cleanup EXIT'), rehearsal.index('mount_output=$(pct mount'))
++        self.assertIn('pct restore "$vmid" "$archive" --storage local-lvm --force 1', rehearsal)
+         apply = (ROOT / 'services/edge-router/nginx/ct614-decommission/apply.sh').read_text()
+         self.assertIn('--approved-reload', apply)
+         self.assertIn('expected_active_sha=31d6ed2b00e0bb7a746ad7e53e1a33f6c013ebe506cb50097e83796def8db3ac', apply)

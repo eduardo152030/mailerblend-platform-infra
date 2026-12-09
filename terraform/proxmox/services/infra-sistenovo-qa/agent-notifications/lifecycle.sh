@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+ENV_FILE=${AGENT_QA_ENV:?private synthetic env file required}
+ACTION=${1:-status}
+if [ "$ACTION" = init-secrets ]; then
+  install -d -m 0700 "$(dirname "$ENV_FILE")"
+  if [ ! -f "$ENV_FILE" ]; then
+    umask 077
+    python3 - <<'PY' > "$ENV_FILE"
+import secrets
+keys = {
+    "AGENT_QA_DB_PASSWORD": secrets.token_urlsafe(32),
+    "AGENT_QA_GATEWAY_TOKEN": secrets.token_urlsafe(32),
+    "AGENT_QA_MONITORING_TOKEN": secrets.token_urlsafe(32),
+    "AGENT_QA_CODEX_KEY": secrets.token_urlsafe(32),
+    "AGENT_QA_KIMI_KEY": secrets.token_urlsafe(32),
+    "AGENT_QA_CLINE_KEY": secrets.token_urlsafe(32),
+    "AGENT_QA_N8N_DB_PASSWORD": secrets.token_urlsafe(32),
+    "AGENT_QA_N8N_ENCRYPTION_KEY": secrets.token_hex(32),
+    "AGENT_QA_N8N_OWNER_PASSWORD": "Qa!" + secrets.token_urlsafe(32),
+}
+for key, value in keys.items():
+    print(f"{key}={value}")
+print("AGENT_QA_API_IMAGE=pending-build")
+PY
+  fi
+  if ! grep -q '^AGENT_QA_MONITORING_TOKEN=' "$ENV_FILE"; then
+    python3 -c 'import secrets; print("AGENT_QA_MONITORING_TOKEN=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
+  fi
+  if ! grep -q '^AGENT_QA_CLINE_KEY=' "$ENV_FILE"; then
+    python3 -c 'import secrets; print("AGENT_QA_CLINE_KEY=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
+  fi
+  chmod 0600 "$ENV_FILE"
+  printf 'Synthetic QA secrets ready: %s\n' "$ENV_FILE"
+  exit 0
+fi
+COMPOSE=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml")
+REAL_ENV=${AGENT_QA_REAL_ENV:-/opt/agent-notifications-qa/private/real.env}
+COMPOSE_REAL=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" --env-file "$REAL_ENV" -f "$HERE/compose.yml" -f "$HERE/compose.real.yml")
+COMPOSE_MONITORING=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml" -f "$HERE/monitoring/service.yml")
+COMPOSE_AGENT_ACCEPTANCE=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml" -f "$HERE/compose.agent-acceptance.yml")
+cd "$HERE/../../.."
+case "$ACTION" in
+  build)
+    test "${2:-}" = "--commit" || { echo 'build requires --commit SHA' >&2; exit 2; }
+    SOURCE_ROOT=$(cd "$HERE/../../../../.." && pwd)
+    if source_head=$(git rev-parse HEAD 2>/dev/null); then
+        :
+    else
+        source_head=$(cat "$SOURCE_ROOT/CANDIDATE_SHA")
+    fi
+    test "${3:-}" = "$source_head" || { echo 'build SHA must equal source manifest/HEAD' >&2; exit 2; }
+    tag="eva-agent-notifications:qa-${3:0:12}"
+    docker build -t "$tag" services/infra-eva-assistant-bot/compose/api
+    ENV_FILE="$ENV_FILE" IMAGE_TAG="$tag" python3 - <<'PY'
+import os
+from pathlib import Path
+path = Path(os.environ["ENV_FILE"])
+lines = path.read_text().splitlines()
+lines = [line for line in lines if not line.startswith("AGENT_QA_API_IMAGE=")]
+lines.append("AGENT_QA_API_IMAGE=" + os.environ["IMAGE_TAG"])
+temporary = path.with_suffix(".tmp")
+temporary.write_text("\n".join(lines) + "\n")
+temporary.chmod(0o600)
+temporary.replace(path)
+PY
+    printf 'AGENT_QA_API_IMAGE=%s\n' "$tag"
+    docker image inspect -f 'IMAGE_ID={{.Id}}' "$tag"
+    ;;
+  up)
+    "${COMPOSE[@]}" up -d --no-build postgres mock-telegram agent-api worker n8n-postgres n8n
+    ;;
+  test-503)
+    "${COMPOSE[@]}" stop agent-api
+    trap '"${COMPOSE[@]}" up -d --no-build agent-api' EXIT
+    "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import unavailable_test'
+    ;;
+  agent-acceptance-up)
+    "${COMPOSE_AGENT_ACCEPTANCE[@]}" up -d --no-build n8n
+    ;;
+  agent-acceptance-down)
+    "${COMPOSE[@]}" up -d --no-build n8n
+    ;;
+  monitoring-up)
+    "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring.render_config'
+    "${COMPOSE_MONITORING[@]}" up -d --no-build prometheus
+    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check config /generated/prometheus.yml
+    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check rules /generated/alerts.yml
+    ;;
+  monitoring-case)
+    case "${2:?monitoring case required}" in
+      baseline) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' baseline;;
+      worker-down) "${COMPOSE_MONITORING[@]}" stop worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-down; "${COMPOSE_MONITORING[@]}" up -d --no-build worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-recovered;;
+      api-down) "${COMPOSE_MONITORING[@]}" stop agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-down; "${COMPOSE_MONITORING[@]}" up -d --no-build agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-recovered;;
+      db-down) "${COMPOSE_MONITORING[@]}" stop postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-down; "${COMPOSE_MONITORING[@]}" up -d --no-build postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-recovered;;
+      backlog) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog-recovered;;
+      failed) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed-recovered;;
+      unknown) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown-recovered;;
+      slow-document) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' slow-document;;
+      *) echo 'unknown monitoring case' >&2; exit 2;;
+    esac
+    ;;
+  monitoring-all)
+    trap '"${COMPOSE_MONITORING[@]}" up -d --no-build agent-api worker postgres' EXIT
+    bash "$0" monitoring-up
+    bash "$0" monitoring-case baseline
+    bash "$0" monitoring-case worker-down
+    bash "$0" monitoring-case api-down
+    bash "$0" monitoring-case db-down
+    bash "$0" monitoring-case backlog
+    bash "$0" monitoring-case failed
+    bash "$0" monitoring-case unknown
+    bash "$0" monitoring-case slow-document
+    ;;
+  real-up)
+    test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
+    test "$(stat -c %a "$REAL_ENV")" = 600 || { echo 'real env must have mode 0600' >&2; exit 2; }
+    pending=$("${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -Atc "SELECT count(*) FROM agent_notifications.requests WHERE status IN ('QUEUED','RETRYING','PROCESSING')")
+    test "$pending" = 0 || { echo 'outbox must be drained before real TEST' >&2; exit 2; }
+    real_chat=$(sed -n 's/^AGENT_QA_REAL_OWNER_CHAT_ID=//p' "$REAL_ENV")
+    case "$real_chat" in ''|*[!0-9]*) echo 'invalid real owner chat ID' >&2; exit 2;; esac
+    printf "%s\n" "UPDATE public.users SET telegram_chat_id=:'owner_chat_id' WHERE telegram_username='qa-owner';" | "${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -v owner_chat_id="$real_chat"
+    "${COMPOSE_REAL[@]}" up -d --no-build worker
+    ;;
+  real-test)
+    test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
+    "${COMPOSE_REAL[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import real_test; real_test.main()'
+    ;;
+  real-down)
+    pending=$("${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -Atc "SELECT count(*) FROM agent_notifications.requests WHERE status IN ('QUEUED','RETRYING','PROCESSING')")
+    test "$pending" = 0 || { echo 'outbox must be drained before restoring mock' >&2; exit 2; }
+    "${COMPOSE[@]}" up -d --no-build worker
+    "${COMPOSE[@]}" exec -T postgres psql -U agent_qa -d agent_notifications_qa -c "UPDATE public.users SET telegram_chat_id=123456789 WHERE telegram_username='qa-owner'"
+    rm -f "$REAL_ENV"
+    printf 'Real TEST secret removed; synthetic mock restored.\n'
+    ;;
+  bootstrap)
+    "${COMPOSE[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import e2e; print(e2e.bootstrap_n8n())'
+    ;;
+  test)
+    "${COMPOSE[@]}" run --rm --no-deps e2e
+    ;;
+  status)
+    "${COMPOSE[@]}" ps
+    ;;
+  stop)
+    "${COMPOSE[@]}" stop
+    ;;
+  reset)
+    test "${AGENT_QA_ALLOW_RESET:-}" = agent-notifications-qa-synthetic || { echo 'explicit synthetic AGENT_QA_ALLOW_RESET required' >&2; exit 2; }
+    "${COMPOSE[@]}" down --volumes
+    ;;
+  down)
+    test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
+    "${COMPOSE[@]}" down --volumes=false
+    ;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
+esac

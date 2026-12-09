@@ -13,7 +13,7 @@ class RecoveryTests(unittest.TestCase):
    self.assertNotEqual(a['framework_revision'],b['framework_revision']);self.assertEqual(a['framework_revision'],c['framework_revision'])
    self.assertIn(a['framework_revision'],(Path(d)/'one/pilot.py').read_text())
  def test_preexisting_503_is_explicit_and_not_reported_as_healthy(self):
-  for ct in [615,614]:
+  for ct in [615]:
    audit=next(x for x in self.audits if x['ct']==ct)
    with tempfile.TemporaryDirectory() as d:
     out=Path(d);m=self.builder.render(out,audit);self.assertEqual(m['initial_seconds'],180)

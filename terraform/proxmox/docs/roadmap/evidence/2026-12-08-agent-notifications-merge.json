@@ -1,0 +1,18 @@
+{
+  "issue": 314,
+  "pr": 315,
+  "approved_sha": "89093bc281fc81b1c0d353b5f643555705b19bdb",
+  "merge_sha": "0c9097fd701bf4f24d672ca5a7fd37cc94bd6ba5",
+  "approved_tree": "38af3efb8fc20c118cb45e50aec616f655de442f",
+  "merge_tree": "38af3efb8fc20c118cb45e50aec616f655de442f",
+  "tree_equivalent": true,
+  "merge_method": "squash",
+  "merged_at": "2026-12-08T09:15:56Z",
+  "independent_verdict": "APPROVED_FOR_MERGE",
+  "local_tests": 42,
+  "hermetic_qa": "18/18 PASS",
+  "github_ci": "2/2 PASS",
+  "production_deployed": false,
+  "issue_closed": false,
+  "result": "MERGED"
+}

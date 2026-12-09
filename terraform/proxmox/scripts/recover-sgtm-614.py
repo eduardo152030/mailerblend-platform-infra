@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""D044/D048: recover only selected CT614/615 Preview then serving from ACTIVE Compose.
+"""D048: recover only CT615 Preview then serving from ACTIVE Compose.
+CT614 is retired; D044 recovery instructions remain in historical documentation.
 Secrets and raw inspect/config/CLI output remain in private backups, never stdout.
 """
 import argparse,hashlib,json,os,re,subprocess,tarfile,time,urllib.request,urllib.error,urllib.parse
@@ -7,7 +8,7 @@ from pathlib import Path
 BASE=Path('/opt/infra-nucleoedge/docker-compose.yml')
 OVERLAY=BASE.parent/'healthcheck.native.yml'
 NAMES={'sgtm_preview':'infra-nucleoedge-sgtm_preview-1','sgtm':'infra-nucleoedge-sgtm-1'}
-RECIPE=Path(__file__).resolve().parents[1]/'services/infra-nucleoedge/proposals/d043/healthcheck.native.yml'
+RECIPE=Path(__file__).resolve().parents[1]/'services/infra-mailerblend-edge/recovery/healthcheck.native.yml'
 CT=614
 PROJECT='infra-nucleoedge'
 PORTS={'sgtm_preview':8092,'sgtm':8091}
@@ -19,7 +20,7 @@ EXPECTED_PROBES=2
 RUN_PREFIX='sgtm-614-d044-'
 def configure_target(ct):
  global CT,BASE,OVERLAY,NAMES,PROJECT,PORTS,PUBLIC_BASE,PROBE_SERVICE,EXPECTED_PROBES,RUN_PREFIX,PREVIEW_HEALTH_PATH,PREVIEW_ROUTING_HEADERS
- assert ct in [614,615], 'Unapproved sGTM recovery target'
+ assert ct == 615, 'CT614 is retired; only CT615 recovery is supported'
  CT=ct
  PROJECT='infra-nucleoedge' if ct==614 else 'infra-mailerblend-edge'
  BASE=Path('/opt')/PROJECT/'docker-compose.yml';OVERLAY=BASE.parent/'healthcheck.native.yml'
@@ -31,6 +32,7 @@ def configure_target(ct):
  PROBE_SERVICE='edge-nucleotecnologico-collect' if ct==614 else 'edge-mailerblend-collect'
  EXPECTED_PROBES=2 if ct==614 else 1
  RUN_PREFIX='sgtm-614-d044-' if ct==614 else 'sgtm-615-d048-'
+configure_target(615)
 HOST_KEYS=['Memory','MemorySwap','MemoryReservation','NanoCpus','CpuPeriod','CpuQuota','CpuShares','CpusetCpus','PidsLimit','OomKillDisable','Privileged','ReadonlyRootfs','CapAdd','CapDrop','SecurityOpt','NetworkMode','PortBindings','Binds','Dns','DnsSearch','ExtraHosts','RestartPolicy']
 class ProbeReadiness(AssertionError):
  pass
@@ -273,7 +275,7 @@ def local_execute(args):
  print(json.dumps({'result':result['result'],'duration_seconds':result['duration_seconds'],'backup_verified':True,'preview':result['service_state']['sgtm_preview'],'serving':result['service_state']['sgtm'],'monitoring':result['monitoring_after']}))
 
 def main():
- parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--ct',type=int,choices=[614,615],default=614);parser.add_argument('--remote-action',choices=['snapshot','install','apply-preview','check-preview','apply-main','check-main','idempotence','recover','verify-recovery','final']);parser.add_argument('--directory',type=Path);parser.add_argument('--run');parser.add_argument('--output',type=Path);parser.add_argument('--execute',action='store_true');parser.add_argument('--resume',action='store_true');parser.add_argument('--resume-evidence',type=Path);args=parser.parse_args();configure_target(args.ct);os.umask(0o077)
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--ct',type=int,choices=[615],default=615);parser.add_argument('--remote-action',choices=['snapshot','install','apply-preview','check-preview','apply-main','check-main','idempotence','recover','verify-recovery','final']);parser.add_argument('--directory',type=Path);parser.add_argument('--run');parser.add_argument('--output',type=Path);parser.add_argument('--execute',action='store_true');parser.add_argument('--resume',action='store_true');parser.add_argument('--resume-evidence',type=Path);args=parser.parse_args();configure_target(args.ct);os.umask(0o077)
  if args.remote_action:
   import socket
   assert socket.gethostname()==PROJECT,'Wrong host'

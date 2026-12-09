@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "issue": 320,
+  "approved_head": "75a0e59c9273f5b66a7046f5a56409a57b23a8f4",
+  "pr321_merge": "c9da87b3bc66ebd460620b6be51d0296c30ba043",
+  "pr322_merge": "f0cdb2e84813ec1913dffc76e982c6c816b48d22",
+  "backup": {
+    "archive_pve": "/mnt/storage/dump/vzdump-lxc-614-2026_12_08-22_07_33.tar.zst",
+    "archive_operator": "/home/jainer/.local/share/mailerblend-recovery/ct614/2026-12-08T220733Z/vzdump-lxc-614-2026_12_08-22_07_33.tar.zst",
+    "bytes": 1621413054,
+    "sha256_pve_and_operator": "66e29997750d1be28f9d2a00c0e0ab0bb08a02a8d1e5881eab6acc9ca1ed51da",
+    "zstd_pve_and_operator": "PASS",
+    "tar_grep_pipefail_original": 141,
+    "tar_grep_pipefail_corrected": 0,
+    "retention_days_minimum": 30
+  },
+  "restore_rehearsal": {
+    "vmid": 90614,
+    "status": "stopped",
+    "link_down": true,
+    "compose_readable": true,
+    "healthcheck_readable": true,
+    "mounted_after_validation": false,
+    "result": "PASS"
+  },
+  "ct109": {
+    "retired_root_http": 410,
+    "retired_preview_http": 410,
+    "orbit_health_http": 200,
+    "ct617_upstreams_preserved": true,
+    "nginx_active": true
+  },
+  "prometheus": {
+    "ready": true,
+    "deployment_result": "PASS",
+    "rule_files": 20,
+    "lxc_cpu_inventory_records": 16,
+    "ct614_active_targets": 0,
+    "ct614_active_alerts": 0,
+    "legacy_blackbox_absent": true,
+    "ct615_targets_up": true,
+    "ct617_targets_up": true
+  },
+  "grafana": {
+    "baseline_restore_check": "PASS",
+    "provisioned_dashboards": "PASS",
+    "legacy_models_and_folders_preserved": true,
+    "datasources_and_target_set_preserved": true,
+    "restarts": 0
+  },
+  "terraform": {
+    "plan_add": 0,
+    "plan_change": 0,
+    "plan_destroy": 1,
+    "plan_only_resource": "proxmox_virtual_environment_container.svc[\"infra-nucleoedge\"]",
+    "plan_sha256": "682068f482b58c061d7066a7886c89676608662031e50fc13ae7b6a5c785ede6",
+    "apply_result": "0 added, 0 changed, 1 destroyed",
+    "destroy_seconds": 15,
+    "ct614_absent_from_proxmox": true,
+    "ct614_absent_from_state": true,
+    "post_apply_plan": "No changes"
+  },
+  "production_verified": true,
+  "issue_closed": true,
+  "telegram_delivered": true,
+  "telegram_notification_id": "46ca5d9e-bcd2-4bfc-a44e-f43b2e10f6c2",
+  "telegram_summary_message_id": "4443",
+  "telegram_document_message_id": "4444",
+  "telegram_delivered_at": "2026-12-08T23:05:12.114774+01:00"
+}

@@ -5,7 +5,7 @@ import yaml
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def render(ct,out,audit):
- assert ct in [618,622,621,620,619,623,617,615,614,61211,611,616,610], 'Outside D025 scope'
+ assert ct in [618,622,621,620,619,623,617,615,61211,611,616,610], 'Outside D025 scope'
  if ct not in [621,620]:return render_other(ct,out,audit)
  spec=importlib.util.spec_from_file_location('r2',ROOT/'scripts/prepare-r2-exporters.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
  manifest=m.render(ct,out)
@@ -29,7 +29,7 @@ def render_other(ct,out,audit):
   body=body.replace('192.168.1.121',ip).replace('infra-project-gestion',svc['name']);body=re.sub(r'(?<![0-9a-f])621(?![0-9a-f])',str(ct),body);files[n]=body
  # D031: new R4/R5 candidates must not repeat the known dynamic+jitter freshness defect.
  # CT623 has a separate revision builder because an earlier candidate must be preserved.
- if ct in [617,615,614,61211]:
+ if ct in [617,615,61211]:
   config=yaml.safe_load(files['cadvisor.yml'])
   config['services']['cadvisor']['command']+=['--allow_dynamic_housekeeping=false','--max_housekeeping_interval=30s','--jitter_factor=0','--initial_splay_factor=0']
   files['cadvisor.yml']=yaml.safe_dump(config,sort_keys=False)

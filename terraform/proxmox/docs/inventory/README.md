@@ -1,14 +1,14 @@
 # Inventario operativo LXC mediante IaC
 
-Cobertura: los 17 LXC definidos en `inventory/services/*.yml`. El inventario
+Cobertura: los 16 LXC definidos en `inventory/services/*.yml`. El inventario
 [generado](LXC-INVENTORY.md) incluye ficha detallada y tabla resumen. Documentación
 parcial significa que existen campos pendientes, no que falte el LXC.
 
-CT614 tiene ya su ficha principal independiente:
-[614-LXC-INVENTORY.md](614-LXC-INVENTORY.md). El índice general enlaza esa ficha;
-Notes son un resumen operativo separado, ambos versionados. D047 verificó producción
-y actualizó únicamente description de CT614; los detalles están en su evidencia.
-No se investigaron nuevos servicios ni se aplicó el inventario global.
+CT614 conserva su [ficha histórica independiente](614-LXC-INVENTORY.md), marcada
+`DECOMMISSIONING APPROVED`; ya no forma parte de los 16 LXC activos ni del índice
+operativo generado. D047 verificó producción y actualizó únicamente description;
+esos detalles y las fuentes retiradas permanecen disponibles como evidencia histórica.
+La retirada y sus puertas se siguen en el [plan vigente](../roadmap/planes/CT614-DECOMMISSION-PLAN.md).
 
 CT615 dispone también de ficha principal independiente:
 [615-LXC-INVENTORY.md](615-LXC-INVENTORY.md), con sus rutas reales de Preview.
@@ -60,7 +60,7 @@ incorporarlas explícitamente antes de aplicar.
 
 El generador produce `inventory/generated/lxc-notes.json` y el Markdown desde los
 mismos datos. Terraform utiliza `templates/lxc-notes.tftpl` con ese JSON, sin
-mantener 17 textos paralelos. El manifiesto de hashes vincula todas las fuentes,
+mantener 16 textos paralelos. El manifiesto de hashes vincula todas las fuentes,
 el generador y la plantilla; una precondición bloquea el plan con datos obsoletos.
 No editar artefactos generados manualmente.
 
@@ -68,7 +68,7 @@ No editar artefactos generados manualmente.
 
 La Issue de sGTM está creada: [#1](https://github.com/eduardo152030/mailerblend-platform-infra/issues/1).
 En D045 las Notes quedaron preparadas, **no aplicadas**. D046 posterior aplicó
-exclusivamente CT614: [fuente y procedimiento](../../services/infra-nucleoedge/NOTES-IAC.md).
+exclusivamente CT614: [fuente y procedimiento histórico](https://github.com/eduardo152030/mailerblend-platform-infra/blob/9bfd781eda19e9742d24c33899c84286d4dda0f0/terraform/proxmox/services/infra-nucleoedge/NOTES-IAC.md).
 D049 posterior aplicó exclusivamente CT615. Las Notes del resto siguen sin aplicar.
 El bloqueo global descrito a continuación es histórico. `terraform validate` PASS. El plan completo
 propone actualizaciones de descripción **y tags** en los 17 CT: elimina las

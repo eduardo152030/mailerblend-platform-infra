@@ -156,7 +156,7 @@ Rutas de repositorio relativas a `terraform/proxmox/`:
 | Inventario | `inventory/services/infra-mailerblend-edge.yml`, `inventory/defaults.yml` | 2CPU/2048MiB/512MiB; disco real10G frente a16GiB declarado |
 | Compose del repo | `services/infra-mailerblend-edge/compose/docker-compose.yml` | Mismos puertos declarados18091/18092, pero healthcheck curl histórico |
 | Compose activo | Base privada preservada por D048 | `/opt/infra-mailerblend-edge/docker-compose.yml` + `healthcheck.native.yml` |
-| Receta Node / ejecución | `services/infra-nucleoedge/proposals/d043/healthcheck.native.yml`; `scripts/recover-sgtm-614.py --ct 615` | Solo receta compartida; no se ejecuta CT614 |
+| Receta Node / ejecución | `services/infra-mailerblend-edge/recovery/healthcheck.native.yml`; `scripts/recover-sgtm-614.py --ct 615` | Solo receta compartida; no se ejecuta CT614 |
 | Exporters | `services/common/node-exporter/`, `services/common/cadvisor/`, procedimiento F4 | `/opt/exporter-phase4-pilot/integration-20261106T191534615Z-615/` |
 | Nginx | Equivalente versionado exacto no confirmado | EdgeRouter, `/etc/nginx/sites-enabled/edge.mailerblend.com.conf` |
 | Prometheus | `services/infra-prom/config/prometheus.yml`, `config/targets/`, `config/rules/` | CT610, `/opt/infra-prom/config/` → `/etc/prometheus/` |

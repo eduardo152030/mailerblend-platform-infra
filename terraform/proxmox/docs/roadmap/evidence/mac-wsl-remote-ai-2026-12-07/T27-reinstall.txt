@@ -1,0 +1,5 @@
+mac-ai instalado: /home/jainer/.local/bin/mac-ai
+OpenCode: 1.19.6
+Guía: /home/jainer/como hablar con mac.md
+Credencial: reutilizada sin mostrar ni copiar su valor al registro.
+PASS second installation; config unchanged=true; bashrc unchanged=true; OpenCode=1.19.6

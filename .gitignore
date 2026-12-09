@@ -21,3 +21,6 @@ services/*/compose/.env
 services/infra-eva-assistant-bot/compose/.env
 services/infra-eva-assistant-bot/compose/.env.example
 services/infra-eva-assistant-bot/compose/focalboard/data/
+.mca/
+__pycache__/
+*.py[cod]

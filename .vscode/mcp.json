@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "ai-memory": {
+      "type": "http",
+      "url": "${env:MCA_AI_MEMORY_URL}",
+      "headers": {
+        "Authorization": "Bearer ${env:MCA_AI_MEMORY_TOKEN}"
+      }
+    }
+  }
+}

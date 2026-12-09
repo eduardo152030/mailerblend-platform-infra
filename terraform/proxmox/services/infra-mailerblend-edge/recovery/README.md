@@ -6,8 +6,8 @@ Procedimiento, backups, evidencias y límites:
 
 La base de referencia es `/opt/infra-mailerblend-edge/docker-compose.yml` ACTIVA,
 con `/opt/infra-mailerblend-edge/healthcheck.native.yml`. No sobrescribirla con una
-base histórica. La receta Node se reutiliza desde la implementación D044 y el
-recuperador común selecciona explícitamente `--ct 615`.
+base histórica. La receta Node se reutiliza desde `services/infra-mailerblend-edge/recovery/healthcheck.native.yml`
+y el recuperador común selecciona explícitamente `--ct 615`.
 
 No repetir recreaciones por consultar este documento. No instalar reinicios
 periódicos sin revisión y autorización. Conservar backups privados y no publicar

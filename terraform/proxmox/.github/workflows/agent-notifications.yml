@@ -1,0 +1,64 @@
+name: agent-notifications
+on:
+  pull_request:
+    paths:
+      - 'terraform/proxmox/services/infra-eva-assistant-bot/compose/api/agent_notifications/**'
+      - 'terraform/proxmox/services/infra-eva-assistant-bot/compose/api/integrations/telegram_client.py'
+      - 'terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/**'
+      - 'terraform/proxmox/services/infra-pulpo/agent-notifications/**'
+      - 'terraform/proxmox/services/infra-pulpo/workflows/**'
+      - 'terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/**'
+      - 'terraform/proxmox/tests/agent_notifications/**'
+      - '.github/workflows/agent-notifications.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: terraform/proxmox/services/infra-eva-assistant-bot/compose/api/requirements.txt
+      - name: Install application dependencies
+        run: pip install -r terraform/proxmox/services/infra-eva-assistant-bot/compose/api/requirements.txt
+      - name: Unit and artifact tests
+        run: python -m unittest discover -s terraform/proxmox/tests/agent_notifications -v
+      - name: EVA application import and authentication guard
+        working-directory: terraform/proxmox/services/infra-eva-assistant-bot/compose/api
+        env:
+          DATABASE_URL: sqlite:////tmp/agent-notifications-ci.db
+          UPLOADS_DIR: /tmp/agent-notifications-ci-uploads
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from main import app
+          client = TestClient(app)
+          assert client.get('/health').status_code == 200
+          response = client.post('/internal/agent-notifications/v1/notifications', json={})
+          assert response.status_code == 401
+          print({'main_import': True, 'health': 200, 'unauthenticated': 401})
+          PY
+      - name: JSON and shell validation
+        run: |
+          python -m json.tool 'terraform/proxmox/services/infra-pulpo/workflows/AI Agent Notifications - EVA Telegram.json' >/dev/null
+          python -m json.tool terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/contract.schema.json >/dev/null
+          bash -n terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/lifecycle.sh
+          bash -n terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/qa-push.sh
+      - name: QA Compose contract
+        working-directory: terraform/proxmox/services/infra-sistenovo-qa/agent-notifications
+        env:
+          AGENT_QA_API_IMAGE: agent-notifications:ci
+          AGENT_QA_DB_PASSWORD: ci-synthetic-only
+          AGENT_QA_GATEWAY_TOKEN: ci-synthetic-only
+          AGENT_QA_MONITORING_TOKEN: ci-synthetic-only
+          AGENT_QA_CODEX_KEY: ci-synthetic-only
+          AGENT_QA_KIMI_KEY: ci-synthetic-only
+          AGENT_QA_CLINE_KEY: ci-synthetic-only
+          AGENT_QA_N8N_DB_PASSWORD: ci-synthetic-only
+          AGENT_QA_N8N_ENCRYPTION_KEY: ci-synthetic-only
+          AGENT_QA_N8N_OWNER_PASSWORD: ci-synthetic-only
+        run: docker compose -f compose.yml config --quiet

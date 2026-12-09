@@ -1,0 +1,5 @@
+
+[Inferencia ocupada o no disponible; reintento 2/3 en 1s]
+
+[Inferencia ocupada o no disponible; reintento 3/3 en 2s]
+mac-ai: No puedo conectar con el Mac en http://127.0.0.1:9/v1: [Errno 111] Connection refused. Comprueba que el Mac esté encendido, conectado a la LAN y que llama-server siga activo.

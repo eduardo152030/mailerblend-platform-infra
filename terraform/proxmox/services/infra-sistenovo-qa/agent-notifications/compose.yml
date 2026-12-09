@@ -1,0 +1,195 @@
+name: agent-notifications-qa
+
+x-qa-service: &qa-service
+  pull_policy: never
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+  networks: [backend]
+
+x-agent-environment: &agent-environment
+  DATABASE_URL: postgresql+psycopg://agent_qa:${AGENT_QA_DB_PASSWORD:?synthetic password required}@postgres:5432/agent_notifications_qa
+  AGENT_NOTIFICATIONS_ENABLED: "true"
+  AGENT_NOTIFICATIONS_GATEWAY_TOKEN: ${AGENT_QA_GATEWAY_TOKEN:?synthetic gateway token required}
+  AGENT_NOTIFICATIONS_MONITORING_TOKEN: ${AGENT_QA_MONITORING_TOKEN:?synthetic metrics-only token required}
+  AGENT_NOTIFICATIONS_AGENT_KEYS: '{"codex":"${AGENT_QA_CODEX_KEY:?synthetic agent key required}","kimi":"${AGENT_QA_KIMI_KEY:?synthetic agent key required}","cline":"${AGENT_QA_CLINE_KEY:?synthetic agent key required}"}'
+  AGENT_NOTIFICATIONS_OWNER_USERNAME: qa-owner
+  AGENT_NOTIFICATIONS_POLL_SECONDS: "0.2"
+  AGENT_NOTIFICATIONS_SEND_INTERVAL_SECONDS: "0.05"
+  AGENT_NOTIFICATIONS_MAX_ATTEMPTS: "3"
+  TELEGRAM_BOT_TOKEN: qa-synthetic-telegram-token
+  TELEGRAM_API_BASE_URL: http://mock-telegram:8080
+
+services:
+  postgres:
+    <<: *qa-service
+    image: ${AGENT_QA_POSTGRES_IMAGE:-docker.io/library/postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d}
+    mem_limit: 256m
+    cpus: 0.35
+    pids_limit: 64
+    environment:
+      POSTGRES_DB: agent_notifications_qa
+      POSTGRES_USER: agent_qa
+      POSTGRES_PASSWORD: ${AGENT_QA_DB_PASSWORD}
+    volumes:
+      - agent_notifications_pg:/var/lib/postgresql/data
+      - ./init/00-users.sql:/docker-entrypoint-initdb.d/00-users.sql:ro
+      - ../../infra-eva-assistant-bot/compose/postgres/migrations/016-agent-notifications.sql:/docker-entrypoint-initdb.d/10-agent-notifications.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agent_qa", "-d", "agent_notifications_qa"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  mock-telegram:
+    <<: *qa-service
+    image: ${AGENT_QA_API_IMAGE:?commit-traced candidate image required}
+    command: ["python", "/qa/mock_telegram.py"]
+    mem_limit: 64m
+    cpus: 0.10
+    pids_limit: 32
+    read_only: true
+    volumes:
+      - ./mock_telegram.py:/qa/mock_telegram.py:ro
+    ports:
+      - "127.0.0.1:18121:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  agent-api:
+    <<: *qa-service
+    image: ${AGENT_QA_API_IMAGE}
+    command: ["uvicorn", "agent_notifications.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *agent-environment
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 256m
+    cpus: 0.35
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    ports:
+      - "127.0.0.1:18122:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  worker:
+    <<: *qa-service
+    image: ${AGENT_QA_API_IMAGE}
+    command: ["python", "-m", "agent_notifications.worker"]
+    environment: *agent-environment
+    depends_on:
+      postgres: {condition: service_healthy}
+      mock-telegram: {condition: service_healthy}
+    mem_limit: 192m
+    cpus: 0.25
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+
+  n8n-postgres:
+    <<: *qa-service
+    image: ${AGENT_QA_POSTGRES_IMAGE:-docker.io/library/postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d}
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 64
+    environment:
+      POSTGRES_DB: agent_n8n_qa
+      POSTGRES_USER: agent_n8n
+      POSTGRES_PASSWORD: ${AGENT_QA_N8N_DB_PASSWORD:?synthetic n8n DB password required}
+    volumes:
+      - agent_n8n_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "agent_n8n", "-d", "agent_n8n_qa"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  n8n:
+    <<: *qa-service
+    image: ${AGENT_QA_N8N_IMAGE:-docker.io/n8nio/n8n@sha256:53004142b0e93de1e9e31943e601ed9bd4b24ca82a307864ccadf1820b627e5e}
+    user: node
+    depends_on:
+      n8n-postgres: {condition: service_healthy}
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: n8n-postgres
+      DB_POSTGRESDB_DATABASE: agent_n8n_qa
+      DB_POSTGRESDB_USER: agent_n8n
+      DB_POSTGRESDB_PASSWORD: ${AGENT_QA_N8N_DB_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${AGENT_QA_N8N_ENCRYPTION_KEY:?synthetic encryption key required}
+      N8N_HOST: 127.0.0.1
+      N8N_PROTOCOL: http
+      N8N_SECURE_COOKIE: "false"
+      N8N_PAYLOAD_SIZE_MAX: "3"
+      N8N_EDITOR_BASE_URL: http://127.0.0.1:18120/
+      WEBHOOK_URL: http://127.0.0.1:18120/
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_WORKFLOWS_DEFAULT_ACTIVE: "false"
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "1"
+    mem_limit: 768m
+    cpus: 0.75
+    pids_limit: 128
+    volumes:
+      - agent_n8n_home:/home/node/.n8n
+    ports:
+      - "127.0.0.1:18120:5678"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  e2e:
+    <<: *qa-service
+    profiles: [e2e]
+    image: ${AGENT_QA_API_IMAGE}
+    command: ["python", "/qa/e2e.py"]
+    depends_on:
+      agent-api: {condition: service_healthy}
+      worker: {condition: service_started}
+      n8n: {condition: service_healthy}
+    volumes:
+      - ./e2e.py:/qa/e2e.py:ro
+      - ./real_test.py:/qa/real_test.py:ro
+      - ./unavailable_test.py:/qa/unavailable_test.py:ro
+      - ./monitoring/acceptance.py:/qa/monitoring_acceptance.py:ro
+      - ./monitoring/render_config.py:/qa/monitoring/render_config.py:ro
+      - ../../infra-prom/config:/prom-config:ro
+      - agent_monitoring_generated:/generated
+      - ../../infra-pulpo/agent-notifications/agent-notify:/usr/local/bin/agent-notify:ro
+      - ../../infra-pulpo/workflows:/workflows:ro
+      - agent_qa_results:/results
+    environment:
+      <<: *agent-environment
+      PROM_CONFIG_ROOT: /prom-config
+      GENERATED_DIR: /generated
+      RESULT_PATH: /results/evidence.json
+      AGENT_QA_N8N_OWNER_PASSWORD: ${AGENT_QA_N8N_OWNER_PASSWORD:?synthetic n8n owner password required}
+      AGENT_QA_N8N_DB_PASSWORD: ${AGENT_QA_N8N_DB_PASSWORD}
+    mem_limit: 128m
+    cpus: 0.20
+    pids_limit: 64
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+
+networks:
+  backend:
+    name: agent-notifications-qa-net
+    internal: false
+    enable_ipv6: false
+
+volumes:
+  agent_notifications_pg:
+  agent_n8n_pg:
+  agent_n8n_home:
+  agent_qa_results:
+  agent_monitoring_generated:
