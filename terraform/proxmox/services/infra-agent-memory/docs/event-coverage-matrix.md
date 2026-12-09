@@ -21,22 +21,23 @@
 | 5 | `handoff.accepted` | `memory_handoff_accept` | `memory.resume` with explicit `handoff_id` | implemented | `success`, `failure` | `test_resume_accepts_exact_handoff` |
 | 6 | `memory.created` | `memory_write_page` success | `memory.save_lesson`, `memory.report_failure`, `memory.save_solution` | implemented | `success` | `test_save_lesson_event`, `test_report_failure_event` |
 | 7 | `memory.updated` | `memory_patch_page` / `memory_write_page` existing path | no dedicated public tool | deferred | — | documented gap |
-| 8 | `memory.corrected` | `memory_feedback` with `stale`/`wrong` | `memory.feedback` | implemented | `success` | `test_feedback_corrected_event` |
+| 8 | `memory.corrected` | actual page correction / patch | no dedicated public tool | deferred | — | documented gap |
 | 9 | `memory.retrieved` | `memory_query` / `memory_read_page` | `memory.search`, `memory.get_project_context`, `memory.get_rules` | implemented | `success` | `test_search_event`, `test_get_rules_event` |
 | 10 | `memory.reused` | caller confirmation or derived evidence | no dedicated public tool | deferred | — | documented gap |
 | 11 | `checkpoint.restored` | `memory_read_page` of `checkpoints/{task_id}.md` | `memory.resume` (page mode, no handoff) | implemented | `success`, `failure` | `test_resume_checkpoint_exact_task` |
 | 12 | `task.completed` | successful task closure | no dedicated public tool | deferred | — | documented gap |
 | 13 | `task.blocked` | `memory.report_failure` or explicit blocked outcome | `memory.report_failure` (with `blocked_task_id`), `memory.end_session` (outcome=blocked) | implemented | `blocked` | `test_report_failure_blocked_event`, `test_end_session_blocked` |
 | 14 | `context.usage` | observation metadata + token counters | no public tool | deferred | — | documented gap |
-| 15 | `memory.feedback` (extension) | `memory_feedback` with `helpful`/`not_helpful` | `memory.feedback` | implemented | `success` | `test_feedback_feedback_event` |
+| 8a | `memory.feedback` | `memory_feedback` with any signal | `memory.feedback` | implemented | `success` | `test_feedback_feedback_event` |
 
 ## Gaps and follow-ups
 
 1. **memory.updated** — requires a public `memory.update_page` contract and a safe patch path (not a blind overwrite).
-2. **memory.reused** — requires explicit caller confirmation (`memory.confirm_reuse`) to avoid inferring reuse from unrelated reads.
-3. **task.completed** — requires task-scoped contracts (`memory.complete_task`) distinct from session closure.
-4. **context.usage** — requires sanitized token/observation metadata export; not built because no dashboard is in scope.
-5. **handoff.created** — public adapter does not create handoffs; it only accepts existing ones by exact ID.
+2. **memory.corrected** — requires an actual correction/patch action, not only a feedback signal.
+3. **memory.reused** — requires explicit caller confirmation (`memory.confirm_reuse`) to avoid inferring reuse from unrelated reads.
+4. **task.completed** — requires task-scoped contracts (`memory.complete_task`) distinct from session closure.
+5. **context.usage** — requires sanitized token/observation metadata export; not built because no dashboard is in scope.
+6. **handoff.created** — public adapter does not create handoffs; it only accepts existing ones by exact ID.
 
 ## Deduplication and idempotency
 

@@ -726,7 +726,7 @@ class TestPublicAdapterEventTaxonomy(unittest.TestCase):
                 }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
         self.assertEqual(emit_mock.call_args[0][3], "memory.feedback")
 
-    def test_feedback_stale_emits_memory_corrected(self):
+    def test_feedback_stale_emits_memory_feedback_not_corrected(self):
         with mock.patch.object(adapter, "emit_event") as emit_mock:
             with mock.patch.object(adapter.memory, "call_tool") as call_mock:
                 call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"ok": True})}]}
@@ -734,7 +734,7 @@ class TestPublicAdapterEventTaxonomy(unittest.TestCase):
                     "workspace": "platform", "project": "agent-memory-platform",
                     "path": "lessons/l1.md", "signal": "stale",
                 }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
-        self.assertEqual(emit_mock.call_args[0][3], "memory.corrected")
+        self.assertEqual(emit_mock.call_args[0][3], "memory.feedback")
 
 
 class TestPublicAdapterResumeExact(unittest.TestCase):
@@ -802,6 +802,25 @@ class TestPublicAdapterResumeExact(unittest.TestCase):
                     "handoff_id": "h-unknown",
                 }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
         self.assertTrue(result.get("isError"))
+
+    def test_resume_task_checkpoint_ignores_unrelated_handoffs(self):
+        """An explicit task_id must retrieve the checkpoint even if handoffs exist."""
+        def fake_call(server, ca_file, token, tool, arguments):
+            if tool == "memory_handoff_list":
+                return {"content": [{"type": "text", "text": json.dumps({"handoffs": [{"handoff_id": "h-other"}]})}]}
+            if tool == "memory_read_page":
+                return {"content": [{"type": "text", "text": json.dumps({"path": "checkpoints/known-task.md", "page_id": "p1", "body": "state"})}]}
+            return {}
+        with mock.patch.object(adapter, "emit_event"):
+            with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+                with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                    result = adapter.tool_resume({
+                        "workspace": "platform", "project": "agent-memory-platform",
+                        "task_id": "known-task",
+                    }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        data = json.loads(result["content"][0]["text"])
+        self.assertTrue(data["resumed"])
+        self.assertEqual(data["source"], "checkpoint")
 
     def test_resume_missing_checkpoint_returns_error(self):
         def fake_call(server, ca_file, token, tool, arguments):

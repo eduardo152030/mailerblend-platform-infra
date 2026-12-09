@@ -243,7 +243,7 @@ def tool_search(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
     data = memory.extract_text(result) or {"hits": []}
     emit_event(server, ca_file, token, "memory.retrieved", ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": "memory.search", "query": args["query"], "hit_count": len(data.get("hits", []))})
+               {"tool": "memory.search", "hit_count": len(data.get("hits", [])), "query_redacted": True})
     return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
 
 
@@ -390,21 +390,16 @@ def tool_resume(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
         }, ensure_ascii=False)}]}
     task_id = args.get("task_id", "")
     handoff_id = args.get("handoff_id")
-    handoffs = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_handoff_list", {
-        "workspace": ws, "project": proj, "limit": 5,
-    }))
-    if isinstance(handoffs, dict) and handoffs.get("handoffs"):
-        # Require an explicit handoff_id to accept anything; never accept the top item by default.
-        if not handoff_id:
-            return {"content": [{"type": "text", "text": json.dumps({
-                "resumed": False,
-                "source": "handoff_list",
-                "handoffs": handoffs["handoffs"],
-                "note": "pass handoff_id=<id> to accept a specific handoff; task checkpoint is only used when no handoffs exist",
-            }, ensure_ascii=False)}]}
-        handoff = next((h for h in handoffs["handoffs"] if h.get("handoff_id") == handoff_id), None)
-        if not handoff:
-            return _error(f"handoff_id {handoff_id!r} not found in project handoff list")
+
+    # Explicit handoff request takes precedence.
+    if handoff_id:
+        handoffs = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_handoff_list", {
+            "workspace": ws, "project": proj, "limit": 5,
+        }))
+        if isinstance(handoffs, dict) and handoffs.get("handoffs"):
+            handoff = next((h for h in handoffs["handoffs"] if h.get("handoff_id") == handoff_id), None)
+            if not handoff:
+                return _error(f"handoff_id {handoff_id!r} not found in project handoff list")
         accept_result = memory.call_tool(server, ca_file, token, "memory_handoff_accept", {
             "workspace": ws, "project": proj, "handoff_id": handoff_id,
         })
@@ -415,20 +410,35 @@ def tool_resume(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
                    args.get("correlation_id", ""), "success",
                    {"tool": "memory.resume", "handoff_id": handoff_id})
         return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "handoff", "data": accepted}, ensure_ascii=False)}]}
-    if not task_id:
-        return _error("task_id is required when no handoffs are available")
-    path = f"checkpoints/{task_id}.md"
-    try:
-        page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
-            "workspace": ws, "project": proj, "path": path,
-        }))
-    except memory.MemoryClientError as exc:
-        return _error(f"checkpoint not found for task {task_id!r}: {exc}")
-    emit_event(server, ca_file, token, "checkpoint.restored", ws, proj, agent,
-               args.get("correlation_id", ""), "success",
-               {"tool": "memory.resume", "path": path, "task_id": task_id},
-               task_id=task_id)
-    return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "checkpoint", "data": page}, ensure_ascii=False)}]}
+
+    # Explicit task checkpoint takes precedence over unrelated handoffs.
+    if task_id:
+        path = f"checkpoints/{task_id}.md"
+        try:
+            page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
+                "workspace": ws, "project": proj, "path": path,
+            }))
+        except memory.MemoryClientError as exc:
+            return _error(f"checkpoint not found for task {task_id!r}: {exc}")
+        emit_event(server, ca_file, token, "checkpoint.restored", ws, proj, agent,
+                   args.get("correlation_id", ""), "success",
+                   {"tool": "memory.resume", "path": path, "task_id": task_id},
+                   task_id=task_id)
+        return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "checkpoint", "data": page}, ensure_ascii=False)}]}
+
+    # No explicit target: list handoffs if any exist, but do not auto-accept.
+    handoffs = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_handoff_list", {
+        "workspace": ws, "project": proj, "limit": 5,
+    }))
+    if isinstance(handoffs, dict) and handoffs.get("handoffs"):
+        return {"content": [{"type": "text", "text": json.dumps({
+            "resumed": False,
+            "source": "handoff_list",
+            "handoffs": handoffs["handoffs"],
+            "note": "pass task_id to resume a checkpoint or handoff_id to accept a specific handoff",
+        }, ensure_ascii=False)}]}
+
+    return _error("task_id or handoff_id is required")
 
 
 def tool_feedback(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
@@ -442,7 +452,7 @@ def tool_feedback(args: dict[str, Any], server: str, ca_file: Path, token: str, 
         "reason": args.get("comment") or args.get("reason"),
     })
     data = memory.extract_text(result) or {}
-    event_type = "memory.corrected" if signal in ("stale", "wrong") else "memory.feedback"
+    event_type = "memory.feedback"
     emit_event(server, ca_file, token, event_type, ws, proj, agent,
                args.get("correlation_id", ""), "success",
                {"tool": "memory.feedback", "path": args["path"], "signal": signal})

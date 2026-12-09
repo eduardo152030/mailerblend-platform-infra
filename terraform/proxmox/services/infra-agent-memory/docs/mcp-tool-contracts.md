@@ -352,7 +352,7 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 
 **Implementation:** Direct `memory_feedback` using the `signal` field.
 
-**Event emission:** `memory.corrected` when `signal` is `stale` or `wrong`; `memory.feedback` when `signal` is `helpful` or `not_helpful`.
+**Event emission:** `memory.feedback` for any signal. `memory.corrected` is only emitted when an actual correction/patch is performed, not from feedback alone.
 
 ## memory.end_session
 
