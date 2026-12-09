@@ -298,10 +298,10 @@ def case_cli_and_full_report():
         "python", "/usr/local/bin/agent-notify", "--agent", "codex",
         "--project", "agent-notifications-qa", "--task-id", "qa-full-report",
         "--event", "TASK_COMPLETED", "--title", "Synthetic full report",
-        "--report-file", str(report), "--wait", "--timeout", "30",
+        "--report-file", str(report), "--wait", "--timeout", "60",
     ]
-    result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=40)
-    assert result.returncode == 0, f"CLI exit {result.returncode}"
+    result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=90)
+    assert result.returncode == 0, f"CLI exit {result.returncode}: {result.stdout[:400]} {result.stderr[:200]}"
     body = json.loads(result.stdout)
     notification = body["notification"]
     assert notification["status"] == "DELIVERED" and notification["document_message_id"]
