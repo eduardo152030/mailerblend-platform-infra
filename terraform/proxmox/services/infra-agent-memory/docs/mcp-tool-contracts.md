@@ -373,3 +373,16 @@ aliases are supported and documented:
 
 `v1.0.0-overnight` — tracked under #332; Codex retrospective audit required.
 
+
+
+## Memory quality control
+
+All public tools must support the memory quality controls defined in
+`memory-quality-control.md`:
+
+- **Provenance:** every write returns page metadata including author and timestamp.
+- **Correction:** use `memory.feedback` with `signal: wrong` or `signal: stale`.
+- **Usage tracking:** use `memory.feedback` with `signal: helpful` / `not_helpful`.
+- **Deduplication:** callers should `memory.search` before `memory.save_*`.
+- **Lifecycle:** pages may include `expires_at` frontmatter; retention is enforced by `memory_forget_sweep`.
+- **Human approval:** critical `_rules/` pages must pass the existing PR approval workflow; `memory_auto_improve` can be configured to leave `_rules/` proposals pending.

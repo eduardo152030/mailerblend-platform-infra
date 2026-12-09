@@ -75,3 +75,21 @@ Upstream already persists:
 Upstream natively supports `workspace` + `project` parameters on every project-scoped tool. The deployed instance creates users per agent; project authorization is enforced by the upstream store (verified via negative tests in this workstream). The platform is therefore multi-project capable at the storage layer; the remaining work is client-side scope resolution and governance.
 
 
+
+
+## Memory quality governance capabilities
+
+| Proposed capability | Native capability | Exact upstream tool / API | Classification | Verified evidence | Compatibility gap | Proposed implementation | Security implications | Acceptance test |
+|---|---|---|---|---|---|---|---|---|
+| Memory Inspector | Read page / observations | `memory_read_page`, `memory_read_session_observations` | `NATIVE` | `tools/list` | Session observations are raw and sanitized | Direct tool use; prefer `memory_read_page` for durable content | No credential exposure in retrieved content | Read a page and verify body + provenance |
+| Provenance | Page frontmatter + history | `memory_read_page`, `memory_query` | `NATIVE_WITH_MAPPING` | Frontmatter includes `last_modified_by` and timestamps | No single provenance API | `memory.get_rules` and all writes include source metadata | Provenance must not be forged by client | Verify `last_modified_by` matches authenticated agent |
+| Memory Correction | Patch / rewrite + feedback | `memory_patch_page`, `memory_write_page`, `memory_feedback` | `NATIVE_WITH_MAPPING` | `memory_feedback` supports `wrong`/`stale`; patch requires `expected_page_id` | No automatic correction workflow | Expose correction through `memory.feedback` and `memory.save_solution` with evidence | Corrections require write access; `wrong` flags reviewed by `memory_lint` | Flag a page as wrong and verify lint report |
+| Conflict Detection | Lint + search | `memory_lint`, `memory_query` | `REQUIRES_INSTRUMENTATION` | `memory_lint` detects stale/duplicate titles and broken refs | No native contradiction detector | Adapter queries similar titles/tags and surfaces conflicts | Do not auto-delete conflicting pages | Run `memory_lint` and inspect findings |
+| Stale Memory | Lint + sweep + feedback | `memory_lint`, `memory_forget_sweep`, `memory_feedback` | `NATIVE_WITH_MAPPING` | `signal: stale` lowers retention; sweep applies TTL | Stale detection not automatic | Combine feedback, lint and sweep policies | Sweep respects TTL and project isolation | Mark page stale and verify retention impact |
+| Usage Tracking | Feedback + reuse events | `memory_feedback`, explicit reuse confirmation | `REQUIRES_INSTRUMENTATION` | `helpful`/`not_helpful` signals | No automatic reuse detection | `memory.feedback` for explicit signal; `memory.reused` event when caller confirms | Do not fabricate reuse | Submit feedback and verify event export |
+| Deduplication | Resolve target + search | `memory_resolve_write_target`, `memory_query` | `NATIVE_WITH_MAPPING` | `memory_resolve_write_target` preflights existing page | Does not auto-merge duplicates | Adapter searches before writing and uses preconditions | Prevents accidental overwrites | Search before write returns existing similar page |
+| Access Control | Project/workspace scoping + per-agent tokens | All project-scoped tools + native auth | `NATIVE` | Auth tests | Same as multi-project section | Enforce `workspace`/`project` and per-agent tokens | No root token for ordinary reads/writes | Negative project auth test |
+| Memory Lifecycle | TTL + sweep | `memory_forget_sweep`, frontmatter `expires_at` | `NATIVE_WITH_MAPPING` | `tools/list` schema | Lifecycle events not emitted today | Instrument `lifecycle.*` events around sweep | Sweep must preserve project isolation | Configure TTL and verify sweep behavior |
+| Human Approval | Auto-improve approval + PR workflow | `memory_auto_improve`, GitHub PRs | `REQUIRES_ADAPTER` | `memory_auto_improve` supports `require_approval` and `require_approval_prefixes` | Not a general approval gate | Critical `_rules/` changes go through PR; optional auto-improve pending prefix | Do not auto-approve high-impact rules without review | Enable `require_approval_prefixes=["_rules/"]` and verify pending state |
+
+See also `memory-quality-control.md` for the full quality process.
