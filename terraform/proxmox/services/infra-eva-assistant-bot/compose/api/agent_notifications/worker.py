@@ -12,7 +12,8 @@ from sqlalchemy import text
 from db import SessionLocal
 from integrations import telegram_client as telegram
 from .contract import redact
-from .render import render, split_message
+from .identity import IdentityRegistry
+from .render import render, report_caption, split_message
 from .security import Settings, require_pinned_image_if_configured
 
 LOG = logging.getLogger("agent-notifications")
@@ -168,7 +169,7 @@ def finish_failure(db, row, operation: str, number: int, response: dict, setting
     return status
 
 
-async def process_one(settings: Settings) -> bool:
+async def process_one(settings: Settings, registry) -> bool:
     db = SessionLocal()
     try:
         row = claim(db, settings)
@@ -178,7 +179,7 @@ async def process_one(settings: Settings) -> bool:
         db.commit()
         chat_id = owner_chat_id(db, settings)
         payload = dict(row["payload"])
-        chunks = split_message(render(payload))
+        chunks = split_message(render(payload, registry=registry))
         index = row["next_chunk_index"]
         operation = "MESSAGE" if index < len(chunks) else "DOCUMENT"
         number = begin_attempt(db, row, operation)
@@ -189,9 +190,9 @@ async def process_one(settings: Settings) -> bool:
             if not report:
                 response = {"ok": False, "error_type": "missing_report", "error": "Report payload missing"}
             else:
-                caption = f"EVA full report · {payload['notification_id']}"
                 response = await telegram.send_document(
-                    chat_id, report["name"], report["content"].encode("utf-8"), caption,
+                    chat_id, report["name"], report["content"].encode("utf-8"),
+                    report_caption(payload, registry),
                 )
         result = response.get("result") or {}
         message_id = result.get("message_id")
@@ -229,7 +230,7 @@ def cleanup_retention(db, settings: Settings) -> dict:
     return {"content_purged": purged, "metadata_deleted": deleted}
 
 
-async def delivery_loop(settings: Settings, instance_id: str) -> None:
+async def delivery_loop(settings: Settings, instance_id: str, registry: IdentityRegistry) -> None:
     db = SessionLocal()
     try:
         recovered = recover_interrupted(db)
@@ -251,7 +252,7 @@ async def delivery_loop(settings: Settings, instance_id: str) -> None:
                 finally:
                     db.close()
                 last_maintenance = now
-            worked = await process_one(settings)
+            worked = await process_one(settings, registry)
             loops += 1
             if loops % 1800 == 0:
                 db = SessionLocal()
@@ -284,9 +285,11 @@ async def run() -> None:
     require_pinned_image_if_configured()
     settings = Settings.load()
     settings.require_ready()
+    registry = IdentityRegistry.load()
+    LOG.info("agent identity registry loaded: %s (version %s)", registry.source, registry.version)
     instance_id = str(uuid4())
     await asyncio.gather(
-        delivery_loop(settings, instance_id),
+        delivery_loop(settings, instance_id, registry),
         heartbeat_loop(settings, instance_id),
     )
 
