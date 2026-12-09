@@ -11,6 +11,10 @@ key nativa (`aim_`). Los tokens se entregan fuera de banda a cada estacion de
 trabajo; el fichero `auth_token` del repositorio solo contiene el token root
 para administracion y healthchecks.
 
+Estado: OPERATIONAL desde 2026-12-09. Acceso HTTPS en https://192.168.1.76:49374,
+healthz UP, MCP endpoints activos, backups cifrados en /mnt/infra-agent-memory-backup,
+monitorizacion Prometheus publicada en CT610. Integracion Codex BLOCKED_BY_PROVIDER_QUOTA.
+
 [Plan de implementacion](../../docs/roadmap/planes/AGENT-MEMORY-IMPLEMENTATION.md) ·
 [Ficha de inventario](../../docs/inventory/640-LXC-INVENTORY.md) ·
 [Runbook de alta](../../docs/runbooks/NEW-LXC-PROVISIONING.md)

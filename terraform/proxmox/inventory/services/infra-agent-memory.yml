@@ -42,16 +42,17 @@ provisioning:
   - Acceso Docker en el CT
   - Backup off-host cifrado (NFS/age)
   domains: []
-  backup: 'PENDING VERIFICATION: snapshot online con ai-memory backup + espejo Git de wiki + copia cifrada off-host'
+  backup: 'Encrypted off-host backup to /mnt/infra-agent-memory-backup with age recipient; restore validation passed'
   known_issues:
-  - Primer arranque Docker en LXC sin privilegios puede requerir excepcion AppArmor autorizada (patron CT638).
-  - Integracion Prometheus scrape con bearer token pendiente de publicacion manual en CT610.
-  - Autenticacion por agente (codex/kimi/mca) requiere setup post-deploy con usuarios y API keys nativas.
+  - AppArmor unconfined exception applied to CT640 for Docker; documented and reversible.
+  - Prometheus blackbox probe published on CT610; node_exporter and cadvisor targets UP.
+  - Per-agent authentication configured for Kimi and MCA; Codex integration blocked by provider quota.
+  - Self-signed TLS certificate for 192.168.1.76; clients must trust the certificate or use the LAN CA.
 
   ssh:
-    enabled: false
-    method: pct-merge
-    state: PENDING VERIFICATION
+    enabled: true
+    method: ssh-bootstrap
+    state: verified
 documentation:
   notes_file: services/infra-agent-memory/NOTES.md
   inventory_file: docs/inventory/640-LXC-INVENTORY.md

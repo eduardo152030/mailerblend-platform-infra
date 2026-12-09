@@ -29,6 +29,16 @@ por SHA-256, persistencia Markdown/Git/SQLite, autenticación nativa por
 agente, sin LLM/ embeddings ni PostgreSQL. La implementación IaC avanza
 en la rama `feat/infra-agent-memory` y worktree
 `/home/jainer/work/mailerblend-platform-infra-infra-agent-memory`.
+
+**9 de diciembre de 2026 (Europe/Madrid). CT640 DESPLEGADO Y OPERATIVO.**
+PR #310 y #328 MERGED (ambos `Part of #309`). Terraform apply dirigido
+creó CT640 con unprivileged LXC, nesting/keyctl y bootstrap SSH. Se instaló
+Docker, se aplicó la excepción AppArmor `lxc.apparmor.profile: unconfined`,
+se desplegó ai-memory v3.7.4 con ingress TLS privado en
+`https://192.168.1.76:49374`, se configuraron usuarios/agentes independientes
+(Kimi y MCA), y se publicaron targets Prometheus (node_exporter, cadvisor,
+blackbox healthz) en CT610. Backup cifrado off-host con `age` y validación
+de restauración aislada PASS. Codex queda BLOCKED_BY_PROVIDER_QUOTA.
 Phase 1B sigue **NO-GO** hasta satisfacer sus puertas originales,
 incluido T06-P. El diseño del checkpoint activo se rastrea en #311.
 

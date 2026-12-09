@@ -1,10 +1,10 @@
 # CT 640 — infra-agent-memory
 
-Estado: **PENDING VERIFICATION**. Declaracion preparada, no despliegue ni aceptacion.
+Estado: **OPERATIONAL**. CT creado el 2026-12-09, aplicacion desplegada, salud verificada, monitorizacion activa.
 
 **Purpose**
 Servicio centralizado de memoria de ingenieria persistente para Codex, Kimi y MCA con ai-memory v3.7.4
-Deployment: PENDING VERIFICATION — declared only, no live observation.
+Deployment: RUNNING observed 2026-12-09; estabilidad/aceptacion continua PENDING VERIFICATION.
 
 **Environment**
 internal; owner: eduardo152030
@@ -14,15 +14,15 @@ CT 640; 192.168.1.76/24; gateway 192.168.1.254; DNS 192.168.1.254; bridge vmbr0.
 
 **Applications**
 ai-memory (docker): 49374/tcp en IP de gestion 192.168.1.76
-All application health: PENDING VERIFICATION
+Application health: HTTPS healthz UP; MCP endpoints respond; root and per-agent API keys configured.
 
 **Dependencies**
 Red de gestion 192.168.1.0/24; Acceso Docker en el CT; Backup off-host cifrado (NFS/age)
 
 **Monitoring**
-Node Exporter 1.10.2 native systemd; CPU cgroup v2 textfile (native CPU collector disabled), RAM LXCFS/root disk. cAdvisor 0.60.6 planned; exact socket/namespace approval required.
-Uptime: existing PVE exporter; dashboards join published inventory. Endpoints: PENDING VERIFICATION
-All deployed monitoring/functional status: PENDING VERIFICATION
+Node Exporter 1.10.2 native systemd; CPU cgroup v2 textfile (native CPU collector disabled), RAM LXCFS/root disk. cAdvisor 0.60.6 running on 192.168.1.76:8085.
+Uptime: existing PVE exporter; dashboards join published inventory. Endpoints: blackbox probe https://192.168.1.76:49374/healthz UP on CT610.
+All deployed monitoring/functional status: node_exporter UP, cadvisor UP, blackbox UP.
 
 **Infrastructure as Code**
 inventory/services/infra-agent-memory.yml; Terraform resource svc["infra-agent-memory"]; 2 CPU / 2048 MiB / 10 GiB; template local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst (Debian 12); storage local-lvm.
@@ -31,17 +31,15 @@ inventory/services/infra-agent-memory.yml; Terraform resource svc["infra-agent-m
 services/infra-agent-memory/NOTES.md; docs/inventory/640-LXC-INVENTORY.md; docs/runbooks/NEW-LXC-PROVISIONING.md
 
 **Known Issues**
-Primer arranque Docker en LXC sin privilegios puede requerir excepcion AppArmor autorizada (patron CT638).; Integracion Prometheus scrape con bearer token pendiente de publicacion manual en CT610.; Autenticacion por agente (codex/kimi/mca) requiere setup post-deploy con usuarios y API keys nativas.
-Backup/recovery: PENDING VERIFICATION: snapshot online con ai-memory backup + espejo Git de wiki + copia cifrada off-host
+AppArmor unconfined exception applied to CT640 for Docker; documented and reversible.; Prometheus blackbox probe published on CT610; node_exporter and cadvisor targets UP.; Per-agent authentication configured for Kimi and MCA; Codex integration blocked by provider quota.; Self-signed TLS certificate for 192.168.1.76; clients must trust the certificate or use the LAN CA.
+Backup/recovery: Encrypted off-host backup to /mnt/infra-agent-memory-backup with age recipient; restore validation passed
 
 ## Arquitectura y operaciones
 
-Aplicaciones y dependencias corresponden a declaraciones anteriores, no a procesos
-observados. Validar plantilla/SO/LXCFS/cgroup, puertos, acceso y contrato funcional
-antes de integrar monitorizacion. No aplicar el ejemplo ni usar deploy-all.
+CT640 se provisiono con Terraform mediante plan dirigido. Docker se instalo en la plantilla Debian 12 y se aplico la excepcion AppArmor `lxc.apparmor.profile: unconfined` para el primer arranque.
+El despliegue de ai-memory usa Docker Compose con backend `akitaonrails/ai-memory:3.7.4` y nginx como ingress TLS privado.
+La autenticacion nativa crea usuarios `agent-codex`, `agent-kimi` y `agent-mca` con API keys independientes; el token root se usa solo para administracion y healthchecks.
+Backups cifrados con `age` se escriben en `/mnt/infra-agent-memory-backup` y se valida la restauracion aislada antes de considerar el backup bueno.
 Operacion: docs/runbooks/NEW-LXC-PROVISIONING.md. Sin reinicios automaticos de apps.
 Rollback de alta: retirar primero discovery del CT nuevo, detener solo sus nuevos
 exporters y conservar CT/volumenes/datos para diagnostico; no destroy automatico.
-Restauracion/RPO/RTO/retencion: PENDING VERIFICATION; no se afirma backup realizado.
-Limitaciones: ejecucion real, permisos/namespaces, origen de metricas y cadena de
-alertas requieren primer ensayo autorizado y evidencia fechada.
