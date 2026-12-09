@@ -55,4 +55,3 @@ provisioning:
 documentation:
   notes_file: services/infra-agent-memory/NOTES.md
   inventory_file: docs/inventory/640-LXC-INVENTORY.md
-
