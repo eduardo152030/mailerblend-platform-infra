@@ -436,3 +436,68 @@ class TestMemoryQualityControl(unittest.TestCase):
             with mock.patch.object(qc.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
                 report = qc.qc_report("kimi", "https://192.168.1.76:49374", self.ca_file, "token", "ws", "proj", 30)
         self.assertEqual(report["summary"]["duplicate_titles"], 1)
+
+
+RESOLVE_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-resolve"
+EVENTS_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-events"
+
+
+class TestMemoryResolve(unittest.TestCase):
+    def test_resolve_from_toml(self):
+        from importlib.machinery import SourceFileLoader
+        mod = SourceFileLoader("memory_resolve", str(RESOLVE_BIN)).load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / ".ai-memory.toml").write_text('workspace = "ws1"\nproject = "proj1"\n')
+            cfg = mod.read_ai_memory_toml(tmp_path)
+            self.assertEqual(cfg["workspace"], "ws1")
+            self.assertEqual(cfg["project"], "proj1")
+
+    def test_resolve_missing_toml(self):
+        from importlib.machinery import SourceFileLoader
+        mod = SourceFileLoader("memory_resolve", str(RESOLVE_BIN)).load_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = mod.read_ai_memory_toml(Path(tmp))
+            self.assertEqual(cfg, {})
+
+
+class TestMemoryEventsExport(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config_dir = Path(self.tmp.name)
+        self.token_file = self.config_dir / "agent-kimi.key"
+        self.token_file.write_text("aim_testtoken", encoding="utf-8")
+        self.token_file.chmod(0o600)
+        self.ca_file = self.config_dir / "ca.crt"
+        self.ca_file.write_text("pinned ca", encoding="utf-8")
+        self.ca_file.chmod(0o600)
+        os.environ["AI_MEMORY_CONFIG_DIR"] = str(self.config_dir)
+        os.environ["AI_MEMORY_SERVER_URL"] = "https://192.168.1.76:49374"
+        self.ssl_patcher = mock.patch("ssl.create_default_context", return_value=ssl.SSLContext())
+        self.ssl_patcher.start()
+
+    def tearDown(self):
+        self.ssl_patcher.stop()
+        self.tmp.cleanup()
+        os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+        os.environ.pop("AI_MEMORY_SERVER_URL", None)
+
+    def test_export_filters_by_correlation_id(self):
+        from importlib.machinery import SourceFileLoader
+        mod = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
+        body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c1\"}\n---\n"
+        page = {"body": body, "path": "_events/e1.md", "page_id": "p1"}
+        hits = [{"path": "_events/e1.md"}]
+        calls = []
+        def fake_call(server, ca_file, token, tool, arguments):
+            calls.append(tool)
+            if tool == "memory_query":
+                return {"content": [{"type": "text", "text": json.dumps({"hits": hits})}]}
+            if tool == "memory_read_page":
+                return {"content": [{"type": "text", "text": json.dumps(page)}]}
+            return {}
+        with mock.patch.object(mod.memory, "call_tool", side_effect=fake_call):
+            with mock.patch.object(mod.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                events = mod.export_events("kimi", "https://192.168.1.76:49374", self.ca_file, "token", "ws", "proj", correlation_id="c1")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_id"], "e1")

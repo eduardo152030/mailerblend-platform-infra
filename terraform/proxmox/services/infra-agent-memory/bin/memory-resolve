@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Resolve the effective ai-memory workspace/project for the current context.
+
+Resolution order:
+1. Explicit --workspace/--project arguments.
+2. AI_MEMORY_WORKSPACE / AI_MEMORY_PROJECT environment variables.
+3. .ai-memory.toml in the current working directory or repository root.
+4. Fail with a clear error.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def read_ai_memory_toml(start: Path | None = None) -> dict[str, str]:
+    cwd = start or Path.cwd()
+    for path in [cwd, *cwd.parents]:
+        candidate = path / ".ai-memory.toml"
+        if candidate.exists():
+            text = candidate.read_text(encoding="utf-8")
+            ws = re.search(r'^workspace\s*=\s*"([^"]+)"', text, re.M)
+            proj = re.search(r'^project\s*=\s*"([^"]+)"', text, re.M)
+            return {
+                "workspace": ws.group(1) if ws else "",
+                "project": proj.group(1) if proj else "",
+            }
+    return {}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="memory-resolve")
+    parser.add_argument("--workspace")
+    parser.add_argument("--project")
+    args = parser.parse_args()
+    ws = args.workspace or os.getenv("AI_MEMORY_WORKSPACE") or read_ai_memory_toml().get("workspace", "")
+    proj = args.project or os.getenv("AI_MEMORY_PROJECT") or read_ai_memory_toml().get("project", "")
+    if not ws or not proj:
+        print("Error: workspace/project not resolved", file=sys.stderr)
+        return 2
+    print(f"workspace={ws}")
+    print(f"project={proj}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

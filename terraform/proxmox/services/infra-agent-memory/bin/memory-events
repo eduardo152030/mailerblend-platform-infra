@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Export and correlate structured event pages from CT640.
+
+Usage:
+  memory-events --agent kimi --correlation-id <id>
+  memory-events --agent kimi --event-type memory.created
+  memory-events --agent kimi --start 2026-12-01 --end 2026-12-10
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from importlib.machinery import SourceFileLoader
+
+REPO_BIN = Path(__file__).resolve().parent
+MEMORY_BIN = REPO_BIN / "memory"
+memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
+
+
+def parse_frontmatter(body: str) -> dict[str, Any]:
+    m = re.search(r'^---\s*\n(.*?)\n---', body, re.DOTALL)
+    if not m:
+        return {}
+    try:
+        return json.loads(m.group(1))
+    except Exception:
+        return {}
+
+
+def export_events(
+    agent: str, server: str, ca_file: Path, token: str,
+    workspace: str, project: str,
+    correlation_id: str | None = None,
+    event_type: str | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[dict[str, Any]]:
+    query_parts = ["path:_events/"]
+    if correlation_id:
+        query_parts.append(correlation_id)
+    if event_type:
+        query_parts.append(event_type)
+    result = memory.call_tool(server, ca_file, token, "memory_query", {
+        "workspace": workspace, "project": project,
+        "query": " ".join(query_parts), "limit": 200,
+    })
+    data = memory.extract_text(result) or {}
+    events = []
+    for hit in data.get("hits", []) if isinstance(data, dict) else []:
+        path = hit.get("path")
+        if not path:
+            continue
+        try:
+            page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
+                "workspace": workspace, "project": project, "path": path,
+            }))
+        except memory.MemoryClientError:
+            continue
+        body = page.get("body", "") if isinstance(page, dict) else ""
+        fm = parse_frontmatter(body)
+        ts = fm.get("timestamp", "")
+        if ts:
+            try:
+                dt = datetime.fromisoformat(ts)
+                if start and dt < start:
+                    continue
+                if end and dt > end:
+                    continue
+            except ValueError:
+                pass
+        if correlation_id and fm.get("correlation_id") != correlation_id:
+            continue
+        if event_type and fm.get("event_type") != event_type:
+            continue
+        events.append(fm)
+    events.sort(key=lambda e: e.get("timestamp", ""))
+    return events
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="memory-events")
+    parser.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", ""))
+    parser.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", memory.DEFAULT_SERVER))
+    parser.add_argument("--workspace", default=os.getenv("AI_MEMORY_WORKSPACE", "platform"))
+    parser.add_argument("--project", default=os.getenv("AI_MEMORY_PROJECT", "agent-memory-platform"))
+    parser.add_argument("--correlation-id")
+    parser.add_argument("--event-type")
+    parser.add_argument("--start")
+    parser.add_argument("--end")
+    parser.add_argument("--output")
+    args = parser.parse_args()
+    if not args.agent:
+        print("Error: --agent required", file=sys.stderr)
+        return 2
+    agent = memory.normalize_agent(args.agent)
+    if not memory.is_approved_url(args.server):
+        print("Error: unapproved server", file=sys.stderr)
+        return 2
+    token = memory.load_token(memory.default_token_file(agent))
+    ca_file = memory.default_ca_file()
+    start = datetime.fromisoformat(args.start) if args.start else None
+    end = datetime.fromisoformat(args.end) if args.end else None
+    events = export_events(agent, args.server, ca_file, token, args.workspace, args.project,
+                           args.correlation_id, args.event_type, start, end)
+    out = json.dumps({"events": events, "count": len(events)}, ensure_ascii=False, indent=2)
+    if args.output:
+        Path(args.output).write_text(out, encoding="utf-8")
+    else:
+        print(out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
