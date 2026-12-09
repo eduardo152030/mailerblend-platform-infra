@@ -1,6 +1,13 @@
 # Example nftables rules for CT640 (infra-agent-memory).
 # Adapt and apply on the Proxmox host or CT according to the LAN policy.
 # This file is an example only; do not commit live rules.
+#
+# Design:
+#   - The ai-memory backend container is on an internal Docker bridge and
+#     must never be reachable directly from the LAN.
+#   - The nginx ingress container terminates TLS and is the only reachable
+#     service on TCP 49374.
+#   - Node exporter and cAdvisor are reachable only from CT610.
 
 table inet infra_agent_memory {
     chain input {
@@ -16,7 +23,7 @@ table inet infra_agent_memory {
         # SSH from management subnet only
         tcp dport 22 ip saddr 192.168.1.0/24 accept
 
-        # ai-memory MCP/hook/HTTP API from agent stations only
+        # ai-memory HTTPS API via ingress only
         tcp dport 49374 ip saddr 192.168.1.0/24 accept
 
         # Node Exporter from Prometheus/CT610 only
@@ -26,6 +33,22 @@ table inet infra_agent_memory {
         tcp dport 8085 ip saddr 192.168.1.110/32 accept
 
         # Default drop (log optionally)
+        counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+
+        ct state established,related accept
+
+        # Allow ingress container to reach the backend on the internal bridge.
+        # Replace <backend_ip> with the actual container IP of infra-agent-memory-backend
+        # (obtain with `docker inspect infra-agent-memory-backend`).
+        # ip daddr <backend_ip> tcp dport 49374 accept
+
+        # Explicitly drop any other forward to the backend port.
+        # ip daddr <backend_ip> tcp dport 49374 drop
+
         counter drop
     }
 }

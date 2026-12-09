@@ -12,11 +12,16 @@ Environment=INFRA_AGENT_MEMORY_SECRETS_DIR=/etc/infra-agent-memory/secrets
 Environment=INFRA_AGENT_MEMORY_DATA_DIR=/var/lib/docker/volumes/infra-agent-memory_ai-memory-data/_data
 Environment=INFRA_AGENT_MEMORY_BACKUP_DIR=/mnt/infra-agent-memory-backup
 Environment=INFRA_AGENT_MEMORY_BACKUP_AGE_RECIPIENT=
-Environment=AI_MEMORY_SERVER_URL=http://192.168.1.76:49374
-ExecStartPre=-/usr/bin/docker compose -f compose.yml rm -f
-ExecStart=/usr/bin/docker compose -f compose.yml up -d --wait
-ExecStop=/usr/bin/docker compose -f compose.yml down
-ExecReload=/usr/bin/docker compose -f compose.yml up -d --wait
+Environment=AI_MEMORY_SERVER_URL=https://192.168.1.76:49374
+Environment=INFRA_AGENT_MEMORY_SKIP_IDENTITY=0
+
+# Bootstrap secrets and TLS once; idempotent: exits 0 when files already exist.
+ExecStartPre=/opt/infra-agent-memory/setup-secrets.sh
+ExecStartPre=/opt/infra-agent-memory/setup-tls.sh
+# Validate the full lifecycle through deploy.sh (preflight, config, TLS, start, health probe).
+ExecStart=/opt/infra-agent-memory/deploy.sh
+ExecStop=/usr/bin/docker compose -f /opt/infra-agent-memory/compose.yml down
+ExecReload=/opt/infra-agent-memory/deploy.sh
 User=root
 Group=root
 
@@ -24,7 +29,7 @@ Group=root
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/docker /var/lib/docker/volumes /etc/infra-agent-memory
+ReadWritePaths=/var/lib/docker /var/lib/docker/volumes /etc/infra-agent-memory /opt/infra-agent-memory
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true

@@ -1,11 +1,13 @@
 # Prometheus alert rules for infra-agent-memory (CT640).
-# Add this file to the Prometheus rule path manually; it is not auto-loaded.
+# These rules are loaded by the Prometheus instance running on CT610 via the
+# scrape config snippet in scrape.yml. Labels must match the scrape target
+# labels defined there.
 
 groups:
 - name: infra_agent_memory
   rules:
   - alert: AgentMemoryDown
-    expr: up{job="agent_memory",instance="192.168.1.76:49374"} == 0
+    expr: up{job="agent_memory",service="infra-agent-memory"} == 0
     for: 2m
     labels:
       severity: critical
@@ -13,12 +15,12 @@ groups:
       ct_id: "640"
     annotations:
       summary: "ai-memory endpoint is DOWN on infra-agent-memory"
-      description: "The /metrics or health scrape for ai-memory at 192.168.1.76:49374 has been down for 2 minutes."
+      description: "The /healthz scrape for ai-memory at 192.168.1.76:49374 has been down for 2 minutes."
       ct_id: "640"
       dashboard_url: http://192.168.1.110:9090/alerts
 
   - alert: AgentMemoryContainerAbsent
-    expr: absent(up{job="agent_memory",instance="192.168.1.76:49374"}) == 1
+    expr: absent(up{job="agent_memory",service="infra-agent-memory"}) == 1
     for: 1m
     labels:
       severity: critical

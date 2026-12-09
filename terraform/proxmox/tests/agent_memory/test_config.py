@@ -11,7 +11,9 @@ class AgentMemoryConfigTests(unittest.TestCase):
         self.assertIn('embedding_provider = "none"', text)
         self.assertIn('bind = "0.0.0.0:49374"', text)
         self.assertIn('bearer_token_file = "/run/secrets/auth_token"', text)
-        self.assertIn('new_projects_restricted = false', text)
+        self.assertIn('new_projects_restricted = true', text)
+        self.assertIn('secure_cookie = true', text)
+        self.assertIn('server_url = "https://192.168.1.76:49374"', text)
         # No placeholder tokens allowed in committed example.
         self.assertNotIn('REPLACE_WITH', text)
         # LLM provider must not be configured.

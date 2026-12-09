@@ -40,14 +40,32 @@ class AgentMemoryProvisioningTests(unittest.TestCase):
                 continue
         if compose_cmd is None:
             self.skipTest('Docker Compose not available')
-        env=dict(
-            INFRA_AGENT_MEMORY_SECRETS_DIR=str(self.service_dir/'secrets'),
-            PATH=str(Path.home()/'.local/bin')+':'+subprocess.os.environ.get('PATH',''),
+        secrets_dir = self.service_dir / 'secrets'
+        secrets_dir.mkdir(exist_ok=True)
+        (secrets_dir / 'auth_token').write_text(
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n'
         )
-        (self.service_dir/'secrets').mkdir(exist_ok=True)
-        (self.service_dir/'secrets/auth_token').write_text('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n')
+        tls_dir = secrets_dir / 'tls'
+        tls_dir.mkdir(exist_ok=True)
+        # Generate a throwaway self-signed certificate so compose config resolves mounts.
         subprocess.run(
-            compose_cmd + ['-f', str(self.service_dir/'compose.yml'), 'config', '--quiet'],
+            ['openssl', 'req', '-x509', '-nodes', '-newkey', 'rsa:2048', '-days', '1',
+             '-keyout', str(tls_dir / 'infra-agent-memory.key'),
+             '-out', str(tls_dir / 'infra-agent-memory.crt'),
+             '-subj', '/CN=infra-agent-memory-test'],
+            check=True, capture_output=True,
+        )
+        # Bootstrap the live config file expected by the compose mount.
+        if not (self.service_dir / 'config.toml').is_file():
+            (self.service_dir / 'config.toml').write_text(
+                (self.service_dir / 'config.toml.example').read_text()
+            )
+        env = dict(
+            INFRA_AGENT_MEMORY_SECRETS_DIR=str(secrets_dir),
+            PATH=str(Path.home() / '.local/bin') + ':' + subprocess.os.environ.get('PATH', ''),
+        )
+        subprocess.run(
+            compose_cmd + ['-f', str(self.service_dir / 'compose.yml'), 'config', '--quiet'],
             check=True, env={**subprocess.os.environ, **env}, capture_output=True,
         )
 

@@ -5,7 +5,7 @@ tests:
 - name: AgentMemoryDown fires after 2m
   interval: 30s
   input_series:
-  - series: up{job="agent_memory",instance="192.168.1.76:49374"}
+  - series: up{job="agent_memory",service="infra-agent-memory"}
     values: '0x6'
   alert_rule_test:
   - eval_time: 1m
@@ -15,14 +15,13 @@ tests:
     alertname: AgentMemoryDown
     exp_alerts:
     - exp_labels:
-        instance: 192.168.1.76:49374
         job: agent_memory
-        severity: critical
         service: infra-agent-memory
+        severity: critical
         ct_id: "640"
       exp_annotations:
         summary: "ai-memory endpoint is DOWN on infra-agent-memory"
-        description: "The /metrics or health scrape for ai-memory at 192.168.1.76:49374 has been down for 2 minutes."
+        description: "The /healthz scrape for ai-memory at 192.168.1.76:49374 has been down for 2 minutes."
         ct_id: "640"
         dashboard_url: http://192.168.1.110:9090/alerts
 
@@ -34,10 +33,9 @@ tests:
     alertname: AgentMemoryContainerAbsent
     exp_alerts:
     - exp_labels:
-        instance: 192.168.1.76:49374
         job: agent_memory
-        severity: critical
         service: infra-agent-memory
+        severity: critical
         ct_id: "640"
       exp_annotations:
         summary: "ai-memory scrape target is missing"
