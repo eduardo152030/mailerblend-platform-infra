@@ -9,6 +9,8 @@ import ssl
 import sys
 import tempfile
 import unittest
+import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -116,6 +118,20 @@ class TestStdioMcpBridge(unittest.TestCase):
         ], open_mock)
         self.assertEqual(rc, 0)
         self.assertEqual(responses[0]["error"]["code"], -32601)
+
+    @mock.patch("urllib.request.OpenerDirector.open")
+    def test_bridge_tools_list_id_mismatch_returns_error(self, open_mock):
+        open_mock.return_value = FakeResponse(json.dumps({
+            "jsonrpc": "2.0",
+            "id": "wrong-id",
+            "result": {"tools": []},
+        }).encode())
+        rc, responses = self._bridge([
+            json.dumps({"jsonrpc": "2.0", "id": "list-9", "method": "tools/list"}),
+        ], open_mock)
+        self.assertEqual(rc, 0)
+        self.assertEqual(responses[0]["id"], "list-9")
+        self.assertIn("mismatch", responses[0]["error"]["message"])
 
 
 
@@ -501,3 +517,88 @@ class TestMemoryEventsExport(unittest.TestCase):
                 events = mod.export_events("kimi", "https://192.168.1.76:49374", self.ca_file, "token", "ws", "proj", correlation_id="c1")
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["event_id"], "e1")
+
+
+class TestEventEnvelope(unittest.TestCase):
+    """Offline tests for the versioned event envelope (docs/event-contracts.md)."""
+
+    REQUIRED_FIELDS = {"event_id", "event_type", "schema_version", "timestamp"}
+
+    def _envelope(self, **overrides):
+        kwargs = dict(
+            event_type="memory.created",
+            workspace="platform",
+            project="agent-memory-platform",
+            agent="mca",
+            correlation_id="corr-1",
+            outcome="success",
+            payload={"path": "_events/x.md"},
+        )
+        kwargs.update(overrides)
+        return adapter.build_event_envelope(**kwargs)
+
+    def test_envelope_has_required_fields_and_schema_version(self):
+        env = self._envelope()
+        self.assertTrue(self.REQUIRED_FIELDS.issubset(env))
+        self.assertEqual(env["schema_version"], "v1.0.0-overnight")
+        self.assertEqual(env["producer"], "memory-adapter")
+
+    def test_envelope_event_id_is_uuid4(self):
+        env = self._envelope()
+        parsed = uuid.UUID(env["event_id"])
+        self.assertEqual(parsed.version, 4)
+
+    def test_envelope_timestamp_is_iso8601_utc(self):
+        env = self._envelope()
+        dt = datetime.fromisoformat(env["timestamp"])
+        self.assertIsNotNone(dt.tzinfo)
+        self.assertEqual(dt.utcoffset(), timedelta(0))
+
+    def test_outcome_restricted_to_contract_enum(self):
+        for outcome in ("success", "failure", "blocked", "unknown"):
+            self.assertEqual(self._envelope(outcome=outcome)["outcome"], outcome)
+        with self.assertRaises(ValueError):
+            self._envelope(outcome="maybe")
+
+    def test_explicit_event_id_makes_retry_idempotent(self):
+        """Same logical operation retried reuses the event_id so consumers dedup."""
+        first = self._envelope(event_id="fixed-id-1")
+        retry = self._envelope(event_id="fixed-id-1", timestamp=first["timestamp"])
+        self.assertEqual(first["event_id"], retry["event_id"])
+        self.assertEqual(first["timestamp"], retry["timestamp"])
+
+    def test_default_event_ids_are_unique(self):
+        ids = {self._envelope()["event_id"] for _ in range(20)}
+        self.assertEqual(len(ids), 20)
+
+    def test_emit_event_writes_envelope_page_with_matching_path(self):
+        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+            adapter.emit_event(
+                "https://192.168.1.76:49374", Path("/ca.crt"), "token",
+                "memory.created", "platform", "agent-memory-platform", "mca",
+                "corr-1", "success", {"path": "_events/x.md"},
+                event_id="fixed-id-2",
+            )
+        call_mock.assert_called_once()
+        args = call_mock.call_args[0]
+        self.assertEqual(args[3], "memory_write_page")
+        page_args = args[4]
+        self.assertEqual(page_args["path"], "_events/fixed-id-2.md")
+        frontmatter = json.loads(page_args["body"].split("---")[1])
+        self.assertEqual(frontmatter["event_id"], "fixed-id-2")
+        self.assertEqual(frontmatter["schema_version"], "v1.0.0-overnight")
+        self.assertEqual(frontmatter["outcome"], "success")
+
+    def test_emit_event_failure_is_not_silent(self):
+        """Delivery failure must surface on stderr, not vanish (contract: observable)."""
+        with mock.patch.object(
+            adapter.memory, "call_tool",
+            side_effect=adapter.memory.MemoryClientError("boom"),
+        ):
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                adapter.emit_event(
+                    "https://192.168.1.76:49374", Path("/ca.crt"), "token",
+                    "task.blocked", "platform", "agent-memory-platform", "mca",
+                    "corr-1", "blocked", {},
+                )
+        self.assertIn("failed to emit event task.blocked", err.getvalue())

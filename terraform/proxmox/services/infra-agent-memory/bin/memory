@@ -256,6 +256,11 @@ def mcp_request(
 
     if body.get("jsonrpc") != "2.0":
         raise MemoryClientError("JSON-RPC version mismatch")
+    request_id = payload.get("id")
+    if request_id is not None and body.get("id") != request_id:
+        raise MemoryClientError(
+            f"response id mismatch: sent {request_id!r}, got {body.get('id')!r}"
+        )
     return body
 
 
@@ -322,6 +327,13 @@ def cmd_mcp_bridge(args: argparse.Namespace) -> int:
                     "id": request_id,
                     "error": {"code": -32601, "message": f"Method not found: {method}"},
                 }
+            if request_id is not None and result.get("id") != request_id:
+                respond({
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "error": {"code": -32002, "message": f"response id mismatch: sent {request_id!r}, got {result.get('id')!r}"},
+                })
+                continue
             respond(result)
         except MemoryClientError as exc:
             respond({

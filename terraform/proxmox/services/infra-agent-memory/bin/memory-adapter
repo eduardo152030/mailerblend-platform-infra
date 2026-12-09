@@ -54,6 +54,44 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+EVENT_SCHEMA_VERSION = "v1.0.0-overnight"
+EVENT_OUTCOMES = ("success", "failure", "blocked", "unknown")
+
+
+def build_event_envelope(
+    event_type: str,
+    workspace: str,
+    project: str,
+    agent: str,
+    correlation_id: str,
+    outcome: str,
+    payload: dict[str, Any],
+    *,
+    event_id: str | None = None,
+    timestamp: str | None = None,
+) -> dict[str, Any]:
+    """Build a versioned event envelope per docs/event-contracts.md.
+
+    Pure function: no I/O. Callers may pass an explicit ``event_id`` to make
+    retries idempotent (same logical operation reuses the same id so consumers
+    can deduplicate); otherwise a fresh uuid4 is generated.
+    """
+    if outcome not in EVENT_OUTCOMES:
+        raise ValueError(f"outcome must be one of {EVENT_OUTCOMES}, got {outcome!r}")
+    return {
+        "event_id": event_id or str(uuid4()),
+        "event_type": event_type,
+        "schema_version": EVENT_SCHEMA_VERSION,
+        "timestamp": timestamp or _utc_now(),
+        "agent_id": agent,
+        "workspace_id": workspace,
+        "project_id": project,
+        "correlation_id": correlation_id,
+        "outcome": outcome,
+        "producer": "memory-adapter",
+    }
+
+
 def emit_event(
     server: str,
     ca_file: Path,
@@ -65,20 +103,14 @@ def emit_event(
     correlation_id: str,
     outcome: str,
     payload: dict[str, Any],
+    *,
+    event_id: str | None = None,
 ) -> None:
-    event_id = str(uuid4())
-    frontmatter = {
-        "event_id": event_id,
-        "event_type": event_type,
-        "schema_version": "v1.0.0-overnight",
-        "timestamp": _utc_now(),
-        "agent_id": agent,
-        "workspace_id": workspace,
-        "project_id": project,
-        "correlation_id": correlation_id,
-        "outcome": outcome,
-        "producer": "memory-adapter",
-    }
+    frontmatter = build_event_envelope(
+        event_type, workspace, project, agent, correlation_id, outcome, payload,
+        event_id=event_id,
+    )
+    event_id = frontmatter["event_id"]
     body = "\n".join([
         "---",
         json.dumps(frontmatter, ensure_ascii=False, indent=2),
