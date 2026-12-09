@@ -303,15 +303,23 @@ def cmd_mcp_bridge(args: argparse.Namespace) -> int:
         method = request.get("method")
 
         if method == "initialize":
-            respond({
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "infra-agent-memory-mcp-bridge", "version": "1.0.0"},
-                },
-            })
+            try:
+                result = mcp_request(server, ca_file, token, request)
+            except MemoryClientError as exc:
+                respond({
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "error": {"code": -32000, "message": str(exc)},
+                })
+                continue
+            if request_id is not None and result.get("id") != request_id:
+                respond({
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "error": {"code": -32002, "message": f"response id mismatch: sent {request_id!r}, got {result.get('id')!r}"},
+                })
+                continue
+            respond(result)
             continue
 
         if method == "notifications/initialized":

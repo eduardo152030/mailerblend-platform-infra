@@ -297,6 +297,13 @@ def tool_resume(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
         "workspace": ws, "project": proj, "limit": 5,
     }))
     if isinstance(handoffs, dict) and handoffs.get("handoffs"):
+        if not args.get("accept_handoff"):
+            return {"content": [{"type": "text", "text": json.dumps({
+                "resumed": False,
+                "source": "handoff_list",
+                "handoffs": handoffs["handoffs"],
+                "note": "pass accept_handoff=true to accept the top handoff",
+            }, ensure_ascii=False)}]}
         handoff = handoffs["handoffs"][0]
         accepted = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_handoff_accept", {
             "workspace": ws, "project": proj, "handoff_id": handoff.get("handoff_id"),
@@ -459,6 +466,7 @@ def public_tools_list() -> list[dict[str, Any]]:
             "properties": {
                 "task_id": {"type": "string"},
                 "mode": {"type": "string", "enum": ["page", "managed"], "default": "page"},
+                "accept_handoff": {"type": "boolean", "default": False},
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},

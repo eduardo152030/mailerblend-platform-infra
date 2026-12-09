@@ -1,13 +1,12 @@
 {
-  "$schema": "./mcp-config-schema.json",
   "mcpServers": {
     "infra-agent-memory": {
       "transport": "stdio-bridge",
-      "command": "python3",
+      "command": "wsl",
       "args": [
-        "../bin/memory",
-        "--agent", "kimi",
-        "mcp-bridge"
+        "--distribution", "Ubuntu",
+        "--exec", "bash", "-lc",
+        "cd /home/jainer/work/mailerblend-platform-infra-overnight-mcp && python3 terraform/proxmox/services/infra-agent-memory/bin/memory --agent kimi mcp-bridge"
       ],
       "env": {
         "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",

@@ -88,6 +88,16 @@ class TestStdioMcpBridge(unittest.TestCase):
 
     @mock.patch("urllib.request.OpenerDirector.open")
     def test_bridge_initialize(self, open_mock):
+        open_mock.return_value = FakeResponse(json.dumps({
+            "jsonrpc": "2.0",
+            "id": "init-1",
+            "result": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "ai-memory", "version": "3.7.4"},
+                "instructions": "trust contract",
+            },
+        }).encode())
         rc, responses = self._bridge([
             json.dumps({"jsonrpc": "2.0", "id": "init-1", "method": "initialize", "params": {}}),
         ], open_mock)
@@ -95,6 +105,7 @@ class TestStdioMcpBridge(unittest.TestCase):
         self.assertEqual(len(responses), 1)
         self.assertEqual(responses[0]["id"], "init-1")
         self.assertEqual(responses[0]["result"]["protocolVersion"], "2024-11-05")
+        self.assertIn("instructions", responses[0]["result"])
 
     @mock.patch("urllib.request.OpenerDirector.open")
     def test_bridge_tools_list(self, open_mock):
@@ -260,6 +271,7 @@ def load_adapter_module():
 adapter = load_adapter_module()
 
 
+
 class TestPublicAdapterContract(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -378,6 +390,20 @@ class TestPublicAdapterIntegration(unittest.TestCase):
         self.assertIn("T06-P", data["unsupported_reason"])
 
 
+    def test_event_export_by_correlation_id(self):
+        import uuid
+        suffix = str(uuid.uuid4())[:8]
+        corr = f"export-test-{suffix}"
+        self._adapter_call("memory.save_lesson", {
+            "path": f"test-export-{suffix}.md", "title": f"Export test {suffix}",
+            "body": "Lesson used to test event export.", "correlation_id": corr,
+        })
+        exported = events.export_events(
+            "kimi", self.server, self.ca_file, self.token,
+            self.WORKSPACE, self.PROJECT, correlation_id=corr,
+        )
+        self.assertTrue(any(e.get("correlation_id") == corr for e in exported))
+
 @unittest.skipUnless(integration_enabled("mca"), "MCA token or CA not available")
 class TestMcaPublicAdapterIntegration(unittest.TestCase):
     WORKSPACE = "platform"
@@ -456,6 +482,14 @@ class TestMemoryQualityControl(unittest.TestCase):
 
 RESOLVE_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-resolve"
 EVENTS_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-events"
+def load_events_module():
+    from importlib.machinery import SourceFileLoader
+    module = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
+    return module
+
+
+events = load_events_module()
+
 
 
 class TestMemoryResolve(unittest.TestCase):
