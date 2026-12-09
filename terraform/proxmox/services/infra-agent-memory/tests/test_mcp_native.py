@@ -230,3 +230,209 @@ class TestMcaNativeMcpIntegration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+ADAPTER_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-adapter"
+
+
+def load_adapter_module():
+    from importlib.machinery import SourceFileLoader
+    module = SourceFileLoader("memory_adapter", str(ADAPTER_BIN)).load_module()
+    return module
+
+
+adapter = load_adapter_module()
+
+
+class TestPublicAdapterContract(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config_dir = Path(self.tmp.name)
+        self.token_file = self.config_dir / "agent-kimi.key"
+        self.token_file.write_text("aim_testtoken", encoding="utf-8")
+        self.token_file.chmod(0o600)
+        self.ca_file = self.config_dir / "ca.crt"
+        self.ca_file.write_text("pinned ca", encoding="utf-8")
+        self.ca_file.chmod(0o600)
+        os.environ["AI_MEMORY_CONFIG_DIR"] = str(self.config_dir)
+        os.environ["AI_MEMORY_SERVER_URL"] = "https://192.168.1.76:49374"
+        self.ssl_patcher = mock.patch("ssl.create_default_context", return_value=ssl.SSLContext())
+        self.ssl_patcher.start()
+
+    def tearDown(self):
+        self.ssl_patcher.stop()
+        self.tmp.cleanup()
+        os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+        os.environ.pop("AI_MEMORY_SERVER_URL", None)
+
+    @mock.patch("urllib.request.OpenerDirector.open")
+    def test_public_tools_list(self, open_mock):
+        tools = adapter.public_tools_list()
+        names = {t["name"] for t in tools}
+        self.assertIn("memory.search", names)
+        self.assertIn("memory.checkpoint", names)
+        self.assertIn("memory.resume", names)
+
+    def test_checkpoint_managed_unsupported(self):
+        ws, proj = "platform", "agent-memory-platform"
+        with mock.patch.object(adapter, "emit_event"):
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                result = adapter.tool_checkpoint({
+                    "workspace": ws, "project": proj, "task_id": "t1", "mode": "managed",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertEqual(result["content"][0]["type"], "text")
+        data = json.loads(result["content"][0]["text"])
+        self.assertIsNone(data["checkpoint_id"])
+        call_mock.assert_not_called()
+
+
+@unittest.skipUnless(integration_enabled("kimi"), "Kimi token or CA not available")
+class TestPublicAdapterIntegration(unittest.TestCase):
+    WORKSPACE = "platform"
+    PROJECT = "agent-memory-platform"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = SERVER_URL
+        cls.ca_file = CONFIG_DIR / "ca.crt"
+        cls.token = memory.load_token(token_path("kimi"))
+
+    def _adapter_call(self, tool: str, arguments: dict) -> dict:
+        return adapter.TOOL_HANDLERS[tool](
+            {"workspace": self.WORKSPACE, "project": self.PROJECT, **arguments},
+            self.server, self.ca_file, self.token, "kimi",
+        )
+
+    def test_get_project_context(self):
+        resp = self._adapter_call("memory.get_project_context", {"correlation_id": "test-ctx"})
+        text = resp["content"][0]["text"]
+        data = json.loads(text)
+        self.assertEqual(data["workspace_id"], self.WORKSPACE)
+        self.assertEqual(data["project_id"], self.PROJECT)
+        self.assertIn("counts", data)
+
+    def test_save_lesson_and_search(self):
+        import uuid
+        suffix = str(uuid.uuid4())[:8]
+        self._adapter_call("memory.save_lesson", {
+            "path": f"test-lesson-{suffix}.md",
+            "title": f"Adapter test lesson {suffix}",
+            "body": "Lessons learned from public adapter integration test.",
+            "correlation_id": f"test-{suffix}",
+        })
+        resp = self._adapter_call("memory.search", {
+            "query": f"Adapter test lesson {suffix}",
+            "correlation_id": f"test-{suffix}",
+        })
+        data = json.loads(resp["content"][0]["text"])
+        self.assertTrue(any(f"test-lesson-{suffix}.md" in h.get("path", "") for h in data.get("hits", [])))
+
+    def test_cross_project_isolation(self):
+        import uuid
+        suffix = str(uuid.uuid4())[:8]
+        # Ensure both projects exist with distinct marker pages.
+        for proj in ("overnight-adapter-a", "overnight-adapter-b"):
+            adapter.tool_save_lesson({
+                "workspace": self.WORKSPACE, "project": proj,
+                "path": "_marker.md", "title": "marker", "body": "marker",
+                "correlation_id": f"iso-{suffix}",
+            }, self.server, self.ca_file, self.token, "kimi")
+        self._adapter_call("memory.save_lesson", {
+            "workspace": self.WORKSPACE,
+            "project": "overnight-adapter-a",
+            "path": f"isolation-{suffix}.md",
+            "title": f"Isolation A {suffix}",
+            "body": "This lesson must not be visible in project B.",
+            "correlation_id": f"iso-{suffix}",
+        })
+        resp = self._adapter_call("memory.search", {
+            "workspace": self.WORKSPACE,
+            "project": "overnight-adapter-b",
+            "query": f"Isolation A {suffix}",
+            "correlation_id": f"iso-{suffix}",
+        })
+        data = json.loads(resp["content"][0]["text"])
+        isolation_paths = [h.get("path") for h in data.get("hits", []) if f"isolation-{suffix}.md" in h.get("path", "")]
+        self.assertEqual([], isolation_paths)
+
+    def test_managed_resume_unsupported(self):
+        resp = self._adapter_call("memory.resume", {"task_id": "t-managed", "mode": "managed"})
+        data = json.loads(resp["content"][0]["text"])
+        self.assertFalse(data["resumed"])
+        self.assertIn("T06-P", data["unsupported_reason"])
+
+
+@unittest.skipUnless(integration_enabled("mca"), "MCA token or CA not available")
+class TestMcaPublicAdapterIntegration(unittest.TestCase):
+    WORKSPACE = "platform"
+    PROJECT = "agent-memory-platform"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = SERVER_URL
+        cls.ca_file = CONFIG_DIR / "ca.crt"
+        cls.token = memory.load_token(token_path("mca"))
+
+    def test_mca_write_and_read(self):
+        import uuid
+        suffix = str(uuid.uuid4())[:8]
+        path = f"mca-adapter-probe-{suffix}.md"
+        write_resp = adapter.tool_save_lesson({
+            "workspace": self.WORKSPACE, "project": self.PROJECT,
+            "path": path, "title": f"MCA adapter probe {suffix}",
+            "body": "Verified MCA can write through the public adapter.",
+            "correlation_id": f"mca-probe-{suffix}",
+        }, self.server, self.ca_file, self.token, "mca")
+        self.assertFalse(write_resp.get("isError"))
+        read_resp = adapter.tool_search({
+            "workspace": self.WORKSPACE, "project": self.PROJECT,
+            "query": f"MCA adapter probe {suffix}",
+            "correlation_id": f"mca-probe-{suffix}",
+        }, self.server, self.ca_file, self.token, "mca")
+        data = json.loads(read_resp["content"][0]["text"])
+        self.assertTrue(any(path in h.get("path", "") for h in data.get("hits", [])))
+
+
+class TestLifecycleHooksExist(unittest.TestCase):
+    def test_hook_scripts_executable(self):
+        hooks_dir = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "hooks"
+        for name in ("pre-session.sh", "post-session.sh"):
+            script = hooks_dir / name
+            self.assertTrue(script.exists())
+            self.assertTrue(os.access(script, os.X_OK))
+
+
+class TestMemoryQualityControl(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config_dir = Path(self.tmp.name)
+        self.token_file = self.config_dir / "agent-kimi.key"
+        self.token_file.write_text("aim_testtoken", encoding="utf-8")
+        self.token_file.chmod(0o600)
+        self.ca_file = self.config_dir / "ca.crt"
+        self.ca_file.write_text("pinned ca", encoding="utf-8")
+        self.ca_file.chmod(0o600)
+        os.environ["AI_MEMORY_CONFIG_DIR"] = str(self.config_dir)
+        os.environ["AI_MEMORY_SERVER_URL"] = "https://192.168.1.76:49374"
+        self.ssl_patcher = mock.patch("ssl.create_default_context", return_value=ssl.SSLContext())
+        self.ssl_patcher.start()
+
+    def tearDown(self):
+        self.ssl_patcher.stop()
+        self.tmp.cleanup()
+        os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+        os.environ.pop("AI_MEMORY_SERVER_URL", None)
+
+    def test_qc_detects_duplicate_titles(self):
+        from importlib.machinery import SourceFileLoader
+        qc = SourceFileLoader("memory_qc", str(REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-qc")).load_module()
+        pages = [
+            {"title": "Duplicate", "path": "a.md", "updated_at": "2026-12-09T00:00:00Z"},
+            {"title": "Duplicate", "path": "b.md", "updated_at": "2026-12-09T00:00:00Z"},
+        ]
+        with mock.patch.object(qc.memory, "call_tool", side_effect=lambda *a, **kw: {
+            "content": [{"type": "text", "text": json.dumps({"hits": pages})}]
+        }):
+            with mock.patch.object(qc.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                report = qc.qc_report("kimi", "https://192.168.1.76:49374", self.ca_file, "token", "ws", "proj", 30)
+        self.assertEqual(report["summary"]["duplicate_titles"], 1)

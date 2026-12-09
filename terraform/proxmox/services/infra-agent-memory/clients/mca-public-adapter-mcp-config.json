@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "infra-agent-memory-public": {
+      "command": "wsl",
+      "args": [
+        "--distribution", "Ubuntu",
+        "--exec", "bash", "-lc",
+        "cd /home/jainer/work/mailerblend-platform-infra-overnight-mcp && AI_MEMORY_AGENT=mca AI_MEMORY_WORKSPACE=platform AI_MEMORY_PROJECT=agent-memory-platform python3 terraform/proxmox/services/infra-agent-memory/bin/memory-adapter"
+      ],
+      "env": {},
+      "disabled": false
+    }
+  }
+}
