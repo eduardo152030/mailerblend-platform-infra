@@ -1,0 +1,168 @@
+# Agent Memory WSL Client
+
+This runbook enables Kimi and Mac Coding Agent (MCA) to read, write, share and
+recover persistent engineering memory on CT640 `infra-agent-memory` without
+native MCP client integration.
+
+- Endpoint: `https://192.168.1.76:49374`
+- Image: `akitaonrails/ai-memory:3.7.4`
+- Interface: MCP HTTP endpoint (`/mcp`) with JSON-RPC `tools/call`
+- Transport: TLS with the pinned self-signed CA
+
+## Security model
+
+- The wrapper only sends credentials over HTTPS to the approved CT640 origin
+  (`192.168.1.76:49374`). HTTP, other hosts/ports and HTTP redirects are
+  rejected before any credential file is read.
+- Each agent uses its own native API key (`aim_...`), stored in a regular file
+  with mode `0600` or stricter. Symlinks are rejected.
+- The wrapper validates JSON-RPC response IDs and treats both transport errors
+  and MCP `isError` results as failures.
+- The same WSL Unix account can read both `agent-kimi.key` and `agent-mca.key`,
+  so the agent name is a workflow attribution signal, **not an OS-level security
+  boundary**.
+
+## One-time setup
+
+1. Create the local config directory and set restrictive permissions:
+
+   ```bash
+   mkdir -p -m 700 ~/.config/infra-agent-memory
+   chmod 700 ~/.config/infra-agent-memory
+   ```
+
+2. Install the pinned CA certificate. Use the approved credential distribution
+   channel (do not rely on root SSH remaining enabled):
+
+   ```bash
+   # Place infra-agent-memory.crt in the directory via the approved channel.
+   chmod 600 ~/.config/infra-agent-memory/ca.crt
+   ```
+
+3. Install your agent API key, also via the approved channel:
+
+   ```bash
+   chmod 600 ~/.config/infra-agent-memory/agent-kimi.key
+   chmod 600 ~/.config/infra-agent-memory/agent-mca.key
+   ```
+
+4. Add the wrapper to your PATH. From the repository root:
+
+   ```bash
+   export PATH="$PWD/terraform/proxmox/services/infra-agent-memory/bin:$PATH"
+   # Optional: set a default identity for the session
+   export AI_MEMORY_AGENT=kimi
+   ```
+
+The wrapper never sends the root token and keeps each workflow identity separate.
+
+## Operating instructions
+
+### When starting a task
+
+Query memory for the subsystem, technology or past decision you are about to
+work on. Read full pages when a snippet looks relevant.
+
+```bash
+memory --agent kimi search "CT640 TLS"
+memory --agent kimi read --path decisions/ct640-tls.md
+memory --agent mca search "MCP wrapper"
+```
+
+### When completing a task
+
+Write durable knowledge that another agent (or a future session of the same
+agent) can trust and reuse. Prefer `decisions/` for architectural choices,
+`lessons/` for gotchas and `findings/` for verified facts.
+
+```bash
+memory --agent kimi write \
+  --path decisions/ct640-tls.md \
+  --title "Use pinned CA for CT640 memory client" \
+  --kind decision \
+  --tag tls \
+  --tag ct640 \
+  --body "# Decision\n\nTrust the self-signed CA certificate shipped in ~/.config/infra-agent-memory/ca.crt."
+```
+
+For short, low-value notes that do not need to survive, skip memory. Do not use
+memory as a chat log or task tracker.
+
+### Daily operations reference
+
+| Operation | Command |
+|---|---|
+| Search | `memory --agent kimi search "TLS trust"` |
+| Read by path | `memory --agent mca read --path decisions/kimi-tls-trust.md` |
+| Read by query | `memory --agent mca read "TLS pinned CA"` |
+| Write decision | `memory --agent kimi write --path decisions/....md --title "..." --kind decision --body "..."` |
+| Write lesson | `memory --agent mca write --path lessons/....md --title "..." --kind gotcha --body-file /tmp/lesson.md` |
+| Recent pages | `memory --agent kimi recent --limit 5` |
+| Begin handoff | `memory --agent kimi handoff-begin --summary "..." --next-steps "..."` |
+| List/accept handoff | `memory --agent kimi handoff-list; memory --agent kimi handoff-accept --id <id>` |
+| Raw JSON | `memory --agent kimi --json read --path decisions/....md` |
+
+> Note: `--json` is a global option and must appear **before** the subcommand.
+
+## Project scope
+
+The repository root contains `.ai-memory.toml` with
+`workspace = "mailerblend"` and `project = "platform-infra"`. The wrapper reads
+this file when `--workspace` and `--project` are not supplied. Override with:
+
+```bash
+memory --agent kimi --workspace agent-memory-test --project cross-agent search "test"
+```
+
+## Verified synthetic acceptance tests
+
+The following protocol-level cross-key scenarios were executed against the
+dedicated synthetic project `agent-memory-test/cross-agent`:
+
+| Step | Result |
+|---|---|
+| Kimi key writes a decision | ✅ `decisions/kimi-tls-trust.md` |
+| Kimi key retrieves that decision via search | ✅ |
+| MCA key retrieves the Kimi-authored decision | ✅ |
+| MCA key writes a separate finding | ✅ `findings/mca-mcp-wrapper.md` |
+| Kimi key retrieves the MCA-authored finding | ✅ |
+| Author identity preserved | ✅ `frontmatter.last_modified_by.username` shows `agent-kimi` / `agent-mca` |
+| Negative project isolation | ✅ MCA key rejected from `agent-memory-test/isolated` (only Kimi is granted) |
+| Handoff supported | ✅ `memory_handoff_begin` works; same-operator accept works |
+| Cross-operator handoff accept | ⚠️ requires root token (`any_owner` is root-only) |
+| Persistence across independent calls | ✅ pages survive independent tool calls |
+
+Full evidence: `services/infra-agent-memory/tests/acceptance-wsl-client.md`.
+
+## Runtime backport note
+
+`compose.yml` and `restore.sh` now run the ai-memory container as `user: 0:0`
+/ `--user 0:0`. This matches the host-side fix required on CT640 because the
+container must read secrets and bind to the data volume under the current
+LXC/AppArmor `unconfined` setup. This increases privilege inside the container;
+compensating controls are the unprivileged LXC, the AppArmor exception scoped to
+CT640, restricted project grants and the absence of LLM/embedding providers.
+Least-privilege remediation is tracked in #330.
+
+## Limitations
+
+- This wrapper uses the **MCP HTTP API**, not a native MCP client. Native MCP
+  client integration is tracked in #332.
+- `memory_handoff_accept` for another operator's handoff is root-only in
+  multi-user mode. Cross-agent batons can therefore be implemented as durable
+  pages or as same-operator handoffs.
+- Codex integration is **BLOCKED_BY_PROVIDER_QUOTA** and was not attempted.
+- The TLS certificate is self-signed; clients must trust the pinned CA file.
+- Project authorization enforcement and least-privilege runtime are tracked in
+  #329 and #330.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `server URL is not the approved HTTPS origin` | URL is HTTP or points elsewhere | Use the approved endpoint only |
+| `redirect rejected` / `HTTP 3xx` | Server returned a redirect | Endpoint or network path has changed; verify with the operator |
+| `credential file permissions too permissive` | Key/CA readable by group/other | `chmod 600` the credential files |
+| `token does not look like a native ai-memory API key` | Token missing `aim_` prefix | Reinstall the key from the approved channel |
+| `JSON-RPC error: not authorized` | Agent lacks project grant | Ask the operator for a grant; do not bypass |
+| `admin operation is root-only` | Using CLI `/admin/*` endpoints | Use this MCP wrapper instead of `ai-memory search`/`read-page` |

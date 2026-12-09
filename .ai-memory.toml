@@ -1,0 +1,5 @@
+# Default ai-memory scope for the mailerblend-platform-infra repository.
+# Agents using the `memory` WSL wrapper can omit --workspace and --project
+# when working from this checkout.
+workspace = "mailerblend"
+project = "platform-infra"
