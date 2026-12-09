@@ -8,8 +8,8 @@ structured event pages for instrumentation.
 Environment:
   AI_MEMORY_AGENT        kimi|mca|codex
   AI_MEMORY_SERVER_URL   https://192.168.1.76:49374
-  AI_MEMORY_WORKSPACE    default workspace
-  AI_MEMORY_PROJECT      default project
+  AI_MEMORY_WORKSPACE    fallback workspace (no hardcoded default)
+  AI_MEMORY_PROJECT      fallback project (no hardcoded default)
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ MEMORY_BIN = REPO_BIN / "memory"
 memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
 
 PUBLIC_TOOLS = [
+    "memory.start_session",
     "memory.search",
     "memory.get_project_context",
     "memory.get_rules",
@@ -42,10 +43,13 @@ PUBLIC_TOOLS = [
 
 
 def resolve_scope(arguments: dict[str, Any]) -> tuple[str, str]:
+    """Resolve workspace/project from explicit args or env; never hardcode defaults."""
     ws = arguments.get("workspace") or os.getenv("AI_MEMORY_WORKSPACE", "")
     proj = arguments.get("project") or os.getenv("AI_MEMORY_PROJECT", "")
     if not ws or not proj:
-        raise memory.MemoryClientError("workspace and project are required")
+        raise memory.MemoryClientError(
+            "workspace and project are required (pass explicitly or set AI_MEMORY_WORKSPACE/AI_MEMORY_PROJECT)"
+        )
     return ws, proj
 
 
@@ -69,6 +73,8 @@ def build_event_envelope(
     *,
     event_id: str | None = None,
     timestamp: str | None = None,
+    session_id: str | None = None,
+    task_id: str | None = None,
 ) -> dict[str, Any]:
     """Build a versioned event envelope per docs/event-contracts.md.
 
@@ -78,7 +84,7 @@ def build_event_envelope(
     """
     if outcome not in EVENT_OUTCOMES:
         raise ValueError(f"outcome must be one of {EVENT_OUTCOMES}, got {outcome!r}")
-    return {
+    envelope = {
         "event_id": event_id or str(uuid4()),
         "event_type": event_type,
         "schema_version": EVENT_SCHEMA_VERSION,
@@ -90,6 +96,11 @@ def build_event_envelope(
         "outcome": outcome,
         "producer": "memory-adapter",
     }
+    if session_id:
+        envelope["session_id"] = session_id
+    if task_id:
+        envelope["task_id"] = task_id
+    return envelope
 
 
 def emit_event(
@@ -105,10 +116,12 @@ def emit_event(
     payload: dict[str, Any],
     *,
     event_id: str | None = None,
+    session_id: str | None = None,
+    task_id: str | None = None,
 ) -> None:
     frontmatter = build_event_envelope(
         event_type, workspace, project, agent, correlation_id, outcome, payload,
-        event_id=event_id,
+        event_id=event_id, session_id=session_id, task_id=task_id,
     )
     event_id = frontmatter["event_id"]
     body = "\n".join([
@@ -139,6 +152,83 @@ def safe_snippet(text: str, limit: int = 500) -> str:
 
 def _error(message: str) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": json.dumps({"error": message}, ensure_ascii=False)}], "isError": True}
+
+MAX_QUERY_LIMIT = 1000
+
+
+def _fail(message: str) -> dict[str, Any]:
+    return {"content": [{"type": "text", "text": json.dumps({"error": message}, ensure_ascii=False)}], "isError": True}
+
+
+def _is_safe_path(value: str) -> bool:
+    if not value or value.startswith("/") or ".." in value.split("/") or "\\" in value:
+        return False
+    return True
+
+
+def _validate_string(args: dict[str, Any], field: str) -> str | None:
+    value = args.get(field)
+    if not value or not isinstance(value, str):
+        return f"{field} must be a non-empty string"
+    return None
+
+
+def _validate_arguments(tool: str, args: dict[str, Any]) -> dict[str, Any] | None:
+    """Lightweight schema enforcement (no external jsonschema dependency)."""
+    if err := _validate_string(args, "workspace"):
+        return _fail(err)
+    if err := _validate_string(args, "project"):
+        return _fail(err)
+
+    for field in ("path", "task_id", "session_id", "handoff_id"):
+        if field in args:
+            value = args.get(field)
+            if value and not _is_safe_path(value):
+                return _fail(f"{field} contains unsafe path segments: {value!r}")
+
+    if "limit" in args:
+        limit = args.get("limit")
+        if not isinstance(limit, int) or limit < 1 or limit > MAX_QUERY_LIMIT:
+            return _fail(f"limit must be an integer between 1 and {MAX_QUERY_LIMIT}")
+
+    mode = args.get("mode")
+    if tool == "memory.checkpoint" and mode is not None and mode not in ("page", "managed"):
+        return _fail("mode must be 'page' or 'managed'")
+    if tool == "memory.resume" and mode is not None and mode not in ("page", "managed"):
+        return _fail("mode must be 'page' or 'managed'")
+    if tool == "memory.feedback":
+        signal = args.get("signal") or args.get("rating")
+        if signal not in ("helpful", "not_helpful", "stale", "wrong"):
+            return _fail("signal must be helpful|not_helpful|stale|wrong")
+    if tool == "memory.end_session":
+        outcome = args.get("outcome")
+        if outcome not in ("completed", "blocked", "abandoned"):
+            return _fail("outcome must be completed|blocked|abandoned")
+    return None
+
+
+
+def tool_start_session(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+    ws, proj = resolve_scope(args)
+    session_id = args["session_id"]
+    title = args.get("title") or f"Session {session_id}"
+    body = f"## Session start\n\n- agent: {agent}\n- title: {title}"
+    if args.get("goal"):
+        body += f"\n- goal: {args['goal']}"
+    result = memory.call_tool(server, ca_file, token, "memory_write_page", {
+        "workspace": ws, "project": proj,
+        "path": f"sessions/{session_id}/start.md",
+        "title": title,
+        "body": body,
+        "kind": "fact",
+        "tags": ["session", "start"],
+    })
+    data = memory.extract_text(result) or {}
+    emit_event(server, ca_file, token, "session.started", ws, proj, agent,
+               args.get("correlation_id", ""), "success",
+               {"tool": "memory.start_session", "session_id": session_id, "title": title},
+               session_id=session_id)
+    return {"content": [{"type": "text", "text": json.dumps({"started": True, "session_id": session_id} | data, ensure_ascii=False)}]}
 
 
 def tool_search(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
@@ -182,15 +272,18 @@ def tool_get_rules(args: dict[str, Any], server: str, ca_file: Path, token: str,
         "workspace": ws, "project": proj, "query": q, "limit": args.get("limit", 20),
     }))
     rules = []
+    errors: list[str] = []
     for hit in search.get("hits", []) if isinstance(search, dict) else []:
         path = hit.get("path")
         if not path:
+            errors.append("search hit missing path")
             continue
         try:
             page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
                 "workspace": ws, "project": proj, "path": path,
             }))
-        except memory.MemoryClientError:
+        except memory.MemoryClientError as exc:
+            errors.append(f"could not verify rule {path}: {exc}")
             continue
         fm = page.get("frontmatter", {}) if isinstance(page, dict) else {}
         rules.append({
@@ -199,15 +292,18 @@ def tool_get_rules(args: dict[str, Any], server: str, ca_file: Path, token: str,
             "body": safe_snippet(page.get("body", "")),
             "provenance": {
                 "source": f"CT640:{ws}/{proj}/{path}",
+                "verified": False,
+                "authoritative": False,
                 "revision": page.get("page_id", ""),
                 "last_modified_by": fm.get("last_modified_by", {}).get("username", "") if isinstance(fm, dict) else "",
                 "updated_at": fm.get("updated_at", "") if isinstance(fm, dict) else "",
+                "note": "Rules fetched from live CT640 pages. Compare with git revision before treating as authoritative.",
             },
         })
     emit_event(server, ca_file, token, "memory.retrieved", ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": "memory.get_rules", "rule_count": len(rules)})
-    return {"content": [{"type": "text", "text": json.dumps({"rules": rules}, ensure_ascii=False)}]}
+               {"tool": "memory.get_rules", "rule_count": len(rules), "errors": len(errors)})
+    return {"content": [{"type": "text", "text": json.dumps({"rules": rules, "errors": errors}, ensure_ascii=False)}]}
 
 
 def _write_knowledge_page(
@@ -293,32 +389,45 @@ def tool_resume(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
             "unsupported_reason": "managed continuity blocked by #311 / T06-P",
         }, ensure_ascii=False)}]}
     task_id = args.get("task_id", "")
+    handoff_id = args.get("handoff_id")
     handoffs = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_handoff_list", {
         "workspace": ws, "project": proj, "limit": 5,
     }))
     if isinstance(handoffs, dict) and handoffs.get("handoffs"):
-        if not args.get("accept_handoff"):
+        # Require an explicit handoff_id to accept anything; never accept the top item by default.
+        if not handoff_id:
             return {"content": [{"type": "text", "text": json.dumps({
                 "resumed": False,
                 "source": "handoff_list",
                 "handoffs": handoffs["handoffs"],
-                "note": "pass accept_handoff=true to accept the top handoff",
+                "note": "pass handoff_id=<id> to accept a specific handoff; task checkpoint is only used when no handoffs exist",
             }, ensure_ascii=False)}]}
-        handoff = handoffs["handoffs"][0]
-        accepted = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_handoff_accept", {
-            "workspace": ws, "project": proj, "handoff_id": handoff.get("handoff_id"),
-        }))
+        handoff = next((h for h in handoffs["handoffs"] if h.get("handoff_id") == handoff_id), None)
+        if not handoff:
+            return _error(f"handoff_id {handoff_id!r} not found in project handoff list")
+        accept_result = memory.call_tool(server, ca_file, token, "memory_handoff_accept", {
+            "workspace": ws, "project": proj, "handoff_id": handoff_id,
+        })
+        accepted = memory.extract_text(accept_result)
+        if isinstance(accept_result, dict) and accept_result.get("isError"):
+            return _error(f"memory_handoff_accept failed for {handoff_id}: {accepted}")
         emit_event(server, ca_file, token, "handoff.accepted", ws, proj, agent,
                    args.get("correlation_id", ""), "success",
-                   {"tool": "memory.resume", "handoff_id": handoff.get("handoff_id", "")})
+                   {"tool": "memory.resume", "handoff_id": handoff_id})
         return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "handoff", "data": accepted}, ensure_ascii=False)}]}
+    if not task_id:
+        return _error("task_id is required when no handoffs are available")
     path = f"checkpoints/{task_id}.md"
-    page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
-        "workspace": ws, "project": proj, "path": path,
-    }))
+    try:
+        page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
+            "workspace": ws, "project": proj, "path": path,
+        }))
+    except memory.MemoryClientError as exc:
+        return _error(f"checkpoint not found for task {task_id!r}: {exc}")
     emit_event(server, ca_file, token, "checkpoint.restored", ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": "memory.resume", "path": path})
+               {"tool": "memory.resume", "path": path, "task_id": task_id},
+               task_id=task_id)
     return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "checkpoint", "data": page}, ensure_ascii=False)}]}
 
 
@@ -333,7 +442,7 @@ def tool_feedback(args: dict[str, Any], server: str, ca_file: Path, token: str, 
         "reason": args.get("comment") or args.get("reason"),
     })
     data = memory.extract_text(result) or {}
-    event_type = "memory.corrected" if signal in ("stale", "wrong") else "memory.updated"
+    event_type = "memory.corrected" if signal in ("stale", "wrong") else "memory.feedback"
     emit_event(server, ca_file, token, event_type, ws, proj, agent,
                args.get("correlation_id", ""), "success",
                {"tool": "memory.feedback", "path": args["path"], "signal": signal})
@@ -351,14 +460,24 @@ def tool_end_session(args: dict[str, Any], server: str, ca_file: Path, token: st
         "title": f"Session outcome: {session_id}", "body": body, "kind": "fact", "tags": ["session", "outcome"],
     })
     data = memory.extract_text(result) or {}
-    event_type = "task.blocked" if outcome == "blocked" else "session.completed"
-    emit_event(server, ca_file, token, event_type, ws, proj, agent,
-               args.get("correlation_id", ""), "success" if outcome != "blocked" else "blocked",
-               {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome})
+    # Always emit session.completed for any session end. For blocked outcomes,
+    # also emit task.blocked so the event taxonomy remains accurate.
+    # Map session outcome to the contract envelope enum. Abandoned is not success.
+    envelope_outcome = {"completed": "success", "blocked": "blocked", "abandoned": "failure"}[outcome]
+    emit_event(server, ca_file, token, "session.completed", ws, proj, agent,
+               args.get("correlation_id", ""), envelope_outcome,
+               {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome},
+               session_id=session_id)
+    if outcome == "blocked":
+        emit_event(server, ca_file, token, "task.blocked", ws, proj, agent,
+                   args.get("correlation_id", ""), "blocked",
+                   {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome},
+                   session_id=session_id)
     return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
 
 
 TOOL_HANDLERS: dict[str, Any] = {
+    "memory.start_session": tool_start_session,
     "memory.search": tool_search,
     "memory.get_project_context": tool_get_project_context,
     "memory.get_rules": tool_get_rules,
@@ -374,6 +493,18 @@ TOOL_HANDLERS: dict[str, Any] = {
 
 def public_tools_list() -> list[dict[str, Any]]:
     schemas: dict[str, dict[str, Any]] = {
+        "memory.start_session": {
+            "type": "object",
+            "required": ["session_id"],
+            "properties": {
+                "session_id": {"type": "string"},
+                "title": {"type": "string"},
+                "goal": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+            },
+        },
         "memory.search": {
             "type": "object",
             "required": ["query"],
@@ -466,7 +597,7 @@ def public_tools_list() -> list[dict[str, Any]]:
             "properties": {
                 "task_id": {"type": "string"},
                 "mode": {"type": "string", "enum": ["page", "managed"], "default": "page"},
-                "accept_handoff": {"type": "boolean", "default": False},
+                "handoff_id": {"type": "string"},
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
@@ -554,6 +685,10 @@ def mcp_bridge(agent: str, server: str, ca_file: Path, token: str) -> int:
             handler = TOOL_HANDLERS.get(tool_name)
             if not handler:
                 respond({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": f"Unknown tool: {tool_name}"}})
+                continue
+            validation_error = _validate_arguments(tool_name, arguments)
+            if validation_error:
+                respond({"jsonrpc": "2.0", "id": request_id, "result": validation_error})
                 continue
             try:
                 result = handler(arguments, server, ca_file, token, agent)

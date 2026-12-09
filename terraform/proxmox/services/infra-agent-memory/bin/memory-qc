@@ -121,12 +121,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="memory-qc")
     parser.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", ""))
     parser.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", memory.DEFAULT_SERVER))
-    parser.add_argument("--workspace", default=os.getenv("AI_MEMORY_WORKSPACE", "platform"))
-    parser.add_argument("--project", default=os.getenv("AI_MEMORY_PROJECT", "agent-memory-platform"))
+    parser.add_argument("--workspace", default=os.getenv("AI_MEMORY_WORKSPACE", ""))
+    parser.add_argument("--project", default=os.getenv("AI_MEMORY_PROJECT", ""))
     parser.add_argument("--stale-days", type=int, default=30)
     args = parser.parse_args()
     if not args.agent:
         print("Error: --agent required", file=sys.stderr)
+        return 2
+    if not args.workspace or not args.project:
+        print("Error: --workspace and --project required", file=sys.stderr)
         return 2
     agent = memory.normalize_agent(args.agent)
     if not memory.is_approved_url(args.server):

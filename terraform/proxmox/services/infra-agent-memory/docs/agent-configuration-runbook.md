@@ -24,7 +24,7 @@ Use `clients/kimi-mcp-config.json`:
     "infra-agent-memory": {
       "command": "python3",
       "args": [
-        "/home/jainer/work/mailerblend-platform-infra/terraform/proxmox/services/infra-agent-memory/bin/memory",
+        "${AI_MEMORY_REPO_ROOT}/terraform/proxmox/services/infra-agent-memory/bin/memory",
         "--agent", "kimi",
         "mcp-bridge"
       ],
@@ -62,7 +62,7 @@ Use `clients/mca-mcp-config.json`:
     "infra-agent-memory": {
       "command": "python3",
       "args": [
-        "/home/jainer/work/mailerblend-platform-infra/terraform/proxmox/services/infra-agent-memory/bin/memory",
+        "${AI_MEMORY_REPO_ROOT}/terraform/proxmox/services/infra-agent-memory/bin/memory",
         "--agent", "mca",
         "mcp-bridge"
       ],
@@ -75,6 +75,16 @@ Use `clients/mca-mcp-config.json`:
 }
 ```
 
+## Public adapter configuration
+
+Use `clients/kimi-public-adapter-mcp-config.json` or `clients/mca-public-adapter-mcp-config.json` for the public contract adapter. These configs require `AI_MEMORY_REPO_ROOT` to be set in the environment and do **not** include a hardcoded worktree path or default project.
+
+```bash
+export AI_MEMORY_REPO_ROOT=/home/jainer/work/mailerblend-platform-infra-overnight-mcp
+```
+
+The adapter itself requires explicit `workspace` and `project` per tool call (or via `AI_MEMORY_WORKSPACE` / `AI_MEMORY_PROJECT`); it has no hardcoded defaults.
+
 ## Scope resolution
 
 Create a `.ai-memory.toml` in the repository root or service directory:
@@ -83,6 +93,8 @@ Create a `.ai-memory.toml` in the repository root or service directory:
 workspace = "platform"
 project = "agent-memory-platform"
 ```
+
+> Replace with the actual workspace/project. The value above is an example, not a default.
 
 For multi-project work, override per invocation with `--workspace` and `--project`.
 

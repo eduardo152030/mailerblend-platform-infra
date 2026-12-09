@@ -9,7 +9,7 @@
 - Prefer native upstream capabilities (`memory_query`, `memory_write_page`, `memory_feedback`, `memory_handoff_*`).
 - Only introduce an adapter where native semantics differ from the public contract.
 - Never silently claim unsupported semantics (especially L3 managed continuity).
-- All project-scoped calls require `workspace` + `project` (or a client-resolved default).
+- All project-scoped calls require explicit `workspace` + `project` (or per-environment fallback); there is no hardcoded default project.
 - Auth is server-side; clients supply a per-agent native API key (`aim_`) over TLS.
 
 ## Common fields
@@ -26,6 +26,30 @@ using a session-aware default:
 
 All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 `content[].text` JSON into a structured result object.
+
+## memory.start_session
+
+**Purpose:** Mark the beginning of an agent session and emit `session.started`.
+
+**Input schema:**
+```json
+{
+  "type": "object",
+  "required": ["session_id"],
+  "properties": {
+    "session_id": {"type": "string"},
+    "title": {"type": "string"},
+    "goal": {"type": "string"},
+    "workspace": {"type": "string"},
+    "project": {"type": "string"},
+    "correlation_id": {"type": "string"}
+  }
+}
+```
+
+**Implementation:** Writes `sessions/<session_id>/start.md`.
+
+**Event emission:** `session.started`.
 
 ## memory.search
 
@@ -181,7 +205,7 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 
 **Implementation:** Adapter runs `memory_query` with `path:_rules/` and then `memory_read_page` for each hit.
 
-**Governance note:** Rules from AGENTS.md and `.clinerules` remain authoritative; retrieved rules are advisory context.
+**Governance note:** Retrieved rules are advisory context and are explicitly marked `verified: false` / `authoritative: false`. Rules from AGENTS.md and `.clinerules` merged through PR review remain authoritative.
 
 ## memory.save_lesson
 
@@ -284,7 +308,7 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 
 ## memory.resume
 
-**Purpose:** Recover the latest appropriate work state.
+**Purpose:** Recover an explicitly requested task state or handoff.
 
 **Input schema:**
 ```json
@@ -292,6 +316,7 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
   "type": "object",
   "properties": {
     "task_id": {"type": "string"},
+    "handoff_id": {"type": "string"},
     "mode": {"type": "string", "enum": ["page", "managed"], "default": "page"},
     "workspace": {"type": "string"},
     "project": {"type": "string"}
@@ -300,10 +325,11 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 ```
 
 **Implementation:**
-- `mode=page` reads latest `checkpoints/<task_id>.md` or accepts an open handoff.
+- `mode=page` reads `checkpoints/<task_id>.md` when no handoffs exist.
+- If handoffs exist, an explicit `handoff_id` is required to accept one. The adapter never auto-accepts the top handoff.
 - `mode=managed` returns unsupported.
 
-**Event emission:** `checkpoint.restored` when a page checkpoint is returned.
+**Event emission:** `checkpoint.restored` when a page checkpoint is returned; `handoff.accepted` when a handoff is accepted.
 
 ## memory.feedback
 
@@ -326,7 +352,7 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 
 **Implementation:** Direct `memory_feedback` using the `signal` field.
 
-**Event emission:** `memory.corrected` when `signal` is `stale` or `wrong`.
+**Event emission:** `memory.corrected` when `signal` is `stale` or `wrong`; `memory.feedback` when `signal` is `helpful` or `not_helpful`.
 
 ## memory.end_session
 
@@ -347,7 +373,7 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 }
 ```
 
-**Implementation:** Write `sessions/<session_id>/outcome.md`; emit `session.completed` or `task.blocked`.
+**Implementation:** Write `sessions/<session_id>/outcome.md`; always emit `session.completed`, and additionally emit `task.blocked` when `outcome=blocked`. Abandoned sessions are recorded as `failure` in the envelope outcome (not success).
 
 **Security note:** Outcome is observational metadata, not an instruction to execute.
 

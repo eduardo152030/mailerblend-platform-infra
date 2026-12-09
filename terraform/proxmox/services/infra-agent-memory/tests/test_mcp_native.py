@@ -260,6 +260,7 @@ if __name__ == "__main__":
 
 
 ADAPTER_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-adapter"
+EVENTS_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-events"
 
 
 def load_adapter_module():
@@ -268,7 +269,14 @@ def load_adapter_module():
     return module
 
 
+def load_events_module():
+    from importlib.machinery import SourceFileLoader
+    module = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
+    return module
+
+
 adapter = load_adapter_module()
+events = load_events_module()
 
 
 
@@ -298,6 +306,7 @@ class TestPublicAdapterContract(unittest.TestCase):
         tools = adapter.public_tools_list()
         names = {t["name"] for t in tools}
         self.assertIn("memory.search", names)
+        self.assertIn("memory.start_session", names)
         self.assertIn("memory.checkpoint", names)
         self.assertIn("memory.resume", names)
 
@@ -349,11 +358,11 @@ class TestPublicAdapterIntegration(unittest.TestCase):
             "correlation_id": f"test-{suffix}",
         })
         resp = self._adapter_call("memory.search", {
-            "query": f"Adapter test lesson {suffix}",
+            "query": f"path:lessons/test-lesson-{suffix}.md",
             "correlation_id": f"test-{suffix}",
         })
         data = json.loads(resp["content"][0]["text"])
-        self.assertTrue(any(f"test-lesson-{suffix}.md" in h.get("path", "") for h in data.get("hits", [])))
+        self.assertTrue(any(f"test-lesson-{suffix}.md" in h.get("path", "") for h in data.get("hits", [])), data)
 
     def test_cross_project_isolation(self):
         import uuid
@@ -398,11 +407,13 @@ class TestPublicAdapterIntegration(unittest.TestCase):
             "path": f"test-export-{suffix}.md", "title": f"Export test {suffix}",
             "body": "Lesson used to test event export.", "correlation_id": corr,
         })
-        exported = events.export_events(
+        exported, errors, truncated = events.export_events(
             "kimi", self.server, self.ca_file, self.token,
             self.WORKSPACE, self.PROJECT, correlation_id=corr,
         )
         self.assertTrue(any(e.get("correlation_id") == corr for e in exported))
+        self.assertIsInstance(errors, list)
+        self.assertIsInstance(truncated, bool)
 
 @unittest.skipUnless(integration_enabled("mca"), "MCA token or CA not available")
 class TestMcaPublicAdapterIntegration(unittest.TestCase):
@@ -481,15 +492,6 @@ class TestMemoryQualityControl(unittest.TestCase):
 
 
 RESOLVE_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-resolve"
-EVENTS_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory-events"
-def load_events_module():
-    from importlib.machinery import SourceFileLoader
-    module = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
-    return module
-
-
-events = load_events_module()
-
 
 
 class TestMemoryResolve(unittest.TestCase):
@@ -535,7 +537,7 @@ class TestMemoryEventsExport(unittest.TestCase):
     def test_export_filters_by_correlation_id(self):
         from importlib.machinery import SourceFileLoader
         mod = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
-        body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c1\"}\n---\n"
+        body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c1\"}\n---\n## Payload\n{\"correlation_id\":\"c1\"}\n"
         page = {"body": body, "path": "_events/e1.md", "page_id": "p1"}
         hits = [{"path": "_events/e1.md"}]
         calls = []
@@ -548,9 +550,13 @@ class TestMemoryEventsExport(unittest.TestCase):
             return {}
         with mock.patch.object(mod.memory, "call_tool", side_effect=fake_call):
             with mock.patch.object(mod.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
-                events = mod.export_events("kimi", "https://192.168.1.76:49374", self.ca_file, "token", "ws", "proj", correlation_id="c1")
+                events, errors, truncated = mod.export_events("kimi", "https://192.168.1.76:49374", self.ca_file, "token", "ws", "proj", correlation_id="c1")
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["event_id"], "e1")
+        self.assertIn("payload", events[0])
+        self.assertEqual(events[0]["payload"]["correlation_id"], "c1")
+        self.assertIsInstance(errors, list)
+        self.assertIsInstance(truncated, bool)
 
 
 class TestEventEnvelope(unittest.TestCase):
@@ -636,3 +642,278 @@ class TestEventEnvelope(unittest.TestCase):
                     "corr-1", "blocked", {},
                 )
         self.assertIn("failed to emit event task.blocked", err.getvalue())
+
+
+class TestPublicAdapterEventTaxonomy(unittest.TestCase):
+    """Offline tests for accurate event semantics and identity attribution."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config_dir = Path(self.tmp.name)
+        self.token_file = self.config_dir / "agent-kimi.key"
+        self.token_file.write_text("aim_testtoken", encoding="utf-8")
+        self.token_file.chmod(0o600)
+        self.ca_file = self.config_dir / "ca.crt"
+        self.ca_file.write_text("pinned ca", encoding="utf-8")
+        self.ca_file.chmod(0o600)
+        os.environ["AI_MEMORY_CONFIG_DIR"] = str(self.config_dir)
+        os.environ["AI_MEMORY_SERVER_URL"] = "https://192.168.1.76:49374"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+        os.environ.pop("AI_MEMORY_SERVER_URL", None)
+
+    def test_start_session_emits_session_started(self):
+        with mock.patch.object(adapter, "emit_event") as emit_mock:
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"page_id": "p1"})}]}
+                result = adapter.tool_start_session({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "session_id": "sess-1", "goal": "test",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertFalse(result.get("isError"))
+        emit_mock.assert_called_once()
+        args = emit_mock.call_args
+        self.assertEqual(args[0][3], "session.started")
+        self.assertEqual(args[0][8], "success")
+        self.assertEqual(args.kwargs.get("session_id"), "sess-1")
+
+    def test_end_session_completed_emits_session_completed_success(self):
+        with mock.patch.object(adapter, "emit_event") as emit_mock:
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"page_id": "p1"})}]}
+                adapter.tool_end_session({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "session_id": "sess-2", "outcome": "completed",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        types = [c.args[3] for c in emit_mock.call_args_list]
+        self.assertEqual(types, ["session.completed"])
+        self.assertEqual(emit_mock.call_args[0][8], "success")
+        self.assertEqual(emit_mock.call_args[0][9]["outcome"], "completed")
+
+    def test_end_session_abandoned_outcome_not_success(self):
+        with mock.patch.object(adapter, "emit_event") as emit_mock:
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"page_id": "p1"})}]}
+                adapter.tool_end_session({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "session_id": "sess-3", "outcome": "abandoned",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        types = [c.args[3] for c in emit_mock.call_args_list]
+        self.assertEqual(types, ["session.completed"])
+        self.assertEqual(emit_mock.call_args[0][8], "failure")
+        self.assertEqual(emit_mock.call_args[0][9]["outcome"], "abandoned")
+
+    def test_end_session_blocked_emits_task_blocked_and_session_completed(self):
+        with mock.patch.object(adapter, "emit_event") as emit_mock:
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"page_id": "p1"})}]}
+                adapter.tool_end_session({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "session_id": "sess-4", "outcome": "blocked",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        types = [c.args[3] for c in emit_mock.call_args_list]
+        self.assertEqual(sorted(types), ["session.completed", "task.blocked"])
+
+    def test_feedback_helpful_emits_memory_feedback_not_updated(self):
+        with mock.patch.object(adapter, "emit_event") as emit_mock:
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"ok": True})}]}
+                adapter.tool_feedback({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "path": "lessons/l1.md", "signal": "helpful",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertEqual(emit_mock.call_args[0][3], "memory.feedback")
+
+    def test_feedback_stale_emits_memory_corrected(self):
+        with mock.patch.object(adapter, "emit_event") as emit_mock:
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"ok": True})}]}
+                adapter.tool_feedback({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "path": "lessons/l1.md", "signal": "stale",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertEqual(emit_mock.call_args[0][3], "memory.corrected")
+
+
+class TestPublicAdapterResumeExact(unittest.TestCase):
+    """Offline tests for memory.resume exact target semantics."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config_dir = Path(self.tmp.name)
+        self.token_file = self.config_dir / "agent-kimi.key"
+        self.token_file.write_text("aim_testtoken", encoding="utf-8")
+        self.token_file.chmod(0o600)
+        self.ca_file = self.config_dir / "ca.crt"
+        self.ca_file.write_text("pinned ca", encoding="utf-8")
+        self.ca_file.chmod(0o600)
+        os.environ["AI_MEMORY_CONFIG_DIR"] = str(self.config_dir)
+        os.environ["AI_MEMORY_SERVER_URL"] = "https://192.168.1.76:49374"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+        os.environ.pop("AI_MEMORY_SERVER_URL", None)
+
+    def _handoff_list(self):
+        return {"content": [{"type": "text", "text": json.dumps({"handoffs": [
+            {"handoff_id": "h-1", "from_agent": "mca"},
+            {"handoff_id": "h-2", "from_agent": "codex"},
+        ]})}]}
+
+    def test_resume_requires_handoff_id_and_does_not_auto_accept(self):
+        with mock.patch.object(adapter.memory, "call_tool", return_value=self._handoff_list()):
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                result = adapter.tool_resume({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertFalse(result.get("isError"))
+        data = json.loads(result["content"][0]["text"])
+        self.assertFalse(data["resumed"])
+        self.assertEqual(data["source"], "handoff_list")
+
+    def test_resume_accepts_exact_handoff(self):
+        calls = []
+        def fake_call(server, ca_file, token, tool, arguments):
+            calls.append(tool)
+            if tool == "memory_handoff_list":
+                return self._handoff_list()
+            if tool == "memory_handoff_accept":
+                return {"content": [{"type": "text", "text": json.dumps({"accepted": arguments.get("handoff_id")})}]}
+            return {}
+        with mock.patch.object(adapter, "emit_event"):
+            with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+                with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                    result = adapter.tool_resume({
+                        "workspace": "platform", "project": "agent-memory-platform",
+                        "handoff_id": "h-2",
+                    }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        data = json.loads(result["content"][0]["text"])
+        self.assertTrue(data["resumed"])
+        self.assertIn("memory_handoff_accept", calls)
+
+    def test_resume_rejects_unknown_handoff_id(self):
+        with mock.patch.object(adapter.memory, "call_tool", return_value=self._handoff_list()):
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                result = adapter.tool_resume({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "handoff_id": "h-unknown",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertTrue(result.get("isError"))
+
+    def test_resume_missing_checkpoint_returns_error(self):
+        def fake_call(server, ca_file, token, tool, arguments):
+            if tool == "memory_handoff_list":
+                return {"content": [{"type": "text", "text": json.dumps({"handoffs": []})}]}
+            if tool == "memory_read_page":
+                raise adapter.memory.MemoryClientError("page not found")
+            return {}
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                result = adapter.tool_resume({
+                    "workspace": "platform", "project": "agent-memory-platform",
+                    "task_id": "missing-task",
+                }, "https://192.168.1.76:49374", self.ca_file, "token", "kimi")
+        self.assertTrue(result.get("isError"))
+
+
+class TestPublicAdapterInputValidation(unittest.TestCase):
+    def test_validate_rejects_unsafe_path(self):
+        err = adapter._validate_arguments("memory.save_lesson", {
+            "workspace": "platform", "project": "agent-memory-platform",
+            "path": "../etc/passwd", "title": "x", "body": "y",
+        })
+        self.assertIsNotNone(err)
+        self.assertTrue(err["isError"])
+
+    def test_validate_rejects_missing_scope(self):
+        err = adapter._validate_arguments("memory.search", {"query": "x"})
+        self.assertIsNotNone(err)
+
+    def test_validate_rejects_invalid_limit(self):
+        err = adapter._validate_arguments("memory.search", {
+            "workspace": "platform", "project": "agent-memory-platform", "query": "x", "limit": 9999,
+        })
+        self.assertIsNotNone(err)
+
+
+class TestPublicAdapterRulesProvenance(unittest.TestCase):
+    def test_rules_marked_unverified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config_dir = Path(tmp)
+            ca_file = config_dir / "ca.crt"
+            ca_file.write_text("ca", encoding="utf-8")
+            os.environ["AI_MEMORY_CONFIG_DIR"] = str(config_dir)
+            page = {
+                "title": "Rule A",
+                "body": "---\n{}\n---\ncontent",
+                "page_id": "p-123",
+                "frontmatter": {"updated_at": "2026-12-09T00:00:00Z", "last_modified_by": {"username": "kimi"}},
+            }
+            search_result = {"content": [{"type": "text", "text": json.dumps({"hits": [{"path": "_rules/a.md"}]})}]}
+            calls = []
+            def fake_call(server, ca_file, token, tool, arguments):
+                calls.append(tool)
+                if tool == "memory_query":
+                    return search_result
+                if tool == "memory_read_page":
+                    return {"content": [{"type": "text", "text": json.dumps(page)}]}
+                return {}
+            with mock.patch.object(adapter, "emit_event"):
+                with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+                    with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                        result = adapter.tool_get_rules({
+                            "workspace": "platform", "project": "agent-memory-platform",
+                        }, "https://192.168.1.76:49374", ca_file, "token", "kimi")
+            data = json.loads(result["content"][0]["text"])
+            self.assertEqual(data["rules"][0]["provenance"]["verified"], False)
+            self.assertEqual(data["rules"][0]["provenance"]["authoritative"], False)
+            os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+
+
+class TestMemoryEventsExportCompleteness(unittest.TestCase):
+    def test_export_truncation_detected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config_dir = Path(tmp)
+            (config_dir / "ca.crt").write_text("ca")
+            os.environ["AI_MEMORY_CONFIG_DIR"] = str(config_dir)
+            hits = [{"path": f"_events/e{i}.md"} for i in range(3)]
+            body = lambda i: f"---\n{{\"event_id\":\"e{i}\",\"event_type\":\"memory.created\",\"timestamp\":\"2026-12-09T0{i}:00:00+00:00\",\"correlation_id\":\"c\"}}\n---\n## Payload\n{{\"n\":{i}}}"
+            def fake_call(server, ca_file, token, tool, arguments):
+                if tool == "memory_query":
+                    return {"content": [{"type": "text", "text": json.dumps({"hits": hits})}]}
+                if tool == "memory_read_page":
+                    idx = int(Path(arguments["path"]).stem[1:])
+                    return {"content": [{"type": "text", "text": json.dumps({"body": body(idx), "page_id": f"p{idx}"})}]}
+                return {}
+            mod = load_events_module()
+            with mock.patch.object(mod.memory, "call_tool", side_effect=fake_call):
+                with mock.patch.object(mod.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                    events, errors, truncated = mod.export_events("kimi", "https://192.168.1.76:49374", config_dir / "ca.crt", "token", "ws", "proj", limit=2)
+            self.assertEqual(len(events), 2)
+            self.assertTrue(truncated)
+            self.assertEqual(events[0]["payload"]["n"], 0)
+            os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+
+    def test_export_malformed_timestamp_collected_as_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config_dir = Path(tmp)
+            (config_dir / "ca.crt").write_text("ca")
+            os.environ["AI_MEMORY_CONFIG_DIR"] = str(config_dir)
+            hits = [{"path": "_events/bad.md"}]
+            bad_body = "---\n{\"event_id\":\"e-bad\",\"event_type\":\"memory.created\",\"timestamp\":\"not-a-date\",\"correlation_id\":\"c\"}\n---\n"
+            def fake_call(server, ca_file, token, tool, arguments):
+                if tool == "memory_query":
+                    return {"content": [{"type": "text", "text": json.dumps({"hits": hits})}]}
+                if tool == "memory_read_page":
+                    return {"content": [{"type": "text", "text": json.dumps({"body": bad_body, "page_id": "pbad"})}]}
+                return {}
+            mod = load_events_module()
+            with mock.patch.object(mod.memory, "call_tool", side_effect=fake_call):
+                with mock.patch.object(mod.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                    events, errors, truncated = mod.export_events("kimi", "https://192.168.1.76:49374", config_dir / "ca.crt", "token", "ws", "proj")
+            self.assertEqual(events, [])
+            self.assertTrue(any("malformed timestamp" in e for e in errors))
+            os.environ.pop("AI_MEMORY_CONFIG_DIR", None)

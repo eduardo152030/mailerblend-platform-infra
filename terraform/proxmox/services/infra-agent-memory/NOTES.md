@@ -25,12 +25,12 @@ fallback.
 Novedades de la mision nocturna (#332):
 - `bin/memory-adapter`: servidor MCP publico que mapea los contratos propuestos
   (`memory.search`, `memory.save_lesson`, `memory.checkpoint`, `memory.resume`,
-  `memory.get_rules`, `memory.end_session`, ...) a las herramientas nativas de
+  `memory.get_rules`, `memory.start_session`, `memory.end_session`, ...) a las herramientas nativas de
   ai-memory y persiste eventos estructurados en `_events/`.
 - `clients/kimi-public-adapter-mcp-config.json` y
   `clients/mca-public-adapter-mcp-config.json` para registrar el adapter en
   clientes nativos.
-- `hooks/pre-session.sh` y `hooks/post-session.sh`: ganchos de ciclo de vida
+- `hooks/pre-session.sh` y `hooks/post-session.sh`: ganchos de ciclo de vida validados (chequean ids JSON-RPC y errores a nivel de herramienta)
   reales que consumen el adapter y generan paginas de sesion/evento.
 - `bin/memory-qc`: control de calidad de memoria (duplicados, obsolescencia,
   provenance) que escribe reportes en `_qc/`.
@@ -38,7 +38,11 @@ Novedades de la mision nocturna (#332):
   `workspace=platform project=agent-memory-platform`.
 
 Tests: `python3 -m unittest terraform.proxmox.services.infra-agent-memory.tests.test_mcp_native`
-(19 tests, todos OK tras el desbloqueo de MCA).
+(>50 tests, todos OK tras correcciones de revision independiente).
+
+Configuracion: los clientes nativos requieren `AI_MEMORY_REPO_ROOT` para evitar
+rutas de worktree temporales hardcodeadas; el adapter exige `workspace` y
+`project` explicitos o por entorno sin valores por defecto inapropiados.
 
 Ver runbook `docs/runbooks/AGENT-MEMORY-CLIENT.md` y la documentacion de
 contratos en `docs/`. Integracion MCP nativa en #332; endurecimiento de

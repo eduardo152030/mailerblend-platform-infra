@@ -5,9 +5,11 @@
       "args": [
         "--distribution", "Ubuntu",
         "--exec", "bash", "-lc",
-        "cd /home/jainer/work/mailerblend-platform-infra-overnight-mcp && AI_MEMORY_AGENT=kimi AI_MEMORY_WORKSPACE=platform AI_MEMORY_PROJECT=agent-memory-platform python3 terraform/proxmox/services/infra-agent-memory/bin/memory-adapter"
+        "AI_MEMORY_REPO_ROOT=${AI_MEMORY_REPO_ROOT:?AI_MEMORY_REPO_ROOT must be set} && cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && AI_MEMORY_AGENT=kimi python3 bin/memory-adapter"
       ],
-      "env": {},
+      "env": {
+        "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374"
+      },
       "disabled": false
     }
   }
