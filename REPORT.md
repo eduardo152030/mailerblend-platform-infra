@@ -66,7 +66,7 @@ From `/home/jainer/work/mailerblend-platform-infra-vscode-agents`:
 
 ```bash
 python3 -m unittest discover -s .github/hooks/tests -v
-# Ran 15 tests in 1.045s — OK
+# Ran 16 tests in 1.134s — OK
 python3 -m py_compile .github/hooks/scripts/mca_pre_tool.py \
   .github/hooks/scripts/mca_post_tool.py .github/hooks/tests/test_guardrails.py
 python3 -m json.tool .github/hooks/mca-guardrails.json >/dev/null
@@ -78,7 +78,7 @@ git diff --check
 
 Static assertions parse every YAML frontmatter with PyYAML 5.4.1, check all 7 skill/folder names, all handoff/prompt targets, allowed fields/events, exact Local tool inventory, 60-line bodies, MCP placeholders, and hook command properties. No wildcard tools exist.
 
-Previously verified visible repository suites remained unaffected: Mac AI 14/14, knowledge platform 9/9, notifications 42/42; Terraform format, shell syntax and Python compilation also passed. Combined with the 15 package tests after independent-review remediation, **80 visible tests passed** before the synthetic smoke.
+Previously verified visible repository suites remained unaffected: Mac AI 14/14, knowledge platform 9/9, notifications 42/42; Terraform format, shell syntax and Python compilation also passed. Combined with the 16 package tests after independent-review remediation, **81 visible tests passed** before the synthetic smoke.
 
 ## Validation — hook stdin decisions
 
@@ -86,7 +86,7 @@ The complete matrix is executed by:
 
 ```bash
 python3 -m unittest discover -s .github/hooks/tests -p 'test_guardrails.py' -v
-# Ran 10 tests — OK (subtests cover every case below)
+# Ran 11 tests — OK (subtests cover every case below)
 ```
 
 Each invocation feeds one Local JSON event on stdin. Example:
@@ -138,7 +138,7 @@ Observed matrix (`deny` unless stated):
 
 Model B review `mca-independent-763067119d98` inspected head `26cdddb8` in a separate MCA/Qwen session. Its report was published on PR #326. Although its summary said APPROVED, its table contained a HIGH shell-obfuscation finding; implementation treated that HIGH as open and blocking.
 
-The remediation normalizes raw/shlex/unescaped command variants, denies encoded pipelines, command substitution, nested shells and inline dynamic interpreters, rejects reviewer output arguments, denies symlink edit paths, and opens the audit log with no-follow/regular-file checks and `0600`. Regression coverage now includes escaped/quoted `rm`, base64-to-shell, dynamic interpreters, command substitution, `git log --output=/tmp/evil`, symlink edits and audit permissions. All 15 package tests pass. Final re-review evidence is recorded on the PR for the remediated head.
+The remediation normalizes raw/shlex/unescaped command variants, denies encoded pipelines, command substitution, nested shells and inline dynamic interpreters, rejects reviewer output arguments, denies symlink edit paths, and opens the audit log with no-follow/regular-file checks and `0600`. Re-review also identified quoted shell paths, so protected-path inspection now uses shlex tokens and has a direct `sed -i 'README.md' .` regression. Coverage includes escaped/quoted `rm`, base64-to-shell, dynamic interpreters, command substitution, `git log --output=/tmp/evil`, symlink edits, quoted protected paths and audit permissions. All 16 package tests pass. Final re-review evidence is recorded on the PR for the remediated head.
 
 ## Validation — one MCA smoke
 

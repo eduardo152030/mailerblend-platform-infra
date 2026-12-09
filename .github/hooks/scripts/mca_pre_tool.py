@@ -120,10 +120,10 @@ def outside_write_denial(command: str) -> str | None:
                 target = token.split("=", 1)[1]
                 if relative_path(target) is None:
                     return "Command output outside the repository or through a symlink is forbidden."
-    shell_edit = re.search(r">|\b(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
+    shell_edit = re.search(r">|(?:^|[;&|]\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
     if shell_edit:
-        for raw in re.findall(r"[^\s'\"<>;&|]+", command):
-            relative = relative_path(raw)
+        for raw in tokens:
+            relative = relative_path(raw.strip("'\""))
             if relative and protected_reason(relative):
                 return f"Shell edit to protected path denied: {relative}"
     return None

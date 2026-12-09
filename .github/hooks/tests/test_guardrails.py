@@ -90,6 +90,10 @@ class GuardrailTests(unittest.TestCase):
         payload["tool_input"]["command"] = "git log --output=/tmp/evil"
         self.assertEqual(self.decision(payload, "reviewer"), "deny")
 
+    def test_quoted_shell_protected_edit_denied(self):
+        payload = event("execute/runInTerminal", {"command": "sed -i 'README.md' ."})
+        self.assertEqual(self.decision(payload), "deny")
+
     def test_symlink_edit_denied(self):
         (ROOT / ".mca").mkdir(exist_ok=True)
         link = ROOT / ".mca" / "symlink-guard-test"
