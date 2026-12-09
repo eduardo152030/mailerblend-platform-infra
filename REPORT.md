@@ -162,6 +162,12 @@ The implementation used `max(low, min(high, value))` with an explicit `low > hig
 - Native VS Code handoffs/tool schemas/live hooks: **NOT LIVE-VERIFIED** because Copilot Chat/Local is unavailable in this execution environment. This is an API role-chain smoke, not a claim of native VS Code runtime acceptance.
 - Additional inference calls: **0**. Synthetic artifacts and exact JSON usage are in ignored `.mca/mca-smoke/`.
 
+## Requested Telegram delivery
+
+The owner-requested terminal `[TEST]` notification used the central `agent-notify` client with the existing private configuration and `--wait`. Result: **DELIVERED** (HTTP 200 on final status), notification `56a8f638-88b2-4f5e-944c-c743914ef65b`, Telegram message `4449`. The durable intent in `PLAN.md` records the receipt and completion. No bot token, chat ID, gateway secret, or internal agent key was inspected or disclosed.
+
+Package commit: `7a6fc61f` (`chore: add native VS Code agents for MCA`). A subsequent local evidence commit records this delivery. Push/PR: **NOT DONE**, as required.
+
 ## Operational next steps
 
 Open the dedicated worktree in a trusted VS Code session, select **Local** and the existing MCA model, and verify the Agent Customizations inventory plus one harmless handoff/hook. Define synthetic ai-memory and add only its observed tool names later. Native live verification, production integrations, push/PR, and independent review remain separate from this local delivery.

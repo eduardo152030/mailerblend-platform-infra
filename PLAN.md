@@ -23,8 +23,8 @@ Send only the requested terminal result (`TASK_COMPLETED`, `TASK_FAILED` or `TAS
 - [x] Implement the package and validation fixtures.
 - [x] Run static and hook validation.
 - [x] Assess and run the single MCA API role-chain smoke test after confirming the only Mac slot was idle.
-- [ ] Commit locally and report evidence and limitations.
-- [ ] Deliver the terminal Telegram notification and record its receipt.
+- [x] Commit locally and report evidence and limitations.
+- [x] Deliver the terminal Telegram notification and record its receipt.
 
 <!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->
 {
@@ -36,12 +36,26 @@ Send only the requested terminal result (`TASK_COMPLETED`, `TASK_FAILED` or `TAS
   ],
   "detail": "summary",
   "current_agent": "cline",
-  "status": "IN_PROGRESS",
-  "work_status": "IN_PROGRESS",
+  "status": "COMPLETED",
+  "work_status": "COMPLETED",
   "task_id": "vscode-agent-customizations-325",
   "project": "mailerblend-platform-infra",
   "periodic": false,
   "acceptance_required": true,
-  "notification_status": "PENDING"
+  "notification_status": "DELIVERED",
+  "deliveries": [
+    {
+      "event": "TASK_COMPLETED",
+      "occurrence_key": "b21455c9f4f9df39f9a34565ec3392f1779e6572233dcf005833caf1d1a9ce81",
+      "notification_id": "56a8f638-88b2-4f5e-944c-c743914ef65b",
+      "status": "DELIVERED",
+      "at": "2026-12-09T00:00:15.989382+00:00",
+      "reconciled": false,
+      "telegram_message_ids": [
+        "4449"
+      ]
+    }
+  ],
+  "completed_at": "2026-12-09T00:00:15.989382+00:00"
 }
 <!-- AGENT_NOTIFICATIONS_INTENT_END -->
