@@ -1,3 +1,25 @@
+## Fase 7 · Agent Memory y Continuity · decisión del propietario
+
+5 de diciembre de 2026 (Europe/Madrid). AM-001 aprobado para PoC con
+ai-memory 3.7.2. AM-002 aprobado como principio. AM-003 aprobado con
+condiciones. AM-004 diferido. AM-005 aprobado como requisito pendiente
+de aceptación dinámica. Capacidad inicial del futuro servicio: 2 vCPU,
+2048 MiB y 10 GiB persistentes; ampliación por métricas e IaC. Esta
+decisión autoriza únicamente el ensayo local de Phase 1A.
+[Plan y condiciones](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md).
+En la ronda T06-P, el propietario aceptó T12-B/C como viabilidad del
+ensayo y mantuvo T12 FAIL histórico. La inferencia local se evalúa
+por separado de la aceptación del núcleo.
+
+**Actualización 9 de diciembre de 2026.** Se verificó ai-memory v3.7.4
+(`6f5757cac1ca50b46481ae781d9f846d12a6607e`): sigue sin ofrecer una
+operación de checkpoint no terminal en el workstream gestionado. El
+bloqueo T06-P se reclasifica como **limitación upstream**, no como
+fallo del test. Se aprueba la línea base de infraestructura CT640 /
+192.168.1.76 / ai-memory v3.7.4 / autenticación nativa, con #311
+abierto para el diseño de una extensión upstream compatible. Phase 1B
+sigue sin autorización.
+
 ## CT614 · DECOMMISSIONING APPROVED por Product Owner
 
 8 de diciembre de 2026. El Product Owner confirmó que CT614/infra-nucleoedge es

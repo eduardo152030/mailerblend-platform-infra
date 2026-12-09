@@ -1,3 +1,25 @@
+## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
+
+5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
+PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
+aislamiento, replay y persistencia de proceso demostrados en laboratorio.
+Kimi 2.9.0 autenticado en perfil aislado. T04/T05/T15 PASS en el reintento.
+T06-P sigue bloqueado. T12-B/C aceptados como viabilidad, con FAIL histórico. La variante con inferencia
+en la Mac responde a generación breve y queda bloqueada por timeout en
+la primera búsqueda con las CLI. El modelo se selecciona con
+`LOCAL_LLM_MODEL`.
+[Plan](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md) ·
+[informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION-2.md).
+
+**Reconciliación 9 de diciembre de 2026.** Rama actualizada a `origin/main`.
+Verificación de ai-memory **v3.7.4** (`6f5757cac1ca50b46481ae781d9f846d12a6607e`):
+no se encontró operación `workstream.checkpoint` o equivalente en las
+rutas gestionadas; el checkpoint del ledger sigue ligado a la
+finalización del run. T06-P sigue bloqueado por capacidad upstream.
+Aprobada la línea base CT640 / 192.168.1.76 / 2 vCPU / 2048 MiB / 10 GiB /
+ai-memory v3.7.4. Implementación IaC en progreso en
+`feat/infra-agent-memory`; Phase 1B permanece **NO-GO**.
+
 ## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
 
 8 de diciembre de 2026. Retirada productiva completada por Terraform: backup y

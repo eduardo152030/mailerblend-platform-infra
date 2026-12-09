@@ -1,3 +1,37 @@
+## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
+
+5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
+PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
+aislamiento, replay y persistencia de proceso demostrados en laboratorio.
+Kimi 2.9.0 autenticado en perfil aislado. T04/T05/T15 PASS en el reintento.
+T06-P sigue bloqueado. T12-B/C aceptados como viabilidad, con FAIL histórico. La variante con inferencia
+en la Mac responde a generación breve y queda bloqueada por timeout en
+la primera búsqueda con las CLI. El modelo se selecciona con
+`LOCAL_LLM_MODEL`.
+[Plan](planes/AGENT-MEMORY-PHASE1A-PLAN-v.md) ·
+[informe y evidencia](planes/AGENT-MEMORY-PHASE1A-EXECUTION-2.md).
+
+**Reconciliación 9 de diciembre de 2026.** Rama `test/agent-memory-phase1a`
+actualizada a `origin/main`. Verificación de ai-memory **v3.7.4**
+(release `6f5757cac1ca50b46481ae781d9f846d12a6607e`, 2026-12-07): no
+existe una operación `workstream.checkpoint` o equivalente publicado en
+las rutas gestionadas; las únicas operaciones de cierre de run son
+`/workstream/runs/{run_id}/finish` y `/workstream/runs/{run_id}/recover/finish`.
+`complete=false` admite eventos incrementales, pero el evento de
+`checkpoint` del ledger sigue vinculado a la finalización del run.
+Por tanto T06-P (checkpoint portable mientras el run y el lease siguen
+activos) permanece **bloqueado por una capacidad upstream**.
+
+El Product Owner aprobó el 9 de diciembre de 2026 la línea base de
+infraestructura: CT640, IP `192.168.1.76/24`, 2 vCPU, 2048 MiB RAM,
+10 GiB disco, Debian 12 sin privilegios, ai-memory v3.7.4 verificado
+por SHA-256, persistencia Markdown/Git/SQLite, autenticación nativa por
+agente, sin LLM/ embeddings ni PostgreSQL. La implementación IaC avanza
+en la rama `feat/infra-agent-memory` y worktree
+`/home/jainer/work/mailerblend-platform-infra-infra-agent-memory`.
+Phase 1B sigue **NO-GO** hasta satisfacer sus puertas originales,
+incluido T06-P. El diseño del checkpoint activo se rastrea en #311.
+
 ## Fase 7 · CT614 DECOMMISSIONED · PRODUCTION VERIFIED
 
 8 de diciembre de 2026. PR #321 y #322 MERGED. Backup completo/off-host con

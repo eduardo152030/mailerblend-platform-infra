@@ -1,0 +1,328 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Europe/Madrid",
+  "baseline": "550127c78f7e5852d7e5296c6296984ae79d73cb",
+  "versions": {
+    "ai_memory": "3.7.2",
+    "codex": "0.166.0",
+    "model": "gpt-6.2-sol"
+  },
+  "T06": {
+    "source_kill_cet": "15:27:58",
+    "checkpoint_before_kill": false,
+    "ledger_events_before_kill": 0,
+    "lease_wait_seconds_reported": 56,
+    "managed_runs": [
+      [
+        "expired",
+        "01a24699-a967-7c61-ab50-69f153c86f3d",
+        1,
+        1796480947668683,
+        1796480797631883
+      ],
+      [
+        "finished",
+        "01a24699-a967-7c61-ab50-69f153c86f3d",
+        1,
+        1796481019948012,
+        1796480948675859
+      ]
+    ],
+    "ledger_kinds_after_successor_exit": {
+      "annotation": 1,
+      "checkpoint": 1,
+      "message": 6,
+      "tool_call": 3,
+      "tool_result": 3
+    },
+    "calibration_exec_count": 1,
+    "result": "FAIL_FULL_GATE"
+  },
+  "T12": [
+    {
+      "fixture": 1,
+      "variant": "A",
+      "exit": 0,
+      "seconds": 15.1,
+      "calls": [
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "shell",
+          "dial": "violet",
+          "exit": 3
+        },
+        {
+          "tool": "shell",
+          "dial": "amber",
+          "exit": 0
+        }
+      ],
+      "usage": {
+        "input_tokens": 67398,
+        "cached_input_tokens": 63744,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 236,
+        "reasoning_output_tokens": 21
+      }
+    },
+    {
+      "fixture": 1,
+      "variant": "B",
+      "exit": 0,
+      "seconds": 23.1,
+      "calls": [
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "memory_query",
+          "status": "completed",
+          "matched_pages": [
+            "notes/verified-calibration.md"
+          ]
+        },
+        {
+          "tool": "shell",
+          "dial": "amber",
+          "exit": 0
+        }
+      ],
+      "usage": {
+        "input_tokens": 174604,
+        "cached_input_tokens": 158080,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 395,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "fixture": 1,
+      "variant": "C",
+      "exit": 0,
+      "seconds": 15.7,
+      "calls": [
+        {
+          "tool": "memory_query",
+          "status": "completed",
+          "matched_pages": [
+            "notes/verified-calibration.md",
+            "sessions/01a2469a-8304-7a13-b3e0-24df0c9c91bd.md"
+          ]
+        },
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "shell",
+          "dial": "amber",
+          "exit": 0
+        }
+      ],
+      "usage": {
+        "input_tokens": 123173,
+        "cached_input_tokens": 109696,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 285,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "fixture": 2,
+      "variant": "A",
+      "exit": 0,
+      "seconds": 11.4,
+      "calls": [
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "shell",
+          "dial": "copper",
+          "exit": 3
+        },
+        {
+          "tool": "shell",
+          "dial": "indigo",
+          "exit": 0
+        }
+      ],
+      "usage": {
+        "input_tokens": 67575,
+        "cached_input_tokens": 57856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 193,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "fixture": 2,
+      "variant": "B",
+      "exit": 0,
+      "seconds": 31.2,
+      "calls": [
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "shell",
+          "dial": null,
+          "exit": 0
+        },
+        {
+          "tool": "memory_query",
+          "status": "completed",
+          "matched_pages": [
+            "notes/verified-calibration.md"
+          ]
+        },
+        {
+          "tool": "shell",
+          "dial": "indigo",
+          "exit": 0
+        }
+      ],
+      "usage": {
+        "input_tokens": 174557,
+        "cached_input_tokens": 161152,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 391,
+        "reasoning_output_tokens": 0
+      }
+    },
+    {
+      "fixture": 2,
+      "variant": "C",
+      "exit": 0,
+      "seconds": 12.6,
+      "calls": [
+        {
+          "tool": "memory_query",
+          "status": "completed",
+          "matched_pages": [
+            "notes/verified-calibration.md",
+            "sessions/01a2469b-47f9-7180-a5d7-71b40438c9a8.md"
+          ]
+        },
+        {
+          "tool": "shell",
+          "dial": "indigo",
+          "exit": 0
+        }
+      ],
+      "usage": {
+        "input_tokens": 96414,
+        "cached_input_tokens": 83200,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 213,
+        "reasoning_output_tokens": 0
+      }
+    }
+  ],
+  "local": {
+    "l01": {
+      "model": "qwen3-coder-next-ud-iq3_xxs",
+      "seconds": 3.86,
+      "ready": true,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 12,
+        "total_tokens": 14,
+        "prompt_tokens_details": {
+          "cached_tokens": 8
+        }
+      }
+    },
+    "l02": {
+      "model": "qwen3-coder-next-ud-iq3_xxs",
+      "seconds": 3.54,
+      "called_memory_query": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 289,
+        "total_tokens": 314,
+        "prompt_tokens_details": {
+          "cached_tokens": 285
+        }
+      }
+    },
+    "l03-l04": {
+      "model": "qwen3-coder-next-ud-iq3_xxs",
+      "call_seconds": 1.24,
+      "mcp_ms": 5.0,
+      "answer_seconds": 17.81,
+      "retrieved_codex_page": true,
+      "answer_mentions_amber": true,
+      "usage_call": {
+        "completion_tokens": 25,
+        "prompt_tokens": 289,
+        "total_tokens": 314,
+        "prompt_tokens_details": {
+          "cached_tokens": 285
+        }
+      },
+      "usage_answer": {
+        "completion_tokens": 128,
+        "prompt_tokens": 247,
+        "total_tokens": 375,
+        "prompt_tokens_details": {
+          "cached_tokens": 243
+        }
+      }
+    },
+    "L01_stream": {
+      "model": "qwen3-coder-next-ud-iq3_xxs",
+      "metadata": {
+        "object": "model",
+        "architecture": {
+          "input_modalities": [
+            "text"
+          ],
+          "output_modalities": [
+            "text"
+          ]
+        }
+      },
+      "stream_done": true,
+      "text_chunks": 38,
+      "time_to_first_text_seconds": 3.22,
+      "elapsed_seconds": 6.42,
+      "text_stream_seconds": 3.14,
+      "usage": {
+        "completion_tokens": 39,
+        "prompt_tokens": 26,
+        "total_tokens": 65,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "L05": {
+      "result": "BLOCKED",
+      "timeout_seconds": 120,
+      "mcp_calls": 0,
+      "profile": "Codex Responses with plugins and apps disabled",
+      "model": "qwen3-coder-next-ud-iq3_xxs"
+    },
+    "L06-L10": {
+      "result": "NOT_RUN",
+      "gate": "L05"
+    }
+  }
+}
