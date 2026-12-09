@@ -233,6 +233,12 @@
       "Autoridad productiva de identidad CRM y EVA desde #188. GoTrue v2.197.0\ny PostgreSQL 16.11 con volumen persistente dedicado. IP estática\n192.168.1.75/24, gateway/DNS 192.168.1.254. 2 vCPU, 2048 MiB RAM,\n512 MiB de swap y 12 GiB en local-lvm.\n\nCT109 publica el origen CRM existente mediante cinco rutas hacia\nCT639:18090. El firewall limita el ingreso a CT109. CT632 proporciona\nSMTP autenticado con STARTTLS. La entrega externa queda NOT VERIFIED,\ncon riesgo aceptado. CT610 recoge Node Exporter, cAdvisor y la sonda\nprivada de login. Grafana muestra CT639 en Fleet y Details.\n\n[Operación #188](../../docs/roadmap/planes/INFRA-AUTH-188-EXECUTION.md) ·\n[Retirada #189](../../docs/roadmap/planes/INFRA-AUTH-189-RETIREMENT.md) ·\n[Inventario](../../docs/inventory/639-LXC-INVENTORY.md)"
     ]
   },
+  "infra-agent-memory": {
+    "title": "infra-agent-memory · CT640",
+    "sections": [
+      "Servicio centralizado de memoria de ingenieria persistente para Codex, Kimi y\nMCA. Ejecuta `akitaonrails/ai-memory` v3.7.4 en un contenedor Docker sobre\nDebian 12, con IP estatica 192.168.1.76/24, 2 vCPU, 2048 MiB RAM y 10 GiB de\ndisco en local-lvm. Sin proveedor LLM, sin embeddings y sin PostgreSQL.\n\nLa autenticacion nativa por agente se materializa tras el despliegue creando\nusuarios `agent-codex`, `agent-kimi` y `agent-mca`, cada uno con su propia API\nkey nativa (`aim_`). Los tokens se entregan fuera de banda a cada estacion de\ntrabajo; el fichero `auth_token` del repositorio solo contiene el token root\npara administracion y healthchecks.\n\n[Plan de implementacion](../../docs/roadmap/planes/AGENT-MEMORY-IMPLEMENTATION.md) ·\n[Ficha de inventario](../../docs/inventory/640-LXC-INVENTORY.md) ·\n[Runbook de alta](../../docs/runbooks/NEW-LXC-PROVISIONING.md)"
+    ]
+  },
   "infra-svc01": {
     "title": "CT 61211 — svc01",
     "sections": [

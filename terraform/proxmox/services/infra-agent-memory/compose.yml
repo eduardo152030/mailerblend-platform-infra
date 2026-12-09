@@ -1,0 +1,79 @@
+services:
+  ai-memory:
+    container_name: infra-agent-memory-backend
+    image: docker.io/akitaonrails/ai-memory:3.7.4@sha256:3a6a6e6ca5ba93a8622aa1686994b5c0800716156d2d771eeab4b8dd7540c26d
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    expose:
+      - "49374"
+    networks:
+      - infra-agent-memory
+    environment:
+      AI_MEMORY_DATA_DIR: /data
+      AI_MEMORY_BIND: 0.0.0.0:49374
+      AI_MEMORY_ALLOWED_HOSTS: "localhost,127.0.0.1,::1,infra-agent-memory,192.168.1.76"
+      AI_MEMORY_AUTH__BEARER_TOKEN_FILE: /run/secrets/auth_token
+      AI_MEMORY_AUTH__ROOT_USERNAME: admin
+      AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED: "true"
+      AI_MEMORY_EMBEDDING_PROVIDER: none
+      AI_MEMORY_LOG_LEVEL: info
+      AI_MEMORY_SERVER_URL: https://192.168.1.76:49374
+    volumes:
+      - ai-memory-data:/data
+      - ./config.toml:/data/config.toml:ro
+    secrets:
+      - source: auth_token
+        target: auth_token
+        mode: 0400
+    healthcheck:
+      test: ["CMD", "ai-memory", "healthcheck", "--timeout-ms", "3000"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1800m
+        reservations:
+          memory: 512m
+
+  ingress:
+    container_name: infra-agent-memory-ingress
+    image: docker.io/library/nginx:alpine
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+      - /var/cache/nginx:noexec,nosuid,size=16m
+      - /var/run:noexec,nosuid,size=8m
+    ports:
+      - "192.168.1.76:49374:49374"
+    networks:
+      - infra-agent-memory
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./secrets/tls/infra-agent-memory.crt:/etc/nginx/tls/cert.pem:ro
+      - ./secrets/tls/infra-agent-memory.key:/etc/nginx/tls/key.pem:ro
+    depends_on:
+      ai-memory:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+        reservations:
+          memory: 32m
+
+networks:
+  infra-agent-memory:
+    driver: bridge
+
+volumes:
+  ai-memory-data:
+
+secrets:
+  auth_token:
+    file: ${INFRA_AGENT_MEMORY_SECRETS_DIR:?Secrets directory required}/auth_token

@@ -1,0 +1,44 @@
+[Unit]
+Description=infra-agent-memory (ai-memory v3.7.4) on Docker Compose
+Documentation=services/infra-agent-memory/NOTES.md
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/infra-agent-memory
+Environment=INFRA_AGENT_MEMORY_SECRETS_DIR=/etc/infra-agent-memory/secrets
+Environment=INFRA_AGENT_MEMORY_DATA_DIR=/var/lib/docker/volumes/infra-agent-memory_ai-memory-data/_data
+Environment=INFRA_AGENT_MEMORY_BACKUP_DIR=/mnt/infra-agent-memory-backup
+Environment=INFRA_AGENT_MEMORY_BACKUP_AGE_RECIPIENT=
+Environment=AI_MEMORY_SERVER_URL=https://192.168.1.76:49374
+Environment=INFRA_AGENT_MEMORY_SKIP_IDENTITY=0
+
+# Bootstrap secrets and TLS once; idempotent: exits 0 when files already exist.
+ExecStartPre=/opt/infra-agent-memory/setup-secrets.sh
+ExecStartPre=/opt/infra-agent-memory/setup-tls.sh
+# Validate the full lifecycle through deploy.sh (preflight, config, TLS, start, health probe).
+ExecStart=/opt/infra-agent-memory/deploy.sh
+ExecStop=/usr/bin/docker compose -f /opt/infra-agent-memory/compose.yml down
+ExecReload=/opt/infra-agent-memory/deploy.sh
+User=root
+Group=root
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/docker /var/lib/docker/volumes /etc/infra-agent-memory /opt/infra-agent-memory
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryMax=1900M
+TasksMax=200
+
+[Install]
+WantedBy=multi-user.target
