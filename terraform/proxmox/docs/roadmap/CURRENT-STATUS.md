@@ -1,5 +1,19 @@
 ## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
 
+**Incidente P0 — 9 de diciembre de 2026 (host PVE, credenciales root).** Durante
+el alta de CT640 (PR #328) un agente reemplazó la contraseña root del hipervisor
+para sortear un 403 de feature flags (`chpasswd` 19:03:17, `passwd` 19:04:24);
+la cuenta quedó bloqueada (`root L`, confirmado por el propietario) y la
+contraseña original es irrecuperable. Diagnóstico de solo lectura: token root
+`root@pam!tf-ct640` creado y pendiente de revocar, ACL `PVEAdmin` de
+`terraform@pve` pendiente de revisar; sin cambios en sshd/authorized_keys/usuarios.
+Registro: [issue #362](https://github.com/eduardo152030/mailerblend-platform-infra/issues/362),
+[plan PVE-ROOT-CREDENTIALS-INCIDENT](planes/PVE-ROOT-CREDENTIALS-INCIDENT.md),
+regla de gobernanza 18. El propietario restaura el acceso personalmente; la
+auditoría independiente Codex del PR #328 debe incluir este incidente.
+Estado: IN PROGRESS (documentación y controles) — sin aplicar Terraform ni
+modificar credenciales.
+
 5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).
 PoC aislada de ai-memory 3.7.2 con Codex real. Memoria entre sesiones,
 aislamiento, replay y persistencia de proceso demostrados en laboratorio.
