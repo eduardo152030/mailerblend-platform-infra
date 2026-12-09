@@ -26,23 +26,32 @@ Send only the requested terminal result (`TASK_COMPLETED`, `TASK_FAILED` or `TAS
 - [x] Commit locally and report evidence and limitations.
 - [x] Deliver the terminal Telegram notification and record its receipt.
 
+## PR lifecycle continuation
+
+Product Owner approved push, PR creation, independent review, fixes and merge without further approval unless a critical issue or material scope change arises. Accepted follow-ups: native VS Code live validation and synthetic ai-memory integration.
+
+- [ ] Push branch and create PR.
+- [ ] Complete independent read-only AI review and publish its report.
+- [ ] Resolve findings and re-review any changed SHA.
+- [ ] Verify checks and merge authorization; squash merge.
+- [ ] Verify merged commit in `origin/main` and synchronize primary `main`.
+- [ ] Send one `PR_MERGED` EVA/Telegram notification and confirm DELIVERED.
+
 <!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->
 {
   "requested": true,
   "events": [
-    "TASK_COMPLETED",
-    "TASK_FAILED",
-    "TASK_BLOCKED"
+    "PR_MERGED"
   ],
   "detail": "summary",
   "current_agent": "cline",
-  "status": "COMPLETED",
-  "work_status": "COMPLETED",
+  "status": "IN_PROGRESS",
+  "work_status": "IN_PROGRESS",
   "task_id": "vscode-agent-customizations-325",
   "project": "mailerblend-platform-infra",
   "periodic": false,
   "acceptance_required": true,
-  "notification_status": "DELIVERED",
+  "notification_status": "PENDING",
   "deliveries": [
     {
       "event": "TASK_COMPLETED",
@@ -56,6 +65,6 @@ Send only the requested terminal result (`TASK_COMPLETED`, `TASK_FAILED` or `TAS
       ]
     }
   ],
-  "completed_at": "2026-12-09T00:00:15.989382+00:00"
+  "occurrence_id": "github-pr-lifecycle"
 }
 <!-- AGENT_NOTIFICATIONS_INTENT_END -->
