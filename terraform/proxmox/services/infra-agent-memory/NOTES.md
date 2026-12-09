@@ -1,0 +1,16 @@
+# infra-agent-memory · CT640
+
+Servicio centralizado de memoria de ingenieria persistente para Codex, Kimi y
+MCA. Ejecuta `akitaonrails/ai-memory` v3.7.4 en un contenedor Docker sobre
+Debian 12, con IP estatica 192.168.1.76/24, 2 vCPU, 2048 MiB RAM y 10 GiB de
+disco en local-lvm. Sin proveedor LLM, sin embeddings y sin PostgreSQL.
+
+La autenticacion nativa por agente se materializa tras el despliegue creando
+usuarios `agent-codex`, `agent-kimi` y `agent-mca`, cada uno con su propia API
+key nativa (`aim_`). Los tokens se entregan fuera de banda a cada estacion de
+trabajo; el fichero `auth_token` del repositorio solo contiene el token root
+para administracion y healthchecks.
+
+[Plan de implementacion](../../docs/roadmap/planes/AGENT-MEMORY-IMPLEMENTATION.md) ·
+[Ficha de inventario](../../docs/inventory/640-LXC-INVENTORY.md) ·
+[Runbook de alta](../../docs/runbooks/NEW-LXC-PROVISIONING.md)

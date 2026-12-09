@@ -1,0 +1,45 @@
+# Prometheus alert rules for infra-agent-memory (CT640).
+# Add this file to the Prometheus rule path manually; it is not auto-loaded.
+
+groups:
+- name: infra_agent_memory
+  rules:
+  - alert: AgentMemoryDown
+    expr: up{job="agent_memory",instance="192.168.1.76:49374"} == 0
+    for: 2m
+    labels:
+      severity: critical
+      service: infra-agent-memory
+      ct_id: "640"
+    annotations:
+      summary: "ai-memory endpoint is DOWN on infra-agent-memory"
+      description: "The /metrics or health scrape for ai-memory at 192.168.1.76:49374 has been down for 2 minutes."
+      ct_id: "640"
+      dashboard_url: http://192.168.1.110:9090/alerts
+
+  - alert: AgentMemoryContainerAbsent
+    expr: absent(up{job="agent_memory",instance="192.168.1.76:49374"}) == 1
+    for: 1m
+    labels:
+      severity: critical
+      service: infra-agent-memory
+      ct_id: "640"
+    annotations:
+      summary: "ai-memory scrape target is missing"
+      description: "Prometheus has no series for infra-agent-memory; the scrape target or service may be absent."
+      ct_id: "640"
+      dashboard_url: http://192.168.1.110:9090/alerts
+
+  - alert: AgentMemoryDataDirFilling
+    expr: node_filesystem_avail_bytes{job="node_exporter",service="infra-agent-memory",mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{job="node_exporter",service="infra-agent-memory",mountpoint="/",fstype!="tmpfs"} < 0.15
+    for: 5m
+    labels:
+      severity: warning
+      service: infra-agent-memory
+      ct_id: "640"
+      resource: disk
+    annotations:
+      summary: "Disco casi lleno en infra-agent-memory"
+      description: "Queda menos del 15% libre en / del CT640."
+      ct_id: "640"
+      dashboard_url: http://192.168.1.110:9090/alerts

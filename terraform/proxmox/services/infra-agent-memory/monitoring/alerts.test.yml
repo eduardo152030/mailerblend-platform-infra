@@ -1,0 +1,71 @@
+rule_files:
+- alerts.yml
+evaluation_interval: 30s
+tests:
+- name: AgentMemoryDown fires after 2m
+  interval: 30s
+  input_series:
+  - series: up{job="agent_memory",instance="192.168.1.76:49374"}
+    values: '0x6'
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: AgentMemoryDown
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: AgentMemoryDown
+    exp_alerts:
+    - exp_labels:
+        instance: 192.168.1.76:49374
+        job: agent_memory
+        severity: critical
+        service: infra-agent-memory
+        ct_id: "640"
+      exp_annotations:
+        summary: "ai-memory endpoint is DOWN on infra-agent-memory"
+        description: "The /metrics or health scrape for ai-memory at 192.168.1.76:49374 has been down for 2 minutes."
+        ct_id: "640"
+        dashboard_url: http://192.168.1.110:9090/alerts
+
+- name: AgentMemoryContainerAbsent fires when target missing
+  interval: 30s
+  input_series: []
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: AgentMemoryContainerAbsent
+    exp_alerts:
+    - exp_labels:
+        instance: 192.168.1.76:49374
+        job: agent_memory
+        severity: critical
+        service: infra-agent-memory
+        ct_id: "640"
+      exp_annotations:
+        summary: "ai-memory scrape target is missing"
+        description: "Prometheus has no series for infra-agent-memory; the scrape target or service may be absent."
+        ct_id: "640"
+        dashboard_url: http://192.168.1.110:9090/alerts
+
+- name: AgentMemoryDataDirFilling fires below 15%
+  interval: 30s
+  input_series:
+  - series: node_filesystem_avail_bytes{job="node_exporter",service="infra-agent-memory",mountpoint="/",fstype="ext4"}
+    values: 10x32
+  - series: node_filesystem_size_bytes{job="node_exporter",service="infra-agent-memory",mountpoint="/",fstype="ext4"}
+    values: 100x32
+  alert_rule_test:
+  - eval_time: 6m
+    alertname: AgentMemoryDataDirFilling
+    exp_alerts:
+    - exp_labels:
+        job: node_exporter
+        mountpoint: /
+        fstype: ext4
+        severity: warning
+        service: infra-agent-memory
+        ct_id: "640"
+        resource: disk
+      exp_annotations:
+        summary: "Disco casi lleno en infra-agent-memory"
+        description: "Queda menos del 15% libre en / del CT640."
+        ct_id: "640"
+        dashboard_url: http://192.168.1.110:9090/alerts

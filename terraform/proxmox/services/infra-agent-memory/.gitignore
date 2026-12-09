@@ -1,0 +1,6 @@
+# Live configuration and secrets — never commit.
+config.toml
+.env
+secrets/
+*.key
+*.age

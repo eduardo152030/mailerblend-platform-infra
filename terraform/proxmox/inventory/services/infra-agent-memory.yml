@@ -1,0 +1,58 @@
+service:
+  name: infra-agent-memory
+  vmid: 640
+  ip: 192.168.1.76/24
+resources:
+  cpu: 2
+  memory: 2048
+  swap: 512
+  disk_gb: 10
+os:
+  template_file_id: local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst
+  name: Debian 12
+network:
+  gateway: 192.168.1.254
+  dns:
+  - 192.168.1.254
+  bridge: vmbr0
+  dhcp: false
+  managed_interface: true
+  mac_address: 02:4D:42:00:06:40
+storage:
+  name: local-lvm
+tags:
+- infra
+- internal
+monitoring:
+  docker: true
+  node_exporter: true
+provisioning:
+  managed_console: true
+  unprivileged: true
+  environment: internal
+  purpose: Servicio centralizado de memoria de ingenieria persistente para Codex, Kimi y MCA con ai-memory v3.7.4
+  owner: eduardo152030
+  applications:
+  - name: ai-memory
+    runtime: docker
+    ports:
+    - 49374/tcp en IP de gestion 192.168.1.76
+  dependencies:
+  - Red de gestion 192.168.1.0/24
+  - Acceso Docker en el CT
+  - Backup off-host cifrado (NFS/age)
+  domains: []
+  backup: 'PENDING VERIFICATION: snapshot online con ai-memory backup + espejo Git de wiki + copia cifrada off-host'
+  known_issues:
+  - Primer arranque Docker en LXC sin privilegios puede requerir excepcion AppArmor autorizada (patron CT638).
+  - Integracion Prometheus scrape con bearer token pendiente de publicacion manual en CT610.
+  - Autenticacion por agente (codex/kimi/mca) requiere setup post-deploy con usuarios y API keys nativas.
+
+  ssh:
+    enabled: false
+    method: pct-merge
+    state: PENDING VERIFICATION
+documentation:
+  notes_file: services/infra-agent-memory/NOTES.md
+  inventory_file: docs/inventory/640-LXC-INVENTORY.md
+
