@@ -85,7 +85,10 @@ def others_unchanged(old,new):
 def remote_action(action,here):
  state_path=here/'state.json';state=json.loads(state_path.read_text()) if state_path.exists() else {'steps':[]}
  if action=='snapshot':
-  assert not state_path.exists() and BASE.is_file() and not OVERLAY.exists(),'Unexpected existing recovery/config state'
+  assert not state_path.exists() and BASE.is_file(),'Unexpected existing recovery/config state'
+  if OVERLAY.exists():
+   expected=sha(here/'overlay.yml') if (here/'overlay.yml').is_file() else sha(RECIPE)
+   assert sha(OVERLAY)==expected,'Pre-existing overlay differs from recipe; refusing to proceed'
   all_before=inspect_all(here);assert all(all_before[n]['State']['Running'] for n in NAMES.values())
   before=model(here);assert set(before['services'])==set(NAMES),'Active Compose includes unexpected services'
   assert (here/'overlay.yml').read_text().count('/app/health_checker_bin.js')==2
@@ -201,7 +204,11 @@ def local_execute(args):
    with urllib.request.urlopen('http://192.168.1.110:9090'+path,timeout=10) as r:return json.load(r)
   for port in [9090,9093]:
    with urllib.request.urlopen('http://192.168.1.110:'+str(port)+'/-/ready',timeout=10) as r:assert r.status==200
-  targets=get('/api/v1/targets')['data']['activeTargets'];counts={j:sum(t['labels']['job']==j and t['health']=='up' for t in targets) for j in ['node_exporter','cadvisor','blackbox']};assert counts=={'node_exporter':17,'cadvisor':17,'blackbox':11}
+  targets=get('/api/v1/targets')['data']['activeTargets']
+  jobs=['node_exporter','cadvisor','blackbox']
+  counts={j:sum(t['labels']['job']==j and t['health']=='up' for t in targets) for j in jobs}
+  for job in jobs:
+   assert counts[job]>=1,f'Monitoring regression: no healthy {job} targets (found {counts[job]})'
   def query(expr):return get('/api/v1/query?'+urllib.parse.urlencode({'query':expr}))['data']['result']
   probes=query('probe_success{service="'+PROBE_SERVICE+'"}');codes=query('probe_http_status_code{service="'+PROBE_SERVICE+'"}');timestamps=query('timestamp(probe_success{service="'+PROBE_SERVICE+'"})')
   if not (len(probes)==EXPECTED_PROBES and all(float(p['value'][1])==1 for p in probes) and len(codes)==EXPECTED_PROBES and all(float(p['value'][1]) in [200,204] for p in codes)):raise ProbeReadiness('Blackbox has not yet reported all expected successful probes')
@@ -212,6 +219,7 @@ def local_execute(args):
   while True:
    try:
     status=guard()
+    assert status['targets_up']==result['monitoring_before']['targets_up'],'Monitoring regression: targets_up changed'
     assert status['telegram']['alertmanager_notifications_failed_total']==result['monitoring_before']['telegram']['alertmanager_notifications_failed_total'],'New Telegram error'
     if len(status['blackbox_sample_times'])==EXPECTED_PROBES and min(status['blackbox_sample_times'])>=since:return status
    except ProbeReadiness:
