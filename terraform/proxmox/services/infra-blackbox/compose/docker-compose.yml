@@ -14,3 +14,4 @@ services:
 
     volumes:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+      - ./config/certs/infra-agent-memory.crt:/etc/blackbox/certs/infra-agent-memory.crt:ro

@@ -34,7 +34,7 @@ def validate(groups):
                 raise ValueError('Duplicate TCP request')
             requests.add(key)
             continue
-        if labels['module'] not in ('http_2xx', 'http_2xx_strict', 'http_200_strict', 'http_collect_200'):
+        if labels['module'] not in ('http_2xx', 'http_2xx_strict', 'http_200_strict', 'http_collect_200', 'http_2xx_infra_agent_memory'):
             raise ValueError('Unsupported HTTP probe module')
         url = urlsplit(group['targets'][0])
         if url.scheme not in ('http', 'https') or not url.hostname or url.username or url.fragment:

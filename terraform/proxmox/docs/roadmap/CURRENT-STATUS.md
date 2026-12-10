@@ -1,3 +1,21 @@
+## AI-Memory — Incidente CRITICAL #380 resuelto en monitorizacion (2026-12-10)
+
+10 de diciembre de 2026 (Europe/Madrid). [Issue #380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380)
+· [Plan](planes/CT640-AGENT-MEMORY-INCIDENT.md) · Rama `ops/ct640-agent-memory`.
+Ejecucion supervisada #002: KIMI_MOONSHOT_AI (supervisor) y MCA `qwen4-35b-a3b-ud-iq4_xs` (ejecutor).
+La alerta `AgentMemoryDown` (activa desde `2026-12-09T18:50:12Z`) era un falso positivo de
+monitorizacion: CT640 y su `/healthz` HTTPS siempre estuvieron sanos (`Restarts=0`, `OOM=false`),
+pero Blackbox en CT616 usaba `http_2xx` sin CA de confianza para el certificado autofirmado de CT640.
+Se anadio el modulo dedicado `http_2xx_infra_agent_memory` con `ca_file` anclado
+(`insecure_skip_verify: false`, sin silencios ni cambios en CT640) y se reconciliaron en Git
+`blackbox.json` y `ct640-alerts.yml` (3 alertas preservadas), que antes solo existian en vivo en CT610.
+Rollout acotado a CT616/CT610 con backups en `.rollback/20261210T191338Z/`: `probe_success` 25/25 UP,
+`AgentMemoryDown` resuelta de forma natural. Integridad de memoria verificada (hashes SHA256 identicos,
+16 paginas intactas, pruebas cruzadas Kimi/MCA y de sesion fresca PASS). Conocimiento persistido en
+CT640 (`findings/ct640-agent-memory-2026-12-10.md`, `lessons/blackbox-selfsigned-pinned-ca.md`).
+Pendientes: revision independiente del PR (bloqueada para quien implemento, regla 06), warning
+preexistente `LxcCpuTargetMissing` en CT640 y automatizacion del timer de backup cifrado.
+
 ## AI-Memory — Controlled rollout initiated (2026-12-10)
 
 Merged stack (non-squash merges, original SHAs preserved): #358 (`84a0fd0b`) →

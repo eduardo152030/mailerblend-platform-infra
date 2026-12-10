@@ -225,5 +225,22 @@
       "alert_target": "https://data.sistenovo.es/6r6A/",
       "tls_target": "https://data.sistenovo.es"
     }
+  },
+  {
+    "targets": [
+      "https://192.168.1.76:49374/healthz"
+    ],
+    "labels": {
+      "job": "blackbox",
+      "service": "infra-agent-memory",
+      "vmid": "640",
+      "module": "http_2xx_infra_agent_memory",
+      "probe_id": "infra-agent-memory-healthz",
+      "probe_type": "application",
+      "scope": "internal",
+      "source": "inventory",
+      "alert_target": "https://192.168.1.76:49374/healthz",
+      "tls_target": "https://192.168.1.76:49374"
+    }
   }
 ]

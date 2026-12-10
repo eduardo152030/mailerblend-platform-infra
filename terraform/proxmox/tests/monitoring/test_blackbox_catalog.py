@@ -19,7 +19,7 @@ class CatalogTests(unittest.TestCase):
         self.rows = json.loads(catalog.CATALOG.read_text())
 
     def test_catalog_has_no_duplicate_requests(self):
-        self.assertEqual(catalog.validate(self.rows), 14)
+        self.assertEqual(catalog.validate(self.rows), 15)
 
     def test_duplicate_request_under_different_labels_is_rejected(self):
         self.rows.append(copy.deepcopy(self.rows[0]))
@@ -63,6 +63,7 @@ class CatalogTests(unittest.TestCase):
             ('192.168.1.118:18088', 'http_2xx_strict'), ('192.168.1.118:18089', 'http_2xx_strict'),
             ('data.sistenovo.es', 'http_2xx_strict'), ('data.sistenovo.es', 'http_200_strict'),
             ('data-preview.sistenovo.es', 'http_2xx_strict'),
+            ('192.168.1.76:49374', 'http_2xx_infra_agent_memory'),
         }
         actual = {(urlsplit(r['targets'][0]).netloc,r['labels']['module']) for r in self.rows}
         self.assertEqual(actual, expected)
