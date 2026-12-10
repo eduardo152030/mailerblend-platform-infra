@@ -1,0 +1,170 @@
+kimi version 2.9.0
+feat/agent-memory-qc-acceptance
+acceptance-wsl-client.md
+test_mcp_native.py
+test_memory_wrapper.py
+#!/usr/bin/env python3
+"""Focused regression tests for the WSL memory wrapper."""
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import os
+import ssl
+import stat
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parents[5]
+MEMORY_BIN = REPO_ROOT / "terraform" / "proxmox" / "services" / "infra-agent-memory" / "bin" / "memory"
+
+
+def load_memory_module():
+    from importlib.machinery import SourceFileLoader
+    module = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
+    return module
+
+
+memory = load_memory_module()
+
+
+class FakeResponse:
+    def __init__(self, body: bytes, status: int = 200):
+        self._body = body
+        self.status = status
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class TestURLAndCredentialGuards(unittest.TestCase):
+    def test_approved_url_accepts_default(self):
+        self.assertTrue(memory.is_approved_url("https://192.168.1.76:49374"))
+
+    def test_http_rejected(self):
+        self.assertFalse(memory.is_approved_url("http://192.168.1.76:49374"))
+
+    def test_other_host_rejected(self):
+        self.assertFalse(memory.is_approved_url("https://192.168.1.77:49374"))
+
+    def test_other_port_rejected(self):
+        self.assertFalse(memory.is_approved_url("https://192.168.1.76:49375"))
+
+    def test_unknown_agent_rejected(self):
+        with self.assertRaises(memory.MemoryClientError):
+            memory.normalize_agent("attacker")
+
+    def test_kim_alias_normalized(self):
+        self.assertEqual(memory.normalize_agent("kim"), "kimi")
+
+    def test_token_must_have_aim_prefix(self):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".key", delete=False) as f:
+            f.write("not_an_api_key")
+            path = Path(f.name)
+        try:
+            os.chmod(path, 0o600)
+            with self.assertRaises(memory.MemoryClientError):
+                memory.load_token(path)
+        finally:
+            path.unlink()
+
+    def test_token_permissions_checked(self):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".key", delete=False) as f:
+            f.write("aim_testtoken")
+            path = Path(f.name)
+36:DEFAULT_SERVER = "https://192.168.1.76:49374"
+58:def normalize_agent(name: str) -> str:
+139:def call_tool(
+362:def extract_text(result: dict[str, Any]) -> Any:
+506:    p.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", DEFAULT_SERVER))
+577:        print(f"Error: server URL is not the approved HTTPS origin ({DEFAULT_SERVER}): {args.server}", file=sys.stderr)
+                "id": request_id,
+                "error": {"code": -32603, "message": f"Internal error: {exc}"},
+            })
+    return 0
+
+
+
+def extract_text(result: dict[str, Any]) -> Any:
+    content = result.get("content", [])
+    for item in content:
+        if item.get("type") == "text":
+            text = item.get("text", "")
+            try:
+                return json.loads(text)
+            except json.JSONDecodeError:
+                return text
+    return None
+
+
+def add_scope(args: argparse.Namespace, arguments: dict[str, Any]) -> None:
+    if args.workspace:
+        arguments["workspace"] = args.workspace
+    if args.project:
+        arguments["project"] = args.project
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    arguments: dict[str, Any] = {"query": args.query, "limit": args.limit}
+    if args.global_search:
+        arguments["global"] = True
+    else:
+        add_scope(args, arguments)
+    result = call_tool(args.server, args.ca_file, args.token, "memory_query", arguments)
+    data = extract_text(result)
+    if args.json or not isinstance(data, dict):
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        return 0
+    hits = data.get("hits", [])
+    if not hits:
+        print("No results.")
+        return 0
+• Now I'll extend `qc_report()` in the memory-qc script.
+
+• Now the test file:
+
+.....................
+----------------------------------------------------------------------
+Ran 95 tests in 0.102s
+
+OK (skipped=13)
+• All 95 tests pass (including the 7 new ones). Committing both files:[feat/agent-memory-qc-acceptance ed386d6e] feat(agent-memory): advanced QC review candidates (MCA-led)
+ 2 files changed, 209 insertions(+)
+ create mode 100644 terraform/proxmox/services/infra-agent-memory/tests/test_memory_qc.py
+ed386d6e711b4e496ad48577aca44b80593eec61
+
+
+• Done. Working tree clean, both files committed on `feat/agent-memory-qc-acceptance`.
+
+  ## Changes
+
+  **`terraform/proxmox/services/infra-agent-memory/bin/memory-qc`** — extended `qc_report()`:
+  - **conflicting**: pages grouped by normalized title (whitespace-collapsed, lowercased) via new `normalize_title()`; groups with more than one distinct body are listed as `{"normalized_title", "paths"}` in the report's `conflicting` key. Exact-duplicate titles still feed the existing `duplicates` map unchanged.
+  - **unverified_solutions**: pages whose kind (from page read, frontmatter, or hit metadata) is `decision` and that have neither an `Evidence` heading (`^#{1,6}\s*Evidence`, case-insensitive) nor an `evidence_reference` frontmatter key — checked via new `has_evidence()`.
+  - **stale**: existing behavior untouched.
+  - Summary gains `conflicting_count` and `unverified_solutions_count`; report dict gains `conflicting`, `unverified_solutions`, and a `review_candidates` grouping.
+  - Written report page gains a `## Review candidates (human approval required)` section with the conflicting + unverified JSON payload. No memory pages are deleted or modified — only the `_qc/report-*` write that already existed.
+
+  **`terraform/proxmox/services/infra-agent-memory/tests/test_memory_qc.py`** — new file, 7 test methods across 5 classes (the spec's 5 areas), all with `memory.call_tool` mocked: duplicate detection regression, conflicting detection (positive + same-body negative), unverified solution detection (flagged + Evidence-section/evidence_reference negatives), stale detection, and review-candidates section presence in the written report body.
+
+  ## Test run
+
+  ```
+  Ran 95 tests in 0.102s
+  OK (skipped=13)
+  ```
+
+  MCA_REVIEW_REQUEST:ed386d6e711b4e496ad48577aca44b80593eec61 — 95 tests OK (13 skipped), 2 files changed, +209 lines; qc_report now reports conflicting/unverified_solutions with review-candidates section in the written report page.
+
+To resume this session: kimi -r session_ee66ccdc-de7d-4bbc-a011-19269fd873e3

@@ -1,0 +1,4 @@
+kimi version 2.9.0
+• The retrieved lesson applies directly to my workflow: when I need to SSH through the lab jump host to reach CT640 (as required by D-025's strict SSH verification rules), I must place `-J` immediately after `ssh` and before the destination `user@host`, ensuring the jump host connection is established correctly without falling back to insecure defaults like `UserKnownHostsFile=/dev/null`.
+
+To resume this session: kimi -r session_36d568d9-e72a-47e4-9890-712d2f66f506

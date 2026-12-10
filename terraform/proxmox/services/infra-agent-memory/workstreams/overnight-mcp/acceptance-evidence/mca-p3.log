@@ -1,0 +1,847 @@
+kimi version 2.9.0
+feat/agent-memory-acceptance-mca
+ledger-poc
+memory
+memory-adapter
+memory-analytics
+memory-events
+memory-public
+memory-qc
+memory-resolve
+---
+/home/jainer/work/mailerblend-platform-infra-overnight-mcp-mca-p3/terraform/proxmox/services/infra-agent-memory/bin/memory-adapter
+DIR NOT FOUND
+#!/usr/bin/env python3
+"""Public MCP adapter for infra-agent-memory.
+
+Exposes the proposed memory tool contracts from docs/mcp-tool-contracts.md and
+translates them to the native ai-memory tools running on CT640. It also emits
+structured event pages for instrumentation.
+
+Environment:
+  AI_MEMORY_AGENT        kimi|mca|codex
+  AI_MEMORY_SERVER_URL   https://192.168.1.76:49374
+  AI_MEMORY_WORKSPACE    fallback workspace (no hardcoded default)
+  AI_MEMORY_PROJECT      fallback project (no hardcoded default)
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import hmac
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from importlib.machinery import SourceFileLoader
+
+REPO_BIN = Path(__file__).resolve().parent
+MEMORY_BIN = REPO_BIN / "memory"
+RESOLVE_BIN = REPO_BIN / "memory-resolve"
+memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
+resolve_mod = SourceFileLoader("memory_resolve", str(RESOLVE_BIN)).load_module()
+
+PUBLIC_TOOLS = [
+    "memory.start_session",
+    "memory.search",
+    "memory.update_page",
+    "memory.correct_page",
+    "memory.confirm_reuse",
+    "memory.complete_task",
+    "memory.record_context_usage",
+    "memory.get_project_context",
+    "memory.get_rules",
+    "memory.save_lesson",
+    "memory.report_failure",
+    "memory.save_solution",
+    "memory.checkpoint",
+    "memory.resume",
+    "memory.feedback",
+9:  AI_MEMORY_AGENT        kimi|mca|codex
+18:import hmac
+110:def _hmac_key(token: str) -> bytes:
+111:    return hashlib.sha256(token.encode("utf-8")).digest()
+116:    return json.dumps(record, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+119:def sign_record(envelope: dict[str, Any], payload: dict[str, Any], token: str) -> dict[str, Any]:
+121:    sig = hmac.new(_hmac_key(token), _canonical_record(envelope, payload), hashlib.sha256).hexdigest()
+125:def verify_record(envelope: dict[str, Any], payload: dict[str, Any], token: str) -> bool:
+130:    expected = sign_record(stripped, payload, token)["value"]
+131:    return hmac.compare_digest(expected, integrity["value"])
+134:def verify_envelope(envelope: dict[str, Any], token: str) -> bool:
+135:    """Verify an event page envelope. For pages written before payload signing
+136:    (v1.0.1), verifies the legacy envelope-only signature."""
+144:    canonical = json.dumps(stripped, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+145:    expected = hmac.new(_hmac_key(token), canonical, hashlib.sha256).hexdigest()
+146:    return hmac.compare_digest(expected, integrity["value"])
+220:    token: str | None = None,
+224:    """Build a versioned, integrity-signed event envelope (#359).
+227:    - When ``token`` is provided the envelope is HMAC-SHA256 signed and marked
+251:    # B2: token possession is NOT server-verified identity.
+252:    if token:
+255:            "source": "token_file",
+257:            "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger",
+259:        envelope["telemetry_trust"] = "token_backed"
+279:def event_exists(server: str, ca_file: Path, token: str, workspace: str, project: str, event_id: str) -> str:
+285:        memory.call_tool(server, ca_file, token, "memory_read_page", {
+307:def drain_spool(server: str, ca_file: Path, token: str, agent: str) -> dict[str, int]:
+308:    """B6: validate signature, actor and scope before draining any event.
+310:    Rejects (quarantines) events whose signature does not verify with the
+311:    draining agent's token, whose envelope agent does not match the draining
+5:  - ~/.config/infra-agent-memory/ca.crt  (pinned self-signed CA)
+6:  - ~/.config/infra-agent-memory/agent-<agent>.key  (native API key)
+9:  AI_MEMORY_AGENT        kim|kimi|mca|codex
+17:  - The same WSL Unix user can read both agent key files, so the wrapper
+19:    is a workflow signal, not a security boundary.
+54:def default_token_file(agent: str) -> Path:
+55:    return config_dir() / f"agent-{agent}.key"
+97:def load_token(path: Path) -> str:
+101:        raise MemoryClientError("token file is empty")
+102:    token = raw.splitlines()[0].strip()
+103:    if not token:
+104:        raise MemoryClientError("token file is empty")
+105:    if not token.startswith("aim_"):
+106:        raise MemoryClientError("token does not look like a native ai-memory API key (expected aim_ prefix)")
+107:    return token
+142:    token: str,
+164:            "Authorization": f"Bearer {token}",
+216:    token: str,
+231:            "Authorization": f"Bearer {token}",
+275:    token_file = args.token_file or default_token_file(args.agent)
+277:        token = load_token(token_file)
+307:                result = mcp_request(server, ca_file, token, request)
+331:                result = mcp_request(server, ca_file, token, request)
+387:    result = call_tool(args.server, args.ca_file, args.token, "memory_query", arguments)
+414:    result = call_tool(args.server, args.ca_file, args.token, "memory_read_page", arguments)
+446:    result = call_tool(args.server, args.ca_file, args.token, "memory_write_page", arguments)
+455:    result = call_tool(args.server, args.ca_file, args.token, "memory_recent", arguments)
+464:    result = call_tool(args.server, args.ca_file, args.token, "memory_status", arguments)
+473:    result = call_tool(args.server, args.ca_file, args.token, "memory_handoff_list", arguments)
+486:    result = call_tool(args.server, args.ca_file, args.token, "memory_handoff_begin", arguments)
+46:def config_dir() -> Path:
+47:    return Path(os.getenv("AI_MEMORY_CONFIG_DIR", DEFAULT_CONFIG_DIR))
+51:    return config_dir() / "ca.crt"
+55:    return config_dir() / f"agent-{agent}.key"
+/home/jainer/.config/infra-agent-memory/agent-mca.key
+• The token file exists at `~/.config/infra-agent-memory/agent-mca.key`. Now let me understand the adapter's JSON-RPC interface and run the acceptance scenario.16:import argparse
+36:    "memory.start_session",
+37:    "memory.search",
+40:    "memory.confirm_reuse",
+45:    "memory.save_lesson",
+51:    "memory.end_session",
+485:    if tool == "memory.end_session":
+500:    if tool == "memory.confirm_reuse" and args.get("confirmed") is not True:
+620:def tool_confirm_reuse(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+634:               {"tool": "memory.confirm_reuse", "path": path,
+699:def tool_start_session(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+717:               {"tool": "memory.start_session", "session_id": session_id, "title": title},
+722:def tool_search(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+734:               {"tool": "memory.search", "hit_count": len(data.get("hits", [])), "query_redacted": True},
+760:    search = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_query", {
+765:    for hit in search.get("hits", []) if isinstance(search, dict) else []:
+768:            errors.append("search hit missing path")
+826:def tool_save_lesson(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+956:def tool_end_session(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+973:               {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome},
+978:                   {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome},
+984:    "memory.start_session": tool_start_session,
+987:    "memory.confirm_reuse": tool_confirm_reuse,
+990:    "memory.search": tool_search,
+993:    "memory.save_lesson": tool_save_lesson,
+999:    "memory.end_session": tool_end_session,
+1005:        "memory.start_session": {
+1048:        "memory.confirm_reuse": {
+1091:        "memory.search": {
+1126:        "memory.save_lesson": {
+1210:        "memory.end_session": {
+1238:            line = sys.stdin.readline()
+1255:        if method == "initialize":
+1267:        if method == "notifications/initialized":
+1299:def main() -> int:
+1300:    parser = argparse.ArgumentParser(prog="memory-adapter", description="Public MCP adapter for CT640")
+
+
+
+def mcp_bridge(agent: str, server: str, ca_file: Path, token: str) -> int:
+    def respond(response: dict[str, Any]) -> None:
+        sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+    while True:
+        try:
+            line = sys.stdin.readline()
+        except KeyboardInterrupt:
+            break
+        if not line:
+            break
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError as exc:
+            respond({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}})
+            continue
+
+        request_id = request.get("id")
+        method = request.get("method")
+
+        if method == "initialize":
+            respond({
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "result": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "infra-agent-memory-public-adapter", "version": "1.0.0"},
+                },
+            })
+            continue
+
+        if method == "notifications/initialized":
+            continue
+
+        if method == "tools/list":
+            respond({"jsonrpc": "2.0", "id": request_id, "result": {"tools": public_tools_list()}})
+            continue
+
+        if method == "tools/call":
+            params = request.get("params", {})
+            tool_name = params.get("name")
+            arguments = params.get("arguments", {})
+            handler = TOOL_HANDLERS.get(tool_name)
+            if not handler:
+                respond({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": f"Unknown tool: {tool_name}"}})
+                continue
+            validation_error = _validate_arguments(tool_name, arguments)
+            if validation_error:
+                respond({"jsonrpc": "2.0", "id": request_id, "result": validation_error})
+                continue
+            try:
+                result = handler(arguments, server, ca_file, token, agent)
+                respond({"jsonrpc": "2.0", "id": request_id, "result": result})
+            except memory.MemoryClientError as exc:
+                respond({"jsonrpc": "2.0", "id": request_id, "result": _error(str(exc))})
+            except Exception as exc:
+                respond({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32603, "message": f"Internal error: {exc}"}})
+            continue
+
+        respond({"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": f"Method not found: {method}"}})
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="memory-adapter", description="Public MCP adapter for CT640")
+    parser.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", ""))
+    parser.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", memory.DEFAULT_SERVER))
+    parser.add_argument("--token-file", type=Path, default=None)
+    parser.add_argument("--ca-file", type=Path, default=None)
+    args = parser.parse_args()
+
+    if not args.agent:
+        print("Error: --agent or AI_MEMORY_AGENT required", file=sys.stderr)
+        return 2
+    agent = memory.normalize_agent(args.agent)
+
+    if not memory.is_approved_url(args.server):
+        print(f"Error: server URL is not approved: {args.server}", file=sys.stderr)
+        return 2
+
+    ca_file = args.ca_file or memory.default_ca_file()
+    token_file = args.token_file or memory.default_token_file(agent)
+    try:
+        token = memory.load_token(token_file)
+    except memory.MemoryClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    return mcp_bridge(agent, args.server, ca_file, token)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+• Now I understand the adapter interface. Let me generate a random suffix and execute the full acceptance scenario via JSON-RPC stdin.a70b35
+
+
+• Suffix is `a70b35`. Now I'll execute the full acceptance scenario — Session 1 (initialize, start_session, save_lesson, end_session) then Session 2 (start_session, search, confirm_reuse, end_session).Error: credential file not found: /home/jainer/.local/share/mac-coding-agent/agent-home/.config/infra-agent-memory/agent-mca.key
+
+
+• The adapter is looking for the token in a different config dir. Let me check what `DEFAULT_CONFIG_DIR` resolves to and set the correct env var.37:DEFAULT_CONFIG_DIR = Path.home() / ".config" / "infra-agent-memory"
+47:    return Path(os.getenv("AI_MEMORY_CONFIG_DIR", DEFAULT_CONFIG_DIR))
+
+
+/home/jainer/.local/share/mac-coding-agent/agent-home
+• `Path.home()` resolves to the MCA agent home, not `/home/jainer`. The token is at `/home/jainer/.config/infra-agent-memory/agent-mca.key`. I need to set `AI_MEMORY_CONFIG_DIR` explicitly.{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "infra-agent-memory-public-adapter", "version": "1.0.0"}}}
+{"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "{\"started\": true, \"session_id\": \"mca-accept-a70b35\", \"page_id\": \"01a25f63-2777-7a41-855c-6fb78b74176b\", \"path\": \"sessions/mca-accept-a70b35/start.md\", \"checkpoint\": null}"}]}}
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\"error\": \"workspace must be a non-empty string\"}"}], "isError": true}}
+{"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "{\"error\": \"workspace must be a non-empty string\"}"}], "isError": true}}
+
+
+• Session started successfully (page_id: `01a25f63-2777-7a41-855c-6fb78b74176b`), but save_lesson and end_session need workspace/project args. Let me check the tool schemas.}
+
+
+def public_tools_list() -> list[dict[str, Any]]:
+    schemas: dict[str, dict[str, Any]] = {
+        "memory.start_session": {
+            "type": "object",
+            "required": ["session_id"],
+            "properties": {
+                "session_id": {"type": "string"},
+                "title": {"type": "string"},
+                "goal": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.update_page": {
+            "type": "object",
+            "required": ["path", "body"],
+            "properties": {
+                "path": {"type": "string"},
+                "body": {"type": "string"},
+                "title": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.correct_page": {
+            "type": "object",
+            "required": ["path", "correction", "verification"],
+            "properties": {
+                "path": {"type": "string"},
+                "correction": {"type": "string"},
+                "verification": {"type": "string"},
+                "evidence_reference": {"type": "string"},
+                "title": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.confirm_reuse": {
+            "type": "object",
+            "required": ["path", "confirmed"],
+            "properties": {
+                "path": {"type": "string"},
+                "confirmed": {"type": "boolean", "const": True},
+                "evidence_reference": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.complete_task": {
+            "type": "object",
+            "required": ["task_id"],
+            "properties": {
+                "task_id": {"type": "string"},
+                "summary": {"type": "string"},
+                "evidence_reference": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.record_context_usage": {
+            "type": "object",
+            "required": ["input_tokens", "output_tokens"],
+            "properties": {
+                "input_tokens": {"type": "integer", "minimum": 0},
+                "output_tokens": {"type": "integer", "minimum": 0},
+                "duration_ms": {"type": "integer", "minimum": 0},
+                "model_id": {"type": "string"},
+                "provider": {"type": "string"},
+                "session_id": {"type": "string"},
+                "task_id": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.search": {
+            "type": "object",
+            "required": ["query"],
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "default": 10},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "global": {"type": "boolean", "default": False},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.get_project_context": {
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "include_recent": {"type": "boolean", "default": True},
+                "recent_limit": {"type": "integer", "default": 10},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.get_rules": {
+            "type": "object",
+            "properties": {
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "default": 20},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.save_lesson": {
+            "type": "object",
+            "required": ["path", "title", "body"],
+            "properties": {
+                "path": {"type": "string"},
+                "title": {"type": "string"},
+                "body": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "evidence_reference": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.report_failure": {
+            "type": "object",
+            "required": ["path", "title", "body"],
+            "properties": {
+                "path": {"type": "string"},
+                "title": {"type": "string"},
+                "body": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "blocked_task_id": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.save_solution": {
+            "type": "object",
+            "required": ["path", "title", "body", "evidence_reference"],
+            "properties": {
+                "path": {"type": "string"},
+                "title": {"type": "string"},
+                "body": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "evidence_reference": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.checkpoint": {
+            "type": "object",
+            "required": ["task_id"],
+            "properties": {
+                "task_id": {"type": "string"},
+                "mode": {"type": "string", "enum": ["page", "managed"], "default": "page"},
+                "summary": {"type": "string"},
+                "state": {"type": "object"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.resume": {
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string"},
+                "mode": {"type": "string", "enum": ["page", "managed"], "default": "page"},
+                "handoff_id": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.feedback": {
+            "type": "object",
+            "required": ["path", "signal"],
+            "properties": {
+                "path": {"type": "string"},
+                "signal": {"type": "string", "enum": ["helpful", "not_helpful", "stale", "wrong"]},
+                "comment": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.end_session": {
+            "type": "object",
+            "required": ["session_id", "outcome"],
+            "properties": {
+                "session_id": {"type": "string"},
+                "outcome": {"type": "string", "enum": ["completed", "blocked", "abandoned"]},
+                "summary": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+    }
+    return [{
+        "name": name,
+        "description": f"Public memory contract: {name}",
+        "inputSchema": schemas[name],
+    } for name in PUBLIC_TOOLS]
+
+
+def mcp_bridge(agent: str, server: str, ca_file: Path, token: str) -> int:
+    def respond(response: dict[str, Any]) -> None:
+        sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+    while True:
+        try:
+            line = sys.stdin.readline()
+        except KeyboardInterrupt:
+            break
+        if not line:
+            break
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError as exc:
+            respond({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}})
+            continue
+
+
+• The save_lesson and end_session need `workspace` and `project` args. Let me re-run the full scenario with those included.{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "infra-agent-memory-public-adapter", "version": "1.0.0"}}}
+{"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "{\"started\": true, \"session_id\": \"mca-accept-a70b35\", \"page_id\": \"01a25f63-2777-7a41-855c-6fb78b74176b\", \"path\": \"sessions/mca-accept-a70b35/start.md\", \"checkpoint\": null}"}]}}
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\"page_id\": \"01a25f63-a867-75d3-8ae1-c81d829e8c0e\", \"path\": \"lessons/acceptance/mca-session-note-a70b35.md\", \"checkpoint\": null, \"similar_existing_pages\": [{\"page_id\": \"01a25f63-a83d-7290-8cec-771417ec1d2d\", \"path\": \"_events/3a8c9fe4-5c88-479a-9891-47239f8173fc.md\", \"title\": \"event: session.started\", \"rank\": -13.054682423304675}, {\"page_id\": \"01a25f63-27af-7ce1-aece-45217b8bbab1\", \"path\": \"_events/759d3bca-a9ad-404c-aa9e-0f72bec1f677.md\", \"title\": \"event: session.started\", \"rank\": -13.054682423304675}, {\"page_id\": \"01a25cca-d879-7ea1-9b0c-fb001610980f\", \"path\": \"workstreams/overnight-mcp/task-assignment-mca-mca-result.md\", \"title\": \"MCA result — Workstream B acceptance (PASS)\", \"rank\": -9.105119183931738}]}"}]}}
+{"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "{\"page_id\": \"01a25f63-a8c7-7883-b581-72ddfc429e72\", \"path\": \"sessions/mca-accept-a70b35/outcome.md\", \"checkpoint\": null}"}]}}
+
+
+• Session 1 complete. Now Session 2 — simulating a new independent session that searches for and confirms reuse of the lesson.{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "infra-agent-memory-public-adapter", "version": "1.0.0"}}}
+{"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "{\"started\": true, \"session_id\": \"mca-accept2-a70b35\", \"page_id\": \"01a25f63-fa7f-73c3-ac6b-0a7206155095\", \"path\": \"sessions/mca-accept2-a70b35/start.md\", \"checkpoint\": null}"}]}}
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\"hits\": [{\"id\": \"01a25cba-79b2-7681-a020-7b079877047d\", \"path\": \"workstreams/overnight-mcp/task-assignment-mca.md\", \"title\": \"MCA task assignment — overnight MCP native integration\", \"snippet\": \"…- Stop on blockers and record them; do not impersonate Kimi.\\n\\n## <mark>Acceptance</mark> for this assignment\\n\\n- [ ] Upstream catalog independently verified by <mark>MCA</mark>.\\n- [ ] Event…\", \"rank\": -0.030532633158289576, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-a867-75d3-8ae1-c81d829e8c0e\", \"path\": \"lessons/acceptance/mca-session-note-a70b35.md\", \"title\": \"MCA acceptance note a70b35\", \"snippet\": \"The infra-agent-memory adapter resolves Path.home() to the <mark>MCA</mark> agent sandbox home, not the real user home; AI_MEMORY_CONFIG_DIR must be set explicitly when running…\", \"rank\": -0.018032786885245903, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25cba-569f-7f53-a83d-8e1db5724507\", \"path\": \"workstreams/overnight-mcp/mca-write-probe.md\", \"title\": \"MCA write probe\", \"snippet\": \"Write probe after operator grant.\", \"rank\": -0.018032786885245903, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-2777-7a41-855c-6fb78b74176b\", \"path\": \"sessions/mca-accept-a70b35/start.md\", \"title\": \"Session mca-accept-a70b35\", \"snippet\": \"## Session start\\n\\n- agent: <mark>mca</mark>\\n- title: Session mca-accept-a70b35\\n- goal: <mark>MCA</mark> <mark>acceptance</mark> exercise Phase III\", \"rank\": -0.017741935483870968, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-fa7f-73c3-ac6b-0a7206155095\", \"path\": \"sessions/mca-accept2-a70b35/start.md\", \"title\": \"Session mca-accept2-a70b35\", \"snippet\": \"## Session start\\n\\n- agent: <mark>mca</mark>\\n- title: Session mca-accept2-a70b35\\n- goal: <mark>MCA</mark> <mark>acceptance</mark> exercise Phase III - cross-session reuse verification\", \"rank\": -0.01746031746031746, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-a8c7-7883-b581-72ddfc429e72\", \"path\": \"sessions/mca-accept-a70b35/outcome.md\", \"title\": \"Session outcome: mca-accept-a70b35\", \"snippet\": \"## Session outcome\\n\\n- outcome: completed\\n- summary: <mark>MCA</mark> <mark>acceptance</mark> phase 1 done\", \"rank\": -0.0171875, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-a897-7d31-9cdd-2969f4e96de7\", \"path\": \"_events/6a6c668f-e213-465a-9979-297f1d00c2b3.md\", \"title\": \"event: memory.created\", \"snippet\": \"…agent_id&quot;: &quot;<mark>mca</mark>&quot;,\\n  &quot;workspace_id&quot;: &quot;platform&quot;,\\n  &quot;project_id&quot;: &quot;agent-memory-platform&quot;,\\n  &quot;canonical_project_id&quot;: &quot;proj-7be0256b80a30d21&quot;,\\n  &quot;correlation_id&quot;: &quot;mca-accept-a70b35&quot;,\\n  &quot;outcome&quot;: &quot;success&quot;,\\n  &quot;producer&quot;: &quot;memory-adapter&quot;,\\n  &quot;attribution&quot;: {\\n    &quot;agent_id&quot;: &quot;<mark>mca</mark>&quot;,\\n    &quot;source&quot;: &quot;token_file&quot;,\\n    &quot;verified&quot;: false,\\n    &quot;<mark>note</mark>&quot;: &quot;token possession…\", \"rank\": -0.016923076923076926, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-27af-7ce1-aece-45217b8bbab1\", \"path\": \"_events/759d3bca-a9ad-404c-aa9e-0f72bec1f677.md\", \"title\": \"event: session.started\", \"snippet\": \"…<mark>mca</mark>&quot;,\\n  &quot;workspace_id&quot;: &quot;platform&quot;,\\n  &quot;project_id&quot;: &quot;agent-memory-platform&quot;,\\n  &quot;canonical_project_id&quot;: &quot;proj-7be0256b80a30d21&quot;,\\n  &quot;correlation_id&quot;: &quot;mca-accept-a70b35&quot;,\\n  &quot;outcome&quot;: &quot;success&quot;,\\n  &quot;producer&quot;: &quot;memory-adapter&quot;,\\n  &quot;session_id&quot;: &quot;mca-accept-a70b35&quot;,\\n  &quot;attribution&quot;: {\\n    &quot;agent_id&quot;: &quot;<mark>mca</mark>&quot;,\\n    &quot;source&quot;: &quot;token_file&quot;,\\n    &quot;verified&quot;: false,\\n    &quot;<mark>note</mark>&quot;: &quot;token…\", \"rank\": -0.01666666666666667, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-a83d-7290-8cec-771417ec1d2d\", \"path\": \"_events/3a8c9fe4-5c88-479a-9891-47239f8173fc.md\", \"title\": \"event: session.started\", \"snippet\": \"…<mark>mca</mark>&quot;,\\n  &quot;workspace_id&quot;: &quot;platform&quot;,\\n  &quot;project_id&quot;: &quot;agent-memory-platform&quot;,\\n  &quot;canonical_project_id&quot;: &quot;proj-7be0256b80a30d21&quot;,\\n  &quot;correlation_id&quot;: &quot;mca-accept-a70b35&quot;,\\n  &quot;outcome&quot;: &quot;success&quot;,\\n  &quot;producer&quot;: &quot;memory-adapter&quot;,\\n  &quot;session_id&quot;: &quot;mca-accept-a70b35&quot;,\\n  &quot;attribution&quot;: {\\n    &quot;agent_id&quot;: &quot;<mark>mca</mark>&quot;,\\n    &quot;source&quot;: &quot;token_file&quot;,\\n    &quot;verified&quot;: false,\\n    &quot;<mark>note</mark>&quot;: &quot;token…\", \"rank\": -0.016417910447761194, \"trust_class\": \"operator_authored\"}, {\"id\": \"01a25f63-fabf-72b3-ad6c-fa193f0501be\", \"path\": \"_events/204cc54e-a70c-4cb0-ba42-78677499211e.md\", \"title\": \"event: session.started\", \"snippet\": \"…<mark>mca</mark>&quot;,\\n  &quot;workspace_id&quot;: &quot;platform&quot;,\\n  &quot;project_id&quot;: &quot;agent-memory-platform&quot;,\\n  &quot;canonical_project_id&quot;: &quot;proj-7be0256b80a30d21&quot;,\\n  &quot;correlation_id&quot;: &quot;mca-accept2-a70b35&quot;,\\n  &quot;outcome&quot;: &quot;success&quot;,\\n  &quot;producer&quot;: &quot;memory-adapter&quot;,\\n  &quot;session_id&quot;: &quot;mca-accept2-a70b35&quot;,\\n  &quot;attribution&quot;: {\\n    &quot;agent_id&quot;: &quot;<mark>mca</mark>&quot;,\\n    &quot;source&quot;: &quot;token_file&quot;,\\n    &quot;verified&quot;: false,\\n    &quot;<mark>note</mark>&quot;: &quot;token…\", \"rank\": -0.016176470588235296, \"trust_class\": \"operator_authored\"}]}"}]}}
+{"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "{\"reused\": true, \"path\": \"lessons/acceptance/mca-session-note-a70b35.md\", \"confirmation_explicit\": true}"}]}}
+{"jsonrpc": "2.0", "id": 5, "result": {"content": [{"type": "text", "text": "{\"page_id\": \"01a25f63-fb88-75c3-88d4-80f8b2281253\", \"path\": \"sessions/mca-accept2-a70b35/outcome.md\", \"checkpoint\": null}"}]}}
+
+
+• Both sessions completed successfully. Now let me verify with the events export tool.{
+  "events": [
+    {
+      "event_id": "759d3bca-a9ad-404c-aa9e-0f72bec1f677",
+      "event_type": "session.started",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:57:43.426521+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "session_id": "mca-accept-a70b35",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "9ce036dae080e6a5a64e9ae1407ba0006c2f77f26b229d73bb7ac1fc85098253",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.start_session",
+        "session_id": "mca-accept-a70b35",
+        "title": "Session mca-accept-a70b35"
+      }
+    },
+    {
+      "event_id": "3a8c9fe4-5c88-479a-9891-47239f8173fc",
+      "event_type": "session.started",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:16.355028+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "session_id": "mca-accept-a70b35",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "0934c04e7f320c4e92b7f972f8369015942a7869b2f4681c7888535db386b66c",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.start_session",
+        "session_id": "mca-accept-a70b35",
+        "title": "Session mca-accept-a70b35"
+      }
+    },
+    {
+      "event_id": "6a6c668f-e213-465a-9979-297f1d00c2b3",
+      "event_type": "memory.created",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:16.436870+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "b6399b49c934f98ec568865a717d7ca3f1e400a71a48092641453466a2560777",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.created",
+        "path": "lessons/acceptance/mca-session-note-a70b35.md"
+      }
+    },
+    {
+      "event_id": "659492eb-2ccb-497a-868a-e1ec9fb75e94",
+      "event_type": "session.completed",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:16.531229+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "session_id": "mca-accept-a70b35",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "d02ba9ff6c9da28653b029676c2f5977e9bfd8ad9b256d5235b16acefe7b9e1f",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.end_session",
+        "session_id": "mca-accept-a70b35",
+        "outcome": "completed"
+      }
+    }
+  ],
+  "count": 4,
+  "truncated": false,
+  "complete": true,
+  "errors": []
+}
+{
+  "events": [
+    {
+      "event_id": "204cc54e-a70c-4cb0-ba42-78677499211e",
+      "event_type": "session.started",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:37.452549+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept2-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "session_id": "mca-accept2-a70b35",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "3733fece10c61ad050c32bb9ec4655acb6e80fe334807e33e816e99531685b0b",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.start_session",
+        "session_id": "mca-accept2-a70b35",
+        "title": "Session mca-accept2-a70b35"
+      }
+    },
+    {
+      "event_id": "de486e12-4ca8-48e9-a6f1-7a82409e74b3",
+      "event_type": "memory.retrieved",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:37.533583+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept2-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "e04d6aaaf6d88598a99914c4acb4b3c55b37f0f40a50b00865745e843548d11a",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.search",
+        "hit_count": 10,
+        "query_redacted": true
+      }
+    },
+    {
+      "event_id": "879817022ef5d067d2a5d6cf34e0c8b358f2577c1638625c994018c6c1be9d7c",
+      "event_type": "memory.reused",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:37.643529+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept2-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "a6fabc43760b89d0821c6e155de139d7bdc84a003881c698ee83c56effc676c9",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.confirm_reuse",
+        "path": "lessons/acceptance/mca-session-note-a70b35.md",
+        "confirmation_explicit": true,
+        "evidence_reference": ""
+      }
+    },
+    {
+      "event_id": "d9f780ab-c936-45fb-9bb3-276fc39461f7",
+      "event_type": "session.completed",
+      "schema_version": "v1.0.0-overnight",
+      "timestamp": "2026-12-10T09:58:37.716474+00:00",
+      "agent_id": "mca",
+      "workspace_id": "platform",
+      "project_id": "agent-memory-platform",
+      "canonical_project_id": "proj-7be0256b80a30d21",
+      "correlation_id": "mca-accept2-a70b35",
+      "outcome": "success",
+      "producer": "memory-adapter",
+      "session_id": "mca-accept2-a70b35",
+      "attribution": {
+        "agent_id": "mca",
+        "source": "token_file",
+        "verified": false,
+        "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger"
+      },
+      "telemetry_trust": "token_backed",
+      "integrity": {
+        "alg": "HMAC-SHA256",
+        "value": "10150e49092180c6c2fe6510ffd39fcfd1328e0d6c9fd88e9e77bcebc1e4cd40",
+        "covers": "envelope+payload"
+      },
+      "integrity_verified": true,
+      "payload": {
+        "tool": "memory.end_session",
+        "session_id": "mca-accept2-a70b35",
+        "outcome": "completed"
+      }
+    }
+  ],
+  "count": 4,
+  "truncated": false,
+  "complete": true,
+  "errors": []
+}
+
+
+• All data collected. Now I'll write the evidence file and commit.adr
+agent-configuration-runbook.md
+analytics-feasibility-matrix.md
+capability-maturity-matrix.md
+dashboard-data-readiness.md
+event-contracts.md
+event-coverage-matrix.md
+event-guarantees.md
+lifecycle-hooks.md
+mcp-tool-contracts.md
+memory-quality-control.md
+reliability-failure-tests.md
+security-model.md
+upstream-capability-matrix.md
+
+
+[feat/agent-memory-acceptance-mca 4a962d28] docs(agent-memory): MCA actual-agent acceptance evidence (Workstream E)
+ 1 file changed, 113 insertions(+)
+ create mode 100644 terraform/proxmox/services/infra-agent-memory/docs/agent-acceptance-evidence.md
+Ran 117 tests in 0.135s
+
+OK (skipped=20)
+4a962d28 docs(agent-memory): MCA actual-agent acceptance evidence (Workstream E)
+• MCA_REVIEW_REQUEST:4a962d28
+
+  **Evidence summary:** Genuine MCA (mac-coding-agent, local Qwen4) executed a two-session cross-session knowledge reuse acceptance test against CT640 ai-memory via the public adapter. Session 1 (`mca-accept-a70b35`) created lesson page `01a25f63-a867-75d3-8ae1-c81d829e8c0e` at `lessons/acceptance/mca-session-note-a70b35.md`. Session 2 (`mca-accept2-a70b35`) searched, found the lesson, and confirmed reuse — producing `memory.reused` event `879817022ef5d067d2a5d6cf34e0c8b358f2577c1638625c994018c6c1be9d7c` with integrity_verified=true. Event exports confirm 4 events per correlation ID (session.started, memory.created/session.started, memory.retrieved/memory.reused, session.completed). Two failures encountered and resolved: Path.home() sandbox mismatch (fixed via AI_MEMORY_CONFIG_DIR) and missing workspace/project args on save_lesson/end_session. Test suite passes: 117 tests OK, 20 skipped. Evidence file committed at `terraform/proxmox/services/infra-agent-memory/docs/agent-acceptance-evidence.md`.
+
+To resume this session: kimi -r session_6a2aac5c-561e-4b86-8494-7b60a84e1cfb
