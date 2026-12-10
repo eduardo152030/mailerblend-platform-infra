@@ -53,17 +53,38 @@ PUBLIC_TOOLS = [
 
 
 def resolve_scope(arguments: dict[str, Any]) -> tuple[str, str]:
-    """Deterministically resolve workspace/project.
+    """B9: resolve workspace/project as an atomic scope from a SINGLE source.
 
-    Precedence: explicit arguments > AI_MEMORY_* environment > .ai-memory.toml
-    (repository context). Never hardcode defaults; fail safe when ambiguous.
+    Precedence per component: explicit arguments > AI_MEMORY_* environment >
+    .ai-memory.toml. Both components must come from the same source tier;
+    mixing sources (e.g. workspace from args, project from env) is rejected as
+    conflicting/partial configuration. Never hardcode defaults.
     """
     toml_cfg = resolve_mod.read_ai_memory_toml(Path.cwd())
-    ws = arguments.get("workspace") or os.getenv("AI_MEMORY_WORKSPACE") or toml_cfg.get("workspace", "")
-    proj = arguments.get("project") or os.getenv("AI_MEMORY_PROJECT") or toml_cfg.get("project", "")
-    if not ws or not proj:
+
+    def _pick(field: str) -> tuple[str, str]:
+        arg_v = (arguments.get(field) or "").strip()
+        env_v = (os.getenv(f"AI_MEMORY_{field.upper()}") or "").strip()
+        toml_v = (toml_cfg.get(field) or "").strip()
+        if arg_v:
+            return "arguments", arg_v
+        if env_v:
+            return "environment", env_v
+        if toml_v:
+            return "toml", toml_v
+        return "none", ""
+
+    ws_src, ws = _pick("workspace")
+    proj_src, proj = _pick("project")
+    if ws_src == "none" or proj_src == "none":
         raise memory.MemoryClientError(
-            "workspace and project are required (arguments, AI_MEMORY_WORKSPACE/AI_MEMORY_PROJECT or .ai-memory.toml)"
+            f"workspace and project are required as an atomic scope (args/env/.ai-memory.toml); "
+            f"got workspace from {ws_src}, project from {proj_src}"
+        )
+    if ws_src != proj_src:
+        raise ScopeConflictError(
+            f"conflicting scope configuration: workspace from {ws_src}, project from {proj_src}; "
+            f"both must come from the same source"
         )
     return ws, proj
 
@@ -75,8 +96,13 @@ def canonical_project_id(workspace: str, project: str) -> str:
     return f"proj-{digest}"
 
 
-def spool_dir() -> Path:
+def spool_dir(agent: str | None = None, workspace: str | None = None, project: str | None = None) -> Path:
+    """B3: spool is isolated by authenticated agent and project scope."""
     base = Path(os.getenv("AI_MEMORY_SPOOL_DIR", Path.home() / ".cache" / "infra-agent-memory" / "event-spool"))
+    if agent:
+        base = base / agent
+        if workspace and project:
+            base = base / f"{workspace}__{project}"
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -85,20 +111,57 @@ def _hmac_key(token: str) -> bytes:
     return hashlib.sha256(token.encode("utf-8")).digest()
 
 
-def sign_envelope(envelope: dict[str, Any], token: str) -> dict[str, Any]:
-    """Tamper-evident HMAC-SHA256 over the canonical event JSON."""
-    canonical = json.dumps(envelope, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    sig = hmac.new(_hmac_key(token), canonical.encode("utf-8"), hashlib.sha256).hexdigest()
-    return {"alg": "HMAC-SHA256", "value": sig}
+def _canonical_record(envelope: dict[str, Any], payload: dict[str, Any]) -> bytes:
+    record = {"envelope": envelope, "payload": payload}
+    return json.dumps(record, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def verify_envelope(envelope: dict[str, Any], token: str) -> bool:
+def sign_record(envelope: dict[str, Any], payload: dict[str, Any], token: str) -> dict[str, Any]:
+    """B1: HMAC-SHA256 over the canonical {envelope, payload} record."""
+    sig = hmac.new(_hmac_key(token), _canonical_record(envelope, payload), hashlib.sha256).hexdigest()
+    return {"alg": "HMAC-SHA256", "value": sig, "covers": "envelope+payload"}
+
+
+def verify_record(envelope: dict[str, Any], payload: dict[str, Any], token: str) -> bool:
     integrity = envelope.get("integrity") or {}
     if integrity.get("alg") != "HMAC-SHA256" or not integrity.get("value"):
         return False
     stripped = {k: v for k, v in envelope.items() if k != "integrity"}
-    expected = sign_envelope(stripped, token)["value"]
+    expected = sign_record(stripped, payload, token)["value"]
     return hmac.compare_digest(expected, integrity["value"])
+
+
+def verify_envelope(envelope: dict[str, Any], token: str) -> bool:
+    """Verify an event page envelope. For pages written before payload signing
+    (v1.0.1), verifies the legacy envelope-only signature."""
+    integrity = envelope.get("integrity") or {}
+    if integrity.get("alg") != "HMAC-SHA256" or not integrity.get("value"):
+        return False
+    stripped = {k: v for k, v in envelope.items() if k != "integrity"}
+    if integrity.get("covers") == "envelope+payload":
+        # caller must use verify_record with the parsed payload
+        return False
+    canonical = json.dumps(stripped, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    expected = hmac.new(_hmac_key(token), canonical, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, integrity["value"])
+
+
+class ScopeConflictError(memory.MemoryClientError):
+    """B9: workspace/project came from conflicting configuration sources."""
+
+
+def classify_memory_error(exc: Exception) -> str:
+    """B7: distinguish missing vs authorization vs timeout vs server failures."""
+    msg = str(exc).lower()
+    if "401" in msg or "unauthorized" in msg or "auth required" in msg:
+        return "auth"
+    if "403" in msg or "forbidden" in msg or "not allowed" in msg:
+        return "authorization"
+    if "timeout" in msg or "timed out" in msg:
+        return "timeout"
+    if "not found" in msg or "404" in msg or "no such" in msg:
+        return "missing"
+    return "server"
 
 
 REQUIRED_ENVELOPE_FIELDS = {"event_id", "event_type", "schema_version", "timestamp", "outcome"}
@@ -155,6 +218,8 @@ def build_event_envelope(
     task_id: str | None = None,
     causation_id: str | None = None,
     token: str | None = None,
+    workstream_id: str | None = None,
+    repository: str | None = None,
 ) -> dict[str, Any]:
     """Build a versioned, integrity-signed event envelope (#359).
 
@@ -176,7 +241,6 @@ def build_event_envelope(
         "correlation_id": correlation_id,
         "outcome": outcome,
         "producer": "memory-adapter",
-        "telemetry_trust": "authenticated" if token else "unverified",
     }
     if session_id:
         envelope["session_id"] = session_id
@@ -184,11 +248,27 @@ def build_event_envelope(
         envelope["task_id"] = task_id
     if causation_id:
         envelope["causation_id"] = causation_id
+    # B2: token possession is NOT server-verified identity.
     if token:
-        envelope["attribution"] = {"agent_id": agent, "source": "token_file", "trust": "authenticated"}
-        envelope["integrity"] = sign_envelope(envelope, token)
+        envelope["attribution"] = {
+            "agent_id": agent,
+            "source": "token_file",
+            "verified": False,
+            "note": "token possession proves custody, not verified identity; server-side actor attribution requires #359-ledger",
+        }
+        envelope["telemetry_trust"] = "token_backed"
     else:
-        envelope["attribution"] = {"agent_id": agent, "source": "client_supplied", "trust": "unverified"}
+        envelope["attribution"] = {"agent_id": agent, "source": "client_supplied", "verified": False}
+        envelope["telemetry_trust"] = "unverified"
+    # C8: propagate workstream/repository identifiers from env when not provided.
+    if workstream_id:
+        envelope["workstream_id"] = workstream_id
+    elif os.getenv("AI_MEMORY_WORKSTREAM_ID"):
+        envelope["workstream_id"] = os.getenv("AI_MEMORY_WORKSTREAM_ID", "")
+    if repository:
+        envelope["repository"] = repository
+    elif os.getenv("AI_MEMORY_REPOSITORY"):
+        envelope["repository"] = os.getenv("AI_MEMORY_REPOSITORY", "")
     return envelope
 
 
@@ -196,31 +276,58 @@ EVENT_MAX_ATTEMPTS = 3
 EVENT_RETRY_BACKOFF_SECONDS = (1, 2, 4)
 
 
-def event_exists(server: str, ca_file: Path, token: str, workspace: str, project: str, event_id: str) -> bool:
-    """Idempotency precondition: skip if the event page already exists."""
+def event_exists(server: str, ca_file: Path, token: str, workspace: str, project: str, event_id: str) -> str:
+    """B7: returns 'present' | 'missing' | 'auth' | 'authorization' | 'timeout' | 'server'.
+
+    Never conflates a missing event with authorization, timeout or server failures.
+    """
     try:
         memory.call_tool(server, ca_file, token, "memory_read_page", {
             "workspace": workspace, "project": project, "path": f"_events/{event_id}.md",
         })
-        return True
-    except memory.MemoryClientError:
-        return False
+        return "present"
+    except memory.MemoryClientError as exc:
+        return classify_memory_error(exc)
 
 
 def spool_event(envelope: dict[str, Any], payload: dict[str, Any]) -> Path:
-    """Durable local spool for events that could not be delivered."""
+    """B5: durable, crash-safe spool (tmp file + fsync + atomic rename), B3: isolated by agent/scope."""
     record = {"envelope": envelope, "payload": payload}
-    target = spool_dir() / f"{envelope['event_id']}.json"
-    target.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    directory = spool_dir(envelope.get("agent_id"), envelope.get("workspace_id"), envelope.get("project_id"))
+    tmp = directory / f".{envelope['event_id']}.tmp"
+    target = directory / f"{envelope['event_id']}.json"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(record, fh, ensure_ascii=False, indent=2)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, target)
     return target
 
 
-def drain_spool(server: str, ca_file: Path, token: str) -> dict[str, int]:
-    """Retry spooled events with bounded attempts. Returns delivery counts."""
-    delivered = failed = 0
-    for record_file in sorted(spool_dir().glob("*.json")):
+def drain_spool(server: str, ca_file: Path, token: str, agent: str) -> dict[str, int]:
+    """B6: validate signature, actor and scope before draining any event.
+
+    Rejects (quarantines) events whose signature does not verify with the
+    draining agent's token, whose envelope agent does not match the draining
+    agent (B4 replay protection), or whose spool directory scope does not match
+    the envelope scope.
+    """
+    delivered = failed = quarantined = 0
+    for record_file in sorted(spool_dir(agent).glob("*/*.json")):
         record = json.loads(record_file.read_text(encoding="utf-8"))
         env, payload = record["envelope"], record["payload"]
+        scope_dir = record_file.parent.name
+        expected_scope = f"{env.get('workspace_id')}__{env.get('project_id')}"
+        if (
+            env.get("agent_id") != agent
+            or scope_dir != expected_scope
+            or not verify_record(env, payload, token)
+        ):
+            quarantine = record_file.parent / "quarantine"
+            quarantine.mkdir(exist_ok=True)
+            os.replace(record_file, quarantine / record_file.name)
+            quarantined += 1
+            continue
         body = _event_page_body(env, payload)
         try:
             memory.call_tool(server, ca_file, token, "memory_write_page", {
@@ -228,12 +335,17 @@ def drain_spool(server: str, ca_file: Path, token: str) -> dict[str, int]:
                 "path": f"_events/{env['event_id']}.md",
                 "title": f"event: {env['event_type']}",
                 "body": body, "kind": "fact", "tags": ["event", env["event_type"]],
+                "create_only": True,
             })
             record_file.unlink()
             delivered += 1
-        except memory.MemoryClientError:
-            failed += 1
-    return {"delivered": delivered, "failed": failed}
+        except memory.MemoryClientError as exc:
+            if classify_memory_error(exc) == "server" and "exist" in str(exc).lower():
+                record_file.unlink()  # already delivered elsewhere
+                delivered += 1
+            else:
+                failed += 1
+    return {"delivered": delivered, "failed": failed, "quarantined": quarantined}
 
 
 def _event_page_body(frontmatter: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -270,12 +382,20 @@ def emit_event(
         token=token,
     )
     event_id = frontmatter["event_id"]
-    body = _event_page_body(frontmatter, payload)
 
-    # Idempotency: an event with the same event_id must not be written twice.
-    if event_exists(server, ca_file, token, workspace, project, event_id):
+    # B7: the precondition read is a fast path only when it confirms presence.
+    # A missing/unreadable page must NOT be conflated with auth/timeout/server
+    # failures, so any non-'present' status falls through to the atomic write,
+    # where the real error (if any) surfaces from the write attempt itself.
+    status = event_exists(server, ca_file, token, workspace, project, event_id)
+    if status == "present":
         print(f"info: event {event_id} already exists; skipping duplicate emit", file=sys.stderr)
         return
+
+    # B1: integrity covers envelope + payload.
+    if token:
+        frontmatter["integrity"] = sign_record(frontmatter, payload, token)
+    body = _event_page_body(frontmatter, payload)
 
     last_exc: Exception | None = None
     for attempt in range(EVENT_MAX_ATTEMPTS):
@@ -288,10 +408,15 @@ def emit_event(
                 "body": body,
                 "kind": "fact",
                 "tags": ["event", event_type],
+                "create_only": True,
             })
             return
         except memory.MemoryClientError as exc:
             last_exc = exc
+            if "exist" in str(exc).lower():
+                # B8: atomic idempotency — a concurrent write won the race; treat as delivered.
+                print(f"info: event {event_id} already exists (create_only); treating as delivered", file=sys.stderr)
+                return
             if attempt < EVENT_MAX_ATTEMPTS - 1:
                 time.sleep(EVENT_RETRY_BACKOFF_SECONDS[attempt])
     # Durable failure handling: spool locally for later drain.
@@ -345,7 +470,7 @@ def _validate_arguments(tool: str, args: dict[str, Any]) -> dict[str, Any] | Non
 
     if "limit" in args:
         limit = args.get("limit")
-        if not isinstance(limit, int) or limit < 1 or limit > MAX_QUERY_LIMIT:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > MAX_QUERY_LIMIT:
             return _fail(f"limit must be an integer between 1 and {MAX_QUERY_LIMIT}")
 
     mode = args.get("mode")
@@ -379,11 +504,11 @@ def _validate_arguments(tool: str, args: dict[str, Any]) -> dict[str, Any] | Non
     if tool == "memory.record_context_usage":
         for field in ("input_tokens", "output_tokens"):
             value = args.get(field)
-            if not isinstance(value, int) or value < 0:
-                return _fail(f"{field} must be a measured integer >= 0")
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                return _fail(f"{field} must be a measured integer >= 0 (booleans rejected)")
         duration = args.get("duration_ms")
-        if duration is not None and (not isinstance(duration, int) or duration < 0):
-            return _fail("duration_ms must be an integer >= 0")
+        if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int) or duration < 0):
+            return _fail("duration_ms must be an integer >= 0 (booleans rejected)")
     return None
 
 
@@ -414,22 +539,37 @@ def tool_update_page(args: dict[str, Any], server: str, ca_file: Path, token: st
         return {"content": [{"type": "text", "text": json.dumps({
             "updated": False, "unchanged": True, "path": path,
         }, ensure_ascii=False)}]}
-    memory.call_tool(server, ca_file, token, "memory_write_page", {
+    # C2: preserve existing page metadata (kind/tags/title) unless explicitly overridden.
+    keep_tags = args.get("tags") or page_before.get("tags") or []
+    if isinstance(keep_tags, str):
+        keep_tags = [keep_tags]
+    write_args: dict[str, Any] = {
         "workspace": ws, "project": proj, "path": path,
         "title": args.get("title") or page_before.get("title", path),
         "body": new_body, "kind": page_before.get("kind", "fact"),
-        "tags": args.get("tags") or [],
-    })
+        "tags": keep_tags,
+    }
+    # B8: optimistic concurrency — only write if the page version is unchanged.
+    if page_before.get("page_id"):
+        write_args["expected_page_id"] = page_before["page_id"]
+    try:
+        memory.call_tool(server, ca_file, token, "memory_write_page", write_args)
+    except memory.MemoryClientError as exc:
+        return _error(f"update lost a concurrent write (expected_page_id conflict or server error): {exc}")
     _, body_after = _read_page_body(server, ca_file, token, ws, proj, path)
+    # C1: verify the stored content actually matches the requested update.
+    verified = body_after == new_body
     changed = body_after != body_before
     emit_event(server, ca_file, token, "memory.updated", ws, proj, agent,
-               args.get("correlation_id", ""), "success" if changed else "unknown",
-               {"tool": "memory.update_page", "path": path, "changed": changed,
+               args.get("correlation_id", ""), "success" if (changed and verified) else "failure",
+               {"tool": "memory.update_page", "path": path, "changed": changed, "verified": verified,
                 "content_hash_before": _content_hash(body_before),
                 "content_hash_after": _content_hash(body_after)},
                causation_id=args.get("causation_id"))
+    if not verified:
+        return _error(f"stored content does not match requested update for {path}")
     return {"content": [{"type": "text", "text": json.dumps({
-        "updated": changed, "path": path, "content_hash_after": _content_hash(body_after),
+        "updated": changed, "path": path, "content_hash_after": _content_hash(body_after), "verified": True,
     }, ensure_ascii=False)}]}
 
 
@@ -446,23 +586,34 @@ def tool_correct_page(args: dict[str, Any], server: str, ca_file: Path, token: s
         return _error("correction is identical to current content; no correction performed")
     if not args.get("verification"):
         return _error("verification is required: describe how the correction was verified")
-    memory.call_tool(server, ca_file, token, "memory_write_page", {
+    keep_tags = list(set(list(args.get("tags") or page_before.get("tags") or []) + ["corrected"]))
+    write_args = {
         "workspace": ws, "project": proj, "path": path,
         "title": args.get("title") or page_before.get("title", path),
         "body": correction, "kind": page_before.get("kind", "fact"),
-        "tags": list(set((args.get("tags") or []) + ["corrected"])),
-    })
+        "tags": keep_tags,
+    }
+    if page_before.get("page_id"):
+        write_args["expected_page_id"] = page_before["page_id"]
+    try:
+        memory.call_tool(server, ca_file, token, "memory_write_page", write_args)
+    except memory.MemoryClientError as exc:
+        return _error(f"correction lost a concurrent write (expected_page_id conflict or server error): {exc}")
     _, body_after = _read_page_body(server, ca_file, token, ws, proj, path)
+    verified = body_after == correction
     emit_event(server, ca_file, token, "memory.corrected", ws, proj, agent,
-               args.get("correlation_id", ""), "success",
+               args.get("correlation_id", ""), "success" if verified else "failure",
                {"tool": "memory.correct_page", "path": path,
                 "verification": args["verification"],
+                "verified": verified,
                 "evidence_reference": args.get("evidence_reference", ""),
                 "content_hash_before": _content_hash(body_before),
                 "content_hash_after": _content_hash(body_after)},
                causation_id=args.get("causation_id"))
+    if not verified:
+        return _error(f"stored content does not match requested correction for {path}")
     return {"content": [{"type": "text", "text": json.dumps({
-        "corrected": True, "path": path,
+        "corrected": True, "path": path, "verified": True,
     }, ensure_ascii=False)}]}
 
 
@@ -476,12 +627,14 @@ def tool_confirm_reuse(args: dict[str, Any], server: str, ca_file: Path, token: 
         _read_page_body(server, ca_file, token, ws, proj, path)
     except memory.MemoryClientError as exc:
         return _error(f"cannot confirm reuse of missing page: {exc}")
+    # C5: duplicate reuse prevention — same agent confirming the same page reuses the event id.
+    dedup_event_id = hashlib.sha256(f"reuse:{agent}:{proj}:{path}".encode()).hexdigest()
     emit_event(server, ca_file, token, "memory.reused", ws, proj, agent,
                args.get("correlation_id", ""), "success",
                {"tool": "memory.confirm_reuse", "path": path,
                 "confirmation_explicit": True,
                 "evidence_reference": args.get("evidence_reference", "")},
-               causation_id=args.get("causation_id"))
+               causation_id=args.get("causation_id"), event_id=dedup_event_id)
     return {"content": [{"type": "text", "text": json.dumps({
         "reused": True, "path": path, "confirmation_explicit": True,
     }, ensure_ascii=False)}]}
@@ -495,16 +648,26 @@ def tool_complete_task(args: dict[str, Any], server: str, ca_file: Path, token: 
     body = f"## Task completed\n\n- task_id: {task_id}\n- summary: {args.get('summary', '')}"
     if args.get("evidence_reference"):
         body += f"\n- evidence: {args['evidence_reference']}"
+    # C5: duplicate task-completion prevention — deterministic id + existing-page check.
+    try:
+        _read_page_body(server, ca_file, token, ws, proj, path)
+        return {"content": [{"type": "text", "text": json.dumps({
+            "completed": False, "already_completed": True, "task_id": task_id,
+        }, ensure_ascii=False)}]}
+    except memory.MemoryClientError:
+        pass
+    dedup_event_id = hashlib.sha256(f"task-completed:{proj}:{task_id}".encode()).hexdigest()
     memory.call_tool(server, ca_file, token, "memory_write_page", {
         "workspace": ws, "project": proj, "path": path,
         "title": f"Task completed: {task_id}", "body": body,
         "kind": "fact", "tags": ["task", "completed"],
+        "create_only": True,
     })
     emit_event(server, ca_file, token, "task.completed", ws, proj, agent,
                args.get("correlation_id", ""), "success",
                {"tool": "memory.complete_task", "task_id": task_id,
                 "evidence_reference": args.get("evidence_reference", "")},
-               task_id=task_id, causation_id=args.get("causation_id"))
+               task_id=task_id, causation_id=args.get("causation_id"), event_id=dedup_event_id)
     return {"content": [{"type": "text", "text": json.dumps({
         "completed": True, "task_id": task_id, "path": path,
     }, ensure_ascii=False)}]}
@@ -516,6 +679,7 @@ def tool_record_context_usage(args: dict[str, Any], server: str, ca_file: Path, 
     payload = {
         "tool": "memory.record_context_usage",
         "measured": True,
+        "observation_type": args.get("measurement_source", "caller_reported"),
         "input_tokens": args["input_tokens"],
         "output_tokens": args["output_tokens"],
         "model_id": args.get("model_id", ""),

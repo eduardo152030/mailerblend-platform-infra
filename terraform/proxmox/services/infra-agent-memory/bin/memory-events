@@ -73,20 +73,38 @@ def export_events(
     """Return (events, errors, truncated)."""
     if limit < 1 or limit > MAX_LIMIT:
         raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
-    # Ask upstream for one extra so we can detect truncation.
-    query_parts = ["path:_events/"]
-    if correlation_id:
-        query_parts.append(correlation_id)
-    if event_type:
-        query_parts.append(event_type)
-    result = memory.call_tool(server, ca_file, token, "memory_query", {
-        "workspace": workspace, "project": project,
-        "query": " ".join(query_parts), "limit": limit + 1,
-    })
-    data = memory.extract_text(result) or {}
-    hits = data.get("hits", []) if isinstance(data, dict) else []
-    truncated = len(hits) > limit
-    hits = hits[:limit]
+    # Workstream D: upstream memory_query has a hard ~100-result cap per call and
+    # no usable cursor (as_of does not page). Complete export is achieved by
+    # recursive hex-bucket scanning on path_prefix (event pages are UUID-named).
+    # Any bucket still at the cap after two hex levels is reported incomplete.
+    HEX = "0123456789abcdef"
+    CAP = 100
+    hits_by_path: dict[str, dict[str, Any]] = {}
+    incomplete_prefixes: list[str] = []
+
+    def _scan(prefix: str) -> None:
+        result = memory.call_tool(server, ca_file, token, "memory_query", {
+            "workspace": workspace, "project": project,
+            "query": "event", "path_prefix": prefix, "limit": CAP,
+        })
+        data = memory.extract_text(result) or {}
+        hits = data.get("hits", []) if isinstance(data, dict) else []
+        if len(hits) >= CAP:
+            depth = len(prefix) - len("_events/")
+            if depth < 2:
+                for c in HEX:
+                    _scan(prefix + c)
+                return
+            incomplete_prefixes.append(prefix)
+            return
+        for h in hits:
+            p = h.get("path")
+            if p:
+                hits_by_path[p] = h
+
+    _scan("_events/")
+    truncated = bool(incomplete_prefixes)
+    hits = list(hits_by_path.values())
 
     events: list[dict[str, Any]] = []
     errors: list[str] = []
@@ -130,7 +148,7 @@ def export_events(
         if schema_problems:
             errors.append(f"schema validation failed for {path}: {'; '.join(schema_problems)}")
             continue
-        fm["integrity_verified"] = adapter.verify_envelope(fm, token)
+        fm["integrity_verified"] = adapter.verify_record(fm, payload, token)
         fm["payload"] = payload
         events.append(fm)
     events.sort(key=lambda e: e.get("timestamp", ""))
@@ -164,7 +182,7 @@ def main() -> int:
     token = memory.load_token(memory.default_token_file(agent))
     ca_file = memory.default_ca_file()
     if args.drain_spool:
-        result = adapter.drain_spool(args.server, ca_file, token)
+        result = adapter.drain_spool(args.server, ca_file, token, agent)
         print(json.dumps({"spool_drain": result}, ensure_ascii=False, indent=2))
         return 0 if result["failed"] == 0 else 1
     try:
@@ -181,10 +199,12 @@ def main() -> int:
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
+    complete = (not truncated) and not errors
     out = json.dumps({
         "events": events,
         "count": len(events),
         "truncated": truncated,
+        "complete": complete,
         "errors": errors,
     }, ensure_ascii=False, indent=2)
     if args.output:

@@ -155,7 +155,7 @@ class TestFailedEventWritesSpool(unittest.TestCase):
                     with mock.patch("sys.stderr", new_callable=io.StringIO):
                         adapter.emit_event(SERVER, Path("/ca.crt"), "token", "memory.created",
                                            "w", "p", "kimi", "c", "success", {}, event_id="spool-reliability-1")
-            spooled = list(spool.glob("*.json"))
+            spooled = list(spool.rglob("*.json"))
             self.assertEqual(len(spooled), 1)
             record = json.loads(spooled[0].read_text())
             self.assertEqual(record["envelope"]["event_id"], "spool-reliability-1")

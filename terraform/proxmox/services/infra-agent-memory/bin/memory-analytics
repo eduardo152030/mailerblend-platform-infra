@@ -27,7 +27,7 @@ memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
 events = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
 
 
-def aggregate(project_events: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+def aggregate(project_events: dict[str, list[dict[str, Any]]], completeness: dict[str, bool] | None = None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "generated_by": "memory-analytics",
         "source": "ct640 _events export",
@@ -46,11 +46,23 @@ def aggregate(project_events: dict[str, list[dict[str, Any]]]) -> dict[str, Any]
     session_starts: dict[str, str] = {}
     durations: list[float] = []
 
+    all_event_ids: set[str] = set()
     for project, evs in project_events.items():
+        # D: deduplicate by event_id before aggregation.
+        deduped: list[dict[str, Any]] = []
+        for e in evs:
+            eid = e.get("event_id")
+            if eid and eid in all_event_ids:
+                continue
+            if eid:
+                all_event_ids.add(eid)
+            deduped.append(e)
+        evs = deduped
         proj_summary: dict[str, Any] = {
             "event_count": len(evs),
             "events_by_type": defaultdict(int),
             "knowledge_created": 0,
+            "unique_knowledge_pages": set(),
             "retrievals": 0,
             "confirmed_reuse": 0,
             "tasks_completed": 0,
@@ -65,6 +77,9 @@ def aggregate(project_events: dict[str, list[dict[str, Any]]]) -> dict[str, Any]
             payload = e.get("payload") or {}
             if et == "memory.created":
                 proj_summary["knowledge_created"] += 1
+                p = payload.get("path")
+                if p:
+                    proj_summary["unique_knowledge_pages"].add(p)
             elif et == "memory.retrieved":
                 proj_summary["retrievals"] += 1
             elif et == "memory.reused":
@@ -94,6 +109,7 @@ def aggregate(project_events: dict[str, list[dict[str, Any]]]) -> dict[str, Any]
             elif et == "context.usage":
                 result["portfolio"]["total_input_tokens"] += int(payload.get("input_tokens") or 0)
                 result["portfolio"]["total_output_tokens"] += int(payload.get("output_tokens") or 0)
+        proj_summary["export_complete"] = (completeness or {}).get(project, False)
         result["projects"][project] = proj_summary
         result["portfolio"]["total_events"] += len(evs)
 
@@ -116,6 +132,9 @@ def aggregate(project_events: dict[str, list[dict[str, Any]]]) -> dict[str, Any]
     result["portfolio"]["task_outcomes"] = dict(result["portfolio"]["task_outcomes"])
     for p in result["projects"].values():
         p["events_by_type"] = dict(p["events_by_type"])
+        p["unique_knowledge_pages"] = len(p["unique_knowledge_pages"])
+    result["portfolio"]["unique_events_deduplicated"] = len(all_event_ids)
+    result["portfolio"]["event_counts_are_events_not_pages"] = True
     return result
 
 
@@ -142,17 +161,19 @@ def main() -> int:
     ca_file = memory.default_ca_file()
 
     project_events: dict[str, list[dict[str, Any]]] = {}
+    completeness: dict[str, bool] = {}
     for project in args.project:
         evs, errors, truncated = events.export_events(
             agent, args.server, ca_file, token, args.workspace, project, limit=args.limit,
         )
         project_events[project] = evs
-        if truncated:
-            print(f"warning: project {project} export truncated at {args.limit}", file=sys.stderr)
-        if errors:
-            print(f"warning: project {project} export had {len(errors)} read errors", file=sys.stderr)
+        completeness[project] = (not truncated) and not errors
+        if not completeness[project]:
+            print(f"warning: project {project} export INCOMPLETE (truncated={truncated}, errors={len(errors)}); dataset must not be presented as complete", file=sys.stderr)
 
-    out = json.dumps(aggregate(project_events), ensure_ascii=False, indent=2)
+    result = aggregate(project_events, completeness)
+
+    out = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:
         Path(args.output).write_text(out, encoding="utf-8")
     else:
