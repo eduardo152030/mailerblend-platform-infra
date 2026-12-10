@@ -2,6 +2,12 @@
 # These rules are loaded by the Prometheus instance running on CT610 via the
 # scrape config snippet in scrape.yml. Labels must match the scrape target
 # labels defined there.
+#
+# Relationship with services/infra-prom/config/rules/ct640-alerts.yml:
+# The versioned and deployed rule on CT610 is ct640-alerts.yml, which monitors
+# external availability via Blackbox probe_success plus target absence and disk
+# usage. This file documents the native job="agent_memory" scrape variant and is
+# not deployed alongside ct640-alerts.yml to avoid duplicate group/rule names.
 
 groups:
 - name: infra_agent_memory

@@ -167,3 +167,16 @@ modules:
       tls_config:
         insecure_skip_verify: false
       valid_status_codes: [200]
+  http_2xx_infra_agent_memory:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      follow_redirects: false
+      preferred_ip_protocol: ip4
+      tls_config:
+        ca_file: /etc/blackbox/certs/infra-agent-memory.crt
+        insecure_skip_verify: false
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp:
+      - '"status"\s*:\s*"ok"'
