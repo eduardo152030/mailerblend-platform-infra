@@ -133,3 +133,13 @@ Against the 9 PO analytics questions in `docs/analytics-feasibility-matrix.md`:
 Summary: 0 of 9 fully reliable, 2 partially answerable (Q2, Q9), 7 blocked on
 instrumentation. The readiness gate for any dashboard is the instrumentation
 list above, not visualization work.
+
+---
+
+## Amendment (Phase III, PR #371)
+
+The sample dataset above (~97 events) was produced with a rank-limited export.
+Verified complete export (hex-bucket scan) shows **321 unique events**
+(kimi 218 / mca 103) and **150 unique knowledge pages** in
+`platform/agent-memory-platform`. Treat all pre-PR #371 counts as lower bounds.
+See `docs/analytics-feasibility-matrix.md` (Phase III verified evidence section).
