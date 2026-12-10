@@ -1,3 +1,12 @@
+## Fase 7 · Política interina de espera determinista para agentes · READY_FOR_INDEPENDENT_REVIEW (local)
+
+10 de diciembre de 2026 (Europe/Madrid). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
+[Documentación](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md) · Rama local
+`feat/agent-adaptive-wait-interim`. Preparación local del monitor determinista (`pidfd`/5 s),
+política canónica validada por schema, launcher MCA aislado, integración compacta con AI-Memory
+y medición A/B sintética. **Sin push, PR ni activación en producción** hasta autorización expresa
+del Product Owner y revisión independiente de KIMI_MOONSHOT_AI.
+
 ## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
 
 5 de diciembre de 2026 (Europe/Madrid). [Épica #309](https://github.com/eduardo152030/mailerblend-platform-infra/issues/309).

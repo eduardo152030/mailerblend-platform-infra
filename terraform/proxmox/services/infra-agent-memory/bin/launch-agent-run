@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Private per-run launcher for local engineering agents (MCA first).
+
+Creates a unique run_id, freezes the validated policy snapshot, starts the agent
+in a new process session (so supervisor tool timeouts never kill it), and writes
+the authoritative numeric exit status atomically as <run_id>.exit.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from uuid import uuid4
+
+BIN_DIR = Path(__file__).resolve().parent
+wpl = SourceFileLoader("wait_policy_lib", str(BIN_DIR / "wait-policy-lib")).load_module()
+
+
+def default_runs_root() -> Path:
+    runtime_dir = os.getenv("XDG_RUNTIME_DIR")
+    if runtime_dir and Path(runtime_dir).is_dir():
+        return Path(runtime_dir) / "infra-agent-memory" / "runs"
+    return Path.home() / ".local" / "state" / "infra-agent-memory" / "runs"
+
+
+def ensure_private_dir(path: Path) -> Path:
+    if path.exists() or path.is_symlink():
+        return wpl.validate_private_dir(path)
+    parent = path.parent
+    if parent != path:
+        ensure_private_dir(parent)
+    path.mkdir(mode=0o700)
+    return wpl.validate_private_dir(path)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="launch-mca-run.sh")
+    p.add_argument("--task-id", required=True)
+    p.add_argument("--workdir", default=os.getcwd())
+    p.add_argument("--project")
+    p.add_argument("--category")
+    p.add_argument("--supervisor", default="kimi")
+    p.add_argument("--workstream-id")
+    p.add_argument("--prompt")
+    p.add_argument("--prompt-file")
+    p.add_argument("--policy", default=str(wpl.DEFAULT_POLICY_PATH))
+    p.add_argument("--runs-root", default=str(default_runs_root()))
+    p.add_argument("--mca-bin", default="mac-coding-agent")
+    p.add_argument("--dry-run-command", help="Synthetic command for local tests (never uses a model)")
+    p.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--run-dir", help=argparse.SUPPRESS)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if not wpl.TASK_ID_RE.fullmatch(args.task_id) or ".." in args.task_id:
+        print("error: invalid task_id", file=sys.stderr)
+        return 2
+    if args.worker:
+        return run_worker(args)
+
+    try:
+        policy, source, overrides = wpl.resolve_policy(
+            Path(args.policy), state_dir=wpl.default_state_dir(),
+            agent="mca", project=args.project, category=args.category,
+        )
+        runs_root = ensure_private_dir(Path(args.runs_root))
+        task_root = ensure_private_dir(runs_root / args.task_id)
+    except (wpl.PolicyError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = f"{stamp}-{uuid4().hex[:12]}"
+    run_dir = ensure_private_dir(task_root / run_id)
+    policy_hash = wpl.compute_policy_hash(policy)
+    snapshot = {
+        "policy": policy,
+        "policy_hash": policy_hash,
+        "policy_source": source,
+        "applied_overrides": overrides,
+        "frozen_at_utc": wpl.utc_now_iso(),
+    }
+    wpl.atomic_write_json(run_dir / "policy.json", snapshot)
+
+    log_path = run_dir / "agent.log"
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    os.close(fd)
+
+    if args.dry_run_command:
+        cmd = ["bash", "-c", args.dry_run_command]
+    else:
+        cmd = [args.mca_bin]
+        if args.prompt_file:
+            cmd += ["--prompt", Path(args.prompt_file).read_text(encoding="utf-8")]
+        elif args.prompt:
+            cmd += ["--prompt", args.prompt]
+        else:
+            print("error: --prompt, --prompt-file or --dry-run-command required", file=sys.stderr)
+            return 2
+
+    worker_cmd = [
+        sys.executable, str(BIN_DIR / "launch-agent-run"),
+        "--worker", "--task-id", args.task_id, "--run-dir", str(run_dir),
+        "--workdir", args.workdir, "--supervisor", args.supervisor,
+    ]
+    if args.project:
+        worker_cmd += ["--project", args.project]
+    if args.workstream_id:
+        worker_cmd += ["--workstream-id", args.workstream_id]
+
+    cmd_file = run_dir / ".command.json"
+    fd = os.open(cmd_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(cmd, fh)
+
+    proc = subprocess.Popen(
+        worker_cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True,
+    )
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        if (run_dir / "TASK.json").exists():
+            break
+        if proc.poll() is not None:
+            print("error: launcher worker exited before TASK.json", file=sys.stderr)
+            return 7
+        time.sleep(0.05)
+    else:
+        print("error: launcher worker did not initialize TASK.json", file=sys.stderr)
+        return 7
+
+    meta = wpl.read_bounded_json(run_dir / "TASK.json")
+    out = {
+        "schema_version": 1,
+        "task_id": args.task_id,
+        "run_id": run_id,
+        "run_dir": str(run_dir),
+        "log": str(log_path),
+        "exit_file": str(run_dir / f"{run_id}.exit"),
+        "agent_pid": meta["pid"],
+        "policy_version": policy["policy_version"],
+        "policy_hash": policy_hash,
+        "policy_status": policy["status"],
+        "policy_source": source,
+    }
+    print(json.dumps(out, separators=(",", ":")))
+    return 0
+
+
+
+def run_worker(args: argparse.Namespace) -> int:
+    run_dir = wpl.validate_private_dir(Path(args.run_dir))
+    cmd_file = run_dir / ".command.json"
+    cmd = json.loads(cmd_file.read_text(encoding="utf-8"))
+    cmd_file.unlink(missing_ok=True)
+    meta_path = run_dir / "TASK.json"
+    run_id = run_dir.name
+    task_id = run_dir.parent.name
+    snap = wpl.read_bounded_json(run_dir / "policy.json")
+    started_epoch = time.time()
+    started_utc = wpl.utc_now_iso()
+
+    log_fd = os.open(run_dir / "agent.log", os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW)
+    try:
+        child = subprocess.Popen(
+            cmd, cwd=args.workdir, stdin=subprocess.DEVNULL,
+            stdout=log_fd, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True,
+        )
+    finally:
+        os.close(log_fd)
+
+    ticks = None
+    try:
+        stat_raw = Path(f"/proc/{child.pid}/stat").read_text(encoding="ascii")
+        ticks = int(stat_raw[stat_raw.rfind(")") + 2 :].split()[19])
+    except (OSError, ValueError, IndexError):
+        pass
+
+    meta = {
+        "schema_version": 1,
+        "task_id": task_id,
+        "run_id": run_id,
+        "agent": "mca",
+        "supervisor": args.supervisor,
+        "project": args.project,
+        "workstream_id": args.workstream_id,
+        "pid": child.pid,
+        "proc_start_ticks": ticks,
+        "launch_state": "RUNNING",
+        "started_at_utc": started_utc,
+        "started_epoch": started_epoch,
+        "policy_version": snap["policy"]["policy_version"],
+        "policy_hash": snap["policy_hash"],
+    }
+    wpl.atomic_write_json(meta_path, meta)
+    rc = child.wait()
+    finished_utc = wpl.utc_now_iso()
+    tmp_exit = run_dir / f".{run_id}.exit.{uuid4().hex}.tmp"
+    exit_path = run_dir / f"{run_id}.exit"
+    fd = os.open(tmp_exit, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="ascii") as fh:
+            fh.write(f"{rc}\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_exit, exit_path)
+    finally:
+        tmp_exit.unlink(missing_ok=True)
+    meta.update({"launch_state": "EXITED", "finished_at_utc": finished_utc, "agent_exit_code": rc})
+    wpl.atomic_write_json(meta_path, meta)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

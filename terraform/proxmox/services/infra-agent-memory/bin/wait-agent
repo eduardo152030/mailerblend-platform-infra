@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Deterministic local wait monitor for engineering agents (interim version).
+
+- Read-only observation; never signals, kills or restarts the monitored agent.
+- Event-driven completion via Linux pidfd when available; 5s lightweight fallback.
+- Monotonic clock for all wait/idle thresholds; UTC timestamps only for evidence.
+- Emits exactly one JSON line on stdout for every documented exit path.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import hashlib
+import json
+import os
+import re
+import select
+import signal
+import stat
+import sys
+import time
+from datetime import datetime, timezone
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any
+
+BIN_DIR = Path(__file__).resolve().parent
+wpl = SourceFileLoader("wait_policy_lib", str(BIN_DIR / "wait-policy-lib")).load_module()
+
+STATE_TO_EXIT = {
+    "EXITED": 0,
+    "USAGE": 2,
+    "REPETITION_OBSERVED": 3,
+    "LOOPING": 3,  # Backward-compatible alias for exit code 3.
+    "IDLE": 4,
+    "STILL_RUNNING": 5,
+    "INVALID_EXIT": 6,
+    "MONITOR_ERROR": 7,
+}
+EXIT_CODE_RE = re.compile(r"^-?[0-9]{1,3}$")
+MAX_EXIT_FILE_BYTES = 64
+EXIT_GRACE_SECONDS = 1.0
+TOOL_TIMEOUT_MARGIN_SECONDS = 5
+
+
+class MonitorError(Exception):
+    def __init__(self, reason_code: str, message: str) -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
+
+
+def emit(payload: dict[str, Any]) -> None:
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+
+
+def error_payload(task: str, run_id: str, state: str, reason: str, elapsed: float = 0.0) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "task": task,
+        "task_id": task,
+        "run_id": run_id or None,
+        "state": state,
+        "process_state": "UNKNOWN",
+        "activity_assessment": "UNKNOWN",
+        "task_outcome": "NONE",
+        "elapsed_seconds": round(max(0.0, elapsed), 3),
+        "agent_exit_code": None,
+        "reason_code": reason,
+        "observations": {"monitor_checks": 0, "diagnostic_checks": 0},
+    }
+
+
+def parse_positive_int(value: str, name: str, maximum: int = 86400) -> int:
+    if not re.fullmatch(r"[1-9][0-9]{0,8}", value):
+        raise wpl.PolicyError("INVALID_NUMERIC", f"{name} must be a positive integer")
+    number = int(value)
+    if number > maximum:
+        raise wpl.PolicyError("INVALID_NUMERIC", f"{name} exceeds maximum {maximum}")
+    return number
+
+
+def proc_state_and_ticks(pid: int) -> tuple[str, int] | None:
+    """Return (state, starttime_ticks) from /proc/<pid>/stat, or None if gone."""
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text(encoding="ascii")
+        rparen = raw.rfind(")")
+        fields = raw[rparen + 2 :].split()
+        return fields[0], int(fields[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+class ExitFile:
+    """Validates and reads the run-scoped terminal exit status."""
+
+    def __init__(self, run_dir: Path, run_id: str, min_mtime: float | None) -> None:
+        self.path = run_dir / f"{run_id}.exit"
+        self.run_dir = run_dir
+        self.min_mtime = min_mtime
+
+    def read(self) -> tuple[str, int | None, float | None]:
+        """Return ('missing'|'valid'|'invalid'|'stale', code, mtime_epoch)."""
+        if not self.path.exists() and not self.path.is_symlink():
+            return "missing", None, None
+        try:
+            st = os.lstat(self.path)
+            if not stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
+                return "invalid", None, None
+            if st.st_uid != os.getuid() or (st.st_mode & 0o022):
+                raise MonitorError("UNSAFE_PERMISSIONS", "exit file ownership/permissions unsafe")
+            if self.min_mtime is not None and st.st_mtime < self.min_mtime - 2.0:
+                return "stale", None, st.st_mtime
+            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            try:
+                raw = os.read(fd, MAX_EXIT_FILE_BYTES + 1)
+            finally:
+                os.close(fd)
+        except FileNotFoundError:
+            return "missing", None, None
+        if len(raw) > MAX_EXIT_FILE_BYTES:
+            return "invalid", None, st.st_mtime
+        try:
+            text = raw.decode("ascii").strip()
+        except UnicodeDecodeError:
+            return "invalid", None, st.st_mtime
+        if not EXIT_CODE_RE.fullmatch(text):
+            return "invalid", None, st.st_mtime
+        code = int(text)
+        if abs(code) > 255:
+            return "invalid", None, st.st_mtime
+        return "valid", code, st.st_mtime
+
+
+class LogObserver:
+    """Bounded, read-only log activity and repetition observer."""
+
+    def __init__(self, run_dir: Path, run_id: str, task_id: str, pattern: str, window: int, max_lines: int) -> None:
+        candidates = [run_dir / "agent.log", run_dir / f"{run_id}.log", run_dir / f"{task_id}.log"]
+        self.path = next((p for p in candidates if p.exists() or p.is_symlink()), candidates[0])
+        self.regex = re.compile(pattern)
+        self.window = window
+        self.max_lines = max_lines
+        self.fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        st = os.fstat(self.fd)
+        if not stat.S_ISREG(st.st_mode):
+            os.close(self.fd)
+            raise MonitorError("TELEMETRY_UNAVAILABLE", "log is not a regular file")
+        if st.st_uid != os.getuid() or (st.st_mode & 0o022):
+            os.close(self.fd)
+            raise MonitorError("UNSAFE_PERMISSIONS", "log ownership/permissions unsafe")
+
+    def close(self) -> None:
+        os.close(self.fd)
+
+    def sample(self) -> tuple[tuple[int, int], int, str | None]:
+        """Return ((size, mtime_ns), max_action_repeats, action_hash)."""
+        st = os.fstat(self.fd)
+        read_size = min(st.st_size, self.window)
+        offset = st.st_size - read_size
+        raw = os.pread(self.fd, read_size, offset) if read_size > 0 else b""
+        text = raw.decode("utf-8", errors="replace")
+        lines = text.splitlines()[-self.max_lines :]
+        counts: collections.Counter[str] = collections.Counter()
+        for line in lines:
+            if self.regex.search(line):
+                # Normalize trailing whitespace only; never persist or emit the command.
+                counts[line.strip()] += 1
+        top_line, top_count = counts.most_common(1)[0] if counts else ("", 0)
+        action_hash = hashlib.sha256(top_line.encode("utf-8")).hexdigest() if top_count else None
+        return (st.st_size, st.st_mtime_ns), top_count, action_hash
+
+
+def load_frozen_policy(
+    run_dir: Path, task_meta: dict[str, Any], canonical: Path, state_dir: Path | None,
+    agent: str, project: str | None, category: str | None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    snapshot_path = run_dir / "policy.json"
+    if snapshot_path.exists() or snapshot_path.is_symlink():
+        snap = wpl.read_bounded_json(snapshot_path)
+        policy = snap.get("policy")
+        expected_hash = snap.get("policy_hash") or task_meta.get("policy_hash")
+        if not isinstance(policy, dict) or not isinstance(expected_hash, str):
+            raise wpl.PolicyError("INVALID_CONFIG", "frozen policy snapshot incomplete")
+        actual_hash = wpl.compute_policy_hash(policy)
+        if actual_hash != expected_hash or (task_meta.get("policy_hash") and task_meta["policy_hash"] != expected_hash):
+            raise wpl.PolicyError("POLICY_HASH_MISMATCH", "frozen policy hash does not match run metadata")
+        wpl.validate_policy(policy)
+        return policy, snap.get("applied_overrides", [])
+    policy, _source, overrides = wpl.resolve_policy(
+        canonical, state_dir=state_dir, agent=agent, project=project, category=category
+    )
+    if task_meta.get("policy_hash") and task_meta["policy_hash"] != wpl.compute_policy_hash(policy):
+        raise wpl.PolicyError("POLICY_HASH_MISMATCH", "canonical policy changed since launch")
+    return policy, overrides
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="wait-mca.sh",
+        description="Deterministic local wait monitor (never kills or polls with a commercial model).",
+    )
+    parser.add_argument("task_id", help="Task identifier (alphanumeric, dot, underscore, hyphen)")
+    parser.add_argument("max_seconds", nargs="?", help="Maximum wait budget in seconds (overrides policy)")
+    parser.add_argument("idle_seconds", nargs="?", help="Inactivity observation threshold in seconds")
+    parser.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", "mca"))
+    parser.add_argument("--run-dir", required=True, help="Private per-run directory (0700)")
+    parser.add_argument("--run-id", help="Unique run identifier; defaults to TASK.json run_id")
+    parser.add_argument("--policy", default=str(wpl.DEFAULT_POLICY_PATH))
+    parser.add_argument("--state-dir", default=str(wpl.default_state_dir()))
+    parser.add_argument("--project")
+    parser.add_argument("--category")
+    parser.add_argument("--runtime", help="Supervisor runtime key to cap foreground wait budget")
+    return parser
+
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    try:
+        args = parser.parse_intermixed_args(argv)
+    except SystemExit as exc:
+        if exc.code == 0:
+            return 0
+        emit(error_payload("", "", "USAGE", "INVALID_ARGUMENTS"))
+        return 2
+
+    task_id = args.task_id or ""
+    run_id = args.run_id or ""
+    t0 = time.monotonic()
+    interrupted = False
+
+    def _on_signal(signum: int, _frame: Any) -> None:
+        nonlocal interrupted
+        interrupted = True
+
+    signal.signal(signal.SIGTERM, _on_signal)
+    signal.signal(signal.SIGINT, _on_signal)
+
+    try:
+        if not wpl.TASK_ID_RE.fullmatch(task_id) or ".." in task_id:
+            raise wpl.PolicyError("INVALID_TASK_ID", "task_id must match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+        if run_id and (not wpl.RUN_ID_RE.fullmatch(run_id) or ".." in run_id):
+            raise wpl.PolicyError("INVALID_RUN_ID", "unsafe run_id")
+        for forbidden in ("MCA_LOG", "MCA_EXIT", "MCA_ACTIVITY_FILES"):
+            if os.getenv(forbidden):
+                raise wpl.PolicyError("UNSAFE_ENV_OVERRIDE", f"{forbidden} override is not allowed")
+        run_dir = wpl.validate_private_dir(Path(args.run_dir))
+        task_meta_path = run_dir / "TASK.json"
+        task_meta = wpl.read_bounded_json(task_meta_path) if task_meta_path.exists() else {}
+        if task_meta.get("task_id") and task_meta["task_id"] != task_id:
+            raise wpl.PolicyError("RUN_MISMATCH", "task_id does not match TASK.json")
+        run_id = run_id or task_meta.get("run_id") or ""
+        if not run_id or not wpl.RUN_ID_RE.fullmatch(run_id) or ".." in run_id:
+            raise wpl.PolicyError("INVALID_RUN_ID", "run_id required from --run-id or TASK.json")
+
+        policy, overrides = load_frozen_policy(
+            run_dir, task_meta, Path(args.policy),
+            Path(args.state_dir) if args.state_dir else None,
+            args.agent, args.project, args.category,
+        )
+        mon = policy["monitor"]
+        poll_s = mon["completion_poll_seconds"]
+        diag_s = mon["diagnostic_interval_seconds"]
+        wait_s = mon["blocking_wait_seconds"]
+        idle_s = mon["idle_threshold_seconds"]
+        if args.max_seconds is not None:
+            wait_s = parse_positive_int(args.max_seconds, "max_seconds")
+        if args.idle_seconds is not None:
+            idle_s = parse_positive_int(args.idle_seconds, "idle_seconds")
+        if args.runtime:
+            rt = policy.get("profiles", {}).get(args.agent, {}).get("supervisor_runtimes", {}).get(args.runtime)
+            if not rt:
+                raise wpl.PolicyError("UNKNOWN_RUNTIME", f"no supervisor runtime profile for {args.runtime}")
+            wait_s = min(wait_s, max(1, rt["max_foreground_tool_seconds"] - TOOL_TIMEOUT_MARGIN_SECONDS))
+    except wpl.PolicyError as exc:
+        emit({**error_payload(task_id, run_id, "USAGE", exc.reason_code),
+              "policy_version": None, "policy_hash": None})
+        return 2
+    except MonitorError as exc:
+        emit(error_payload(task_id, run_id, "MONITOR_ERROR", exc.reason_code))
+        return 7
+
+    policy_hash = wpl.compute_policy_hash(policy)
+    started_epoch = task_meta.get("started_epoch")
+    exit_file = ExitFile(run_dir, run_id, started_epoch)
+    pid = task_meta.get("pid")
+    expected_ticks = task_meta.get("proc_start_ticks")
+
+    pidfd: int | None = None
+    poller = select.poll()
+    try:
+        if isinstance(pid, int) and pid > 0:
+            current = proc_state_and_ticks(pid)
+            if current is not None and current[0] != "Z":
+                if expected_ticks is not None and current[1] != expected_ticks:
+                    current = None  # PID reused by an unrelated process; never attach to it.
+                else:
+                    try:
+                        pidfd = os.pidfd_open(pid, 0)
+                        poller.register(pidfd, select.POLLIN)
+                    except (AttributeError, PermissionError, OSError):
+                        pidfd = None
+
+        try:
+            observer = LogObserver(
+                run_dir, run_id, task_id, mon["action_pattern"],
+                mon["log_window_bytes"], mon["max_diagnostic_lines"],
+            )
+        except OSError as exc:
+            status, code, mtime = exit_file.read()
+            if status == "valid":
+                emit_result(task_id, run_id, policy, policy_hash, "EXITED", "EXITED", t0,
+                            agent_exit_code=code, process_exited=True)
+                return 0
+            if exc.errno == 40:
+                raise MonitorError("UNSAFE_LOG_PATH", "symlinked log rejected") from exc
+            raise MonitorError("TELEMETRY_UNAVAILABLE", "agent log missing or unreadable")
+
+        last_sig, max_repeats, action_hash = observer.sample()
+        last_activity = t0
+        next_diag = t0 + diag_s
+        deadline = t0 + wait_s
+        monitor_checks = 0
+        diag_checks = 0
+        exited_since: float | None = None
+        last_idle_s = 0.0
+
+
+        def process_alive() -> bool:
+            if not isinstance(pid, int) or pid <= 0:
+                return True  # No PID contract: rely solely on exit file and log.
+            if exited_since is not None:
+                return False
+            info = proc_state_and_ticks(pid)
+            if info is None or info[0] == "Z":
+                return False
+            if expected_ticks is not None and info[1] != expected_ticks:
+                return False
+            return True
+
+        while True:
+            now = time.monotonic()
+            status, code, exit_mtime = exit_file.read()
+            if status == "valid":
+                observer.close()
+                emit_result(task_id, run_id, policy, policy_hash, "EXITED", "EXITED", t0,
+                            agent_exit_code=code, process_exited=True, exit_mtime=exit_mtime,
+                            checks=monitor_checks, diag_checks=diag_checks,
+                            repeats=max_repeats, action_hash=action_hash, idle_s=last_idle_s)
+                return 0
+            if status in ("invalid", "stale"):
+                observer.close()
+                emit_result(task_id, run_id, policy, policy_hash, "INVALID_EXIT", "EXITED", t0,
+                            reason_code="INVALID_EXIT_FORMAT" if status == "invalid" else "STALE_EXIT_FILE",
+                            checks=monitor_checks, diag_checks=diag_checks)
+                return 6
+            if interrupted:
+                observer.close()
+                emit_result(task_id, run_id, policy, policy_hash, "STILL_RUNNING", "UNKNOWN", t0,
+                            reason_code="MONITOR_INTERRUPTED", checks=monitor_checks, diag_checks=diag_checks)
+                return 5
+
+            alive = process_alive()
+            if not alive and exited_since is None:
+                exited_since = now
+            if not alive and now - (exited_since or now) >= EXIT_GRACE_SECONDS:
+                observer.close()
+                emit_result(task_id, run_id, policy, policy_hash, "MONITOR_ERROR", "EXITED", t0,
+                            reason_code="EXIT_STATUS_MISSING", telemetry_status="UNAVAILABLE",
+                            checks=monitor_checks, diag_checks=diag_checks)
+                return 7
+            if now >= deadline:
+                observer.close()
+                emit_result(task_id, run_id, policy, policy_hash, "STILL_RUNNING",
+                            "RUNNING" if alive else "EXITED", t0, reason_code="WAIT_BUDGET_EXHAUSTED",
+                            checks=monitor_checks, diag_checks=diag_checks,
+                            repeats=max_repeats, action_hash=action_hash, idle_s=last_idle_s)
+                return 5
+
+            if now >= next_diag:
+                diag_checks += 1
+                try:
+                    sig, repeats, act_hash = observer.sample()
+                except OSError as exc:
+                    observer.close()
+                    raise MonitorError("TELEMETRY_UNAVAILABLE", f"log read failed: {exc.strerror}") from exc
+                if sig != last_sig:
+                    last_sig = sig
+                    last_activity = now
+                if repeats > max_repeats:
+                    max_repeats, action_hash = repeats, act_hash
+                last_idle_s = max(0.0, now - last_activity)
+                if policy["escalation"]["escalate_on_repetition"] and repeats >= policy["repetition"]["observation_threshold"]:
+                    observer.close()
+                    emit_result(task_id, run_id, policy, policy_hash, "REPETITION_OBSERVED",
+                                "RUNNING" if alive else "EXITED", t0, reason_code="REPETITION_THRESHOLD",
+                                checks=monitor_checks, diag_checks=diag_checks,
+                                repeats=repeats, action_hash=act_hash, idle_s=last_idle_s)
+                    return 3
+                if policy["escalation"]["escalate_on_idle"] and last_idle_s >= idle_s:
+                    observer.close()
+                    emit_result(task_id, run_id, policy, policy_hash, "IDLE",
+                                "RUNNING" if alive else "EXITED", t0, reason_code="NO_OBSERVED_ACTIVITY",
+                                checks=monitor_checks, diag_checks=diag_checks,
+                                repeats=max_repeats, action_hash=action_hash, idle_s=last_idle_s)
+                    return 4
+                next_diag = now + diag_s
+
+            remaining_ms = max(1, int((deadline - time.monotonic()) * 1000))
+            diag_ms = max(1, int((next_diag - time.monotonic()) * 1000))
+            timeout_ms = min(remaining_ms, diag_ms, poll_s * 1000)
+            if interrupted:
+                continue
+            if pidfd is not None:
+                events = poller.poll(timeout_ms)
+                if events and not alive:
+                    continue
+            else:
+                time.sleep(timeout_ms / 1000.0)
+            monitor_checks += 1
+    except MonitorError as exc:
+        emit({**error_payload(task_id, run_id, "MONITOR_ERROR", exc.reason_code, time.monotonic() - t0),
+              "policy_version": policy["policy_version"], "policy_hash": policy_hash,
+              "telemetry_status": "UNAVAILABLE"})
+        return 7
+    finally:
+        if pidfd is not None:
+            os.close(pidfd)
+
+
+def emit_result(
+    task_id: str, run_id: str, policy: dict[str, Any], policy_hash: str,
+    state: str, process_state: str, t0: float, *, agent_exit_code: int | None = None,
+    process_exited: bool | None = None, exit_mtime: float | None = None,
+    reason_code: str | None = None, telemetry_status: str = "AVAILABLE",
+    checks: int = 0, diag_checks: int = 0, repeats: int = 0,
+    action_hash: str | None = None, idle_s: float = 0.0,
+) -> None:
+    if reason_code is None:
+        reason_code = "PROCESS_EXITED" if state == "EXITED" else f"{state}_THRESHOLD"
+    elapsed = max(0.0, time.monotonic() - t0)
+    detection_latency_ms: int | None = None
+    if state == "EXITED" and exit_mtime is not None:
+        detection_latency_ms = max(0, round((time.time() - exit_mtime) * 1000))
+    payload = {
+        "schema_version": 1,
+        "task": task_id,
+        "task_id": task_id,
+        "run_id": run_id,
+        "state": state,
+        "process_state": "EXITED" if process_exited else process_state,
+        "activity_assessment": "IDLE" if state == "IDLE" else ("REPETITION_OBSERVED" if state == "REPETITION_OBSERVED" else "ACTIVE"),
+        "task_outcome": "NONE",
+        "telemetry_status": telemetry_status,
+        "policy_version": policy["policy_version"],
+        "policy_hash": policy_hash,
+        "policy_source": policy.get("policy_source", "canonical_repository"),
+        "policy_status": policy["status"],
+        "elapsed_seconds": round(elapsed, 3),
+        "agent_exit_code": agent_exit_code,
+        "reason_code": reason_code,
+        "observations": {
+            "monitor_checks": checks,
+            "diagnostic_checks": diag_checks,
+            "idle_seconds": round(idle_s, 3),
+            "repeats": repeats,
+            "action_hash": action_hash,
+            "completion_detection_latency_ms": detection_latency_ms,
+        },
+    }
+    emit(payload)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

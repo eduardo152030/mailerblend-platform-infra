@@ -1,0 +1,198 @@
+# Política interina de espera determinista para agentes locales
+
+**Versión:** `1.0.0-interim` · **Fecha:** 2026-12-10 (Europe/Madrid)
+**Estado:** `PROPOSED` — preparación local y revisión; **no activada en producción**
+**Plan:** [AGENT-ADAPTIVE-WAIT-INTERIM-PLAN](../../../docs/roadmap/planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md)
+
+## 1. Objetivo y principio de latencia cero
+
+Eliminar el polling comercial `sleep + tail` de KIMI_MOONSHOT_AI, Codex y futuros supervisores
+comerciales mientras MCA (u otro agente local) ejecuta tareas de ingeniería.
+
+- El presupuesto de espera es una **ventana máxima de observación**, nunca un tiempo mínimo.
+- La finalización del proceso se detecta por eventos (`pidfd_open` + `select.poll` en Linux) o,
+  como fallback, con un chequeo ligero cada **5 s** (`completion_poll_seconds`).
+- El diagnóstico (ventana acotada del log) se ejecuta cada **30 s** (`diagnostic_interval_seconds`),
+  separado del chequeo de finalización. Ningún chequeo local invoca un modelo.
+- La lentitud no es un fallo: esta versión interina **no implementa `STALLED`**, no mata procesos
+  y no activa fallback comercial.
+
+## 2. Arquitectura y ubicación
+
+| Componente | Autoridad | Ubicación |
+|---|---|---|
+| Política canónica y schema | Git (`wait-policy.yaml`, `wait-policy.schema.json`) | `services/infra-agent-memory/` |
+| Launcher | `run_id`, PID + `proc_start_ticks`, log nuevo, exit status atómico | `bin/launch-mca-run.sh` → `bin/launch-agent-run` |
+| Monitor local | Espera read-only, reloj monotónico, JSON único | `bin/wait-mca.sh` → `bin/wait-agent` |
+| Resolvedor | Precedencia canónica > LKG verificado > defaults | `bin/wait-policy-lib` |
+| AI-Memory | Resumen compacto e idempotente por ejecución | `bin/wait-memory-report` → `bin/memory-adapter` |
+
+**Desviación de ubicación respecto a la propuesta inicial:** se eligió
+`services/infra-agent-memory/` en lugar de `scripts/knowledge-platform/` porque esta última se
+reserva a la plataforma editorial Outline/Draw.io/PlantUML (Fase VI), mientras que la espera
+determista es transversal a todo agente de ingeniería. Se mantiene una única implementación.
+
+## 3. Instalación e invocación local
+
+No requiere instalar servicios ni modificar `llama-server`. Requiere Python 3.10+ con `yaml` y
+`jsonschema` (ya presentes en la estación de trabajo) y Linux con `/proc`.
+
+```bash
+cd terraform/proxmox/services/infra-agent-memory
+
+# 1. Lanzar una tarea MCA en segundo plano desacoplado (o --dry-run-command para pruebas).
+LAUNCH_JSON=$(bin/launch-mca-run.sh --task-id mi-tarea --workdir "$PWD" \
+  --project platform-infra --prompt "Implementa el cambio acotado")
+RUN_DIR=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["run_dir"])' <<< "$LAUNCH_JSON")
+
+# 2. Espera determinista (una única llamada bloqueante local, acotada por el runtime).
+bin/wait-mca.sh mi-tarea --run-dir "$RUN_DIR" --runtime kimi-code-cli > /tmp/wait-result.json
+
+# 3. Registrar resumen compacto en AI-Memory (tolerante a indisponibilidad).
+bin/wait-memory-report --run-dir "$RUN_DIR" --result-file /tmp/wait-result.json \
+  --workspace mailerblend --project platform-infra
+```
+
+El launcher crea `$XDG_RUNTIME_DIR/infra-agent-memory/runs/<task_id>/<run_id>/` (o
+`~/.local/state/infra-agent-memory/runs/...`) con modo `0700`, log nuevo `0600`, `policy.json`
+congelado y `TASK.json` con `pid` y `proc_start_ticks`. El worker escribe `<run_id>.exit` de
+forma atómica solo cuando el proceso hijo ha terminado realmente.
+
+## 4. Precedencia y validación de configuración
+
+1. **Política canónica del repositorio** (`wait-policy.yaml`): si existe y es válida, se usa.
+   Si está presente pero es inválida, tiene claves desconocidas, rangos fuera de límite, regex
+   incorrecta o permisos inseguros, **falla cerrada** (`USAGE`, exit 2); nunca se sustituye en
+   silencio. Si está `APPROVED`, actualiza el snapshot local last-known-good (`0600`).
+2. **Last-known-good local verificado**: solo cuando la canónica está *ausente*, se carga
+   `<state_dir>/wait-policy.last-good.json` si su `policy_hash` coincide y pasa el schema.
+3. **Defaults explícitos del repositorio** (`REPO_DEFAULTS`): cuando ambas están ausentes.
+
+Los `overrides` por `agent`, `project` o `category` son explícitos, requieren `audit_reason` y
+solo pueden ajustar parámetros numéricos de espera/ventana/repetición. Jamás pueden habilitar
+terminación de procesos ni fallback comercial (`const: false` en el schema).
+
+Cada ejecución congela su política en `policy.json`; cambiar la política canónica a mitad de una
+ejecución no altera la espera en curso, y una manipulación del snapshot se rechaza por hash.
+
+## 5. Contrato de salida y códigos de retorno
+
+`stdout` emite **exactamente una línea JSON** válida; `stderr` solo contiene diagnósticos
+estáticos. Nunca se incluyen comandos, prompts ni extractos del log.
+
+| Exit | `state` | Significado interino |
+|---:|---|---|
+| 0 | `EXITED` | Exit status válido recibido (`agent_exit_code` real). **No implica éxito de ingeniería** (`task_outcome` sigue en `NONE`). |
+| 2 | `USAGE` | Argumentos, configuración, ruta o snapshot de política inválidos/no autorizados. |
+| 3 | `REPETITION_OBSERVED` | Umbral de repetición alcanzado **solo si** `escalate_on_repetition=true` (desactivado por defecto). Sustituye al nombre `LOOPING` para no afirmar un bucle real. |
+| 4 | `IDLE` | Ausencia de actividad en el log **solo si** `escalate_on_idle=true` (desactivado por defecto). Nunca equivale a `STALLED`. |
+| 5 | `STILL_RUNNING` | Presupuesto máximo de observación agotado o monitor interrumpido; el agente sigue vivo. |
+| 6 | `INVALID_EXIT` | Exit file vacío, malformado, fuera de rango o anterior al inicio de la ejecución. |
+| 7 | `MONITOR_ERROR` | Telemetría ausente/ilegible, symlink rechazado o exit status ausente tras finalizar el proceso. |
+
+Campos principales: `schema_version`, `task_id`, `run_id`, `state`, `process_state`,
+`activity_assessment`, `task_outcome`, `telemetry_status`, `policy_version`, `policy_hash`,
+`policy_source`, `policy_status`, `elapsed_seconds`, `agent_exit_code`, `reason_code` y
+`observations` (`monitor_checks`, `diagnostic_checks`, `idle_seconds`, `repeats`, `action_hash`,
+`completion_detection_latency_ms`).
+
+## 6. Política del supervisor y compatibilidad de wake-up
+
+El supervisor asigna la tarea una sola vez. Durante la espera ordinaria no razona, no ejecuta
+`sleep + tail`, no lee transcripts completos y no envía informes de estado rutinarios. Solo
+reanuda razonamiento ante un resultado terminal, un error verificado del monitor, una decisión
+de autorización necesaria o la imposibilidad de continuar la espera bloqueante.
+
+| Runtime | Capacidad verificada (solo lectura) | Estrategia de espera soportada | Límite / restricción |
+|---|---|---|---|
+| **Kimi Code CLI 2.9.0** (comercial KIMI_MOONSHOT_AI) | `Bash` foreground: defecto 60 s, **máx 300 s** (`BashInputSchema` en `main.mjs`). Al agotarse pasa a background sin matar por defecto. Dispone de `WaitFor` nativo para tareas background del propio CLI y notificación automática al completar. Soporta `-p` (no interactivo) y `-S`/`-c` (reanudar sesión). | Invocar `wait-mca.sh ... --runtime kimi-code-cli` (espera local de hasta 295 s). Al vencer, cada reinvocación del CLI **vuelve a invocar al modelo comercial** y debe contabilizarse. | Una instrucción de prompt no impide que el CLI razone tras cada tool response. `WaitFor` nativo solo supervisa tareas del propio proceso Kimi CLI, no un MCA externo. No se construye relanzamiento automático en esta fase. |
+| **MCA** (`mac-coding-agent` 2.9.0 sobre Qwen4 local) | `Bash` con las mismas cotas del framework, pero `[tools] enabled` en `agent-home/config.toml` solo habilita `Read, Write, Edit, Bash, Glob, Grep` (`WaitFor` deshabilitado). Proveedor fijo `http://192.168.1.61:8080/v1`. | Como ejecutor, se lanza mediante `launch-mca-run.sh` en sesión de proceso propia. | Nunca cambia a proveedor comercial; su inferencia es local. |
+| **Cline (VS Code)** | `run_commands` con `timeout` configurable en el comando. | Llamada bloqueante local acotada por perfil `cline` (`120 s` por defecto). | El timeout de la herramienta no termina al agente lanzado por `launch-mca-run.sh`. |
+| **Codex CLI** | **No ejecutado** por prohibición expresa de la misión. | Pendiente de verificación de `--help` cuando el PO lo autorice. | Sin capacidades asumidas ni relanzamiento automático. |
+
+## 7. Revisión de seguridad
+
+- **W01/W04/W05 (proceso y FS):** el agente se lanza con `start_new_session=True`; un timeout o
+  señal sobre el monitor nunca termina al agente. El monitor rechaza symlinks en cualquier
+  componente del `run_dir`, logs o exit files (`O_NOFOLLOW` + `lstat`), exige `0700` en el
+  directorio y propiedad del UID actual, y vincula el PID con `proc_start_ticks` para evitar
+  reutilización de PID. Las variables `MCA_LOG`, `MCA_EXIT` y `MCA_ACTIVITY_FILES` se rechazan.
+- **W06/W11 (configuración):** validación JSON Schema Draft-07 estricta, límites enteros,
+  `additionalProperties: false`, regex acotada y overrides auditados. Configuración presente pero
+  inválida falla cerrada (`USAGE`, exit 2).
+- **W07/W08 (salida y telemetría):** exactamente una línea JSON por ejecución; los secretos
+  canary en logs no aparecen en stdout/stderr. Log ausente → `MONITOR_ERROR` (`UNAVAILABLE`),
+  nunca `IDLE`.
+- **W09/W10 (reloj y recursos):** `time.monotonic()` para espera e inactividad; lecturas con
+  `os.pread` acotadas a `log_window_bytes` (64 KiB por defecto).
+- **Garantías residuales AI-Memory (#329/#330):** los eventos se escriben como páginas
+  `_events/<uuid>.md` con `create_only: true` y firma HMAC-SHA256 con la clave del agente. Como
+  documenta `docs/adr/EVENT-LEDGER.md`, esto **no** proporciona append-only ni atribución
+  verificada por servidor; un escritor autorizado del proyecto podría sobrescribir páginas. No
+  se reclama cumplimiento de T06-P ni L3 Managed Continuity.
+
+## 8. Contrato de configuración para el futuro Agent Memory Center
+
+El futuro dashboard podrá gestionar esta política sin cambios de código fuente respetando:
+
+| Concepto | Contrato |
+|---|---|
+| Perfiles de agente | `profiles.<agent>` (`agent`, `runtime`, `supervisor_runtimes`). |
+| Estrategia | `fixed` en la versión interina; `adaptive`/`historical` quedan reservadas a una fase posterior. |
+| Campos soportados | Los definidos en `wait-policy.schema.json` (intervalos, presupuesto, umbral idle, ventana de log, repetición, escalados desactivados). |
+| Alcance y precedencia | Canónica Git > LKG verificado (si ausente) > defaults; overrides explícitos con `match` y `audit_reason`. |
+| Política efectiva e identidad | `policy_version`, `policy_hash` (SHA-256 del JSON canónico) y `policy_source` en cada ejecución. |
+| Estado de aprobación | `PROPOSED` → `APPROVED` → `REJECTED`. Git sigue siendo autoritativo. |
+| Flujo de cambio autorizado | Propuesta en rama/worktree → validación de schema → tests sintéticos → revisión independiente → aprobación PO → merge → actualización LKG. |
+| Validación y errores | Respuestas `INVALID_CONFIG`, `INVALID_PATTERN`, `OVERSIZED_CONFIG`, `UNSAFE_PERMISSIONS`, `UNAUTHORIZED_CONFIG`. |
+| Auditoría | Registro del diff Git, autor, revisor, `policy_hash` anterior/nuevo y `audit_reason` de cada override. |
+| Rollback | Revertir el commit de política en Git (o restaurar la revisión anterior); los snapshots LKG solo se actualizan con versiones `APPROVED` válidas. |
+| Tareas en ejecución | Cada ejecución usa su `policy.json` congelado: un cambio de política nunca altera ni mata tareas ya lanzadas. |
+
+No se implementa frontend, backend ni endpoints nuevos en esta misión.
+
+## 8.1. Evidencia A/B sintética reproducible
+
+Ejecutado con `python3 tests/ab_wait_replay.py` (artefacto completo en
+[`docs/evidence/phase7-wait/ab-replay-latest.json`](evidence/phase7-wait/ab-replay-latest.json)):
+
+| Métrica (3 tareas sintéticas: 2 s, 8 s, 32 s) | Control `sleep 28` | Espera determinista |
+|---|---:|---:|
+| Invocaciones de herramienta del supervisor | 5 | 3 |
+| Reinvocaciones del supervisor | 2 | 0 |
+| Latencia máxima de detección de finalización | N/A (hasta 28 s) | 36 ms |
+| Salidas prematuras / falsos `IDLE` / falsos bucles | 0 / 0 / 0 | 0 / 0 / 0 |
+| Precisión del resultado | 100 % | 100 % |
+| Peticiones de inferencia comercial / tokens input/output/cached | `null` (no expuestos) | `null` (no expuestos) |
+
+En el replay determinista de planificación para tareas largas (300 s / 900 s / 1800 s), el
+control realiza 11 / 32 / 64 sondeos frente a 2 / 4 / 7 esperas bloqueantes con tope de 295 s
+de Kimi CLI (y 1 llamada con `pidfd` si el runtime permite espera indefinida). No se fabrica
+ningún porcentaje de ahorro de tokens comerciales sin un A/B real autorizado.
+
+## 9. Integración con AI-Memory
+
+`bin/wait-memory-report` emite **un único evento** `agent.wait.completed` por ejecución mediante
+`memory-adapter` (`emit_event`), con `event_id` determinista (`uuid5` de `run_id`) para
+idempotencia y spool local en caso de fallo de red. Nunca emite eventos por chequeo del monitor.
+
+Registra identidades de agente/supervisor, proyecto, `task_id`, `run_id`, versión/hash de
+política, duración de espera, latencia de detección, chequeos locales, llamadas/reinvocaciones
+del supervisor cuando se midan y referencia de evidencia. Solo invoca
+`memory.record_context_usage` si se aportan contadores reales de tokens; en caso contrario los
+campos quedan en `null`. La indisponibilidad de AI-Memory nunca bloquea la ejecución local.
+
+## 10. Reversión y decisiones de activación solicitadas al PO
+
+**Reversión:** al no haber cambios en producción ni en `llama-server`, basta con no activar la
+regla propuesta. Si se hubiera adoptado localmente, desactivar el uso de `launch-mca-run.sh` /
+`wait-mca.sh` y revertir el commit de la rama restaura el comportamiento previo; los directorios
+sintéticos de prueba se crean bajo `/tmp` y se eliminan solos.
+
+**Decisiones exactas requeridas antes de activación:**
+1. Aprobar la ubicación canónica en `services/infra-agent-memory/` y la desviación de rutas.
+2. Autorizar push del worktree, apertura de PR y revisión independiente de KIMI_MOONSHOT_AI.
+3. Aprobar la regla de supervisor `.clinerules/20-local-agent-wait.md` (cambio de `PROPOSED` a
+   activa) y el presupuesto bloqueante efectivo por runtime (295 s para Kimi CLI).
+4. Autorizar una prueba A/B real con tareas MCA equivalentes y contadores de uso del proveedor
+   comercial, manteniendo prohibida cualquier activación de fallback comercial o terminación.

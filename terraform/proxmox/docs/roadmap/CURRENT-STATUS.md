@@ -1,3 +1,17 @@
+## AI-Memory — Política interina de espera determinista (2026-12-10)
+
+10 de diciembre de 2026 (Europe/Madrid). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
+[Runbook técnico](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md) · Rama local
+`feat/agent-adaptive-wait-interim` (worktree `mailerblend-platform-infra-agent-adaptive-wait`).
+MCA implementa monitor local con detección por eventos (`pidfd_open`) o sondeo de 5 s, diagnóstico
+acotado cada 30 s, reloj monotónico, política canónica + schema en Git, launcher MCA con exit
+status atómico por `run_id` y resumen idempotente `agent.wait.completed` en AI-Memory.
+Pruebas: 22 tests sintéticos nuevos + regresión completa `infra-agent-memory` (142/142 OK) y
+11 casos Bash. Latencia de detección medida <50 ms en ejecuciones cortas/medias/largas.
+**Bloqueo pendiente de PO:** push/PR y activación de la regla 20 (`PROPOSED`) requieren permiso
+expreso; revisión independiente de KIMI_MOONSHOT_AI pendiente. No se tocó `llama-server`, Codex
+ni Fase VI.
+
 ## AI-Memory — Incidente CRITICAL #380 resuelto en monitorizacion (2026-12-10)
 
 10 de diciembre de 2026 (Europe/Madrid). [Issue #380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380)

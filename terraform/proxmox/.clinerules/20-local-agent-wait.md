@@ -1,0 +1,42 @@
+# 20 — Espera local determinista para agentes de ingeniería (INTERINA)
+
+**Estado:** `PROPOSED` — pendiente de aprobación del Product Owner. No activa cambios en
+producción ni sustituye la Regla 19 ni las guardas de seguridad vigentes.
+
+## Regla propuesta para supervisores (KIMI_MOONSHOT_AI / Codex / futuros)
+
+Para esperar una tarea MCA lanzada mediante
+`services/infra-agent-memory/bin/launch-mca-run.sh`, invocar únicamente el monitor local
+aprobado en el worktree/repositorio:
+
+```bash
+services/infra-agent-memory/bin/wait-mca.sh <task-id> --run-dir <run-dir> --runtime <runtime>
+```
+
+- Usar el directorio privado (`0700`) proporcionado por el launcher. No usar polling
+  `sleep + tail` ni leer logs de MCA mientras se espera.
+- El presupuesto de espera es una ventana máxima de observación, nunca un tiempo mínimo: el
+  monitor detecta la finalización del proceso por eventos (`pidfd`) o cada 5 s como máximo.
+- **`EXITED` (exit 0):** inspeccionar `agent_exit_code` y verificar el resultado real y la
+  evidencia del repositorio. `EXITED` no significa éxito de ingeniería.
+- **`STILL_RUNNING` (exit 5):** la ventana máxima venció o el monitor se interrumpió; el agente
+  sigue vivo. Reinvocar el monitor sin análisis adicional si el runtime lo requiere y contar
+  cada reinvocación comercial del supervisor. Nunca matar ni relanzar al agente.
+- **`REPETITION_OBSERVED` (exit 3) o `IDLE` (exit 4):** solo se devuelven si una política
+  explícita activa su escalado (desactivado por defecto); son observaciones, no pruebas de un
+  bucle real ni de un proceso bloqueado (`STALLED`). Detener la espera y reportar la evidencia
+  acotada al usuario.
+- **`INVALID_EXIT` (exit 6) o `MONITOR_ERROR` (exit 7):** detener la espera y reportar el motivo
+  (`reason_code`) sin leer logs sensibles al contexto comercial.
+- **`USAGE` (exit 2):** corregir la invocación o configuración; no reintentar a ciegas.
+
+Nunca terminar, reiniciar ni relanzar al agente desde esta regla. Nunca permitir que un
+supervisor comercial tome el control silencioso de la tarea del agente local ni que se active un
+fallback comercial automático. Esta versión interina no declara `STALLED` ni proporciona
+continuidad gestionada (L3).
+
+## Persistencia en AI-Memory
+
+Guardar únicamente un resumen compacto por ejecución con `bin/wait-memory-report` (versión/hash
+de política, estado de aprobación, duración, latencia de detección y métricas medidas). La copia
+en AI-Memory nunca prevalece sobre la política canónica versionada en Git.

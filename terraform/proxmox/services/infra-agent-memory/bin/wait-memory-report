@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Record one compact, idempotent agent-wait summary into AI-Memory via memory-adapter.
+
+Never emits per-check events, never fabricates token counters, and never blocks
+an authorized local execution when AI-Memory is unavailable.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
+
+BIN_DIR = Path(__file__).resolve().parent
+wpl = SourceFileLoader("wait_policy_lib", str(BIN_DIR / "wait-policy-lib")).load_module()
+adapter = SourceFileLoader("memory_adapter", str(BIN_DIR / "memory-adapter")).load_module()
+memory = adapter.memory
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="wait-memory-report")
+    p.add_argument("--run-dir", required=True)
+    p.add_argument("--result-file", help="JSON output from wait-mca.sh (defaults to stdin if '-')")
+    p.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", "mca"))
+    p.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", memory.DEFAULT_SERVER))
+    p.add_argument("--workspace")
+    p.add_argument("--project")
+    p.add_argument("--supervisor-calls", type=int, default=None)
+    p.add_argument("--supervisor-reinvocations", type=int, default=None)
+    p.add_argument("--inference-requests", type=int, default=None)
+    p.add_argument("--input-tokens", type=int, default=None)
+    p.add_argument("--output-tokens", type=int, default=None)
+    p.add_argument("--cached-tokens", type=int, default=None)
+    p.add_argument("--evidence-reference", default="")
+    args = p.parse_args(argv)
+
+    try:
+        run_dir = wpl.validate_private_dir(Path(args.run_dir))
+        if not args.result_file:
+            print("error: --result-file required", file=sys.stderr)
+            return 2
+        result = json.loads(Path(args.result_file).read_text(encoding="utf-8"))
+        meta = wpl.read_bounded_json(run_dir / "TASK.json")
+        agent = memory.normalize_agent(args.agent)
+        if not memory.is_approved_url(args.server):
+            raise ValueError("unapproved AI-Memory server URL")
+        scope_args = {}
+        if args.workspace:
+            scope_args["workspace"] = args.workspace
+        if args.project:
+            scope_args["project"] = args.project
+        ws, proj = adapter.resolve_scope(scope_args)
+        token = memory.load_token(memory.default_token_file(agent))
+        ca_file = memory.default_ca_file()
+
+        state = result.get("state", "UNKNOWN")
+        exit_code = result.get("agent_exit_code")
+        outcome = "unknown"
+        if state == "EXITED" and isinstance(exit_code, int):
+            outcome = "success" if exit_code == 0 else "failure"
+        elif state in ("INVALID_EXIT", "MONITOR_ERROR", "USAGE"):
+            outcome = "failure"
+
+        obs = result.get("observations") or {}
+        payload = {
+            "tool": "wait-memory-report",
+            "run_id": result.get("run_id"),
+            "agent": agent,
+            "supervisor": meta.get("supervisor"),
+            "policy_version": result.get("policy_version"),
+            "policy_hash": result.get("policy_hash"),
+            "policy_status": result.get("policy_status"),
+            "wait_state": state,
+            "reason_code": result.get("reason_code"),
+            "agent_exit_code": exit_code,
+            "wait_elapsed_seconds": result.get("elapsed_seconds"),
+            "completion_detection_latency_ms": obs.get("completion_detection_latency_ms"),
+            "local_monitor_checks": obs.get("monitor_checks"),
+            "local_diagnostic_checks": obs.get("diagnostic_checks"),
+            "supervisor_tool_invocations": args.supervisor_calls,
+            "supervisor_reinvocations": args.supervisor_reinvocations,
+            "commercial_inference_requests": args.inference_requests,
+            "input_tokens": args.input_tokens,
+            "output_tokens": args.output_tokens,
+            "cached_tokens": args.cached_tokens,
+            "evidence_reference": args.evidence_reference,
+            "telemetry_trust": "token_backed",
+        }
+        run_id = str(result.get("run_id") or run_dir.name)
+        event_id = str(uuid5(NAMESPACE_URL, f"agent-wait:{ws}:{proj}:{run_id}"))
+        adapter.emit_event(
+            args.server, ca_file, token, "agent.wait.completed", ws, proj, agent,
+            correlation_id=run_id, outcome=outcome, payload=payload,
+            event_id=event_id, task_id=meta.get("task_id"),
+        )
+
+        # Only record context.usage when real measured token counters were supplied.
+        if args.input_tokens is not None and args.output_tokens is not None:
+            usage_args = {
+                "workspace": ws, "project": proj,
+                "input_tokens": args.input_tokens, "output_tokens": args.output_tokens,
+                "task_id": meta.get("task_id"), "correlation_id": run_id,
+                "measurement_source": "cli_usage_export",
+            }
+            adapter.tool_record_context_usage(usage_args, args.server, ca_file, token, agent)
+        print(json.dumps({"recorded": True, "event_id": event_id, "event_type": "agent.wait.completed"}))
+        return 0
+    except Exception as exc:  # AI-Memory unavailability must never block local execution.
+        print(f"warning: AI-Memory wait summary deferred: {type(exc).__name__}", file=sys.stderr)
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
