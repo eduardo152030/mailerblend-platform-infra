@@ -21,7 +21,9 @@ from importlib.machinery import SourceFileLoader
 
 REPO_BIN = Path(__file__).resolve().parent
 MEMORY_BIN = REPO_BIN / "memory"
+ADAPTER_BIN = REPO_BIN / "memory-adapter"
 memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
+adapter = SourceFileLoader("memory_adapter", str(ADAPTER_BIN)).load_module()
 
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 1000
@@ -123,6 +125,13 @@ def export_events(
             continue
         if event_type and fm.get("event_type") != event_type:
             continue
+        payload = fm.pop("payload", {})
+        schema_problems = adapter.validate_event_envelope(fm)
+        if schema_problems:
+            errors.append(f"schema validation failed for {path}: {'; '.join(schema_problems)}")
+            continue
+        fm["integrity_verified"] = adapter.verify_envelope(fm, token)
+        fm["payload"] = payload
         events.append(fm)
     events.sort(key=lambda e: e.get("timestamp", ""))
     return events, errors, truncated
@@ -140,6 +149,7 @@ def main() -> int:
     parser.add_argument("--end")
     parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
     parser.add_argument("--output")
+    parser.add_argument("--drain-spool", action="store_true", help="Retry locally spooled events")
     args = parser.parse_args()
     if not args.agent:
         print("Error: --agent required", file=sys.stderr)
@@ -153,6 +163,10 @@ def main() -> int:
         return 2
     token = memory.load_token(memory.default_token_file(agent))
     ca_file = memory.default_ca_file()
+    if args.drain_spool:
+        result = adapter.drain_spool(args.server, ca_file, token)
+        print(json.dumps({"spool_drain": result}, ensure_ascii=False, indent=2))
+        return 0 if result["failed"] == 0 else 1
     try:
         start = parse_utc(args.start) if args.start else None
         end = parse_utc(args.end) if args.end else None

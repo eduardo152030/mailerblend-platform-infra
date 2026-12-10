@@ -37,8 +37,8 @@ Novedades de la mision nocturna (#332):
 - Acceso de `agent-mca` desbloqueado y verificado en
   `workspace=platform project=agent-memory-platform`.
 
-Tests: `python3 -m unittest terraform.proxmox.services.infra-agent-memory.tests.test_mcp_native`
-(>50 tests, todos OK tras correcciones de revision independiente).
+Tests: `python3 -m unittest discover -s terraform/proxmox/services/infra-agent-memory/tests`
+(79 tests, todos OK con garantias de eventos #359).
 
 Configuracion: los clientes nativos requieren `AI_MEMORY_REPO_ROOT` para evitar
 rutas de worktree temporales hardcodeadas; el adapter exige `workspace` y
@@ -52,3 +52,7 @@ BLOCKED_BY_PROVIDER_QUOTA.
 [Plan de implementacion](../../docs/roadmap/planes/AGENT-MEMORY-IMPLEMENTATION.md) ·
 [Ficha de inventario](../../docs/inventory/640-LXC-INVENTORY.md) ·
 [Runbook de alta](../../docs/runbooks/NEW-LXC-PROVISIONING.md)
+
+- `docs/event-guarantees.md`: garantias de eventos (#359) — atribucion autenticada,
+  resolucion determinista de scope, idempotencia, HMAC de integridad, spool de
+  entrega y validacion de esquema.

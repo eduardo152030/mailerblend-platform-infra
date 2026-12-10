@@ -537,7 +537,7 @@ class TestMemoryEventsExport(unittest.TestCase):
     def test_export_filters_by_correlation_id(self):
         from importlib.machinery import SourceFileLoader
         mod = SourceFileLoader("memory_events", str(EVENTS_BIN)).load_module()
-        body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c1\"}\n---\n## Payload\n{\"correlation_id\":\"c1\"}\n"
+        body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"schema_version\":\"v1.0.0-overnight\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c1\",\"outcome\":\"success\"}\n---\n## Payload\n{\"correlation_id\":\"c1\"}\n"
         page = {"body": body, "path": "_events/e1.md", "page_id": "p1"}
         hits = [{"path": "_events/e1.md"}]
         calls = []
@@ -612,8 +612,9 @@ class TestEventEnvelope(unittest.TestCase):
         self.assertEqual(len(ids), 20)
 
     def test_emit_event_writes_envelope_page_with_matching_path(self):
-        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
-            adapter.emit_event(
+        with mock.patch.object(adapter, "event_exists", return_value=False):
+            with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                adapter.emit_event(
                 "https://192.168.1.76:49374", Path("/ca.crt"), "token",
                 "memory.created", "platform", "agent-memory-platform", "mca",
                 "corr-1", "success", {"path": "_events/x.md"},
@@ -630,18 +631,27 @@ class TestEventEnvelope(unittest.TestCase):
         self.assertEqual(frontmatter["outcome"], "success")
 
     def test_emit_event_failure_is_not_silent(self):
-        """Delivery failure must surface on stderr, not vanish (contract: observable)."""
-        with mock.patch.object(
-            adapter.memory, "call_tool",
-            side_effect=adapter.memory.MemoryClientError("boom"),
-        ):
-            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
-                adapter.emit_event(
-                    "https://192.168.1.76:49374", Path("/ca.crt"), "token",
-                    "task.blocked", "platform", "agent-memory-platform", "mca",
-                    "corr-1", "blocked", {},
-                )
-        self.assertIn("failed to emit event task.blocked", err.getvalue())
+        """Delivery failure must surface on stderr and spool durably (contract: observable)."""
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as spool_tmp:
+            os.environ["AI_MEMORY_SPOOL_DIR"] = spool_tmp
+            try:
+                with mock.patch.object(
+                    adapter.memory, "call_tool",
+                    side_effect=adapter.memory.MemoryClientError("boom"),
+                ):
+                    with mock.patch("time.sleep"):
+                        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                            adapter.emit_event(
+                                "https://192.168.1.76:49374", Path("/ca.crt"), "token",
+                                "task.blocked", "platform", "agent-memory-platform", "mca",
+                                "corr-1", "blocked", {},
+                            )
+                self.assertIn("failed to emit event task.blocked", err.getvalue())
+                self.assertIn("spooled", err.getvalue())
+                self.assertEqual(len(list(Path(spool_tmp).glob("*.json"))), 1)
+            finally:
+                os.environ.pop("AI_MEMORY_SPOOL_DIR", None)
 
 
 class TestPublicAdapterEventTaxonomy(unittest.TestCase):
@@ -899,7 +909,7 @@ class TestMemoryEventsExportCompleteness(unittest.TestCase):
             (config_dir / "ca.crt").write_text("ca")
             os.environ["AI_MEMORY_CONFIG_DIR"] = str(config_dir)
             hits = [{"path": f"_events/e{i}.md"} for i in range(3)]
-            body = lambda i: f"---\n{{\"event_id\":\"e{i}\",\"event_type\":\"memory.created\",\"timestamp\":\"2026-12-09T0{i}:00:00+00:00\",\"correlation_id\":\"c\"}}\n---\n## Payload\n{{\"n\":{i}}}"
+            body = lambda i: f"---\n{{\"event_id\":\"e{i}\",\"event_type\":\"memory.created\",\"schema_version\":\"v1.0.0-overnight\",\"timestamp\":\"2026-12-09T0{i}:00:00+00:00\",\"correlation_id\":\"c\",\"outcome\":\"success\"}}\n---\n## Payload\n{{\"n\":{i}}}"
             def fake_call(server, ca_file, token, tool, arguments):
                 if tool == "memory_query":
                     return {"content": [{"type": "text", "text": json.dumps({"hits": hits})}]}
@@ -936,3 +946,146 @@ class TestMemoryEventsExportCompleteness(unittest.TestCase):
             self.assertEqual(events, [])
             self.assertTrue(any("malformed timestamp" in e for e in errors))
             os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+
+
+class TestEventGuarantees359(unittest.TestCase):
+    """#359: attribution, deterministic scope, idempotency, integrity, spool."""
+
+    def test_canonical_project_id_is_stable(self):
+        a = adapter.canonical_project_id("Platform", "Agent-Memory-Platform")
+        b = adapter.canonical_project_id("platform", "agent-memory-platform")
+        c = adapter.canonical_project_id("platform", "other-project")
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+        self.assertTrue(a.startswith("proj-"))
+
+    def test_envelope_authenticated_attribution_and_integrity(self):
+        env = adapter.build_event_envelope(
+            "memory.created", "platform", "agent-memory-platform", "kimi",
+            "corr", "success", {}, token="aim_testtoken",
+        )
+        self.assertEqual(env["telemetry_trust"], "authenticated")
+        self.assertEqual(env["attribution"]["trust"], "authenticated")
+        self.assertIn("integrity", env)
+        self.assertTrue(adapter.verify_envelope(env, "aim_testtoken"))
+        self.assertFalse(adapter.verify_envelope(env, "aim_wrongtoken"))
+        tampered = dict(env)
+        tampered["outcome"] = "failure"
+        self.assertFalse(adapter.verify_envelope(tampered, "aim_testtoken"))
+
+    def test_envelope_unverified_without_token(self):
+        env = adapter.build_event_envelope(
+            "memory.created", "platform", "agent-memory-platform", "kimi",
+            "corr", "success", {},
+        )
+        self.assertEqual(env["telemetry_trust"], "unverified")
+        self.assertNotIn("integrity", env)
+
+    def test_schema_validation(self):
+        problems = adapter.validate_event_envelope({"event_id": "e", "event_type": "x"})
+        self.assertTrue(any("missing required fields" in p for p in problems))
+        env = adapter.build_event_envelope(
+            "memory.created", "platform", "agent-memory-platform", "kimi", "c", "success", {},
+        )
+        self.assertEqual(adapter.validate_event_envelope(env), [])
+        bad = dict(env)
+        bad["outcome"] = "maybe"
+        self.assertTrue(any("invalid outcome" in p for p in adapter.validate_event_envelope(bad)))
+
+    def test_emit_event_is_idempotent(self):
+        calls = []
+        written = set()
+        def fake_call(server, ca_file, token, tool, arguments):
+            calls.append(tool)
+            if tool == "memory_read_page":
+                if arguments["path"] in written:
+                    return {"content": [{"type": "text", "text": "{}"}]}
+                raise adapter.memory.MemoryClientError("not found")
+            if tool == "memory_write_page":
+                written.add(arguments["path"])
+                return {"content": [{"type": "text", "text": "{}"}]}
+            return {}
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            for _ in range(2):
+                adapter.emit_event(
+                    "https://192.168.1.76:49374", Path("/ca.crt"), "token",
+                    "memory.created", "platform", "agent-memory-platform", "kimi",
+                    "corr", "success", {}, event_id="fixed-idem-1",
+                )
+        self.assertEqual(calls.count("memory_write_page"), 1)
+
+    def test_duplicate_event_after_success_is_skipped(self):
+        calls = []
+        pages = set()
+        def fake_call(server, ca_file, token, tool, arguments):
+            calls.append(tool)
+            if tool == "memory_read_page":
+                if arguments["path"] in pages:
+                    return {"content": [{"type": "text", "text": "{}"}]}
+                raise adapter.memory.MemoryClientError("not found")
+            if tool == "memory_write_page":
+                pages.add(arguments["path"])
+                return {"content": [{"type": "text", "text": "{}"}]}
+            return {}
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            for _ in range(2):
+                adapter.emit_event(
+                    "https://192.168.1.76:49374", Path("/ca.crt"), "token",
+                    "memory.created", "platform", "agent-memory-platform", "kimi",
+                    "corr", "success", {}, event_id="fixed-idem-2",
+                )
+        self.assertEqual(calls.count("memory_write_page"), 1)
+
+    def test_drain_spool_delivers_and_clears(self):
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as spool_tmp:
+            os.environ["AI_MEMORY_SPOOL_DIR"] = spool_tmp
+            try:
+                env = adapter.build_event_envelope(
+                    "memory.created", "platform", "agent-memory-platform", "kimi",
+                    "corr", "success", {}, event_id="spool-1", token="token",
+                )
+                adapter.spool_event(env, {})
+                self.assertEqual(len(list(Path(spool_tmp).glob("*.json"))), 1)
+                with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+                    result = adapter.drain_spool("https://192.168.1.76:49374", Path("/ca.crt"), "token")
+                self.assertEqual(result, {"delivered": 1, "failed": 0})
+                self.assertEqual(len(list(Path(spool_tmp).glob("*.json"))), 0)
+                call_mock.assert_called_once()
+            finally:
+                os.environ.pop("AI_MEMORY_SPOOL_DIR", None)
+
+    def test_resolve_scope_prefers_args_over_env_over_toml(self):
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as tmp:
+            Path(tmp, ".ai-memory.toml").write_text('workspace = "toml-ws"\nproject = "toml-proj"\n')
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                os.environ.pop("AI_MEMORY_WORKSPACE", None)
+                os.environ.pop("AI_MEMORY_PROJECT", None)
+                self.assertEqual(adapter.resolve_scope({}), ("toml-ws", "toml-proj"))
+                os.environ["AI_MEMORY_WORKSPACE"] = "env-ws"
+                os.environ["AI_MEMORY_PROJECT"] = "env-proj"
+                self.assertEqual(adapter.resolve_scope({}), ("env-ws", "env-proj"))
+                self.assertEqual(
+                    adapter.resolve_scope({"workspace": "arg-ws", "project": "arg-proj"}),
+                    ("arg-ws", "arg-proj"),
+                )
+            finally:
+                os.chdir(cwd)
+                os.environ.pop("AI_MEMORY_WORKSPACE", None)
+                os.environ.pop("AI_MEMORY_PROJECT", None)
+
+    def test_resolve_scope_fails_safe_when_missing(self):
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                os.environ.pop("AI_MEMORY_WORKSPACE", None)
+                os.environ.pop("AI_MEMORY_PROJECT", None)
+                with self.assertRaises(adapter.memory.MemoryClientError):
+                    adapter.resolve_scope({})
+            finally:
+                os.chdir(cwd)

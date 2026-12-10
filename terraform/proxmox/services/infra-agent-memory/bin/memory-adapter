@@ -14,9 +14,12 @@ Environment:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -25,7 +28,9 @@ from importlib.machinery import SourceFileLoader
 
 REPO_BIN = Path(__file__).resolve().parent
 MEMORY_BIN = REPO_BIN / "memory"
+RESOLVE_BIN = REPO_BIN / "memory-resolve"
 memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
+resolve_mod = SourceFileLoader("memory_resolve", str(RESOLVE_BIN)).load_module()
 
 PUBLIC_TOOLS = [
     "memory.start_session",
@@ -43,14 +48,82 @@ PUBLIC_TOOLS = [
 
 
 def resolve_scope(arguments: dict[str, Any]) -> tuple[str, str]:
-    """Resolve workspace/project from explicit args or env; never hardcode defaults."""
-    ws = arguments.get("workspace") or os.getenv("AI_MEMORY_WORKSPACE", "")
-    proj = arguments.get("project") or os.getenv("AI_MEMORY_PROJECT", "")
+    """Deterministically resolve workspace/project.
+
+    Precedence: explicit arguments > AI_MEMORY_* environment > .ai-memory.toml
+    (repository context). Never hardcode defaults; fail safe when ambiguous.
+    """
+    toml_cfg = resolve_mod.read_ai_memory_toml(Path.cwd())
+    ws = arguments.get("workspace") or os.getenv("AI_MEMORY_WORKSPACE") or toml_cfg.get("workspace", "")
+    proj = arguments.get("project") or os.getenv("AI_MEMORY_PROJECT") or toml_cfg.get("project", "")
     if not ws or not proj:
         raise memory.MemoryClientError(
-            "workspace and project are required (pass explicitly or set AI_MEMORY_WORKSPACE/AI_MEMORY_PROJECT)"
+            "workspace and project are required (arguments, AI_MEMORY_WORKSPACE/AI_MEMORY_PROJECT or .ai-memory.toml)"
         )
     return ws, proj
+
+
+def canonical_project_id(workspace: str, project: str) -> str:
+    """Stable canonical identifier for a workspace/project pair."""
+    raw = f"{workspace.strip().lower()}/{project.strip().lower()}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return f"proj-{digest}"
+
+
+def spool_dir() -> Path:
+    base = Path(os.getenv("AI_MEMORY_SPOOL_DIR", Path.home() / ".cache" / "infra-agent-memory" / "event-spool"))
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _hmac_key(token: str) -> bytes:
+    return hashlib.sha256(token.encode("utf-8")).digest()
+
+
+def sign_envelope(envelope: dict[str, Any], token: str) -> dict[str, Any]:
+    """Tamper-evident HMAC-SHA256 over the canonical event JSON."""
+    canonical = json.dumps(envelope, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    sig = hmac.new(_hmac_key(token), canonical.encode("utf-8"), hashlib.sha256).hexdigest()
+    return {"alg": "HMAC-SHA256", "value": sig}
+
+
+def verify_envelope(envelope: dict[str, Any], token: str) -> bool:
+    integrity = envelope.get("integrity") or {}
+    if integrity.get("alg") != "HMAC-SHA256" or not integrity.get("value"):
+        return False
+    stripped = {k: v for k, v in envelope.items() if k != "integrity"}
+    expected = sign_envelope(stripped, token)["value"]
+    return hmac.compare_digest(expected, integrity["value"])
+
+
+REQUIRED_ENVELOPE_FIELDS = {"event_id", "event_type", "schema_version", "timestamp", "outcome"}
+
+
+def validate_event_envelope(envelope: dict[str, Any]) -> list[str]:
+    """Schema validation for event envelopes. Returns a list of problems."""
+    problems: list[str] = []
+    missing = REQUIRED_ENVELOPE_FIELDS - set(envelope)
+    if missing:
+        problems.append(f"missing required fields: {sorted(missing)}")
+    if envelope.get("schema_version") != EVENT_SCHEMA_VERSION:
+        problems.append(f"unsupported schema_version: {envelope.get('schema_version')!r}")
+    if envelope.get("outcome") not in EVENT_OUTCOMES:
+        problems.append(f"invalid outcome: {envelope.get('outcome')!r}")
+    ts = envelope.get("timestamp")
+    if ts:
+        try:
+            _parse_utc(ts)
+        except ValueError:
+            problems.append(f"invalid timestamp: {ts!r}")
+    return problems
+
+
+def _parse_utc(value: str):
+    from datetime import datetime, timezone
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _utc_now() -> str:
@@ -75,16 +148,18 @@ def build_event_envelope(
     timestamp: str | None = None,
     session_id: str | None = None,
     task_id: str | None = None,
+    causation_id: str | None = None,
+    token: str | None = None,
 ) -> dict[str, Any]:
-    """Build a versioned event envelope per docs/event-contracts.md.
+    """Build a versioned, integrity-signed event envelope (#359).
 
-    Pure function: no I/O. Callers may pass an explicit ``event_id`` to make
-    retries idempotent (same logical operation reuses the same id so consumers
-    can deduplicate); otherwise a fresh uuid4 is generated.
+    - ``event_id`` may be supplied by the caller for idempotent retries.
+    - When ``token`` is provided the envelope is HMAC-SHA256 signed and marked
+      as authenticated telemetry; otherwise it is marked unverified.
     """
     if outcome not in EVENT_OUTCOMES:
         raise ValueError(f"outcome must be one of {EVENT_OUTCOMES}, got {outcome!r}")
-    envelope = {
+    envelope: dict[str, Any] = {
         "event_id": event_id or str(uuid4()),
         "event_type": event_type,
         "schema_version": EVENT_SCHEMA_VERSION,
@@ -92,15 +167,79 @@ def build_event_envelope(
         "agent_id": agent,
         "workspace_id": workspace,
         "project_id": project,
+        "canonical_project_id": canonical_project_id(workspace, project),
         "correlation_id": correlation_id,
         "outcome": outcome,
         "producer": "memory-adapter",
+        "telemetry_trust": "authenticated" if token else "unverified",
     }
     if session_id:
         envelope["session_id"] = session_id
     if task_id:
         envelope["task_id"] = task_id
+    if causation_id:
+        envelope["causation_id"] = causation_id
+    if token:
+        envelope["attribution"] = {"agent_id": agent, "source": "token_file", "trust": "authenticated"}
+        envelope["integrity"] = sign_envelope(envelope, token)
+    else:
+        envelope["attribution"] = {"agent_id": agent, "source": "client_supplied", "trust": "unverified"}
     return envelope
+
+
+EVENT_MAX_ATTEMPTS = 3
+EVENT_RETRY_BACKOFF_SECONDS = (1, 2, 4)
+
+
+def event_exists(server: str, ca_file: Path, token: str, workspace: str, project: str, event_id: str) -> bool:
+    """Idempotency precondition: skip if the event page already exists."""
+    try:
+        memory.call_tool(server, ca_file, token, "memory_read_page", {
+            "workspace": workspace, "project": project, "path": f"_events/{event_id}.md",
+        })
+        return True
+    except memory.MemoryClientError:
+        return False
+
+
+def spool_event(envelope: dict[str, Any], payload: dict[str, Any]) -> Path:
+    """Durable local spool for events that could not be delivered."""
+    record = {"envelope": envelope, "payload": payload}
+    target = spool_dir() / f"{envelope['event_id']}.json"
+    target.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    return target
+
+
+def drain_spool(server: str, ca_file: Path, token: str) -> dict[str, int]:
+    """Retry spooled events with bounded attempts. Returns delivery counts."""
+    delivered = failed = 0
+    for record_file in sorted(spool_dir().glob("*.json")):
+        record = json.loads(record_file.read_text(encoding="utf-8"))
+        env, payload = record["envelope"], record["payload"]
+        body = _event_page_body(env, payload)
+        try:
+            memory.call_tool(server, ca_file, token, "memory_write_page", {
+                "workspace": env["workspace_id"], "project": env["project_id"],
+                "path": f"_events/{env['event_id']}.md",
+                "title": f"event: {env['event_type']}",
+                "body": body, "kind": "fact", "tags": ["event", env["event_type"]],
+            })
+            record_file.unlink()
+            delivered += 1
+        except memory.MemoryClientError:
+            failed += 1
+    return {"delivered": delivered, "failed": failed}
+
+
+def _event_page_body(frontmatter: dict[str, Any], payload: dict[str, Any]) -> str:
+    return "\n".join([
+        "---",
+        json.dumps(frontmatter, ensure_ascii=False, indent=2),
+        "---",
+        "",
+        "## Payload",
+        json.dumps(payload, ensure_ascii=False, indent=2),
+    ])
 
 
 def emit_event(
@@ -118,32 +257,45 @@ def emit_event(
     event_id: str | None = None,
     session_id: str | None = None,
     task_id: str | None = None,
+    causation_id: str | None = None,
 ) -> None:
     frontmatter = build_event_envelope(
         event_type, workspace, project, agent, correlation_id, outcome, payload,
-        event_id=event_id, session_id=session_id, task_id=task_id,
+        event_id=event_id, session_id=session_id, task_id=task_id, causation_id=causation_id,
+        token=token,
     )
     event_id = frontmatter["event_id"]
-    body = "\n".join([
-        "---",
-        json.dumps(frontmatter, ensure_ascii=False, indent=2),
-        "---",
-        "",
-        "## Payload",
-        json.dumps(payload, ensure_ascii=False, indent=2),
-    ])
-    try:
-        memory.call_tool(server, ca_file, token, "memory_write_page", {
-            "workspace": workspace,
-            "project": project,
-            "path": f"_events/{event_id}.md",
-            "title": f"event: {event_type}",
-            "body": body,
-            "kind": "fact",
-            "tags": ["event", event_type],
-        })
-    except memory.MemoryClientError as exc:
-        print(f"warning: failed to emit event {event_type}: {exc}", file=sys.stderr)
+    body = _event_page_body(frontmatter, payload)
+
+    # Idempotency: an event with the same event_id must not be written twice.
+    if event_exists(server, ca_file, token, workspace, project, event_id):
+        print(f"info: event {event_id} already exists; skipping duplicate emit", file=sys.stderr)
+        return
+
+    last_exc: Exception | None = None
+    for attempt in range(EVENT_MAX_ATTEMPTS):
+        try:
+            memory.call_tool(server, ca_file, token, "memory_write_page", {
+                "workspace": workspace,
+                "project": project,
+                "path": f"_events/{event_id}.md",
+                "title": f"event: {event_type}",
+                "body": body,
+                "kind": "fact",
+                "tags": ["event", event_type],
+            })
+            return
+        except memory.MemoryClientError as exc:
+            last_exc = exc
+            if attempt < EVENT_MAX_ATTEMPTS - 1:
+                time.sleep(EVENT_RETRY_BACKOFF_SECONDS[attempt])
+    # Durable failure handling: spool locally for later drain.
+    spool_path = spool_event(frontmatter, payload)
+    print(
+        f"warning: failed to emit event {event_type} after {EVENT_MAX_ATTEMPTS} attempts: {last_exc}; "
+        f"spooled to {spool_path}",
+        file=sys.stderr,
+    )
 
 
 def safe_snippet(text: str, limit: int = 500) -> str:
@@ -227,7 +379,7 @@ def tool_start_session(args: dict[str, Any], server: str, ca_file: Path, token: 
     emit_event(server, ca_file, token, "session.started", ws, proj, agent,
                args.get("correlation_id", ""), "success",
                {"tool": "memory.start_session", "session_id": session_id, "title": title},
-               session_id=session_id)
+               session_id=session_id, causation_id=args.get("causation_id"))
     return {"content": [{"type": "text", "text": json.dumps({"started": True, "session_id": session_id} | data, ensure_ascii=False)}]}
 
 
@@ -243,7 +395,8 @@ def tool_search(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
     data = memory.extract_text(result) or {"hits": []}
     emit_event(server, ca_file, token, "memory.retrieved", ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": "memory.search", "hit_count": len(data.get("hits", [])), "query_redacted": True})
+               {"tool": "memory.search", "hit_count": len(data.get("hits", [])), "query_redacted": True},
+               causation_id=args.get("causation_id"))
     return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
 
 
@@ -329,7 +482,8 @@ def _write_knowledge_page(
     data = memory.extract_text(result) or {}
     emit_event(server, ca_file, token, event_type, ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": f"memory.{event_type.split('.')[1]}", "path": path})
+               {"tool": f"memory.{event_type.split('.')[1]}", "path": path},
+               causation_id=args.get("causation_id"))
     return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
 
 
@@ -349,7 +503,8 @@ def tool_report_failure(args: dict[str, Any], server: str, ca_file: Path, token:
         ws, proj = resolve_scope(args)
         emit_event(server, ca_file, token, "task.blocked", ws, proj, agent,
                    args.get("correlation_id", ""), "blocked",
-                   {"blocked_task_id": args["blocked_task_id"], "path": args["path"]})
+                   {"blocked_task_id": args["blocked_task_id"], "path": args["path"]},
+                   causation_id=args.get("causation_id"))
     return result
 
 
@@ -372,7 +527,8 @@ def tool_checkpoint(args: dict[str, Any], server: str, ca_file: Path, token: str
     data = memory.extract_text(result) or {}
     emit_event(server, ca_file, token, "checkpoint.created", ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": "memory.checkpoint", "path": path})
+               {"tool": "memory.checkpoint", "path": path},
+               causation_id=args.get("causation_id"))
     return {"content": [{"type": "text", "text": json.dumps({
         "checkpoint_id": data.get("page_id", ""),
         "mode": "page",
@@ -408,7 +564,8 @@ def tool_resume(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
             return _error(f"memory_handoff_accept failed for {handoff_id}: {accepted}")
         emit_event(server, ca_file, token, "handoff.accepted", ws, proj, agent,
                    args.get("correlation_id", ""), "success",
-                   {"tool": "memory.resume", "handoff_id": handoff_id})
+                   {"tool": "memory.resume", "handoff_id": handoff_id},
+                   causation_id=args.get("causation_id"))
         return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "handoff", "data": accepted}, ensure_ascii=False)}]}
 
     # Explicit task checkpoint takes precedence over unrelated handoffs.
@@ -423,7 +580,7 @@ def tool_resume(args: dict[str, Any], server: str, ca_file: Path, token: str, ag
         emit_event(server, ca_file, token, "checkpoint.restored", ws, proj, agent,
                    args.get("correlation_id", ""), "success",
                    {"tool": "memory.resume", "path": path, "task_id": task_id},
-                   task_id=task_id)
+                   task_id=task_id, causation_id=args.get("causation_id"))
         return {"content": [{"type": "text", "text": json.dumps({"resumed": True, "source": "checkpoint", "data": page}, ensure_ascii=False)}]}
 
     # No explicit target: list handoffs if any exist, but do not auto-accept.
@@ -455,7 +612,8 @@ def tool_feedback(args: dict[str, Any], server: str, ca_file: Path, token: str, 
     event_type = "memory.feedback"
     emit_event(server, ca_file, token, event_type, ws, proj, agent,
                args.get("correlation_id", ""), "success",
-               {"tool": "memory.feedback", "path": args["path"], "signal": signal})
+               {"tool": "memory.feedback", "path": args["path"], "signal": signal},
+               causation_id=args.get("causation_id"))
     return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
 
 
@@ -477,12 +635,12 @@ def tool_end_session(args: dict[str, Any], server: str, ca_file: Path, token: st
     emit_event(server, ca_file, token, "session.completed", ws, proj, agent,
                args.get("correlation_id", ""), envelope_outcome,
                {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome},
-               session_id=session_id)
+               session_id=session_id, causation_id=args.get("causation_id"))
     if outcome == "blocked":
         emit_event(server, ca_file, token, "task.blocked", ws, proj, agent,
                    args.get("correlation_id", ""), "blocked",
                    {"tool": "memory.end_session", "session_id": session_id, "outcome": outcome},
-                   session_id=session_id)
+                   session_id=session_id, causation_id=args.get("causation_id"))
     return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
 
 
@@ -513,6 +671,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.search": {
@@ -525,6 +684,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "project": {"type": "string"},
                 "global": {"type": "boolean", "default": False},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.get_project_context": {
@@ -535,6 +695,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "include_recent": {"type": "boolean", "default": True},
                 "recent_limit": {"type": "integer", "default": 10},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.get_rules": {
@@ -545,6 +706,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "query": {"type": "string"},
                 "limit": {"type": "integer", "default": 20},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.save_lesson": {
@@ -559,6 +721,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "project": {"type": "string"},
                 "evidence_reference": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.report_failure": {
@@ -573,6 +736,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "project": {"type": "string"},
                 "blocked_task_id": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.save_solution": {
@@ -587,6 +751,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "project": {"type": "string"},
                 "evidence_reference": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.checkpoint": {
@@ -600,6 +765,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.resume": {
@@ -611,6 +777,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.feedback": {
@@ -623,6 +790,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
         "memory.end_session": {
@@ -635,6 +803,7 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
             },
         },
     }
