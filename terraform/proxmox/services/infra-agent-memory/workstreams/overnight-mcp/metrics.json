@@ -5,37 +5,70 @@
   "agents": {
     "kimi": {
       "model_identity": "kimi-cli (kimi-code 2.9.0)",
-      "tasks_assigned": ["#332 delivery", "#359 event guarantees", "#360 deferred events", "reliability tests", "multi-project acceptance", "analytics dataset"],
-      "tasks_completed": ["#332 delivery (PR #358)", "#359 (PR #367)", "#360 (PR #368)", "reliability tests", "multi-project acceptance", "analytics dataset"],
-      "tasks_blocked": ["Codex retrospective audit (BLOCKED_BY_PROVIDER_QUOTA)", "L3 managed continuity (NO-GO until #311)"]
+      "tasks_assigned": [
+        "#332 delivery",
+        "#359 event guarantees",
+        "#360 deferred events",
+        "reliability tests",
+        "multi-project acceptance",
+        "analytics dataset"
+      ],
+      "tasks_completed": [
+        "#332 delivery (PR #358)",
+        "#359 (PR #367)",
+        "#360 (PR #368)",
+        "reliability tests",
+        "multi-project acceptance",
+        "analytics dataset"
+      ],
+      "tasks_blocked": [
+        "Codex retrospective audit (BLOCKED_BY_PROVIDER_QUOTA)",
+        "L3 managed continuity (NO-GO until #311)"
+      ]
     },
     "mca": {
       "model_identity": "mac-coding-agent (local Qwen4 via Mac)",
-      "tasks_assigned": ["Phase I cross-review implementation", "Phase II MCA-led QC + dashboard readiness"],
-      "tasks_completed": ["Phase I parallel implementation (commit 86f4e8a3)"],
+      "tasks_assigned": [
+        "Phase I cross-review implementation",
+        "Phase II MCA-led QC + dashboard readiness"
+      ],
+      "tasks_completed": [
+        "Phase I parallel implementation (commit 86f4e8a3)",
+        "Phase II MCA-led advanced QC review candidates (commit ed386d6e)",
+        "Phase II MCA-led dashboard data readiness doc (commit a4f6188a)"
+      ],
       "tasks_blocked": [],
-      "status": "Phase II workstream running at time of writing"
+      "status": "Phase II workstreams delivered and review-approved"
     }
   },
   "defects_discovered": {
     "mca_phase1_findings": 8,
     "independent_chatgpt_review_findings": 8,
     "po_targeted_corrections": 3,
-    "kimi_review_of_mca_phase2": null
+    "kimi_review_of_mca_phase2": 0,
+    "mca_session_compaction_failures": 1
   },
   "corrections_required": 14,
   "test_execution": {
     "unit_and_integration_runs": 5,
-    "final_suite": "107 tests, 0 failures, 0 skips"
+    "final_suite": "Kimi branch: 107 tests; MCA branch: 95 tests; all OK"
   },
   "git_activity": {
     "phase1_commits_on_pr358": 4,
-    "stacked_prs": ["#367", "#368", "#369 (MCA)", "#370"]
+    "stacked_prs": [
+      "#367",
+      "#368",
+      "#369 (MCA)",
+      "#370"
+    ]
   },
   "human_interventions": 3,
   "memory_telemetry": {
     "events_emitted_this_window": 100,
-    "events_by_agent": {"kimi": 66, "mca": 34},
+    "events_by_agent": {
+      "kimi": 66,
+      "mca": 34
+    },
     "memory_retrievals_observed": "see memory-analytics export (retrieval events under-reported by upstream rank-limited query)",
     "confirmed_reuse_events": 0
   },
@@ -43,7 +76,7 @@
   "token_consumption_note": "not measurable from this client; context.usage instrumentation added in PR #368 for future measured values",
   "duration": {
     "phase1": "approx 4.5 hours (observed 22:00-02:30)",
-    "phase2": "approx 2 hours (observed 23:45-01:45)",
+    "phase2": "approx 2.5 hours (observed 23:45-02:15)",
     "basis": "wall-clock observation from session logs"
   }
 }
