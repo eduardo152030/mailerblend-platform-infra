@@ -148,7 +148,15 @@ def export_events(
         if schema_problems:
             errors.append(f"schema validation failed for {path}: {'; '.join(schema_problems)}")
             continue
-        fm["integrity_verified"] = adapter.verify_record(fm, payload, token)
+        integrity = fm.get("integrity") or {}
+        if not integrity:
+            fm["integrity_status"] = "unsigned"
+        elif adapter.verify_record(fm, payload, token):
+            fm["integrity_status"] = "verified"
+        else:
+            # Foreign-signer events (written by another agent's token) cannot be
+            # verified with the caller's key: not proof of tampering.
+            fm["integrity_status"] = "foreign_signature_unverifiable"
         fm["payload"] = payload
         events.append(fm)
     events.sort(key=lambda e: e.get("timestamp", ""))
