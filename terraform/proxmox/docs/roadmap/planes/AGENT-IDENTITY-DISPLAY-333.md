@@ -126,9 +126,22 @@ El defecto es de presentación: se renderiza el ID crudo (`kimi`, `mac-ai`,
   coherente, spoof 422, impersonación 401, mismatch 403. Codex verificado con
   fixture autenticada sintética (sin ejecución de Codex). Proyectos LSS de
   CT637 no interferidos.
+- Revisión independiente ChatGPT (comentario del propietario sobre
+  `1dce638a`): enfoque sólido; 5 condiciones previas a aceptación. Remediación
+  en `76c0be7e40089bcc382dd2c58d1cf8f4902d697e`: QA re-ejecutado sobre el HEAD
+  exacto final (19/19 PASS, imagen `qa-76c0be7e4008`); CI GitHub PASS;
+  rechazo de display names duplicados entre agentes activos (+2 tests);
+  tests de determinismo/continuación de fragmentación (+3 tests); plan de
+  migración por cliente (Kimi cloud/Cline y MCA a claves dedicadas);
+  validación de override fail-closed documentada; procedimiento de drenaje de
+  entregas en vuelo en el runbook de producción. PR registrado para auditoría
+  retrospectiva Codex (comentario en PR e issue).
 - Lección operativa: la suite e2e asumía ejecución en frío; en reejecuciones
   en caliente colisionan la ventana de rate limit por agente y la dedup por
   ocurrencia. Ejecutar una sola instancia y nunca dejar procesos huérfanos.
-- Pendiente: MCA cross-review (solicitado vía CT640), auditoría retrospectiva
-  Codex (cuota pendiente), revisión independiente reforzada y autorización
-  del propietario antes de cualquier despliegue productivo.
+- Pendiente: MCA cross-review (solicitada con materiales completos: página
+  CT640 `workstreams/issue-333/mca-review-request.md` + handoff
+  `01a25ee1-ef3f-7cd2-a0c6-af4151989b37`; MCA es asíncrono en el Mac),
+  auditoría retrospectiva Codex (cuota pendiente), revisión independiente
+  reforzada y autorización del propietario antes de cualquier despliegue
+  productivo. Sin merge ni despliegue.
