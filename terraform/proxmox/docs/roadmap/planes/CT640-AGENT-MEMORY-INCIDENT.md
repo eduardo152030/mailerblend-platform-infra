@@ -1,11 +1,11 @@
 # CT640 Agent Memory Incident — Monitoring Integration Plan
 
-**Status:** IN PROGRESS (rollout y estabilidad >=15 min verificados; PR abierto pendiente de revision independiente)  
-**Issue:** [#380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380)  
-**Branch:** `ops/ct640-agent-memory`  
-**Base SHA:** `9fbfa6e49f1199c178f77e4a82ef9876b7342d1f`  
-**Worktree:** `/home/jainer/work/mailerblend-platform-infra-ct640-agent-memory`  
-**Supervisor:** KIMI_MOONSHOT_AI · **Ejecutor:** MCA (`qwen4-35b-a3b-ud-iq4_xs`)  
+**Status:** IN PROGRESS (rollout y estabilidad >=15 min verificados; PR abierto pendiente de revision independiente)
+**Issue:** [#380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380) · **PR:** [#381](https://github.com/eduardo152030/mailerblend-platform-infra/pull/381)
+**Branch:** `ops/ct640-agent-memory`
+**Base SHA:** `9fbfa6e49f1199c178f77e4a82ef9876b7342d1f`
+**Worktree:** `/home/jainer/work/mailerblend-platform-infra-ct640-agent-memory`
+**Supervisor:** KIMI_MOONSHOT_AI · **Ejecutor:** MCA (`qwen4-35b-a3b-ud-iq4_xs`)
 **Notificaciones Telegram:** solicitadas por el propietario (`TASK_COMPLETED` / `TASK_FAILED` / `TASK_BLOCKED`, informe completo en español, agente `mac-ai`, idempotente).
 
 ---
