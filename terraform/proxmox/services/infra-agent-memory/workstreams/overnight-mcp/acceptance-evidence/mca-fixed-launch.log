@@ -1,0 +1,11 @@
+kimi version 2.9.0
+• **No — `/mnt/storage` alone is not sufficient.**
+
+  Per the repo's recovery doc (`terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md`):
+
+  - **The extra requirement:** a **second copy off-host**. The doc explicitly notes that `storage` (`/mnt/storage`, XFS on `/dev/sdb`, ~1.45 TB free) is just another disk on the **same node**, so it says: *"Es otro disco del MISMO nodo: exigir además una segunda copia fuera del host"* (RECOVERY.md:113).
+  - It's reinforced elsewhere: backups contain secrets, so they need restricted permissions plus an **encrypted copy off the node** (line 175), and the acceptance criteria require *"ambos backups íntegros y segunda copia"* — both backups intact **and** the second copy (line 207).
+
+  So `/mnt/storage` is fine as the backup destination (vs. `local`, which has only ~7.6 GB free), but it must be paired with an off-host encrypted copy to satisfy the doc's recovery requirements.
+
+To resume this session: kimi -r session_15b37e90-992c-423c-a60c-443fe0c50222

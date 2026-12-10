@@ -50,3 +50,9 @@ explicit authorization, (3) Codex retrospective when quota returns.
 - Merged: #358 `84a0fd0b`, #367 `889ef700`, #368 `bb8ad8b7`, #371 `d84db6dd`. Clean main: 120/120 OK.
 - Production readiness: **CONDITIONAL ROLLOUT ACTIVE** — 24h observation started 2026-12-10T12:00Z.
 - Full operational acceptance NOT yet claimed: requires 24h observation + open security gates #329/#330 + operator restore proof.
+
+## Project adoption closeout (2026-12-10)
+
+- Approved scopes P1–P7 provisioned & verified; MCA launcher pinned (`AI_MEMORY_AGENT=mca`, `AI_MEMORY_CONFIG_DIR`).
+- Bootstrap + 11 historical candidates ingested (`hist-kimi-01..04`, `hist-mca-01..07`); `hist-mca-08` deferred pending `gestorias` repo verification.
+- Security finding #329 (auto-project-creation) tracked openly; 24h observation ongoing.

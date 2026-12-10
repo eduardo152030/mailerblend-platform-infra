@@ -27,3 +27,15 @@
 for durable operational lessons. Zero-touch memory for every micro-lookup is
 neither desirable (noise) nor guaranteed in bare CLI `-p` mode without a
 registered MCP server; VS Code MCP registration uses `clients/*.json`.
+
+## Post-closeout verification (2026-12-10)
+
+- **MCA launcher fixed:** `/home/jainer/.local/share/mac-coding-agent/run` now pins
+  `AI_MEMORY_AGENT=mca` and `AI_MEMORY_CONFIG_DIR=/home/jainer/.config/infra-agent-memory`
+  (backup `run.bak-ai-memory`, 0600; no Mac inference server changes).
+- **Verified ordinary MCA task:** PID 2825184, session `15b37e90`, completed in
+  <180s with zero identity/credential errors, accurate CT618 backup answer; no
+  duplicate lesson written because `lessons/ct618-storage-datastore-not-offhost-backup.md`
+  was already present.
+- **Approved ingestion completed:** hist-mca-01..07 ingested (sanitized, immutable
+  revision `a12e284a`); hist-mca-08 deferred.
