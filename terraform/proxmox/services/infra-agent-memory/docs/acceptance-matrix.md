@@ -44,3 +44,9 @@ explicit authorization, (3) Codex retrospective when quota returns.
 2. Authorize production rollout per the checklist, or request changes.
 3. Ledger: keep Option A (current) + pursue upstream contribution (Option B); Option C remains not authorized.
 4. Token-consumption instrumentation: decide whether agent runtimes must report measured usage.
+
+## Merge & rollout record (2026-12-10)
+
+- Merged: #358 `84a0fd0b`, #367 `889ef700`, #368 `bb8ad8b7`, #371 `d84db6dd`. Clean main: 120/120 OK.
+- Production readiness: **CONDITIONAL ROLLOUT ACTIVE** — 24h observation started 2026-12-10T12:00Z.
+- Full operational acceptance NOT yet claimed: requires 24h observation + open security gates #329/#330 + operator restore proof.

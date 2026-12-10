@@ -1,3 +1,17 @@
+## AI-Memory — Controlled rollout initiated (2026-12-10)
+
+Merged stack (non-squash merges, original SHAs preserved): #358 (`84a0fd0b`) →
+#367 (`889ef700`) → #368 (`bb8ad8b7`) → #371 (`d84db6dd`). #369/#370 closed as
+superseded after ancestry verification. Clean-main regression: 120/120 OK.
+
+Client integration activated for Kimi and MCA via native MCP configs and the
+WSL wrapper (`services/infra-agent-memory`). Fresh-process smoke verified.
+24h observation started 2026-12-10T12:00Z — full operational sign-off is
+**CONDITIONAL** on: (1) 24h observation completion without degradation,
+(2) open security follow-ups #329/#330 (NOT waived; assigned to Codex),
+(3) operator-gated isolated restore proof. Codex retrospective audit remains
+mandatory when quota returns. T06-P/L3 remain blocked. Epic #309 open.
+
 ## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
 
 **Incidente P0 — 9 de diciembre de 2026 (host PVE, credenciales root).** Durante

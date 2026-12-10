@@ -134,3 +134,20 @@ memory --agent kimi read lessons/mcp-lesson-001.md --path
 ## Codex compatibility
 
 Codex configuration may be documented but live Codex integration is `BLOCKED_BY_PROVIDER_QUOTA`. Do not attempt live Codex calls.
+
+## Daily-use activation (Kimi & MCA)
+
+After the stack merge (#358 → #367 → #368 → #371), native MCP configs live in
+`clients/kimi-mcp-config.json` and `clients/mca-mcp-config.json`. Export
+`AI_MEMORY_REPO_ROOT` (or register the repo path) so the WSL bridge locates
+`bin/memory`. Agents must:
+
+1. Start sessions with `memory.start_session` and read project context at start.
+2. `memory.search` before repeating investigations; `memory.get_rules` for
+   advisory project rules (always cross-check authoritative Git `.clinerules`).
+3. Persist verified knowledge (`memory.save_lesson`, `memory.save_solution`),
+   record failures/blockers (`memory.report_failure`), and confirm actual reuse
+   (`memory.confirm_reuse` with `confirmed=true`).
+4. Use page checkpoints (`memory.checkpoint`) and explicit shared handoffs
+   (`memory_handoff_begin shared=true` → `memory.resume handoff_id=...`).
+5. Close with `memory.end_session`. Never share tokens or use root credentials.
