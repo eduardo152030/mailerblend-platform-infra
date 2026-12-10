@@ -1,0 +1,3 @@
+# Approved AI-Memory scope for infra-composable-crm
+workspace = "mailerblend"
+project = "crm"

@@ -65,7 +65,9 @@ def expect_tool_success(response: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    agent = os.getenv("AI_MEMORY_AGENT", "kimi")
+    agent = os.getenv("AI_MEMORY_AGENT", "")
+    if not agent:
+        fail("AI_MEMORY_AGENT must be set explicitly (no default identity)")
     workspace = os.getenv("AI_MEMORY_WORKSPACE", "")
     project = os.getenv("AI_MEMORY_PROJECT", "")
     if not workspace or not project:

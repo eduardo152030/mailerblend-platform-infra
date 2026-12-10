@@ -1,0 +1,3 @@
+# Approved AI-Memory scope for infra-sistenovo-qa
+workspace = "sistenovo"
+project = "platform"

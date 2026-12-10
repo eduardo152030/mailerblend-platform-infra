@@ -1,0 +1,1096 @@
+kimi version 2.9.0
+terraform/proxmox/services/infra-composable-crm/:
+total 64
+drwxr-xr-x  7 jainer jainer  4096 Dec 10 12:56 .
+drwxr-xr-x 33 jainer jainer  4096 Dec 10 10:34 ..
+-rw-r--r--  1 jainer jainer    94 Dec 10 12:56 .ai-memory.toml
+drwxr-xr-x  4 jainer jainer  4096 Dec 10 10:34 api
+drwxr-xr-x  9 jainer jainer  4096 Dec 10 10:34 compose
+drwxr-xr-x  3 jainer jainer  4096 Dec 10 10:34 database-schemas
+-rw-r--r--  1 jainer jainer 13167 Dec 10 10:34 lecciones-aprendidas.md
+-rw-r--r--  1 jainer jainer  7348 Dec 10 10:34 notas.text
+drwxr-xr-x  5 jainer jainer  4096 Dec 10 10:34 recovery
+drwxr-xr-x  2 jainer jainer  4096 Dec 10 10:34 scripts
+-rw-r--r--  1 jainer jainer   627 Dec 10 10:34 sql  note 2.txt 
+-rw-r--r--  1 jainer jainer  1215 Dec 10 10:34 to-do
+
+terraform/proxmox/services/infra-eva-assistant-bot/:
+total 36
+drwxr-xr-x  8 jainer jainer 4096 Dec 10 12:56 .
+drwxr-xr-x 33 jainer jainer 4096 Dec 10 10:34 ..
+-rw-r--r--  1 jainer jainer  107 Dec 10 12:56 .ai-memory.toml
+drwxr-xr-x  2 jainer jainer 4096 Dec 10 10:34 agent-notifications
+drwxr-xr-x  7 jainer jainer 4096 Dec 10 10:34 compose
+drwxr-xr-x  3 jainer jainer 4096 Dec 10 10:34 config
+drwxr-xr-x  2 jainer jainer 4096 Dec 10 10:34 edge
+drwxr-xr-x  3 jainer jainer 4096 Dec 10 10:34 recovery
+drwxr-xr-x  2 jainer jainer 4096 Dec 10 10:34 tests
+
+terraform/proxmox/services/infra-excraper/:
+total 32
+drwxr-xr-x  5 jainer jainer 4096 Dec 10 12:56 .
+drwxr-xr-x 33 jainer jainer 4096 Dec 10 10:34 ..
+-rw-r--r--  1 jainer jainer  102 Dec 10 12:56 .ai-memory.toml
+-rw-r--r--  1 jainer jainer 2299 Dec 10 10:34 NOTES.md
+-rw-r--r--  1 jainer jainer 2643 Dec 10 10:34 SECURITY.md
+drwxr-xr-x  4 jainer jainer 4096 Dec 10 10:34 compose
+drwxr-xr-x  2 jainer jainer 4096 Dec 10 10:34 notas_and_scripts
+drwxr-xr-x  2 jainer jainer 4096 Dec 10 10:34 security
+
+terraform/proxmox/services/infra-gestoria/:
+total 24
+drwxr-xr-x  4 jainer jainer 4096 Dec 10 12:56 .
+drwxr-xr-x 33 jainer jainer 4096 Dec 10 10:34 ..
+-rw-r--r--  1 jainer jainer   90 Dec 10 12:56 .ai-memory.toml
+drwxr-xr-x  3 jainer jainer 4096 Dec 10 10:34 compose
+-rw-r--r--  1 jainer jainer   77 Dec 10 10:34 readm.md
+drwxr-xr-x  2 jainer jainer 4096 Dec 10 10:34 verifactu-test
+terraform/proxmox/services/infra-composable-crm/recovery/isolation/README.md
+terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md
+terraform/proxmox/services/infra-eva-assistant-bot/recovery/STORAGE-PLAN.md
+terraform/proxmox/services/infra-gestoria/readm.md
+---
+Reabre el túnel si se cortó:
+
+ssh -L 8069:localhost:8069 root@192.168.1.123
+terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/:
+contract.schema.json
+prepare-image.sh
+
+terraform/proxmox/services/infra-gestoria/compose/:
+addons
+docker-compose.yml
+
+terraform/proxmox/services/infra-gestoria/verifactu-test/:
+verifactu.crt
+===
+# Lecciones Aprendidas — infra-composable-crm (CT618)
+
+> **VMID:** 618 | **Hostname:** infra-composable-crm | **IP:** 192.168.1.118
+> **Fecha de creación:** 2026-02-28
+> **Estado:** Operativo
+
+---
+
+## 1. Arquitectura del Stack
+
+CT618 aloja el CRM composable autoalojado con la siguiente composición:
+
+| Servicio | Contenedor | Imagen | Puerto | Rol |
+|----------|-----------|--------|--------|-----|
+| Budibase App | `budibase-app` | `budibase/budibase:latest` | `192.168.1.118:8080` | UI Builder / Runtime |
+| Budibase Worker | `budibase-worker` | `budibase/budibase:latest` | interno | Workers internos |
+| CouchDB | `budibase-couchdb` | `couchdb:3` | interno | Metadata Budibase (apps, screens, users) |
+| Redis | `budibase-redis` | `redis:7-alpine` | interno | Sesiones y caché |
+| PostgreSQL | `supabase-db` | `postgres:16-alpine` | `192.168.1.118:5432` | Source of truth (datos CRM) |
+
+**Red Docker:** `nucleo_network` (externa, compartida con otros servicios)
+
+### Principio de arquitectura
+
+- **PostgreSQL (Supabase)** = source of truth de datos de negocio
+- **Budibase** = capa de UI / workflows (no posee datos)
+- **CouchDB** = metadata interna de Budibase (NO datos de negocio)
+- **Redis** = sesiones y caché
+- Sistemas externos (n8n, Lambda, lead-ingest) escriben directamente en Postgres vía API
+
+---
+
+## 2. Gestión de Usuarios Budibase
+
+### 2.1. Dónde se almacenan los usuarios
+
+Los usuarios de Budibase se almacenan en **CouchDB**, no en PostgreSQL.
+El documento de usuario vive en la base de datos `global-db` con ID tipo `us_<hash>`.
+
+```
+DB: global-db
+DOC: us_217c63cc4b53497ebad42602e3bd2e20
+CAMPOS: email, password (bcrypt hash), roles, builder, admin, tenantId, status
+```
+
+### 2.2. Reset de contraseña — método directo en CouchDB
+
+**Problema:** Las rutas de API de Budibase (`/api/public/v1/users/:userId`) requieren autenticación (middleware `builderOrAdmin`). No se puede resetear la contraseña vía API sin estar logueado.
+
+**Solución encontrada:** Actualizar directamente el documento de usuario en CouchDB con un nuevo hash bcrypt.
+
+#### Procedimiento
+
+1. **Generar hash bcrypt dentro del contenedor `budibase-app`:**
+   ```bash
+   ssh -o BatchMode=yes infra-composable-crm \
+     "docker exec budibase-app node -e 'const bcrypt=require(\"bcrypt\");bcrypt.hash(\"NUEVA_CONTRASEÑA\",10).then(h=>console.log(h))'"
+   ```
+   Esto produce un hash como: `$2b$10$bGBoYSKUSM3vEZLczMqZ3.lW6cMBHVyhtAw3iXG8w8TjWHuSPwUyS`
+
+
+2. **Crear archivo JSON con el hash correcto** (en el host local):
+   ```bash
+   cat > /tmp/budibase_user.json <<'EOF'
+   {"_id":"us_217c63cc4b53497ebad42602e3bd2e20","_rev":"<rev_actual>","email":"team@mailerblend.com","password":"$2b$10$bGBoYSKUSM3vEZLczMqZ3.lW6cMBHVyhtAw3iXG8w8TjWHuSPwUyS","roles":{},"builder":{"global":true},"admin":{"global":true},"tenantId":"default","status":"active"}
+   EOF
+   ```
+   **⚠️ IMPORTANTE:** Usar heredoc con delimitador entre comillas simples (`'EOF'`) para evitar que bash interprete los `$` del hash bcrypt.
+
+3. **Transferir al contenedor CouchDB:**
+   ```bash
+   scp /tmp/budibase_user.json infra-composable-crm:/tmp/budibase_user.json
+   ssh -o BatchMode=yes infra-composable-crm \
+     'docker cp /tmp/budibase_user.json budibase-couchdb:/tmp/budibase_user.json'
+   ```
+
+4. **Actualizar CouchDB:**
+   ```bash
+   ssh -o BatchMode=yes infra-composable-crm \
+     'docker exec budibase-couchdb curl -s -X PUT -u admin:<COUCHDB_PASSWORD> -H "Content-Type: application/json" http://localhost:5984/global-db/us_217c63cc4b53497ebad42602e3bd2e20 -d @/tmp/budibase_user.json'
+   ```
+
+5. **Verificar:**
+   ```bash
+   ssh -o BatchMode=yes infra-composable-crm \
+     'docker exec budibase-couchdb curl -s -u admin:<COUCHDB_PASSWORD> http://localhost:5984/global-db/us_217c63cc4b53497ebad42602e3bd2e20'
+   ```
+
+### 2.3. Lección crítica: Expansión de variables bash en hashes bcrypt
+
+**Problema encontrado:** Cuando se pasa el hash bcrypt directamente en el comando `curl`, los `$` del prefijo `$2b$10$` son interpretados como variables por bash, truncando el hash a `b0` o `b0.<resto>`.
+
+**Síntomas:** El campo `password` en CouchDB queda como `b0` en lugar del hash completo.
+
+**Soluciones:**
+- ✅ **Mejor:** Usar archivo JSON externo (`-d @archivo.json`)
+- ✅ **Alternativa:** Heredoc con delimitador entre comillas simples (`<<'EOF'`)
+- ❌ **Evitar:** Pasar el hash directamente en `-d '{...}'` sin escapar los `$`
+
+### 2.4. Credenciales de CouchDB
+
+El despliegue recibe las credenciales desde archivos privados fuera de Git.
+Consultar el [plan de rotación](../../docs/roadmap/planes/CRM-COUCHDB-CREDENTIAL-ROTATION-PLAN.md)
+para identificar el consumidor efectivo y validar el cambio. Un valor
+documentado anteriormente se considera expuesto y requiere rotación.
+
+---
+
+## 3. Troubleshooting Común
+
+### 3.1. Error: `Unable to search by SQL - CouchDB error: Not found: /_design/sqlite`
+
+**Causa:** La app fue creada cuando Budibase pensaba que el datasource era SQLite.
+
+**Solución:** Eliminar la app, crear una nueva, conectar Postgres **antes** de añadir componentes.
+
+### 3.2. Error: `POST /_session: login details rejected`
+
+**Causa:** CouchDB fue inicializado con credenciales distintas a las del `.env`.
+
+**Solución:** Reset SOLO Budibase (ver sección 3.4).
+
+### 3.3. Budibase `unhealthy` pero la UI responde
+
+**Causa:** El healthcheck de Docker va retrasado respecto al estado real.
+
+**Verificación:**
+```bash
+curl -I http://127.0.0.1:8080/builder
+```
+Si responde `200` o `301`, **funciona**.
+
+### 3.4. Reset completo de Budibase (estado fresh install)
+
+> ⚠️ **No borra Postgres / datos CRM**
+
+```bash
+ssh root@192.168.1.118 \
+  'cd /opt/infra-composable-crm/budibase && docker compose down && \
+   docker volume rm -f budibase_couchdb_data budibase_redis_data || true && \
+   docker compose up -d'
+```
+
+Esto devuelve la UI al estado: Create admin user → Create workspace.
+
+### 3.5. Redeploy quirúrgico (sin afectar otros servicios)
+
+**Solo Budibase:**
+```bash
+ssh root@192.168.1.118 \
+  'cd /opt/infra-composable-crm/budibase && docker compose up -d --force-recreate'
+```
+
+**Solo Postgres:**
+```bash
+ssh root@192.168.1.118 \
+  'cd /opt/infra-composable-crm/supabase && docker compose up -d supabase-db'
+```
+
+### 3.6. Docker bind IP ≠ IP del cliente
+
+El `docker-compose.yml` de Budibase usa `192.168.1.118:8080:80` (bind IP específico).
+Esto significa que el puerto 8080 solo es accesible desde interfaces con esa IP,
+no desde `0.0.0.0:8080`.
+
+---
+
+## 4. Convenciones y Patrones
+
+### 4.1. Acceso sin entrar a contenedores
+
+**Regla no escrita:** Docker bind IP ≠ IP del cliente.
+Todo el acceso y debugging se hace a nivel de host, nunca dentro de contenedores.
+
+```bash
+# Estado de todos los servicios
+ssh root@192.168.1.118 'docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
+
+# Logs
+ssh root@192.168.1.118 'docker logs --tail=200 budibase-couchdb'
+```
+
+### 4.2. Source of truth = PostgreSQL
+
+- Budibase **NO** crea tablas automáticamente
+- PostgreSQL es el dueño del modelo de datos
+- Budibase solo **consume** las tablas vía PostgreSQL datasource
+- Sistemas externos (n8n, Lambda, lead-ingest) escriben directamente en Postgres
+
+### 4.3. Ingestión externa
+
+Patrón recomendado:
+```
+[Web / Ads / Forms] → [API Gateway / n8n / Lambda] → [PostgreSQL (Supabase)] → [Budibase UI]
+```
+
+Headers recomendados:
+- `X-Ingest-Secret` — autenticación de ingestión
+- `Idempotency-Key` — idempotencia para retries de n8n/Lambda
+
+### 4.4. Modelo de datos
+====NOTAS
+Perfecto. Con todo lo que has pegado ya tenemos **material de runbook real** 👍
+Te dejo **un README en Markdown, listo para copiar/pegar**, pensado exactamente para lo que quieres:
+
+* Que otro chat “sepa dónde está”
+* Que tú mismo vuelvas dentro de 2 semanas y no sufras
+* Que quede clarísimo **qué es Budibase**, **qué es Postgres**, **qué es CouchDB**
+* Con **resolución de problemas** basada en lo que ya te ha pasado
+* Y con **API / source of truth = Postgres** bien explicitado
+
+---
+
+## 📘 `README.md` — Infra Composable CRM (Budibase + Supabase/Postgres)
+
+```md
+# Infra Composable CRM
+Budibase + Supabase (PostgreSQL) — Self-Hosted, Composable CRM
+
+Este stack implementa un **CRM operativo, autoalojado y composable**, donde:
+
+- **PostgreSQL (Supabase)** es el *source of truth*
+- **Budibase** es únicamente la capa de UI / workflows
+- **CouchDB** almacena metadata interna de Budibase (apps, screens, users)
+- **Redis** gestiona sesiones y caché
+- Sistemas externos (n8n, Lambda, lead-ingest, etc.) **escriben directamente en Postgres vía API**
+
+---
+
+## 🧠 Principios de Arquitectura
+
+- **Single Responsibility**
+  - Postgres → datos de negocio
+  - Budibase → UI + lógica visual
+  - CouchDB → metadata Budibase (NO datos de negocio)
+- **Composable**
+  - Budibase no “posee” los datos
+  - Se puede cambiar la UI sin tocar el modelo
+- **Infra first**
+  - Todo corre en Docker
+  - Acceso y debugging siempre host-level (no dentro de contenedores)
+
+---
+
+## 🧱 Stack y Servicios
+
+### Servicios activos
+
+| Servicio | Rol | Puerto |
+|--------|----|-------|
+| `supabase-db` | PostgreSQL (datos CRM) | `192.168.1.118:5432` |
+| `budibase-app` | UI Builder / Runtime | `192.168.1.118:10080` |
+### 4.4. Modelo de datos
+
+- Tablas: `contactos`, `oportunidades`, `historial`, `pendientes`, `presupuestos`, `facturas`, `conversiones_offline`
+- Relación dual: CRM tradicional (web) + LinkedIn Sourcing (prospección activa)
+- Deduplicación por email OR linkedin_url OR teléfono
+- Pack-first approach: `pack_asignado` en contacto, `pack_candidate` en LinkedIn lead
+
+---
+
+## 5. Estructura de Directorios
+
+```
+services/infra-composable-crm/
+├── compose/
+│   ├── budibase/
+│   │   ├── docker-compose.yml      # Stack Budibase (app, worker, couchdb, redis)
+│   │   └── .env                    # Credenciales CouchDB, Redis
+│   └── supabase/
+│       ├── docker-compose.yml      # PostgreSQL con optimizaciones
+│       └── .env                    # Credenciales Postgres, Supabase keys
+├── database-schemas/
+│   ├── crm_schema_v2_robusto.sql   # Schema principal
+│   ├── crm_diagrama_v2_completo.md # Diagrama y documentación
+│   ├── crm_guia_v2_completa.md     # Guía completa del CRM
+│   ├── 01_patch_*.sql              # Patches incrementales
+│   ├── 02_*.sql                    # Seed data
+│   ├── 03_*.py                     # Scripts de alimentación
+│   ├── 10_*.sql                    # LinkedIn migrations
+│   ├── 11_*.sql                    # LinkedIn knowledge base
+│   └── 12_*.sql                    # LinkedIn invite templates
+├── scripts/
+│   ├── status.sh                   # Estado de ambos stacks
+│   ├── up-budibase.sh              # Deploy Budibase (con validación)
+│   ├── up-supabase.sh              # Deploy Supabase
+│   ├── deploy-crm-api.sh           # Deploy API externa
+│   ├── db-env.sh                   # Variables DB
+│   └── LinkedIn_Stealth_Sourcing_test_*.sh  # Tests de integración
+├── api/                            # API externa (si aplica)
+├── recovery/                       # Backups y recovery
+├── notas.text                      # Notas técnicas (legado)
+├── to-do                           # Tareas pendientes
+└── lecciones-aprendidas.md         # Este documento
+
+---
+
+## 6. Credenciales y Seguridad
+
+> Gestionar las credenciales en archivos privados de cada despliegue. Verificar la configuración efectiva antes de rotar.
+
+| Servicio | Usuario | Dónde encontrar password |
+|----------|---------|-------------------------|
+| CouchDB | `admin` | `compose/budibase/.env` → `COUCHDB_PASSWORD` |
+| Redis | (ninguno) | `compose/budibase/.env` → `REDIS_PASSWORD` |
+| PostgreSQL | `pgadmin2026f` | `compose/supabase/.env` → `POSTGRES_PASSWORD` |
+
+### Notas de seguridad
+
+- El `.env` de Budibase tiene **dos líneas duplicadas** de `COUCHDB_USER` y `COUCHDB_PASSWORD` con valores diferentes. El último valor definido es el que se usa.
+- Las Supabase keys (`JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY`) están en `CHANGE_ME` — no están configuradas.
+- El acceso SSH usa `infra-composable-crm` como alias de host (configurado en `~/.ssh/config`).
+
+---
+
+## 7. Estado Actual del Sistema
+
+- **Infra:** Estable
+- **Budibase UI:** Funcional en `http://192.168.1.118:8080` (Builder: `/builder`)
+- **PostgreSQL:** Conectado, source of truth
+- **Comunicación interna:** `nucleo_network`
+- **Servicios:** 5 contenedores (budibase-app, budibase-worker, budibase-couchdb, budibase-redis, supabase-db)
+
+### Próximas fases
+
+1. **Fase 1 (CRM Base):** Schema + Budibase screens + RLS básico ✅
+2. **Fase 2 (Analytics):** Dashboard + tracking conversiones + reportes
+3. **Fase 3 (LinkedIn Sourcing):** n8n + Playwright + Telegram bot + scoring + IA
+
+---
+
+## 8. Comandos de Referencia Rápida
+
+```bash
+# Estado de servicios
+ssh root@192.168.1.118 'docker ps --format "table {{.Names}}\t{{.Status}}"'
+
+# Logs CouchDB
+ssh root@192.168.1.118 'docker logs --tail=100 budibase-couchdb'
+
+# Logs PostgreSQL
+ssh root@192.168.1.118 'docker logs --tail=100 supabase-db'
+
+# Healthcheck Budibase UI
+curl -I http://192.168.1.118:8080/builder
+
+# Acceder a CouchDB (solo lectura)
+ssh root@192.168.1.118 \
+  'docker exec budibase-couchdb curl -s -u admin:<pass> http://localhost:5984/global-db/_all_docs'
+
+# Acceder a PostgreSQL
+ssh root@192.168.1.118 \
+  'docker exec supabase-db psql -U pgadmin2026f -d postgres -c "\\dt"'
+
+# Redeploy Budibase
+ssh root@192.168.1.118 'cd /opt/infra-composable-crm/budibase && docker compose up -d'
+
+# Redeploy Postgres
+ssh root@192.168.1.118 'cd /opt/infra-composable-crm/supabase && docker compose up -d'
+
+# Reset Budibase (peligroso)
+ssh root@192.168.1.118 \
+  'cd /opt/infra-composable-crm/budibase && docker compose down && \
+   docker volume rm -f budibase_couchdb_data budibase_redis_data || true && \
+   docker compose up -d'
+```
+
+---
+
+## 9. Decisiones Técnicas
+
+| Decisión | Alternativa rechazada | Razón |
+|----------|----------------------|-------|
+===GESTORIA-COMPOSE
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      # POSTGRES_PASSWORD must be provided via environment or .env file
+      # See README.md for setup instructions
+    volumes:
+      - odoo-db:/var/lib/postgresql/data
+
+  odoo:
+    image: odoo:17
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      # PASSWORD and POSTGRES_PASSWORD must be provided via environment or .env file
+      # See README.md for setup instructions
+    volumes:
+      - odoo-data:/var/lib/odoo
+      - ./config:/etc/odoo
+      - ./addons:/mnt/extra-addons
+
+volumes:
+  odoo-db:
+  odoo-data:
+===EVA-NOTIF
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://infra-eva.mailerblend.com/schemas/agent-notification-v1.json",
+  "title": "EVA AI Agent Notification v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent", "project", "event", "title", "idempotency_key"],
+  "properties": {
+    "notification_id": {"type": "string", "format": "uuid", "maxLength": 64},
+    "task_id": {"type": ["string", "null"], "maxLength": 128},
+    "agent": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"},
+    "project": {"type": "string", "minLength": 1, "maxLength": 128},
+    "event": {"enum": ["TASK_STARTED", "TASK_PROGRESS", "TASK_COMPLETED", "TASK_FAILED", "TASK_BLOCKED", "APPROVAL_REQUIRED", "PR_CREATED", "PR_MERGED", "TEST_COMPLETED", "CUSTOM_MESSAGE"]},
+    "severity": {"enum": ["INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"], "default": "INFO"},
+    "delivery_format": {"enum": ["AUTO", "TEXT", "DOCUMENT"], "default": "AUTO"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 300},
+    "summary": {"type": ["string", "null"], "maxLength": 12000},
+    "full_result": {"type": ["string", "null"], "maxLength": 1000000},
+    "task_status": {"type": ["string", "null"], "maxLength": 64},
+    "environment": {"type": ["string", "null"], "maxLength": 64},
+    "start_time": {"type": ["string", "null"], "format": "date-time"},
+    "completion_time": {"type": ["string", "null"], "format": "date-time"},
+    "duration": {"type": ["string", "null"], "maxLength": 64},
+    "github_issue_url": {"type": ["string", "null"], "format": "uri", "maxLength": 2048},
+    "pull_request_url": {"type": ["string", "null"], "format": "uri", "maxLength": 2048},
+    "evidence_links": {"type": "array", "maxItems": 20, "items": {"type": "string", "format": "uri", "maxLength": 2048}, "default": []},
+    "timestamp": {"type": ["string", "null"], "format": "date-time"},
+    "idempotency_key": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{8,128}$"},
+    "occurrence_id": {"type": ["string", "null"], "maxLength": 128},
+    "report": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["name", "content"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}\\.(md|txt)$"},
+        "content": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "not": {"anyOf": [
+    {"required": ["chat_id"]}, {"required": ["recipient"]},
+terraform/proxmox/services/infra-composable-crm/scripts/promote-sistenovo-crm.py
+terraform/proxmox/services/infra-composable-crm/scripts/verify-sistenovo-ui.py
+terraform/proxmox/services/infra-composable-crm/scripts/LinkedIn_Stealth_Sourcing_test_all_state_v2.sh
+terraform/proxmox/services/infra-composable-crm/scripts/LinkedIn_Stealth_Sourcing_test_all_state_v1.sh
+terraform/proxmox/services/infra-composable-crm/scripts/promote-sistenovo-independent.py
+terraform/proxmox/services/infra-composable-crm/scripts/test-dashboard-permissions.py
+terraform/proxmox/services/infra-composable-crm/scripts/promote-sistenovo-ui.py
+terraform/proxmox/services/infra-composable-crm/database-schemas/09_add_gastos_project_key.sql
+terraform/proxmox/services/infra-composable-crm/database-schemas/16_qa_workspace_read_schema.sql
+terraform/proxmox/services/infra-composable-crm/database-schemas/feed_data_crm_pg.py
+terraform/proxmox/services/infra-composable-crm/database-schemas/24_offline_release_grants.sql
+terraform/proxmox/services/infra-composable-crm/database-schemas/23_offline_conversions_phase4a.sql
+terraform/proxmox/services/infra-composable-crm/database-schemas/15_qa_webform_cloud_label.sql
+terraform/proxmox/services/infra-composable-crm/database-schemas/27_l4_consent_compatibility.sql
+terraform/proxmox/services/infra-composable-crm/lecciones-aprendidas.md
+terraform/proxmox/services/infra-composable-crm/notas.text
+terraform/proxmox/services/infra-composable-crm/compose/supabase/docker-compose.yml
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/proxy/private-cache-policy.py
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/index.html
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/components/CRMLayout.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/components/UiUpdateNotice.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/components/CRMPrivateLayout.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/components/gastos/GastoFormDialog.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/components/gastos/GastosLista.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/components/gastos/GastosDashboard.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/assets/manual/arquitectura.svg
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/assets/manual/arquitectura.drawio
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/pages/ConversionesOfflinePage.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/pages/LoginPage.tsx
+terraform/proxmox/services/infra-composable-crm/compose/crm-ui/crm-core-main/src/lib/crm-session.ts
+terraform/proxmox/services/infra-composable-crm/compose/budibase/docker-compose.yml
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/README.md
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/initialize.sh
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/edge/review-create.sh
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/edge/preview.yml
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/edge/review-relay-repair.sh
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/edge/https.yml
+terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/compose.yml
+terraform/proxmox/services/infra-composable-crm/compose/crm-notifications/release.py
+terraform/proxmox/services/infra-composable-crm/compose/crm-notifications/docker-compose.yml
+terraform/proxmox/services/infra-composable-crm/compose/crm-auth/rehearsal/migration.py
+terraform/proxmox/services/infra-composable-crm/compose/crm-auth/recovery/docker-compose.yml
+terraform/proxmox/services/infra-composable-crm/compose/crm-api/docker-compose.host.yml
+terraform/proxmox/services/infra-composable-crm/compose/c
+rm-api/docker-compose.yml
+terraform/proxmox/services/infra-composable-crm/api/Api-README.md
+terraform/proxmox/services/infra-composable-crm/api/tests/test_l4_release_profiles.py
+terraform/proxmox/services/infra-composable-crm/api/tests/test_linkedin_research.py
+terraform/proxmox/services/infra-composable-crm/api/tests/test_commercial_config.py
+terraform/proxmox/services/infra-composable-crm/api/tests/test_linkedin_wave1.py
+terraform/proxmox/services/infra-composable-crm/api/tests/test_attribution_v1.py
+terraform/proxmox/services/infra-composable-crm/api/app/commercial_config.py
+terraform/proxmox/services/infra-composable-crm/api/app/core/crm_access.py
+terraform/proxmox/services/infra-composable-crm/api/app/notifications/task_worker.py
+terraform/proxmox/services/infra-composable-crm/api/app/commercial/sistenovo-commercial-v1.json
+terraform/proxmox/services/infra-composable-crm/api/app/attribution/authority.py
+terraform/proxmox/services/infra-composable-crm/api/app/attribution/validation.py
+terraform/proxmox/services/infra-composable-crm/api/app/routers/v1/offline_manual.py
+terraform/proxmox/services/infra-composable-crm/api/app/routers/v1/gastos.py
+terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md
+terraform/proxmox/services/infra-composable-crm/recovery/tests/qa_browser_runtime.py
+terraform/proxmox/services/infra-composable-crm/recovery/tests/qa_profile_matrix.mjs
+terraform/proxmox/services/infra-composable-crm/recovery/tests/qa_offline_manual.py
+terraform/proxmox/services/infra-composable-crm/recovery/tests/qa_offline_browser.mjs
+terraform/proxmox/services/infra-composable-crm/recovery/tests/qa_producer.mjs
+terraform/proxmox/services/infra-composable-crm/recovery/tests/l4_production_lab.py
+terraform/proxmox/services/infra-composable-crm/recovery/tests/l4_consent_browser.mjs
+terraform/proxmox/services/infra-composable-crm/recovery/tests/qa_pitr.py
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/l10n_es_facturae/data/Facturaev3_2_2.xsd
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/l10n_es_facturae/data/Facturaev3_2_1.xsd
+terraform/proxmox/services/infra-excraper/compose/signals/contracts/v1/openapi.json
+===
+21:**Red Docker:** `nucleo_network` (externa, compartida con otros servicios)
+268:- **Comunicación interna:** `nucleo_network`
+===GESTORIA-ADDONS
+account-financial-reporting
+account-financial-tools
+account-reconcile
+l10n-spain
+reporting-engine
+server-ux
+# Composable CRM API (API-first)
+
+## Overview
+This service exposes the CRM as an API-first backend over Postgres (source of truth).  
+UI clients (Budibase, custom UI) and automations (n8n) must consume this API rather than connecting directly to the DB.
+
+- Front (Budibase): https://infra-svc01.mailerblend.com/
+- API base: https://infra-svc01.mailerblend.com/api/
+- Swagger: https://infra-svc01.mailerblend.com/api/docs
+- OpenAPI JSON: https://infra-svc01.mailerblend.com/api/openapi.json
+
+## Runtime Architecture
+- Postgres in LAN (source of truth)
+- CRM API (FastAPI) connects to Postgres using a dedicated user
+- Edge-router (Nginx) terminates TLS and routes:
+  - `/` -> Budibase
+  - `/api/` -> CRM API
+
+## Environment variables
+Required:
+- `CRM_DB_DSN` = Postgres DSN for application user
+- `CRM_API_KEY` = shared secret API key (header-based)
+- `CRM_BASE_PATH` = `/api` in production, empty in local dev
+
+Example:
+CRM_DB_DSN="postgresql://crm_api:***@192.168.1.118:5432/<db>?sslmode=disable"
+CRM_API_KEY="change-me"
+CRM_BASE_PATH="/api"
+
+## Authentication
+Header-based API key (v1 baseline):
+- Header: `X-API-Key: <CRM_API_KEY>`
+
+Later upgrade path:
+- JWT for users + service accounts
+- Keep `X-API-Key` for machine-to-machine (n8n, webhooks) if needed
+
+## Health endpoints
+- `GET /health` -> liveness
+- `GET /ready` -> checks DB connectivity (SELECT 1)
+
+## Core resources (v1)
+- Contacts (lead/contact)
+- Opportunities
+- Timeline (activity log)
+- Tasks
+- Quotes/Invoices
+- Offline conversions
+- LinkedIn sourcing tables (optional)
+
+## How to add a new table/resource
+1) Add a DB migration (SQL) in `migrations/`:
+   - `V2__add_<feature>.sql`
+2) Run migrations via Flyway (in compose)
+3) Create a router:
+   - `app/routers/<resource>.py`
+4) Create Pydantic schemas:
+   - `app/schemas/<resource>.py`
+5) Add queries in:
+   - `app/db/<resource>.py`
+===ATTRIB
+"""Transactional claims in the existing webform receipt lock namespace."""
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+from urllib.parse import urlsplit
+
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import HTTPException
+
+from .validation import PROVIDERS, TOUCHES, TTL, consent_expiry, declared, instant, public_url, trim_expired
+
+CAPABILITY = re.compile(r"[A-Za-z0-9_-]{43}")
+CAPABILITY_TTL = timedelta(hours=1)
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def qa_origin():
+    origin = os.getenv("QA_WEB_ORIGIN")
+    if (os.getenv("CRM_ATTRIBUTION_PROFILE") != "qa" or scope() != "sistenovo-qa" or
+        not origin or not origin.startswith("https://") or public_url(origin, (), False) != origin):
+        return None
+    if urlsplit(origin).hostname in {"sistenovo.es", "www.sistenovo.es", "data.sistenovo.es"}:
+        return None
+    return origin
+
+===SISTENOVO-QA
+# CRM Sistenovo QA · R2-B
+
+Stack para CT103 con proyecto, base nueva `sistenovo_qa`, redes y volumen
+dedicados. No usa CT9618, backups ni datos de clientes. PostgreSQL, GoTrue,
+API, UI, worker y Mailpit permanecen en red interna. Único puerto publicado:
+proxy HTTP ligado a loopback, por defecto 18095. Un destino TLS separado
+debe autorizarse e implementarse por su workflow IaC. Mailpit no se publica.
+
+Aplicar las migraciones de initialize.sh únicamente al crear la base. Los
+usuarios y los secretos son sintéticos. Usar el procedimiento R2-D para
+aprovisionar. La notificación al crear un contacto nuevo se envía a Mailpit,
+sin relay comercial. La UI usa el código real de CRM; /auth/v1 y /_svc tienen
+proxy de mismo origen. No configurar conversiones ni credenciales de ads.
+
+El smoke ejecutado en un proyecto desechable de CT103 acreditó migraciones
+de base nueva, readiness CRMAPI con db=ok, salud GoTrue, red interna y cero
+publicaciones para los servicios de datos. El proxy puede comenzar a servir
+antes de que GoTrue termine de inicializar. Esperar las dos sondas HTTP.
+La aceptación autenticada y el recorrido desde API Gateway quedan pendientes.
+325:| Hash bcrypt en CouchDB | API de reset de contraseña | API requiere auth, bucle vicioso |
+===CRM-AUTH
+bootstrap.py
+recovery
+rehearsal
+terraform/proxmox/services/infra-composable-crm/compose/crm-auth/rehearsal/README.md
+terraform/proxmox/services/infra-composable-crm/compose/crm-auth/recovery/README.md
+===GESTORIA-VERIFACTU
+verifactu.crt
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/l10n_es_facturae_face/components/account_move_l10n_es_facturae_listener.py
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/l10n_es_facturae_face/components/edi_input_process_l10n_es_facturae_l10n_es_facturae_face_update.py
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/l10n_es_facturae_face/components/__init__.py
+# Configuración histórica de GoTrue en CT618
+
+Artefactos de recuperación conservados para un procedimiento de reversión
+autorizado y reconciliado. El aprovisionamiento activo de identidad y la sonda
+privada corresponden a CT639. El esquema auth legado se conserva con NOLOGIN.
+
+[Procedimiento de retirada y recuperación](../../../../../docs/roadmap/planes/INFRA-AUTH-189-RETIREMENT.md).
+===REHEARSAL
+# Ensayo aislado de CRM Auth (#25)
+
+Usar un motor Docker desechable con imágenes disponibles localmente y sin
+conexión a producción. El Compose crea PostgreSQL 16 desde cero, con una
+cuenta de servicio propietaria de `auth`, GoTrue y Mailpit. Los servicios
+usan una red interna sin puertos publicados. Generar dos valores sintéticos
+hexadecimales y configurarlos como `CRM_REHEARSAL_DB_PASSWORD` y
+`CRM_REHEARSAL_JWT_SECRET` en un archivo local `.env` con permisos 0600.
+
+Validar con `docker compose config --quiet` y arrancar con
+`docker compose up -d --wait`. Desde el host aislado, identificar las
+direcciones del puente interno de GoTrue y Mailpit con `docker inspect`,
+y ejecutar `python3 smoke.py IP_GOTRUE IP_MAILPIT < .env`. El smoke prueba
+el contrato HTTP y comprueba que el token de refresh se rechace tras el
+logout. El ensayo de aceptación del #25 requiere además Supabase JS,
+caducidad efectiva del token de acceso, autorización cruzada, proxy y
+verificación de esquema y permisos sobre la copia representativa de CT618.
+
+Para el flujo del SDK, instalar con `npm ci` en el entorno de preparación y
+ejecutar `node sdk-smoke.mjs IP_GOTRUE < .env` desde el laboratorio.
+El test espera la caducidad real antes de repetir la consulta de usuario.
+
+El 20/11/2026 se verificó en CT9618 con la NIC desconectada. PostgreSQL
+registró 27 tablas en `auth` y ninguna en `public`. GoTrue aceptó alta por
+API de administración, login, refresh y logout con identidades sintéticas.
+Mailpit recibió el correo de recuperación. Supabase JS rechazó el refresh
+revocado y un JWT de acceso después de caducar. La verificación de CRMAPI,
+los 401/403 de negocio y el despliegue de GoTrue siguen pendientes.
+
+## Concesiones aprobadas para la API
+55:Red Docker compartida: `nucleo_network`
+316:nucleo_network
+===
+===COMMERCIAL
+{
+  "schema_version": "lss-commercial-config-v1",
+  "commercial_identity": "Sistenovo",
+  "configuration_version": "sistenovo-commercial-v1",
+  "status": "PENDING_PO",
+  "valid_from": "2026-12-04T00:00:00Z",
+  "source": {
+    "identity_adr": "LSS-ADR-001-SISTENOVO-IDENTITY.md",
+    "pack_adr": "LSS-ADR-002-PACKS-QUALIFICATION.md",
+    "identity_inventory": "sistenovo-identity-inventory-v1"
+  },
+  "approval": {
+    "status": "PENDING_PO",
+    "approved_by": null,
+    "approved_at": null,
+    "reference": null
+  },
+  "approved_claims": [],
+  "qualification": {
+    "status": "PENDING_PO",
+    "sc
+17:from app.attribution import authority, presentation
+18:from app.attribution.validation import STRUCTURAL, TOUCHES, encoded, sanitize, scoreable_click
+20:    AttemptRequest, ClaimRequest, LeadIntakeRequest, attribution_claim, attribution_receipt,
+21:    compute_triage, intake_webform, require_attribution_authority,
+24:CONTRACTS = Path(__file__).parents[1] / "app/attribution/contracts"
+34:             "landing_url": "https://www.sistenovo.es/contacto"}
+42:            "updated_at": stamp, "policy_version": "sistenovo-consent-v1",
+55:    schema = CONTRACTS / "SISTENOVO-ATTRIBUTION-SCHEMA-V1.json"
+===
+LICENSE
+README.md
+delivery_dhl_parcel
+delivery_gls_asm
+delivery_mrw
+delivery_seur_atlas
+l10n_ca_es_cnae
+l10n_es_account_asset
+l10n_es_account_banking_sepa_fsdd
+l10n_es_account_statement_import_n43
+l10n_es_aeat
+l10n_es_aeat_mod111
+l10n_es_aeat_mod115
+l10n_es_aeat_mod123
+l10n_es_aeat_mod130
+l10n_es_aeat_mod190
+l10n_es_aeat_mod216
+l10n_es_aeat_mod296
+l10n_es_aeat_mod303
+l10n_es_aeat_mod303_oss
+l10n_es_aeat_mod303_vat_prorate
+l10n_es_aeat_mod347
+l10n_es_aeat_mod349
+l10n_es_aeat_mod369
+l10n_es_aeat_mod390
+l10n_es_aeat_mod390_oss
+l10n_es_aeat_mod592
+l10n_es_aeat_partner_check
+l10n_es_aeat_sii_invoice_summary
+l10n_es_aeat_sii_match
+l10n_es_aeat_sii_oca
+l10n_es_aeat_sii_oss
+l10n_es_atc_sii_oca
+l10n_es_pos_sii
+l10n_es_verifactu_oca
+===
+"""Canonical V1 projection; browser consent is a declaration, not authority."""
+
+from calendar import monthrange
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import re
+from urllib.parse import urlsplit
+
+from jsonschema import Draft7Validator, FormatChecker
+
+TOUCHES = ("first_touch", "last_touch", "last_paid_touch")
+IDS = dict(gclid="google", gbraid="google", wbraid="google", msclkid="microsoft",
+           fbclid="meta", li_fat_id="linkedin", ttclid="tiktok")
+UTMS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id")
+PROVIDERS = frozenset(IDS.values())
+TTL = timedelta(days=90)
+PATHS = frozenset(("/", "/contacto", "/servicios-tecnologicos-para-empresas",
+    "/desarrollo-software-a-medida", "/servicios-cloud-devops-empresas",
+    "/servicios-sre-observabilidad", "/infraestructura-gestionada-empresas",
+    "/automatizacion-procesos-empresas", "/soporte-informatico-empresas",
+    "/politica-privacidad", "/aviso-legal", "/sitemap-viewer", "/404"))
+ORIGINS = frozenset(("https://sistenovo.es", "https://www.sistenovo.es"))
+SCHEMA = json.loads((Path(__file__).parent / "contracts/SISTENOVO-ATTRIBUTION-SCHEMA-V1.json").read_text())
+FORMATS = FormatChecker()
+===EVA-EDGE
+terraform/proxmox/services/infra-eva-assistant-bot/config/:
+journald
+
+terraform/proxmox/services/infra-eva-assistant-bot/edge/:
+ui-origin.conf
+web-vhost.conf
+===
+3:  "$id": "https://infra-eva.mailerblend.com/schemas/agent-notification-v1.json",
+4:  "title": "EVA AI Agent Notification v1",
+9:    "notification_id": {"type": "string", "format": "uuid", "maxLength": 64},
+41:    {"required": ["destination"]}, {"required": ["telegram_chat_id"]}
+README.md
+docker-compose.yml
+release.py
+services:
+  crm-notifications:
+    image: ${CRM_API_IMAGE:?Set the reviewed CRMAPI image}
+    restart: unless-stopped
+    command: ["python", "-m", "app.notifications.worker"]
+    environment:
+      CRM_DB_DSN: ${CRM_DB_DSN:?Configure the worker database connection}
+      CRM_SMTP_HOST: ${CRM_SMTP_HOST:?Configure the SMTP host}
+      CRM_SMTP_PORT: ${CRM_SMTP_PORT:?Configure the SMTP port}
+      CRM_SMTP_TLS: ${CRM_SMTP_TLS:-starttls}
+      CRM_SMTP_USER: ${CRM_SMTP_USER:-}
+      CRM_SMTP_PASSWORD: ${CRM_SMTP_PASSWORD:-}
+      CRM_SMTP_FROM: ${CRM_SMTP_FROM:?Configure the sender}
+      CRM_PUBLIC_URL: https://infra-svc01.mailerblend.com
+      SSL_CERT_FILE: /etc/ssl/certs/infra-mail-ca-bundle.pem
+    volumes:
+      - type: bind
+        source: ${CRM_SMTP_CA_BUNDLE:?Configure the relay CA bundle path}
+        target: /etc/ssl/certs/infra-mail-ca-bundle.pem
+        read_only: true
+    networks: [nucleo_network]
+
+networks:
+  nucleo_network:
+    external: true
+===EVA-CRON
+48:1. Registrar imagen ID/digest y guardar las imágenes actualmente ejecutadas, además
+91:Aceptar solo si: backups restaurables; aplicaciones y DB conservadas; IDs/digests
+126:los escritores (API, scheduler, sync, digest y Focalboard); actualizar logging de
+146:inactivo y del cron sin tareas, porque sus PID 1 no gestionan SIGTERM. Se limita a
+147:`ALLOW_FORCE_MAINTENANCE=1` y `ALLOW_FORCE_CRON=1`: el helper
+# Avisos de contactos y recuperación de contraseña
+
+Fase 7. [#68](https://github.com/eduardo152030/mailerblend-platform-infra/issues/68)
+depende del relay [#69](https://github.com/eduardo152030/mailerblend-platform-infra/issues/69)
+para producción. Rama `ops/crm-contact-notifications`, worktree
+`../mailerblend-platform-infra-crm-notifications`, base inicial `d99463b6`.
+
+Aplica la migración `14_contact_notifications.sql` antes de activar la versión de
+CRMAPI que usa la cola. En un ensayo aislado, usa un destinatario sintético y
+verifica que la creación de contacto se confirma con el SMTP caído. Comprueba
+después el reintento, el registro de intentos y la ficha abierta desde el enlace.
+
+El worker y GoTrue necesitan identidades diferentes del relay, STARTTLS en 587
+y la CA correspondiente. Los valores se suministran desde el entorno privado.
+Configura el destinatario inicial y activa el aviso como administrador desde
+Configuración → Notificaciones, tras comprobar el trabajador y el SMTP. La
+activación se aplica a nuevos contactos.
+
+Antes de aplicar el proxy de recuperación al dominio de CRM, ensaya el paso a
+paso con GoTrue y Mailpit. Verifica que el enlace usa `/auth/v1/verify`,
+redirige a `/restablecer`, permite cambiar la contraseña y el usuario puede
+entrar de nuevo. Incluye 401/403 de la configuración para usuarios sin rol
+admin y los dos golden tests de ingestión en la validación de producción.
+
+El ensayo local con PostgreSQL 14 verificó cola, deduplicación, fallo SMTP,
+auditoría y reintento hasta capturar un mensaje en Mailpit. Se repitió sobre PostgreSQL 16 en CT 9618 con NIC desconectada.
+
+El ensayo de recuperación sobre PostgreSQL 16 y GoTrue 2.197.0 confirmó el
+correo capturado por Mailpit, el enlace con prefijo público, la redirección,
+el cambio de contraseña y el inicio de sesión con la nueva contraseña. La
+===GESTORIA-ADDONS-README
+
+[![Support the OCA](https://odoo-community.org/readme-banner-image)](https://odoo-community.org/get-involved?utm_source=repo-readme)
+
+# l10n-spain
+[![Runboat](https://img.shields.io/badge/runboat-Try%20me-875A7B.png)](https://runboat.odoo-community.org/builds?repo=OCA/l10n-spain&target_branch=17.0)
+[![Pre-commit Status](https://github.com/OCA/l10n-spain/actions/workflows/pre-commit.yml/badge.svg?branch=17.0)](https://github.com/OCA/l10n-spain/actions/workflows/pre-commit.yml?query=branch%3A17.0)
+[![Build Status](https://github.com/OCA/l10n-spain/actions/workflows/test.yml/badge.svg?branch=17.0)](https://github.com/OCA/l10n-spain/actions/workflows/test.yml?query=branch%3A17.0)
+[![codecov](https://codecov.io/gh/OCA/l10n-spain/branch/17.0/graph/badge.svg)](https://codecov.io/gh/OCA/l10n-spain)
+[![Translation Status](https://translation.odoo-community.org/widgets/l10n-spain-17-0/-/svg-badge.svg)](https://translation.odoo-community.org/engage/l10n-spain-17-0/?utm_source=widget)
+
+<!-- /!\ do not modify above this line -->
+
+TODO: add repo description.
+
+<!-- /!\ do not modify below this line -->
+
+<!-- prettier-ignore-start -->
+
+[//]: # (addons)
+
+README.rst
+__init__.py
+__manifest__.py
+data
+hooks.py
+i18n
+migrations
+models
+pyproject.toml
+readme
+# CT620 Wave 1 repository security (not deployed)
+
+- `signals-worker` requires `X-Enrichment-Token` on every non-health route. Missing or wrong configuration fails closed before request/provider processing.
+- Inject `ENRICHMENT_API_TOKEN` through the protected deployment mechanism. `.env.example` contains names only; never commit the real value.
+- `/health` is public and minimal; it no longer exposes provider credential presence.
+- Compose binds legacy browser port 3000 to loopback and activates it only with the explicit `legacy-linkedin` profile. This is containment, not #238 retirement acceptance.
+- Signals binds specifically to `192.168.1.120:3001`; candidate `security/enrichment.nft` allows CT619 and loopback only. The firewall file has not been installed or applied.
+- `scripts/check-lss-manual-only.py <workflow.json>...` fails on browser login/search/invite/check/messaging and anti-detection patterns in versioned n8n definitions.
+
+Deployment and rollback require separate authorization. Historical CT619 Lead Enrichment is the identified consumer; its credential/header configuration must be coordinated before enabling token enforcement. No direct CT618 enrichment consumer was found. n8n remains inactive. Rollback must not restore public unauthenticated enrichment or autonomous LinkedIn outreach. #218/#238/#235 and #231 system-wide acceptance remain open.
+
+## Provider endpoint trust
+
+`LSS_PROVIDER_MODE` defaults to `production` and uses only fixed Google Places/PageSpeed URLs. QA requires `qa`, both `LSS_QA_*` URLs and a dedicated synthetic `LSS_QA_PROVIDER_KEY`. Only `http` on `mock-providers`, localhost or loopback is accepted; credentials in URLs, external hosts, redirects and production Google keys in QA are rejected. Requests cannot override endpoints. Authentication runs before provider configuration or processing.
+
+## Independent review runtime evidence
+
+A guarded disposable user/network/mount namespace rehearsal (`tests/crm/rehearse_lss_nft.sh`) passed actual nft syntax/load, byte-stable reapplication, allowed and denied INPUT/FORWARD traffic, established responses, SSH/monitoring preservation, browser-port denial and rollback. INPUT alone is insufficient for published containers; the candidate now includes FORWARD. Evidence: `/tmp/lss-nft-runtime-evidence.log`.
+
+Actual Docker DNAT/DOCKER-USER interaction and IPv6 runtime were not tested because this host has no Docker. Compose publishes IPv4 only. The firewall gate remains BLOCKED pending a Docker-capable isolated VM/LXC test with Proxmox firewall/LXC capabilities and Docker forwarding/NAT observed; never use CT620 for that rehearsal.
+===EVA-EDGE-CONF
+server {
+    listen 443 ssl;
+    server_name infra-eva-ui.mailerblend.com;
+    ssl_certificate /etc/letsencrypt/live/mailerblend.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mailerblend.com/privkey.pem;
+    client_max_body_size 30m;
+
+    location ~ ^/auth/v1/(token|logout)$ {
+        limit_except POST { deny all; }
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify_depth 3;
+        proxy_set_header Host infra-svc01.mailerblend.com;
+        proxy_pass https://infra-svc01.mailerblend.com;
+    }
+
+    location /auth/ { return 404; }
+
+    location /eva-api/ {
+25:def ct639_base():
+26:    if socket.gethostname() != "infra-auth":
+27:        raise SystemExit("Run CT639 operator provisioning in the verified guest")
+30:        '{{with index .NetworkSettings.Networks "infra-auth_default"}}{{.IPAddress}}{{end}}',
+31:        "infra-auth-auth-1",
+"""Provision the single production CRM operator through the private GoTrue API."""
+import base64
+from datetime import datetime, timezone
+import hashlib
+import hmac
+import ipaddress
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+issuer = "https://infra-svc01.mailerblend.com/auth/v1"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+
+def ct639_base():
+    if socket.gethostname() != "infra-auth":
+        raise SystemExit("Run CT639 operator provisioning in the verified guest")
+    address = subprocess.check_output([
+        "docker", "inspect", "--format",
+        '{{with index .NetworkSettings.Networks "infra-auth_default"}}{{.IPAddress}}{{end}}',
+        "infra-auth-auth-1",
+    ], text=True, timeout=5).strip()
+    ip = ipaddress.IPv4Address(address)
+    if not ip.is_private or ip.is_loopback:
+        raise SystemExit("Unexpected GoTrue address")
+    return f"http://{ip}:9999"
+
+
+def b64(value):
+    return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
+
+def sign(key, role, duration):
+    claims = {"role": role, "iss": issuer, "exp": int(time.time()) + duration}
+    prefix = b64(b'{"alg":"HS256","typ":"JWT"}') + "." + b64(json.dumps(claims).encode())
+    mac = hmac.new(key.encode(), prefix.encode(), hashlib.sha256).digest()
+    return prefix + "." + b64(mac)
+
+
+def request(base, path, payload=None, authorization=None):
+    headers = {"Content-Type": "application/json"}
+    if authorization:
+        headers["Authorization"] = f"Bearer {authorization}"
+    encoded = json.dumps(payload).encode() if payload is not None else None
+    with DIRECT.open(urllib.request.Request(base + path, encoded, headers), timeout=10) as response:
+        return json.load(response)
+
+
+def operator_accounts(base, email, authorization):
+    users = []
+7:      POSTGRES_USER: odoo
+11:      - odoo-db:/var/lib/postgresql/data
+13:  odoo:
+14:    image: odoo:17
+22:      USER: odoo
+26:      - odoo-data:/var/lib/odoo
+27:      - ./config:/etc/odoo
+31:  odoo-db:
+32:  odoo-data:
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/README.md:85:[l10n_es_verifactu_oca](l10n_es_verifactu_oca/) | 17.0.1.3.0 |  | Comunicación VERI*FACTU
+terraform/proxmox/services/infra-gestoria/compose/addons/l10n-spain/l10n_es_verifactu_oca/readme/USAGE.md:2:envío para verifactu. Cada minuto se enviarán todos aquellos registros
+CONFIGURE.md
+CONTRIBUTORS.md
+DESCRIPTION.md
+Módulo para la presentación inmediata de la facturación.
+===
+Módulo para la presentación inmediata del IVA
+<https://www.agenciatributaria.es/static_files/AEAT/Contenidos_Comunes/La_Agencia_Tributaria/Modelos_y_formularios/Suministro_inmediato_informacion/FicherosSuministros/V_1_1/SII_Descripcion_ServicioWeb_v1.1.pdf>
+    "report": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["name", "content"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}\\.(md|txt)$"},
+        "content": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "not": {"anyOf": [
+    {"required": ["chat_id"]}, {"required": ["recipient"]},
+    {"required": ["destination"]}, {"required": ["telegram_chat_id"]}
+  ]}
+}
+8 candidates OK

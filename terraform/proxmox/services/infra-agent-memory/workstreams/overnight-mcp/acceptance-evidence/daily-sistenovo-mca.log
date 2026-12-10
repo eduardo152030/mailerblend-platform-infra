@@ -1,0 +1,6 @@
+kimi version 2.9.0
+• According to `terraform/proxmox/docs/inventory/LXC-INVENTORY.md` (line 36):
+
+  **CT638 — infra-sistenovo-edge** is used for **Serving and Preview of Google Tag Manager Server-Side for Sistenovo**, with IP **192.168.1.138**. Its status is listed as "Declarado, no desplegado" (declared, not deployed), with no domain declared via proxy.
+
+To resume this session: kimi -r session_69d8ebab-c2d1-46b8-be81-2d17e4323de8

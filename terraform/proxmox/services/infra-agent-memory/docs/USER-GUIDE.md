@@ -13,7 +13,7 @@ capabilities are working today; **Proposed / unavailable** items are labeled.
 - Verify from CLI:
   ```bash
   cd /home/jainer/work/mailerblend-platform-infra
-  AI_MEMORY_AGENT=kimi terraform/proxmox/services/infra-agent-memory/bin/memory status --workspace platform --project agent-memory-platform
+  terraform/proxmox/services/infra-agent-memory/bin/memory --agent kimi --workspace platform --project agent-memory-platform status
   ```
 
 ## 2. Using MCA (VS Code or CLI)
@@ -32,7 +32,7 @@ capabilities are working today; **Proposed / unavailable** items are labeled.
 2. Agent runs `memory.search` for the topic before repeating an investigation.
 3. To inspect from shell:
    ```bash
-   AI_MEMORY_AGENT=kimi terraform/proxmox/services/infra-agent-memory/bin/memory search "<topic>" --workspace <ws> --project <proj> --limit 5
+   terraform/proxmox/services/infra-agent-memory/bin/memory --agent kimi --workspace <ws> --project <proj> search "<topic>" --limit 5
    ```
 
 ## 4. Switching projects
@@ -97,3 +97,10 @@ Run retrospective audit via issue #361 when quota returns.
 This guide is versioned in Git as the canonical source. Publishing a summary to
 Outline (`https://infra-doc.mailerblend.com`) must go through the approved
 Content Agent workflow in Rule 16 — it was **not** published directly here.
+
+## Verified daily-use notes (2026-12-10)
+
+- **Global flags MUST precede the subcommand** (`bin/memory --agent <you> --workspace <ws> --project <proj> search ...`); placing them after the subcommand fails with argparse unrecognized-arguments.
+- **Hooks:** `hooks/pre-session.sh` requires explicit `AI_MEMORY_AGENT`; `hooks/post-session.sh` requires explicit agent AND outcome (no implicit Kimi or completed defaults).
+- **Instruction discovery:** agents read `terraform/proxmox/AGENTS.md`; Rule 19 is now linked there as well as in root `AGENTS.md`.
+- **CLI print mode without registered MCP server:** zero-prompt trivial lookups may skip memory writes (avoiding pollution); durable gotchas are persisted and retrievable across fresh Kimi/MCA processes.
