@@ -32,6 +32,16 @@ def parse_user_frontmatter(body: str) -> dict[str, Any]:
         return {}
 
 
+def normalize_title(title: str) -> str:
+    return re.sub(r"\s+", " ", title or "").strip().lower()
+
+
+def has_evidence(body: str, fm: dict[str, Any]) -> bool:
+    if fm.get("evidence_reference"):
+        return True
+    return bool(re.search(r"^#{1,6}\s*Evidence\b", body, re.MULTILINE | re.IGNORECASE))
+
+
 def qc_report(agent: str, server: str, ca_file: Path, token: str, workspace: str, project: str, stale_days: int) -> dict[str, Any]:
     recent = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_recent", {
         "workspace": workspace, "project": project, "limit": 200,
@@ -41,9 +51,12 @@ def qc_report(agent: str, server: str, ca_file: Path, token: str, workspace: str
     duplicates: dict[str, list[str]] = {}
     stale: list[dict[str, Any]] = []
     missing_provenance: list[dict[str, Any]] = []
+    conflicting: list[dict[str, Any]] = []
+    unverified_solutions: list[dict[str, Any]] = []
     now = datetime.now(timezone.utc)
 
     title_to_paths: dict[str, list[str]] = {}
+    norm_title_to_bodies: dict[str, dict[str, str]] = {}
     for page_meta in pages:
         title = page_meta.get("title", "")
         if title:
@@ -71,10 +84,28 @@ def qc_report(agent: str, server: str, ca_file: Path, token: str, workspace: str
                     "path": path,
                     "page_id": full.get("page_id", page_meta.get("page_id", "")),
                 })
+            kind = full.get("kind") if isinstance(full, dict) else None
+            if not kind:
+                kind = fm.get("kind") or page_meta.get("kind") or ""
+            norm = normalize_title(title)
+            if norm:
+                norm_title_to_bodies.setdefault(norm, {})[path] = body
+            if str(kind).lower() == "decision" and not has_evidence(body, fm):
+                unverified_solutions.append({"path": path, "title": title})
 
     for title, paths in title_to_paths.items():
         if len(paths) > 1:
             duplicates[title] = paths
+
+    for norm, bodies in norm_title_to_bodies.items():
+        distinct = set(bodies.values())
+        if len(distinct) > 1:
+            conflicting.append({"normalized_title": norm, "paths": sorted(bodies.keys())})
+
+    review_candidates = {
+        "conflicting": conflicting,
+        "unverified_solutions": unverified_solutions,
+    }
 
     report = {
         "run_at": now.isoformat(),
@@ -85,10 +116,15 @@ def qc_report(agent: str, server: str, ca_file: Path, token: str, workspace: str
             "duplicate_titles": len(duplicates),
             "stale_pages": len(stale),
             "missing_provenance": len(missing_provenance),
+            "conflicting_count": len(conflicting),
+            "unverified_solutions_count": len(unverified_solutions),
         },
         "duplicates": duplicates,
         "stale": stale,
         "missing_provenance": missing_provenance,
+        "conflicting": conflicting,
+        "unverified_solutions": unverified_solutions,
+        "review_candidates": review_candidates,
     }
 
     body = "\n".join([
@@ -107,6 +143,9 @@ def qc_report(agent: str, server: str, ca_file: Path, token: str, workspace: str
         "",
         "## Missing provenance",
         json.dumps(report["missing_provenance"], ensure_ascii=False, indent=2),
+        "",
+        "## Review candidates (human approval required)",
+        json.dumps(review_candidates, ensure_ascii=False, indent=2),
     ])
     memory.call_tool(server, ca_file, token, "memory_write_page", {
         "workspace": workspace, "project": project,
