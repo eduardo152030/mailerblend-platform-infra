@@ -72,7 +72,30 @@ class IdentityRegistry:
         identities: dict[str, AgentIdentity] = {}
         for agent_id, entry in raw["agents"].items():
             identities[agent_id] = cls._parse_entry(agent_id, entry)
+        cls._reject_duplicate_active_displays(identities)
         return cls(identities, str(source), version)
+
+    @staticmethod
+    def _reject_duplicate_active_displays(identities: dict[str, AgentIdentity]) -> None:
+        """Distinct active agents must not share a display label (case-insensitive).
+
+        Prevents configuration that would make two authenticated identities
+        indistinguishable in Telegram. Legacy entries are exempt: they exist
+        to keep historical identities explicit, not to identify new emitters.
+        Unknown (unregistered) authenticated IDs render their raw ID and can
+        never adopt another agent's display name.
+        """
+        owners: dict[str, str] = {}
+        for agent_id, identity in identities.items():
+            if identity.status != "active":
+                continue
+            key = identity.display_name.strip().casefold()
+            if key in owners:
+                raise RegistryError(
+                    f"duplicate display_name {identity.display_name!r} for distinct "
+                    f"active agents {owners[key]!r} and {agent_id!r}"
+                )
+            owners[key] = agent_id
 
     @staticmethod
     def _parse_entry(agent_id: str, entry: object) -> AgentIdentity:

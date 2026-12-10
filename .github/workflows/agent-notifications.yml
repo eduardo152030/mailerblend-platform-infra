@@ -57,6 +57,7 @@ jobs:
           AGENT_QA_MONITORING_TOKEN: ci-synthetic-only
           AGENT_QA_CODEX_KEY: ci-synthetic-only
           AGENT_QA_KIMI_KEY: ci-synthetic-only
+          AGENT_QA_MACAI_KEY: ci-synthetic-only
           AGENT_QA_CLINE_KEY: ci-synthetic-only
           AGENT_QA_N8N_DB_PASSWORD: ci-synthetic-only
           AGENT_QA_N8N_ENCRYPTION_KEY: ci-synthetic-only

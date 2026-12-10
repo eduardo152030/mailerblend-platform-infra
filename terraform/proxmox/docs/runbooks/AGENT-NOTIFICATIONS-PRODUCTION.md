@@ -64,6 +64,30 @@
 4. Mantener migración aditiva y filas aceptadas. Restaurar dump completo solo con autorización separada, porque puede perder escrituras posteriores.
 5. Reanudar solo reconciliando estados; `DELIVERY_UNKNOWN` nunca se reintenta ciegamente.
 
+## Actualización del registry de identidades / entregas en vuelo (issue #333)
+
+El worker persiste `next_chunk_index` y recalcula `render()` en cada claim;
+si el rendering cambiara a mitad de una fragmentación (cambio de override o
+imagen), los límites de los fragmentos podrían desplazarse. Garantía
+operativa:
+
+1. El registry viaja dentro de la imagen pinned por SHA
+   (`AGENT_NOTIFICATIONS_REQUIRE_PINNED_IMAGE=true`), por lo que un reinicio
+   del worker reproduce exactamente el mismo rendering (tests de
+   determinismo y continuación de fragmentos en `tests/agent_notifications/test_identity.py`).
+2. Antes de cualquier despliegue que cambie código o registry: detener el
+   worker (`compose stop worker`), drenar la cola
+   (`eva_agent_notifications_queue_depth == 0` en `/metrics`) y solo entonces
+   sustituir la imagen y rearrancar. Así no quedan notificaciones
+   fragmentadas en vuelo durante el cambio.
+3. El override `AGENT_NOTIFICATIONS_IDENTITY_REGISTRY` nunca se edita en
+   caliente con tráfico pendiente: primero drenar, luego cambiar, luego
+   validar el arranque (fail-closed ante registry inválido).
+4. Registros históricos: la DB conserva el ID crudo autenticado; cambiar el
+   registry solo altera el display en entregas futuras, nunca reescribe el
+   historial ni las garantías de entrega existentes (idempotencia, recibos,
+   dedup por ocurrencia, opt-in).
+
 ## Aceptación productiva · gate posterior
 
 Tras despliegue estable y autorización específica de una prueba real, usar exactamente la instrucción natural aprobada:

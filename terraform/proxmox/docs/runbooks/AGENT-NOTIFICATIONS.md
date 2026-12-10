@@ -65,6 +65,45 @@ resolución ocurre en EVA, en tiempo de entrega:
   contra el registry versionado en Git, así que los registros antiguos siguen
   siendo auditables y reproducibles.
 
+### Validación y política del registry
+
+- El registry se valida en la carga del worker con fail-closed
+  (`RegistryError` y el worker no arranca): IDs y display con formato seguro,
+  campos permitidos, y **rechazo de display names duplicados entre agentes
+  activos** (insensible a mayúsculas). Dos agentes activos nunca comparten
+  etiqueta; entradas `legacy` quedan exentas (conservan identidad histórica
+  explícita, no identifican emisores nuevos). IDs autenticados sin registrar
+  renderizan su ID crudo y jamás adoptan el display de otro agente.
+- Override de despliegue (`AGENT_NOTIFICATIONS_IDENTITY_REGISTRY`): validar
+  antes de activar montando el JSON en un contenedor de la imagen candidata y
+  ejecutando `python -c "from agent_notifications.identity import IdentityRegistry; IdentityRegistry.load()"`;
+  un registry inválido detiene el worker (falla cerrada, no silenciosa).
+  Producción usa el registry incluido en la imagen pinned por SHA; el override
+  es solo para ensayos coordinados.
+
+### Migración de clientes a identidades dedicadas (issue #333)
+
+Emisores actuales bajo la clave compartida legacy `cline` deben migrar a
+claves dedicadas; hasta entonces sus eventos se muestran como
+`cline (legacy, unattributed)`. Procedimiento por cliente (autorización del
+propietario previa; gates de producción):
+
+1. Provisionar en EVA una clave individual para el agente
+   (`AGENT_NOTIFICATIONS_AGENT_KEYS`, canal privado) ya sea `kimi` (Kimi cloud,
+   incluido vía Cline) o `mac-ai` (MCA: Kimi Code CLI / VS Code Chat local).
+2. Instalar en el cliente el `config.env` privado (0600) con
+   `AGENT_NOTIFY_URL` y `AGENT_NOTIFY_TOKEN` de esa identidad; invocar siempre
+   con `--agent <id-dedicado>`.
+3. Prueba de corte: enviar un `CUSTOM_MESSAGE` de ensayo y verificar en
+   Telegram el display contractual (`Agent: KIMI_MOONSHOT_AI` / `Agent: MCA`).
+4. Conmutar el cliente y observar una ventana; registrar el corte en CT640.
+5. Rollback por cliente: restaurar el `config.env` anterior; el display vuelve
+   al estado previo sin reescribir historial. Cuando el último emisor migre,
+   el propietario revoca la clave `cline` (fuera de este PR).
+
+Codex ya emite con identidad dedicada (`codex`). Ningún paso requiere cambios
+de código de rendering.
+
 ## Estados y evidencia
 
 - `QUEUED`/`PROCESSING`/`RETRYING`: aceptado/en curso, **no entregado**.

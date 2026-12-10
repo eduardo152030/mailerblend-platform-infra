@@ -124,6 +124,22 @@ class ConfigurableRegistryTests(unittest.TestCase):
         with self.assertRaises(RegistryError):
             IdentityRegistry.load(missing)
 
+    def test_duplicate_display_names_for_active_agents_rejected(self):
+        path = self._write_registry({
+            "mac-ai": {"display_name": "MCA"},
+            "agent-four": {"display_name": "mca"},
+        })
+        with self.assertRaises(RegistryError):
+            IdentityRegistry.load(path)
+
+    def test_duplicate_display_names_may_be_shared_with_legacy_entries(self):
+        path = self._write_registry({
+            "mac-ai": {"display_name": "MCA"},
+            "old-mac": {"display_name": "mca", "status": "legacy"},
+        })
+        registry = IdentityRegistry.load(path)
+        self.assertEqual("MCA", registry.display_name("mac-ai"))
+
 
 class AntiSpoofingTests(unittest.TestCase):
     def test_contract_rejects_caller_supplied_display_fields(self):
@@ -163,6 +179,49 @@ class AntiSpoofingTests(unittest.TestCase):
         self.assertEqual("KIMI_MOONSHOT_AI", registry.display_name("kimi"))
         self.assertEqual("MCA", registry.display_name("mac-ai"))
         self.assertEqual("Codex", registry.display_name("codex"))
+
+
+class RenderingDeterminismTests(unittest.TestCase):
+    """Regression evidence for in-flight/fragmented delivery safety (#333 review).
+
+    The worker persists ``next_chunk_index`` and recomputes ``render()`` at
+    every claim. Production pins the registry inside the immutable image and
+    drains the outbox before upgrades, so rendering never drifts between
+    chunks of one notification. These tests pin the determinism that makes
+    that guarantee hold.
+    """
+
+    def _long_payload(self, agent="kimi"):
+        data = valid(agent)
+        data["full_result"] = "\n\n".join(f"Section {i}: " + "x" * 400 for i in range(40))
+        data["delivery_format"] = "TEXT"
+        normalized, _ = normalize(data)
+        return normalized
+
+    def test_rendering_is_deterministic_across_calls(self):
+        registry = IdentityRegistry.load()
+        payload = self._long_payload()
+        first = render(payload, registry=registry)
+        second = render(payload, registry=registry)
+        self.assertEqual(first, second)
+
+    def test_fragmentation_is_recomputed_identically_for_continuation(self):
+        from agent_notifications.render import unsplit_message
+        registry = IdentityRegistry.load()
+        payload = self._long_payload()
+        first_pass = split_message(render(payload, registry=registry))
+        index = 2  # Simulate a worker restart after 2 delivered chunks.
+        continuation = split_message(render(payload, registry=registry))
+        self.assertEqual(first_pass, continuation)
+        self.assertEqual(render(payload, registry=registry), unsplit_message(continuation))
+        self.assertIn(f"[Part {index + 1}/{len(continuation)}]", continuation[index])
+
+    def test_caption_and_message_display_stay_consistent(self):
+        registry = IdentityRegistry.load()
+        data, _ = normalize(valid("mac-ai"))
+        data["report"] = {"name": "r.md", "content": "# report"}
+        self.assertEqual("MCA", report_caption(data, registry).split(" · ")[1])
+        self.assertIn("Agent: MCA", render(data, registry=registry))
 
 
 if __name__ == "__main__":
