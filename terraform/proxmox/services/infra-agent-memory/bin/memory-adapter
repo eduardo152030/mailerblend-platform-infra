@@ -35,6 +35,11 @@ resolve_mod = SourceFileLoader("memory_resolve", str(RESOLVE_BIN)).load_module()
 PUBLIC_TOOLS = [
     "memory.start_session",
     "memory.search",
+    "memory.update_page",
+    "memory.correct_page",
+    "memory.confirm_reuse",
+    "memory.complete_task",
+    "memory.record_context_usage",
     "memory.get_project_context",
     "memory.get_rules",
     "memory.save_lesson",
@@ -356,8 +361,175 @@ def _validate_arguments(tool: str, args: dict[str, Any]) -> dict[str, Any] | Non
         outcome = args.get("outcome")
         if outcome not in ("completed", "blocked", "abandoned"):
             return _fail("outcome must be completed|blocked|abandoned")
+    if tool in ("memory.update_page", "memory.correct_page"):
+        for field in ("path", "body" if tool == "memory.update_page" else "correction", "verification" if tool == "memory.correct_page" else "path"):
+            if field == "path" and field in args and not args.get(field):
+                return _fail(f"{field} is required")
+        if tool == "memory.update_page" and not args.get("body"):
+            return _fail("body is required")
+        if tool == "memory.correct_page":
+            if not args.get("correction"):
+                return _fail("correction is required")
+            if not args.get("verification"):
+                return _fail("verification is required")
+    if tool == "memory.confirm_reuse" and args.get("confirmed") is not True:
+        return _fail("confirmed=true is required; reuse is never inferred")
+    if tool == "memory.complete_task" and not args.get("task_id"):
+        return _fail("task_id is required")
+    if tool == "memory.record_context_usage":
+        for field in ("input_tokens", "output_tokens"):
+            value = args.get(field)
+            if not isinstance(value, int) or value < 0:
+                return _fail(f"{field} must be a measured integer >= 0")
+        duration = args.get("duration_ms")
+        if duration is not None and (not isinstance(duration, int) or duration < 0):
+            return _fail("duration_ms must be an integer >= 0")
     return None
 
+
+
+def _read_page_body(server: str, ca_file: Path, token: str, ws: str, proj: str, path: str) -> tuple[dict[str, Any], str]:
+    page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
+        "workspace": ws, "project": proj, "path": path,
+    }))
+    if not isinstance(page, dict):
+        raise memory.MemoryClientError(f"page {path!r} not readable")
+    return page, page.get("body", "")
+
+
+def _content_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def tool_update_page(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+    """memory.updated — only for actual content modifications (#360)."""
+    ws, proj = resolve_scope(args)
+    path = args["path"]
+    try:
+        page_before, body_before = _read_page_body(server, ca_file, token, ws, proj, path)
+    except memory.MemoryClientError as exc:
+        return _error(f"cannot update missing page: {exc}")
+    new_body = args["body"]
+    if new_body == body_before:
+        return {"content": [{"type": "text", "text": json.dumps({
+            "updated": False, "unchanged": True, "path": path,
+        }, ensure_ascii=False)}]}
+    memory.call_tool(server, ca_file, token, "memory_write_page", {
+        "workspace": ws, "project": proj, "path": path,
+        "title": args.get("title") or page_before.get("title", path),
+        "body": new_body, "kind": page_before.get("kind", "fact"),
+        "tags": args.get("tags") or [],
+    })
+    _, body_after = _read_page_body(server, ca_file, token, ws, proj, path)
+    changed = body_after != body_before
+    emit_event(server, ca_file, token, "memory.updated", ws, proj, agent,
+               args.get("correlation_id", ""), "success" if changed else "unknown",
+               {"tool": "memory.update_page", "path": path, "changed": changed,
+                "content_hash_before": _content_hash(body_before),
+                "content_hash_after": _content_hash(body_after)},
+               causation_id=args.get("causation_id"))
+    return {"content": [{"type": "text", "text": json.dumps({
+        "updated": changed, "path": path, "content_hash_after": _content_hash(body_after),
+    }, ensure_ascii=False)}]}
+
+
+def tool_correct_page(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+    """memory.corrected — only for actual verified correction actions (#360)."""
+    ws, proj = resolve_scope(args)
+    path = args["path"]
+    try:
+        page_before, body_before = _read_page_body(server, ca_file, token, ws, proj, path)
+    except memory.MemoryClientError as exc:
+        return _error(f"cannot correct missing page: {exc}")
+    correction = args["correction"]
+    if correction == body_before:
+        return _error("correction is identical to current content; no correction performed")
+    if not args.get("verification"):
+        return _error("verification is required: describe how the correction was verified")
+    memory.call_tool(server, ca_file, token, "memory_write_page", {
+        "workspace": ws, "project": proj, "path": path,
+        "title": args.get("title") or page_before.get("title", path),
+        "body": correction, "kind": page_before.get("kind", "fact"),
+        "tags": list(set((args.get("tags") or []) + ["corrected"])),
+    })
+    _, body_after = _read_page_body(server, ca_file, token, ws, proj, path)
+    emit_event(server, ca_file, token, "memory.corrected", ws, proj, agent,
+               args.get("correlation_id", ""), "success",
+               {"tool": "memory.correct_page", "path": path,
+                "verification": args["verification"],
+                "evidence_reference": args.get("evidence_reference", ""),
+                "content_hash_before": _content_hash(body_before),
+                "content_hash_after": _content_hash(body_after)},
+               causation_id=args.get("causation_id"))
+    return {"content": [{"type": "text", "text": json.dumps({
+        "corrected": True, "path": path,
+    }, ensure_ascii=False)}]}
+
+
+def tool_confirm_reuse(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+    """memory.reused — requires explicit confirmation (#360)."""
+    ws, proj = resolve_scope(args)
+    path = args["path"]
+    if args.get("confirmed") is not True:
+        return _error("confirmed=true is required to emit memory.reuse; reuse is never inferred")
+    try:
+        _read_page_body(server, ca_file, token, ws, proj, path)
+    except memory.MemoryClientError as exc:
+        return _error(f"cannot confirm reuse of missing page: {exc}")
+    emit_event(server, ca_file, token, "memory.reused", ws, proj, agent,
+               args.get("correlation_id", ""), "success",
+               {"tool": "memory.confirm_reuse", "path": path,
+                "confirmation_explicit": True,
+                "evidence_reference": args.get("evidence_reference", "")},
+               causation_id=args.get("causation_id"))
+    return {"content": [{"type": "text", "text": json.dumps({
+        "reused": True, "path": path, "confirmation_explicit": True,
+    }, ensure_ascii=False)}]}
+
+
+def tool_complete_task(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+    """task.completed — distinct from session completion (#360)."""
+    ws, proj = resolve_scope(args)
+    task_id = args["task_id"]
+    path = f"tasks/{task_id}/completed.md"
+    body = f"## Task completed\n\n- task_id: {task_id}\n- summary: {args.get('summary', '')}"
+    if args.get("evidence_reference"):
+        body += f"\n- evidence: {args['evidence_reference']}"
+    memory.call_tool(server, ca_file, token, "memory_write_page", {
+        "workspace": ws, "project": proj, "path": path,
+        "title": f"Task completed: {task_id}", "body": body,
+        "kind": "fact", "tags": ["task", "completed"],
+    })
+    emit_event(server, ca_file, token, "task.completed", ws, proj, agent,
+               args.get("correlation_id", ""), "success",
+               {"tool": "memory.complete_task", "task_id": task_id,
+                "evidence_reference": args.get("evidence_reference", "")},
+               task_id=task_id, causation_id=args.get("causation_id"))
+    return {"content": [{"type": "text", "text": json.dumps({
+        "completed": True, "task_id": task_id, "path": path,
+    }, ensure_ascii=False)}]}
+
+
+def tool_record_context_usage(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
+    """context.usage — measured values only, never invented (#360)."""
+    ws, proj = resolve_scope(args)
+    payload = {
+        "tool": "memory.record_context_usage",
+        "measured": True,
+        "input_tokens": args["input_tokens"],
+        "output_tokens": args["output_tokens"],
+        "model_id": args.get("model_id", ""),
+        "provider": args.get("provider", ""),
+    }
+    if args.get("duration_ms") is not None:
+        payload["duration_ms"] = args["duration_ms"]
+    emit_event(server, ca_file, token, "context.usage", ws, proj, agent,
+               args.get("correlation_id", ""), "success", payload,
+               session_id=args.get("session_id"), task_id=args.get("task_id"),
+               causation_id=args.get("causation_id"))
+    return {"content": [{"type": "text", "text": json.dumps({
+        "recorded": True, "event_type": "context.usage",
+    }, ensure_ascii=False)}]}
 
 
 def tool_start_session(args: dict[str, Any], server: str, ca_file: Path, token: str, agent: str) -> dict[str, Any]:
@@ -646,6 +818,11 @@ def tool_end_session(args: dict[str, Any], server: str, ca_file: Path, token: st
 
 TOOL_HANDLERS: dict[str, Any] = {
     "memory.start_session": tool_start_session,
+    "memory.update_page": tool_update_page,
+    "memory.correct_page": tool_correct_page,
+    "memory.confirm_reuse": tool_confirm_reuse,
+    "memory.complete_task": tool_complete_task,
+    "memory.record_context_usage": tool_record_context_usage,
     "memory.search": tool_search,
     "memory.get_project_context": tool_get_project_context,
     "memory.get_rules": tool_get_rules,
@@ -668,6 +845,79 @@ def public_tools_list() -> list[dict[str, Any]]:
                 "session_id": {"type": "string"},
                 "title": {"type": "string"},
                 "goal": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.update_page": {
+            "type": "object",
+            "required": ["path", "body"],
+            "properties": {
+                "path": {"type": "string"},
+                "body": {"type": "string"},
+                "title": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.correct_page": {
+            "type": "object",
+            "required": ["path", "correction", "verification"],
+            "properties": {
+                "path": {"type": "string"},
+                "correction": {"type": "string"},
+                "verification": {"type": "string"},
+                "evidence_reference": {"type": "string"},
+                "title": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.confirm_reuse": {
+            "type": "object",
+            "required": ["path", "confirmed"],
+            "properties": {
+                "path": {"type": "string"},
+                "confirmed": {"type": "boolean", "const": True},
+                "evidence_reference": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.complete_task": {
+            "type": "object",
+            "required": ["task_id"],
+            "properties": {
+                "task_id": {"type": "string"},
+                "summary": {"type": "string"},
+                "evidence_reference": {"type": "string"},
+                "workspace": {"type": "string"},
+                "project": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "causation_id": {"type": "string"},
+            },
+        },
+        "memory.record_context_usage": {
+            "type": "object",
+            "required": ["input_tokens", "output_tokens"],
+            "properties": {
+                "input_tokens": {"type": "integer", "minimum": 0},
+                "output_tokens": {"type": "integer", "minimum": 0},
+                "duration_ms": {"type": "integer", "minimum": 0},
+                "model_id": {"type": "string"},
+                "provider": {"type": "string"},
+                "session_id": {"type": "string"},
+                "task_id": {"type": "string"},
                 "workspace": {"type": "string"},
                 "project": {"type": "string"},
                 "correlation_id": {"type": "string"},
