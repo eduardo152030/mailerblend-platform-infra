@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Export and correlate structured event pages from CT640.
+
+Usage:
+  memory-events --agent kimi --correlation-id <id>
+  memory-events --agent kimi --event-type memory.created
+  memory-events --agent kimi --start 2026-12-01 --end 2026-12-10
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from importlib.machinery import SourceFileLoader
+
+REPO_BIN = Path(__file__).resolve().parent
+MEMORY_BIN = REPO_BIN / "memory"
+memory = SourceFileLoader("memory_client", str(MEMORY_BIN)).load_module()
+
+DEFAULT_LIMIT = 100
+MAX_LIMIT = 1000
+
+
+def parse_event_page(body: str) -> dict[str, Any]:
+    """Split an event page into frontmatter and payload sections."""
+    m = re.search(r'^---\s*\n(.*?)\n---\s*\n*(.*)$', body, re.DOTALL)
+    if not m:
+        return {}
+    try:
+        frontmatter = json.loads(m.group(1))
+    except Exception:
+        return {}
+    payload_text = m.group(2).strip()
+    # The payload section starts with an optional "## Payload" header.
+    if payload_text.startswith("## Payload"):
+        payload_text = re.sub(r'^## Payload\s*\n', '', payload_text, count=1).strip()
+    if payload_text:
+        try:
+            payload = json.loads(payload_text)
+        except Exception:
+            payload = {"_raw": payload_text}
+    else:
+        payload = {}
+    frontmatter["payload"] = payload
+    return frontmatter
+
+
+def parse_utc(value: str) -> datetime:
+    """Parse an ISO-8601 timestamp into an aware UTC datetime."""
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def export_events(
+    agent: str, server: str, ca_file: Path, token: str,
+    workspace: str, project: str,
+    correlation_id: str | None = None,
+    event_type: str | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    limit: int = DEFAULT_LIMIT,
+) -> tuple[list[dict[str, Any]], list[str], bool]:
+    """Return (events, errors, truncated)."""
+    if limit < 1 or limit > MAX_LIMIT:
+        raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
+    # Ask upstream for one extra so we can detect truncation.
+    query_parts = ["path:_events/"]
+    if correlation_id:
+        query_parts.append(correlation_id)
+    if event_type:
+        query_parts.append(event_type)
+    result = memory.call_tool(server, ca_file, token, "memory_query", {
+        "workspace": workspace, "project": project,
+        "query": " ".join(query_parts), "limit": limit + 1,
+    })
+    data = memory.extract_text(result) or {}
+    hits = data.get("hits", []) if isinstance(data, dict) else []
+    truncated = len(hits) > limit
+    hits = hits[:limit]
+
+    events: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for hit in hits:
+        path = hit.get("path")
+        if not path:
+            errors.append("hit missing path")
+            continue
+        try:
+            page = memory.extract_text(memory.call_tool(server, ca_file, token, "memory_read_page", {
+                "workspace": workspace, "project": project, "path": path,
+            }))
+        except memory.MemoryClientError as exc:
+            errors.append(f"read error for {path}: {exc}")
+            continue
+        body = page.get("body", "") if isinstance(page, dict) else ""
+        fm = parse_event_page(body)
+        if not fm:
+            errors.append(f"could not parse event frontmatter for {path}")
+            continue
+        ts = fm.get("timestamp", "")
+        if ts:
+            try:
+                dt = parse_utc(ts)
+                if start and dt < start:
+                    continue
+                if end and dt > end:
+                    continue
+            except ValueError:
+                errors.append(f"malformed timestamp in {path}: {ts!r}")
+                continue
+        else:
+            errors.append(f"missing timestamp in {path}")
+            continue
+        if correlation_id and fm.get("correlation_id") != correlation_id:
+            continue
+        if event_type and fm.get("event_type") != event_type:
+            continue
+        events.append(fm)
+    events.sort(key=lambda e: e.get("timestamp", ""))
+    return events, errors, truncated
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="memory-events")
+    parser.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", ""))
+    parser.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", memory.DEFAULT_SERVER))
+    parser.add_argument("--workspace", default=os.getenv("AI_MEMORY_WORKSPACE", ""))
+    parser.add_argument("--project", default=os.getenv("AI_MEMORY_PROJECT", ""))
+    parser.add_argument("--correlation-id")
+    parser.add_argument("--event-type")
+    parser.add_argument("--start")
+    parser.add_argument("--end")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
+    parser.add_argument("--output")
+    args = parser.parse_args()
+    if not args.agent:
+        print("Error: --agent required", file=sys.stderr)
+        return 2
+    if not args.workspace or not args.project:
+        print("Error: --workspace and --project required", file=sys.stderr)
+        return 2
+    agent = memory.normalize_agent(args.agent)
+    if not memory.is_approved_url(args.server):
+        print("Error: unapproved server", file=sys.stderr)
+        return 2
+    token = memory.load_token(memory.default_token_file(agent))
+    ca_file = memory.default_ca_file()
+    try:
+        start = parse_utc(args.start) if args.start else None
+        end = parse_utc(args.end) if args.end else None
+    except ValueError as exc:
+        print(f"Error: invalid timestamp: {exc}", file=sys.stderr)
+        return 2
+    try:
+        events, errors, truncated = export_events(
+            agent, args.server, ca_file, token, args.workspace, args.project,
+            args.correlation_id, args.event_type, start, end, args.limit,
+        )
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    out = json.dumps({
+        "events": events,
+        "count": len(events),
+        "truncated": truncated,
+        "errors": errors,
+    }, ensure_ascii=False, indent=2)
+    if args.output:
+        Path(args.output).write_text(out, encoding="utf-8")
+    else:
+        print(out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

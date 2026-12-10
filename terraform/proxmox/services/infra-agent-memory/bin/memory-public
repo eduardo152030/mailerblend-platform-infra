@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+exec python3 proxmox/services/infra-agent-memory/bin/memory-adapter "$@"

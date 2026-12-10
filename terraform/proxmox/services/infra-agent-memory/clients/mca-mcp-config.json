@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "infra-agent-memory": {
+      "transport": "stdio-bridge",
+      "command": "wsl",
+      "args": [
+        "--distribution", "Ubuntu",
+        "--exec", "bash", "-lc",
+        "AI_MEMORY_REPO_ROOT=${AI_MEMORY_REPO_ROOT:?AI_MEMORY_REPO_ROOT must be set} && cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent mca mcp-bridge"
+      ],
+      "env": {
+        "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",
+        "AI_MEMORY_AGENT": "mca"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
