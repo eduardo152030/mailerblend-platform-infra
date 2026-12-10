@@ -1,0 +1,1 @@
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"error\": \"handoff_id '01a25f8b-80b3-78e0-8800-5a0aac5445ba' not found in project handoff list\"}"}], "isError": true}}

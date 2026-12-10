@@ -1,0 +1,5 @@
+kimi version 2.9.0
+DONE
+• No — the resume call failed. The adapter returned an error: `handoff_id '01a25f8b-80b3-78e0-8800-5a0aac5445ba' not found in project handoff list`. I did not accept Kimi's handoff and saw no summary. The result is saved at `/tmp/cert-e2-result.json`.
+
+To resume this session: kimi -r session_c810df63-bf69-4f85-b616-cd445a4a17d5

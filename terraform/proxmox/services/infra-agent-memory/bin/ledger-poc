@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Isolated PoC: append-only hash-chained event ledger (research artifact only).
+
+Not connected to CT640. Demonstrates the data model a server-enforced ledger
+would need (ADR-001)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from datetime import datetime, timezone
+
+
+def _canonical(d: dict) -> bytes:
+    return json.dumps(d, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+class Ledger:
+    def __init__(self) -> None:
+        self.entries: list[dict] = []
+
+    def append(self, event: dict, actor: str) -> dict:
+        prev = self.entries[-1]["hash"] if self.entries else "0" * 64
+        entry = {
+            "seq": len(self.entries) + 1,
+            "prev_hash": prev,
+            "server_actor": actor,
+            "server_timestamp": datetime.now(timezone.utc).isoformat(),
+            "event": event,
+        }
+        entry["hash"] = hashlib.sha256(_canonical(entry)).hexdigest()
+        self.entries.append(entry)
+        return entry
+
+    def verify(self) -> bool:
+        prev = "0" * 64
+        for i, e in enumerate(self.entries, 1):
+            if e["seq"] != i or e["prev_hash"] != prev:
+                return False
+            h = e.pop("hash")
+            ok = hashlib.sha256(_canonical(e)).hexdigest() == h
+            e["hash"] = h
+            if not ok:
+                return False
+            prev = h
+        return True
+
+
+def demo() -> int:
+    lg = Ledger()
+    lg.append({"event_type": "memory.created", "agent_id": "kimi"}, actor="server:ct640")
+    lg.append({"event_type": "session.completed", "agent_id": "mca"}, actor="server:ct640")
+    print(json.dumps(lg.entries, indent=2))
+    print("chain valid:", lg.verify())
+    # tamper demo
+    lg.entries[0]["event"]["agent_id"] = "forged"
+    print("chain valid after tamper:", lg.verify())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(demo())

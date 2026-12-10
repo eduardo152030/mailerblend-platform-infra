@@ -120,3 +120,31 @@ dashboard implementation.
 - Currently reliable: raw page counts (Q2 partial), pending decisions (Q9 partial).
 - Requires additional instrumentation: all others.
 - No automatic agent selection or fabricated cost savings are implemented.
+
+---
+
+# Phase III verified evidence update (2026-12-10)
+
+Measured against live CT640 (`platform/agent-memory-platform`, complete export via
+hex-bucket scan: 321 unique events, 150 unique knowledge pages, by-agent kimi 218 /
+mca 103, export_complete=true). This update reconciles the original nine questions
+with verified capabilities; it does not authorize dashboard implementation.
+
+| # | PO question | Phase III verdict (verified evidence) |
+|---|---|---|
+| 1 | Agent efficiency resolving Terraform problems | **Partial** — `task.completed`/`task.blocked` contracts exist (PR #368) but task-category taxonomy and human_intervention_count are not instrumented; no task events observed yet. |
+| 2 | Infrastructure knowledge accumulated | **Yes** — `memory-analytics` reports knowledge_created per project and `unique_knowledge_pages` (150 verified), deduplicated by event_id. |
+| 3 | Retrieval/reuse of knowledge | **Partial** — retrieval counts require event-type-filtered export (works); `memory.reused` contract exists, 0 events observed (tooling ready, clients must call `memory.confirm_reuse`). |
+| 4 | Agent activity | **Yes** — `events_by_agent` verified (kimi 218 / mca 103). |
+| 5 | Task outcomes / blockers | **Partial** — aggregation implemented; 0 task events observed; instrumentation pending. |
+| 6 | Session durations | **Partial** — correlated start/completed pairing implemented; few paired session events observed (hooks emit them; more operational use needed). |
+| 7 | Token/model consumption | **Not yet** — `context.usage` contract requires measured values; no client records them; reported as unavailable, never zero-filled. |
+| 8 | Repeated technical failures | **Partial** — failure pages + QC conflict detection work; cross-project error-signature taxonomy missing. |
+| 9 | Pending PO decisions | **Not yet** — decisions live in GitHub issues; a decision-page workflow would be needed. |
+
+## Corrections to prior telemetry
+
+Earlier dashboard-readiness samples reported ~97-100 events: those exports were
+rank-limited by upstream `memory_query` (hard cap ~100/call, no cursor). The
+Phase III hex-bucket export proves the true operational corpus is 321 events.
+Any dataset produced before PR #371 must be treated as a lower bound, not a count.

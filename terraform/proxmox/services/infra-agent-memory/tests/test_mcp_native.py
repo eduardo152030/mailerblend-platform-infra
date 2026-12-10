@@ -649,7 +649,7 @@ class TestEventEnvelope(unittest.TestCase):
                             )
                 self.assertIn("failed to emit event task.blocked", err.getvalue())
                 self.assertIn("spooled", err.getvalue())
-                self.assertEqual(len(list(Path(spool_tmp).glob("*.json"))), 1)
+                self.assertEqual(len(list(Path(spool_tmp).rglob("*.json"))), 1)
             finally:
                 os.environ.pop("AI_MEMORY_SPOOL_DIR", None)
 
@@ -858,8 +858,19 @@ class TestPublicAdapterInputValidation(unittest.TestCase):
         self.assertTrue(err["isError"])
 
     def test_validate_rejects_missing_scope(self):
-        err = adapter._validate_arguments("memory.search", {"query": "x"})
-        self.assertIsNotNone(err)
+        # Validation no longer checks scope; resolve_scope enforces atomic scope.
+        self.assertIsNone(adapter._validate_arguments("memory.search", {"query": "x"}))
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                os.environ.pop("AI_MEMORY_WORKSPACE", None)
+                os.environ.pop("AI_MEMORY_PROJECT", None)
+                with self.assertRaises(adapter.memory.MemoryClientError):
+                    adapter.resolve_scope({"query": "x"})
+            finally:
+                os.chdir(cwd)
 
     def test_validate_rejects_invalid_limit(self):
         err = adapter._validate_arguments("memory.search", {
@@ -904,26 +915,47 @@ class TestPublicAdapterRulesProvenance(unittest.TestCase):
 
 class TestMemoryEventsExportCompleteness(unittest.TestCase):
     def test_export_truncation_detected(self):
+        """A bucket still at the upstream cap after two hex levels is flagged incomplete."""
         with tempfile.TemporaryDirectory() as tmp:
             config_dir = Path(tmp)
             (config_dir / "ca.crt").write_text("ca")
             os.environ["AI_MEMORY_CONFIG_DIR"] = str(config_dir)
-            hits = [{"path": f"_events/e{i}.md"} for i in range(3)]
-            body = lambda i: f"---\n{{\"event_id\":\"e{i}\",\"event_type\":\"memory.created\",\"schema_version\":\"v1.0.0-overnight\",\"timestamp\":\"2026-12-09T0{i}:00:00+00:00\",\"correlation_id\":\"c\",\"outcome\":\"success\"}}\n---\n## Payload\n{{\"n\":{i}}}"
+            # 100 distinct-path hits for EVERY query => buckets never deplete below cap depth 2.
+            hits = [{"path": f"_events/{i:032x}.md"} for i in range(100)]
+            body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"schema_version\":\"v1.0.0-overnight\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c\",\"outcome\":\"success\"}\n---\n"
             def fake_call(server, ca_file, token, tool, arguments):
                 if tool == "memory_query":
                     return {"content": [{"type": "text", "text": json.dumps({"hits": hits})}]}
                 if tool == "memory_read_page":
-                    idx = int(Path(arguments["path"]).stem[1:])
-                    return {"content": [{"type": "text", "text": json.dumps({"body": body(idx), "page_id": f"p{idx}"})}]}
+                    return {"content": [{"type": "text", "text": json.dumps({"body": body, "page_id": "p1"})}]}
                 return {}
             mod = load_events_module()
             with mock.patch.object(mod.memory, "call_tool", side_effect=fake_call):
                 with mock.patch.object(mod.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
-                    events, errors, truncated = mod.export_events("kimi", "https://192.168.1.76:49374", config_dir / "ca.crt", "token", "ws", "proj", limit=2)
-            self.assertEqual(len(events), 2)
+                    events, errors, truncated = mod.export_events("kimi", "https://192.168.1.76:49374", config_dir / "ca.crt", "token", "ws", "proj")
             self.assertTrue(truncated)
-            self.assertEqual(events[0]["payload"]["n"], 0)
+            self.assertEqual(events, [])  # nothing below cap depth resolved completely
+            os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+
+    def test_export_complete_when_buckets_deplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config_dir = Path(tmp)
+            (config_dir / "ca.crt").write_text("ca")
+            os.environ["AI_MEMORY_CONFIG_DIR"] = str(config_dir)
+            hits = [{"path": "_events/abc.md"}]
+            body = "---\n{\"event_id\":\"e1\",\"event_type\":\"memory.created\",\"schema_version\":\"v1.0.0-overnight\",\"timestamp\":\"2026-12-09T00:00:00+00:00\",\"correlation_id\":\"c\",\"outcome\":\"success\"}\n---\n"
+            def fake_call(server, ca_file, token, tool, arguments):
+                if tool == "memory_query":
+                    return {"content": [{"type": "text", "text": json.dumps({"hits": hits})}]}
+                if tool == "memory_read_page":
+                    return {"content": [{"type": "text", "text": json.dumps({"body": body, "page_id": "p1"})}]}
+                return {}
+            mod = load_events_module()
+            with mock.patch.object(mod.memory, "call_tool", side_effect=fake_call):
+                with mock.patch.object(mod.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                    events, errors, truncated = mod.export_events("kimi", "https://192.168.1.76:49374", config_dir / "ca.crt", "token", "ws", "proj")
+            self.assertFalse(truncated)
+            self.assertEqual(len(events), 1)
             os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
 
     def test_export_malformed_timestamp_collected_as_error(self):
@@ -959,19 +991,29 @@ class TestEventGuarantees359(unittest.TestCase):
         self.assertNotEqual(a, c)
         self.assertTrue(a.startswith("proj-"))
 
-    def test_envelope_authenticated_attribution_and_integrity(self):
+    def test_envelope_token_backed_attribution_not_verified_identity(self):
         env = adapter.build_event_envelope(
             "memory.created", "platform", "agent-memory-platform", "kimi",
             "corr", "success", {}, token="aim_testtoken",
         )
-        self.assertEqual(env["telemetry_trust"], "authenticated")
-        self.assertEqual(env["attribution"]["trust"], "authenticated")
-        self.assertIn("integrity", env)
-        self.assertTrue(adapter.verify_envelope(env, "aim_testtoken"))
-        self.assertFalse(adapter.verify_envelope(env, "aim_wrongtoken"))
-        tampered = dict(env)
-        tampered["outcome"] = "failure"
-        self.assertFalse(adapter.verify_envelope(tampered, "aim_testtoken"))
+        # B2: token possession is not server-verified identity.
+        self.assertEqual(env["telemetry_trust"], "token_backed")
+        self.assertFalse(env["attribution"]["verified"])
+        self.assertNotIn("integrity", env)  # signing happens in emit_event (payload known there)
+
+    def test_record_integrity_covers_envelope_and_payload(self):
+        env = adapter.build_event_envelope(
+            "memory.created", "platform", "agent-memory-platform", "kimi",
+            "corr", "success", {}, token="aim_testtoken",
+        )
+        payload = {"path": "lessons/x.md"}
+        env["integrity"] = adapter.sign_record(env, payload, "aim_testtoken")
+        self.assertTrue(adapter.verify_record(env, payload, "aim_testtoken"))
+        self.assertFalse(adapter.verify_record(env, {"path": "tampered.md"}, "aim_testtoken"))
+        self.assertFalse(adapter.verify_record(env, payload, "aim_wrongtoken"))
+        tampered_env = dict(env)
+        tampered_env["outcome"] = "failure"
+        self.assertFalse(adapter.verify_record(tampered_env, payload, "aim_testtoken"))
 
     def test_envelope_unverified_without_token(self):
         env = adapter.build_event_envelope(
@@ -1045,12 +1087,13 @@ class TestEventGuarantees359(unittest.TestCase):
                     "memory.created", "platform", "agent-memory-platform", "kimi",
                     "corr", "success", {}, event_id="spool-1", token="token",
                 )
+                env["integrity"] = adapter.sign_record(env, {}, "token")
                 adapter.spool_event(env, {})
-                self.assertEqual(len(list(Path(spool_tmp).glob("*.json"))), 1)
+                self.assertEqual(len(list(Path(spool_tmp).rglob("*.json"))), 1)
                 with mock.patch.object(adapter.memory, "call_tool") as call_mock:
-                    result = adapter.drain_spool("https://192.168.1.76:49374", Path("/ca.crt"), "token")
-                self.assertEqual(result, {"delivered": 1, "failed": 0})
-                self.assertEqual(len(list(Path(spool_tmp).glob("*.json"))), 0)
+                    result = adapter.drain_spool("https://192.168.1.76:49374", Path("/ca.crt"), "token", "kimi")
+                self.assertEqual(result, {"delivered": 1, "failed": 0, "quarantined": 0})
+                self.assertEqual(len(list(Path(spool_tmp).rglob("*.json"))), 0)
                 call_mock.assert_called_once()
             finally:
                 os.environ.pop("AI_MEMORY_SPOOL_DIR", None)
@@ -1199,12 +1242,35 @@ class TestDeferredEventContracts360(unittest.TestCase):
 
     def test_complete_task_distinct_from_session(self):
         self._mk()
-        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
-            call_mock.return_value = {"content": [{"type": "text", "text": "{}"}]}
+        pages = {}
+        def fake_call(server, ca_file, token, tool, arguments):
+            if tool == "memory_read_page":
+                if arguments["path"] in pages:
+                    return {"content": [{"type": "text", "text": json.dumps(pages[arguments["path"]])}]}
+                raise adapter.memory.MemoryClientError("not found")
+            if tool == "memory_write_page":
+                pages[arguments["path"]] = {"body": arguments["body"]}
+                return {"content": [{"type": "text", "text": "{}"}]}
+            return {}
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
             r = adapter.tool_complete_task({"workspace": "w", "project": "p", "task_id": "t1", "summary": "done"},
                                            "srv", self.config_dir / "ca.crt", "t", "kimi")
         self.assertFalse(r.get("isError"))
         self.assertEqual([e[0] for e in self.emitted], ["task.completed"])
+
+    def test_complete_task_duplicate_prevented(self):
+        self._mk()
+        pages = {"tasks/t1/completed.md": {"body": "done"}}
+        def fake_call(server, ca_file, token, tool, arguments):
+            if tool == "memory_read_page":
+                return {"content": [{"type": "text", "text": json.dumps(pages[arguments["path"]])}]}
+            return {}
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            r = adapter.tool_complete_task({"workspace": "w", "project": "p", "task_id": "t1"},
+                                           "srv", self.config_dir / "ca.crt", "t", "kimi")
+        data = json.loads(r["content"][0]["text"])
+        self.assertTrue(data["already_completed"])
+        self.assertEqual(self.emitted, [])
 
     def test_context_usage_requires_measured_values(self):
         err = adapter._validate_arguments("memory.record_context_usage", {"workspace": "w", "project": "p"})
