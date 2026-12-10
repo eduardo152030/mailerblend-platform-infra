@@ -1,0 +1,274 @@
+kimi version 2.9.0
+• Let's read the user's request carefully:
+  "Verify a backup pitfall for CT618 CRM in terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md: is the recommended 'storage' datastore sufficient as the only backup copy? Why or why not?"
+
+  Also let's look at AGENTS.md instructions:
+  1. For work under `terraform/proxmox/`, follow `terraform/proxmox/.clinerules/`, especially `03-git-workflow.md`, `06-task-commit-closeout.md`, `11-issue-workflow.md`, `16-centralized-knowledge-documentation.md`, `17-agent-task-notifications.md`, `18-pve-host-credentials.md`, and `19-agent-memory-client-integration.md`.
+  2. AI-Memory session protocol (applies to EVERY task in this repository):
+  Wrapper: `terraform/proxmox/services/infra-agent-memory/bin/memory`.
+  Global flags (`--agent`, `--workspace`, `--project`) MUST precede the subcommand.
+  If `$HOME` is sandboxed (MCA), set `AI_MEMORY_CONFIG_DIR=/home/jainer/.config/infra-agent-memory`.
+  Use only your own agent token.
+  1. Resolve scope: check `.ai-memory.toml` in the current service directory or use `AI_MEMORY_WORKSPACE` / `AI_MEMORY_PROJECT`. Do not mix sources.
+  2. Search first (always, even for quick lookups): before reading docs or investigating, run:
+  `bin/memory --agent <you> --workspace <ws> --project <proj> search "<topic>" --limit 5`
+  3. Persist verified findings: if you verified a reusable solution or gotcha (or confirmed an existing memory page was useful), save it before closing:
+  `bin/memory --agent <you> --workspace <ws> --project <proj> write --path lessons/<topic>.md --title "<title>" --body "<concise lesson + source file/line>"`
+  4. Close / handoff: report failures with `memory.report_failure` and use `shared: true` handoffs when passing work. Never use root credentials.
+
+  Let's first read `.ai-memory.toml` and the RECOVERY.md file, plus check the `.clinerules` relevant ones, in parallel!
+  Note: The user asked a question ("Verify a backup pitfall ... is the recommended 'storage' datastore sufficient as the only backup copy? Why or why not?"). This is an investigation/explanation task, not necessarily a code-change task, unless the docs need updating? Wait: "A question or an explanation gets an answer backed by what you found, and a discussion of how to approach something gets your recommendation and its main tradeoff first; either way, leave the project as you found it unless the user also asks for a change." So we should investigate and answer, and follow the AI-Memory protocol (search first, persist verified findings if we verified a gotcha).
+
+  Let's start by reading `.ai-memory.toml`, `terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md`, and the relevant `.clinerules` files.
+
+• I'll check the repository guidance, AI-Memory scope, and the CT618 recovery doc first.
+
+• Let's read `terraform/proxmox/AGENTS.md` and run the AI-Memory search first as required by AGENTS.md!
+  Note the wrapper: `terraform/proxmox/services/infra-agent-memory/bin/memory`.
+  Workspace = `mailerblend`, project = `platform-infra` (from `.ai-memory.toml`).
+  Agent = `kimi`.
+  Let's read `terraform/proxmox/AGENTS.md` and check if `bin/memory` exists and run search.
+
+• The recovery doc already flags that `storage` is another disk on the same Proxmox node. I'll check the scoped guidance and search AI-Memory for prior context on CT618 backups.-rwxr-xr-x 1 jainer jainer 21422 Dec 10 10:34 terraform/proxmox/services/infra-agent-memory/bin/memory
+workstreams/issue-333/production-deployment.md
+  title: Issue #333 despliegue productivo DONE — Kimi verificado (4476)
+  snippet: …imagen eva-backend:sha-292c117a (IMAGE_ID sha256:2bc705847d93); drenaje outbox 0; backup .env.bak.20261210-085451; rollback sha-0c9097fd preservada. - Worker carga registry v1; ready=1; heartbeat…
+
+
+
+• Let's search AI-Memory with more targeted queries, e.g. "CT618", "infra-composable-crm", "off-host backup", "storage datastore", "3-2-1", etc. Also let's check if there's a memory CLI help to see start_session / get_project_context commands.
+
+• The first search didn't return CT618-specific memory entries. Let me query more specifically and check the memory CLI options.No results.
+---
+No results.
+---
+workstreams/issue-333/production-deployment.md
+  title: Issue #333 despliegue productivo DONE — Kimi verificado (4476)
+  snippet: …imagen eva-backend:sha-292c117a (IMAGE_ID sha256:2bc705847d93); drenaje outbox 0; backup .env.bak.20261210-085451; rollback sha-0c9097fd preservada. - Worker carga registry v1; ready=1; heartbeat…
+
+usage: memory [-h] [--agent AGENT] [--server SERVER] [--token-file TOKEN_FILE]
+              [--ca-file CA_FILE] [--workspace WORKSPACE] [--project PROJECT]
+              [--json]
+              {search,read,write,recent,status,handoff-list,handoff-begin,handoff-accept,mcp-bridge}
+              ...
+
+WSL ai-memory MCP client
+
+positional arguments:
+  {search,read,write,recent,status,handoff-list,handoff-begin,handoff-accept,mcp-bridge}
+    search              Full-text search pages
+    read                Read a page by path or top search hit
+    write               Write or overwrite a wiki page
+    recent              List recent pages
+    status              Server status and counts
+    handoff-list        List open handoffs
+    handoff-begin       Begin a cross-session handoff
+    handoff-accept      Accept an open handoff
+    mcp-bridge          Stdio MCP bridge for native clients
+
+options:
+  -h, --help            show this help message and exit
+  --agent AGENT         Agent identity (kimi, mca, codex)
+  --server SERVER
+  --token-file TOKEN_FILE
+  --ca-file CA_FILE
+  --workspace WORKSPACE
+  --project PROJECT
+  --json                Emit raw JSON (must precede subcommand)
+
+
+• Now let's investigate the repository thoroughly to verify the backup pitfall.
+  Let's look at:
+  1. `terraform/proxmox/services/infra-composable-crm/` — all files, especially `recovery/` (PHASE2-EXECUTION.md, scripts, etc.)
+  2. `docs/roadmap/DECISIONS.md`, `docs/roadmap/CURRENT-STATUS.md`, `docs/roadmap/ROADMAP.md` (relevant sections)
+  3. Proxmox storage configuration in Terraform (`terraform/proxmox/`) — how `storage` (`/mnt/storage`, `/dev/sdb`) and `local` / `local-lvm` are defined, whether there are other nodes, whether there's any PBS (Proxmox Backup Server) or off-host backup configured.
+  4. `PHASE2-EXECUTION.md` in `infra-prom` referenced by RECOVERY.md.
+
+  Let's glob and grep in parallel!
+
+• No prior CT618 memory entries exist. Next I'll inspect the recovery execution evidence, Proxmox storage definitions, and roadmap decisions.
+
+• Notice `docs/roadmap` is actually under `terraform/proxmox/docs/roadmap`! Let's check where `docs/roadmap` is: in root there's `docs/roadmap/` too, let's check both.
+  Also let's read `terraform/proxmox/services/infra-prom/PHASE2-EXECUTION.md` and `PHASE2-INCIDENTS.md`, and `.ai-memory.toml` inside `infra-composable-crm`.
+  Let's also search specifically in `terraform/proxmox/services/infra-composable-crm` and `terraform/proxmox/docs/roadmap` and `terraform/proxmox/inventory` / `terraform/proxmox/*.tf`.
+
+• I found the roadmap under `terraform/proxmox/docs/roadmap`. Let me read the Phase 2 execution evidence and check the CRM-specific memory scope and Proxmox storage configuration.
+
+• Note: `terraform/proxmox/services/infra-composable-crm/.ai-memory.toml` says workspace = "mailerblend", project = "crm"! According to AGENTS.md: "Resolve scope: check `.ai-memory.toml` in the current service directory or use `AI_MEMORY_WORKSPACE` / `AI_MEMORY_PROJECT`. Do not mix sources." Since we're investigating CT618 CRM in `terraform/proxmox/services/infra-composable-crm/`, we should also search the `crm` project scope!
+
+  Let's search `crm` project in AI-Memory, and also read:
+  1. `DECISIONS.md` (D-011)
+  2. `PHASE2-EXECUTION.md` lines 1-110 fully
+  3. `apply-crm-preserving-recovery.sh` and `verified-recovery.json` schema (to see `backup_verified`, `offhost_verified`, `restore_verified` enforcement)
+  4. Proxmox storage config in `terraform/proxmox` (check `main.tf`, `inventory/`, `variables.tf`, `docs/roadmap/DECISIONS.md` for storage / backups / PBS).
+  5. Also check root `STATE.md`, `PLAN.md`, `REPORT.md`, `REVIEW.md`? Wait, those are in the root of the repo — are they from another task? Let's check `git status` and `git log -5` to understand the current branch state (read-only).
+
+• The CRM service has its own AI-Memory scope (`mailerblend`/`crm`), so I'll search there too and read the decision record, execution evidence, and recovery gate script.No results.
+---
+No results.
+---
+No results.
+## feat/agent-memory-project-onboarding...origin/feat/agent-memory-project-onboarding
+ M AGENTS.md
+ M terraform/proxmox/AGENTS.md
+ M terraform/proxmox/services/infra-agent-memory/hooks/post-session.sh
+ M terraform/proxmox/services/infra-agent-memory/hooks/pre-session.sh
+?? terraform/proxmox/services/infra-composable-crm/.ai-memory.toml
+?? terraform/proxmox/services/infra-eva-assistant-bot/.ai-memory.toml
+?? terraform/proxmox/services/infra-excraper/.ai-memory.toml
+?? terraform/proxmox/services/infra-gestoria/.ai-memory.toml
+?? terraform/proxmox/services/infra-sistenovo-edge/.ai-memory.toml
+?? terraform/proxmox/services/infra-sistenovo-qa/.ai-memory.toml
+b2345255 docs(agent-memory): project catalog, onboarding plan, daily-use gap analysis, dry-run manifest and user guide
+a12e284a Merge pull request #372 from eduardo152030/feat/agent-memory-rollout-closeout
+6d0e55ff docs(agent-memory): controlled rollout closeout, 24h observation baseline, daily-use client rule
+
+
+• Good — there are pre-existing uncommitted changes in the working tree (not ours; we won't touch them).
+
+  Now let's examine the remaining pieces to verify the technical pitfall thoroughly:
+  1. How Proxmox storages are configured in this repo — is `storage` a local directory storage on `/dev/sdb` on the single PVE node? Are there any other storage backends (NFS, CIFS, PBS)? Let's grep `pve_storage` or `storage` in `terraform/proxmox` `.tf` files and docs.
+  2. What enforces `offhost_verified` in `apply-crm-preserving-recovery.sh` and `validate-crm-recovery.py`? Where are those scripts? Let's glob `scripts/*` in `infra-composable-crm` and `tests/monitoring/test_crm_recovery.py`.
+  3. Check if there's any mention of node failure / disk failure / single node in the docs (e.g., `PHASE2-EXECUTION.md`, `STORAGE-PLAN.md`, `CT637-L3-PREFLIGHT.md`, `infra-eva-assistant-bot/recovery/STORAGE-PLAN.md`).
+
+  Let's run these searches in parallel.
+
+• Let me check the Proxmox storage backend definitions, the recovery gate scripts that enforce `offhost_verified`, and related backup documentation.
+
+• Let's check the specific CRM recovery script `apply-crm-preserving-recovery.sh` and `crm-cold-backup.py` (they weren't in the glob earlier because maybe they are in `scripts/`? Wait: in RECOVERY.md line 156 it says `scripts/crm-cold-backup.py` relative to `recovery/`, but the glob of `recovery/**/*` didn't show `scripts/`! Let's check where `crm-cold-backup.py` and `apply-crm-preserving-recovery.sh` actually live). Also let's check `terraform/proxmox/main.tf` lines around 40-50 and 120-135 to confirm rootfs is on `local-lvm` while backups go to `storage`. And check if there's any PBS/NFS/CIFS storage configured anywhere in docs/inventory.
+
+• I'll locate the CRM backup scripts, check how the rootfs and `storage` datastores are defined, and verify whether any network/PBS backup target exists in the repo.
+
+• Excellent! Look at `terraform/proxmox/docs/roadmap/planes/INFRA-AUTH-185-DEPLOYMENT-READINESS.md:36` and `:38`:
+  - Line 36: "PVE storage, `/mnt/storage` | XFS en USB `/dev/sdb` de 1,4 TiB, 1.228.517.812 KiB libres. Separa rootfs y disco primario, comparte PVE y emplazamiento. | Dos archivos de CT618, último 20 nov 18:39:32 UTC. Jobs programados solo para CT631 y CT630. Sin copias PVE 632/633 registradas. El runbook CRM documenta `vzdump` y bundle frío; no se verificó PITR continuo, cifrado del medio ni copia remota. | Útil como copia secundaria o staging con autorización propia. Incumple independencia del host."
+  - Line 38: "NFS/NAS/CIFS/PBS | PVE registra dos dir y un lvmthin. Sin montajes NFS/CIFS activos en host o CT618/632/633 ni entradas NFS/CIFS en fstab de PVE. | Sin export, dirección, capacidad, ACL, retención, credenciales o restauración verificables. No se identificó un servidor PBS en la configuración PVE. | Candidato requerido, aún sin identificar."
+
+  Also `CAPACITY-BACKUPS-AI-AUDIT-2026-11-13.md` — let's read that! And `PHASE7-D084-CT627-SSD-RESIZE.md:61` ("Almacenamiento `storage`, XFS `/mnt/storage` sobre HDD `/dev/sdb`; no SSD."). Wait: is `/dev/sdb` an HDD or USB HDD? Let's read those two docs!
+
+  Let's also read `scripts/apply-crm-preserving-recovery.sh` and `scripts/crm-cold-backup.py` (just the backup/gate parts) and `tests/monitoring/test_crm_recovery.py` to see the enforcement of `offhost_verified`.
+
+• Two roadmap documents directly address the `/mnt/storage` independence gap. Let me read them along with the CRM recovery gate script.
+
+• Let's read the rest of `test_crm_recovery.py` (lines 80-127) to see the gate test for `offhost_verified`.
+
+• Let me read the remaining recovery gate tests to confirm the `offhost_verified` check.
+
+• Now I have a complete picture. Let me double-check whether there's anything in root `docs/roadmap/` or `STATE.md`/`PLAN.md` that's relevant — actually root `docs/roadmap` exists in the directory listing. Let's check if it's a symlink or separate directory, just in case. Also check `PHASE7-D084-CT627-SSD-RESIZE.md:55-70` to confirm HDD vs SSD details. And check if there's any mention of `storage` being a single USB HDD (`WDC WD15JDRW-11C7VS1 USB`). We already saw `CAPACITY-BACKUPS-AI-AUDIT-2026-11-13.md:132`: `HDD | WDC WD15JDRW-11C7VS1 USB, 1,5TB nominales ≈1,36TiB`.
+
+  Wait — one nuance: in `RECOVERY.md` line 56 it says "rootfs de 50 GiB en local-lvm" and line 111-113:
+  "2. Elegir destino aprobado: `storage` es `/mnt/storage`, filesystem XFS en `/dev/sdb`, con ~1,45 TB disponibles. Evitar `local`, que tiene solo ~7,6 GB disponibles. Es otro disco del MISMO nodo: exigir además una segunda copia fuera del host."
+
+  Wait — also check `RECOVERY.md` line 353-356:
+  "Para producción siguen pendientes RPO y RTO, destino y durabilidad del archivo, retención y frecuencia de backup, capacidad, monitorización de fallos, frecuencia de restauraciones, cifrado, roles, custodia de claves y ledger, ciclo de vida, reconciliación de avisos y rollout IaC en CT618/CT9618."
+
+  And in `INFRA-AUTH-185-DEPLOYMENT-READINESS.md:36` (dated later, let's check its date at the top):
+  "El runbook CRM documenta `vzdump` y bundle frío; no se verificó PITR continuo, cifrado del medio ni copia remota. | Útil como copia secundaria o staging con autorización propia. Incumple independencia del host."
+
+  Let's read the top of `INFRA-AUTH-185-DEPLOYMENT-READINESS.md` (lines 1-24) to get its date and context, and check `PHASE7-D084-CT627-SSD-RESIZE.md` lines 55-70. Also let's check if `docs/roadmap` at root is a symlink.
+
+• I have the full evidence chain. Let me confirm the date/context of the storage readiness audit and check the root `docs/roadmap` path.drwxr-xr-x 3 jainer jainer 4096 Dec 10 10:34 docs/roadmap
+drwxr-xr-x 2 jainer jainer 4096 Dec 10 10:34 docs/roadmap/planes
+
+
+• Let's check `docs/roadmap/planes/` at root too just to be thorough (maybe there is something relevant to CT618 or backup).total 12
+drwxr-xr-x 2 jainer jainer 4096 Dec 10 10:34 .
+drwxr-xr-x 3 jainer jainer 4096 Dec 10 10:34 ..
+-rw-r--r-- 1 jainer jainer 3276 Dec 10 10:34 AGENT-MEMORY-MCP-NATIVE-PLAN.md
+That's unrelated (agent memory MCP plan).
+
+  Now let's review the question again carefully:
+  "Verify a backup pitfall for CT618 CRM in terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md: is the recommended 'storage' datastore sufficient as the only backup copy? Why or why not?"
+
+  The answer is clear: **No, `storage` is NOT sufficient as the only backup copy.**
+  Why?
+  1. **Same-node / shared failure domain (not off-host):** `storage` (`/mnt/storage`, XFS on `/dev/sdb`, a 1.5 TB USB HDD — WDC WD15JDRW) is a separate physical disk from the CT's rootfs (`local-lvm` on the internal SSD), so it protects against a rootfs/`local-lvm` failure or accidental CT deletion, AND it avoids filling up `local` (`/var/lib/vz` on `pve-root`, which only had ~7.6 GB free vs 4.04 GB compressed vzdump). However, `/dev/sdb` is still attached to the **same single Proxmox VE host (`pve`)** and same physical location/power domain. Host loss, chassis/PSU/motherboard failure, fire/theft, accidental host wipe, or USB controller/enclosure failure would destroy both the live CT and the backup.
+  2. **RECOVERY.md itself explicitly forbids relying on it alone:** Step 2 (`RECOVERY.md:111-113`) explicitly states: *"Es otro disco del MISMO nodo: exigir además una segunda copia fuera del host."* And Step 6 + Bundle section (`RECOVERY.md:174-177`) requires an encrypted copy off the node (0700/0600 perms, retain both pre-recovery backup and second copy until explicit acceptance). Acceptance criteria (`RECOVERY.md:207`) require *"ambos backups íntegros y segunda copia"*.
+  3. **Enforced in code (hard gate):** `scripts/apply-crm-preserving-recovery.sh:10` refuses to run unless `verified-recovery.json` has `backup_verified`, `offhost_verified`, AND `restore_verified` all `true`. And `DECISIONS.md` D-007 requires verified backups, an external copy, and isolated restore before dependent recovery steps.
+  4. **What was actually done in Fase 3 (2026-11-02):** `PHASE2-EXECUTION.md:35-46,98-102` records that the cold `vzdump` (4.04 GB) and the 5-volume bundle (~119 MB) in `/mnt/storage/mailerblend-recovery/20261102T100708Z/crm` were copied off-node encrypted (GPG, SHA-256 verified after decryption) to `~/.local/share/mailerblend-recovery/20261102T100708Z/` on the operator machine, and a full isolated restore was tested on CT9618. Note: keeping the encryption key safe (`keys/backup.key`) is essential; also that Nov 2 backup is a one-time cold snapshot, not an ongoing/current backup (`CAPACITY-BACKUPS-AI-AUDIT-2026-11-13.md:93-95`), and ongoing production WAL/PITR/off-host backup policy for CT618 remains pending (`RECOVERY.md:353-358`, `DECISIONS.md` P-007).
+  5. **Additional limitation on `storage` itself:** It's a single USB HDD with no redundancy/RAID, no PBS deduplication/verification, and no scheduled backup jobs covering CT618 (`INFRA-AUTH-185-DEPLOYMENT-READINESS.md:36-38`: "Jobs programados solo para CT631 y CT630... Útil como copia secundaria o staging con autorización propia. Incumple independencia del host."). Also note `--remove 0` in `vzdump` means no pruning (keep-all), so capacity must be monitored, though 1.45 TB free is plenty.
+
+  Now let's check the AI-Memory protocol:
+  - "Persist verified findings: if you verified a reusable solution or gotcha (or confirmed an existing memory page was useful), save it before closing: `bin/memory --agent <you> --workspace <ws> --project <proj> write --path lessons/<topic>.md --title "<title>" --body "<concise lesson + source file/line>"`"
+  - Since this is specifically a CT618 CRM gotcha, and `terraform/proxmox/services/infra-composable-crm/.ai-memory.toml` defines `workspace = "mailerblend"`, `project = "crm"`, should we write to `crm` or `platform-infra`? AGENTS.md says: "Resolve scope: check `.ai-memory.toml` in the current service directory or use `AI_MEMORY_WORKSPACE` / `AI_MEMORY_PROJECT`. Do not mix sources." Since we are working on `terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md`, the service directory's `.ai-memory.toml` (`mailerblend` / `crm`) is the right scope!
+  - Let's check `memory write --help` first to make sure we pass the right arguments and don't overwrite anything unintentionally.
+
+  Let's run `memory write --help`.
+
+• The finding is clear and corroborated across the runbook, code gates, and storage audits. Per the repo's AI-Memory protocol, I'll save this verified gotcha under the CRM service's memory scope (`mailerblend`/`crm`).usage: memory write [-h] --path PATH --title TITLE [--body BODY]
+                    [--body-file BODY_FILE]
+                    [--kind {fact,rule,decision,gotcha}] [--tag TAG]
+
+options:
+  -h, --help            show this help message and exit
+  --path PATH
+  --title TITLE
+  --body BODY
+  --body-file BODY_FILE
+  --kind {fact,rule,decision,gotcha}
+  --tag TAG
+
+
+• Let's write the verified gotcha to `lessons/ct618-storage-datastore-not-offhost-backup.md` in `mailerblend`/`crm`. Keep it concise, with source file/line references.{
+  "page_id": "01a25fd5-2826-7500-9946-9a2ac7801782",
+  "path": "lessons/ct618-storage-datastore-not-offhost-backup.md",
+  "checkpoint": null,
+  "similar_existing_pages": [
+    {
+      "page_id": "01a25fce-e24b-7091-9966-21cc51834c94",
+      "path": "_test/marker.md",
+      "title": "crm-secret-z9f4c2a1",
+      "rank": -12.128700005501509
+    }
+  ]
+}
+The memory write succeeded. Note that the `similar_existing_pages` returned a `_test/marker.md` — nothing relevant to confirm reuse on.
+
+  Let's double-check we didn't leave any files modified in the repo (`git status --short`). We only ran read-only commands + memory write via HTTP. Let's verify quickly.
+
+• Memory entry saved. Let me confirm no repository files were modified during this read-only verification. M AGENTS.md
+ M terraform/proxmox/AGENTS.md
+ M terraform/proxmox/services/infra-agent-memory/hooks/post-session.sh
+ M terraform/proxmox/services/infra-agent-memory/hooks/pre-session.sh
+?? terraform/proxmox/services/infra-composable-crm/.ai-memory.toml
+?? terraform/proxmox/services/infra-eva-assistant-bot/.ai-memory.toml
+?? terraform/proxmox/services/infra-excraper/.ai-memory.toml
+?? terraform/proxmox/services/infra-gestoria/.ai-memory.toml
+?? terraform/proxmox/services/infra-sistenovo-edge/.ai-memory.toml
+?? terraform/proxmox/services/infra-sistenovo-qa/.ai-memory.toml
+
+
+• Everything is clean (only pre-existing uncommitted changes remain). No commits/pushes requested or made.
+
+  Now let's write the final answer clearly, concisely, and backed by exact file/line citations.
+
+  Structure:
+  - Direct answer: No — `storage` (`/mnt/storage`) is not sufficient as the sole backup copy. It is a local secondary disk on the same Proxmox host, and `RECOVERY.md` itself explicitly rejects using it alone.
+  - Why (the pitfall):
+    1. Shared failure domain (same host + same site): `storage` is XFS on `/dev/sdb` (a single 1.5 TB USB HDD, WDC WD15JDRW), attached to the same `pve` node that hosts CT618's rootfs (`local-lvm` on the internal SSD). It survives an SSD/thinpool failure or accidental CT deletion, but not host loss, PSU/chassis/fire/theft, USB enclosure failure, or a host wipe — both live data and backup would be lost together.
+    2. Explicitly forbidden by the runbook's own gates: `RECOVERY.md:111-113` (step 2) says *"Es otro disco del MISMO nodo: exigir además una segunda copia fuera del host"*; `RECOVERY.md:174-177` requires an encrypted copy off the node; `RECOVERY.md:207` makes "ambos backups íntegros y segunda copia" an acceptance condition.
+    3. Enforced in code and decisions: `scripts/apply-crm-preserving-recovery.sh:10` aborts unless `offhost_verified` (plus `backup_verified` and `restore_verified`) is `true` in `verified-recovery.json`; `DECISIONS.md` D-007 (`terraform/proxmox/docs/roadmap/DECISIONS.md:130`) mandates an external copy before dependent recovery steps.
+    4. Corroborated by later storage audits: `INFRA-AUTH-185-DEPLOYMENT-READINESS.md:36-38` classifies `/mnt/storage` as *"Útil como copia secundaria o staging... Incumple independencia del host"* and notes no NFS/CIFS/PBS is configured on PVE and scheduled jobs only cover CT630/631.
+  - What `storage` *is* good for: avoiding `local` (`/var/lib/vz` on `pve-root`, ~7.6 GB free, which a 4.04 GB `vzdump` plus temp space could exhaust) and separating backup I/O from the `local-lvm` thinpool.
+  - How F3 actually satisfied it (and the remaining gap): On 2026-11-02, both the cold `vzdump` (4.04 GB) and the 5-volume bundle (~119 MB) were copied encrypted (GPG, SHA-256 verified after decryption) to the operator machine (`~/.local/share/mailerblend-recovery/20261102T100708Z/`) and restore-tested in CT9618 (`PHASE2-EXECUTION.md:35-46,98-102`). Caveat: that is a point-in-time cold snapshot, not an ongoing backup (`CAPACITY-BACKUPS-AI-AUDIT-2026-11-13.md:93-95`); CT618 has no scheduled PVE backup job, and production RPO/RTO/WAL archiving/off-host durability are still pending (`RECOVERY.md:353-358`, `DECISIONS.md` P-007). Also the GPG private key (`keys/backup.key`) must be preserved separately or the off-host copy is unrecoverable.
+  - Mention saved lesson to AI-Memory (`mailerblend/crm`, `lessons/ct618-storage-datastore-not-offhost-backup.md`) and that no repo files were changed.
+
+  Keep it tight and readable in terminal Markdown.
+
+• **No — `storage` (`/mnt/storage`) is not sufficient as the only backup copy for CT618.** It is a separate physical disk, but it lives inside the **same Proxmox host and physical location**, and `RECOVERY.md` itself explicitly requires a second copy off the host.
+
+  ### Why `storage` alone is not enough
+
+  - **Shared failure domain (same host, same site):** `storage` is an XFS filesystem on `/dev/sdb` — a single 1.5 TB USB HDD (`WDC WD15JDRW`) — attached to the same `pve` node that holds CT618's rootfs on `local-lvm` (internal SSD) (`RECOVERY.md:55-56`, `RECOVERY.md:111-113`, `CAPACITY-BACKUPS-AI-AUDIT-2026-11-13.md:131-132`). It protects against an SSD/thinpool failure or accidental CT deletion, but **not** against host loss, power/chassis failure, fire/theft, USB enclosure/disk failure, or wiping the node — live data and backup would be lost together. A later storage audit reaches the same verdict: *"Útil como copia secundaria o staging… Incumple independencia del host"*, and notes there is no NFS/CIFS/PBS configured on PVE (`INFRA-AUTH-185-DEPLOYMENT-READINESS.md:36-38`).
+  - **Explicitly forbidden by the runbook:** Step 2 states *"Es otro disco del MISMO nodo: exigir además una segunda copia fuera del host"* (`RECOVERY.md:111-113`). The bundle section requires an encrypted off-node copy with `0700`/`0600` permissions (`RECOVERY.md:174-177`), and acceptance requires *"ambos backups íntegros y segunda copia"* (`RECOVERY.md:207`).
+  - **Enforced as a hard gate:** `terraform/proxmox/scripts/apply-crm-preserving-recovery.sh:10` refuses to run unless `verified-recovery.json` has `backup_verified`, **`offhost_verified`**, and `restore_verified` all set to `true`. Decision D-007 likewise mandates verified backups plus an external copy before dependent recovery steps (`terraform/proxmox/docs/roadmap/DECISIONS.md:130`).
+
+  ### What `storage` *is* appropriate for
+  It is the right **local staging / first-copy target**: `local` (`/var/lib/vz` on `pve-root`) only had ~7.6 GB free, which a ~4.04 GB compressed `vzdump` plus temporary files could exhaust (`RECOVERY.md:111-112`). Writing to `/mnt/storage` avoids filling the OS root and keeps backup I/O off the `local-lvm` thinpool.
+
+  ### How Phase 3 actually met the requirement (and what's still pending)
+  - During the 2026-11-02 recovery, both the native cold `vzdump` (4.04 GB) and the five-volume bundle (~119 MB) in `/mnt/storage/mailerblend-recovery/20261102T100708Z/crm` were copied **off-node, GPG-encrypted**, and verified by decrypting and matching SHA-256 to the operator machine (`~/.local/share/mailerblend-recovery/20261102T100708Z/`), followed by an isolated restore test on CT9618 (`PHASE2-EXECUTION.md:35-46`, `PHASE2-EXECUTION.md:98-102`).
+  - **Caveats:** that off-host copy is a one-time cold snapshot, not a current/continuous backup (`CAPACITY-BACKUPS-AI-AUDIT-2026-11-13.md:93-95`). CT618 has no scheduled PVE backup job, and production RPO/RTO, WAL archiving, retention, and off-host durability remain pending (`RECOVERY.md:353-358`, `DECISIONS.md` P-007). Also, the decryption key (`keys/backup.key`) must be preserved securely — without it the encrypted off-host copy cannot be restored (`PHASE2-EXECUTION.md:100-102`).
+
+  Per the repository's AI-Memory protocol, I saved this verified gotcha to the CRM project scope (`mailerblend`/`crm` → `lessons/ct618-storage-datastore-not-offhost-backup.md`). No repository files were modified.
+
+To resume this session: kimi -r session_993be72a-aadd-4381-8745-39100b498fec

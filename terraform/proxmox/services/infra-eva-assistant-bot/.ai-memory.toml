@@ -1,0 +1,3 @@
+# Approved AI-Memory scope for infra-eva-assistant-bot
+workspace = "mailerblend"
+project = "eva-assistant"

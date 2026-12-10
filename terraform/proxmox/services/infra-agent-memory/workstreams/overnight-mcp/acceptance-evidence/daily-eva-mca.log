@@ -1,0 +1,29 @@
+kimi version 2.9.0
+Error: unsupported agent 'kimi-code'; allowed: codex, kimi, mca
+Error: credential file not found: /home/jainer/.local/share/mac-coding-agent/agent-home/.config/infra-agent-memory/agent-mca.key
+Error: JSON-RPC error: workspace 'infra-pulpo' not found
+• Based on the code in `terraform/proxmox/services/infra-pulpo/agent-notifications/`, the CLI confirms actual Telegram delivery through a **polling mechanism** rather than assuming success from the initial HTTP response:
+
+  ## How it works:
+
+  1. **Initial POST to `/notifications`** (line 141): The CLI sends the notification payload and receives back a `notification_id` with an initial status. This only confirms the notification was *queued*, not delivered.
+
+  2. **Polling loop with `--wait` flag** (lines 147-165): When `--wait` is specified, the CLI enters a polling loop that:
+     - Checks the current status every 2 seconds
+     - Calls the `/status` endpoint with the `notification_id` to get the latest state
+     - Continues until it reaches a terminal state: `DELIVERED`, `FAILED`, or `DELIVERY_UNKNOWN`
+
+  3. **Terminal states** (line 151):
+     - **`DELIVERED`**: Confirms Telegram actually received and processed the message → exit code 0
+     - **`FAILED`**: Delivery attempt failed → exit code 1  
+     - **`DELIVERY_UNKNOWN`**: Cannot confirm delivery status → exit code 1
+
+  4. **Status endpoint** (line 154): The CLI repeatedly POSTs to `/status` with the notification ID to query the actual delivery state from the backend service, which tracks whether Telegram acknowledged receipt.
+
+  ## Key distinction:
+
+  The initial HTTP 200 response only means "notification accepted for processing." The `--wait` flag forces the CLI to verify the **actual delivery outcome** by polling until the backend reports a definitive terminal state. Without `--wait`, the CLI exits immediately after queuing (line 167), returning success even if Telegram delivery later fails.
+
+  The `intent.py` module also tracks delivery receipts with statuses like `DELIVERED`, `PENDING`, and `DELIVERY_UNKNOWN` to maintain persistent state about which notifications were actually confirmed delivered to Telegram.
+
+To resume this session: kimi -r session_b8817957-7a25-41a0-a6ca-07df47ecf7c7

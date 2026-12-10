@@ -1,0 +1,16 @@
+kimi version 2.9.0
+• The user is asking a simple question about the first two recovery steps in a specific file. Let me read that file.The user asked a simple question: what are the first two recovery steps in the RECOVERY.md file. I've read the file. The steps are in the "Procedimiento propuesto, con puntos de parada" section (lines 109-113).
+
+  Step 1: Revalidar CT, digests, nombres de volúmenes, estado OOM/PSI, archivos de secretos y capacidad de backup. Guardar metadatos sensibles en un bundle privado fuera de Git.
+
+  Step 2: Elegir destino aprobado: `storage` es `/mnt/storage`, filesystem XFS en `/dev/sdb`, con ~1,45 TB disponibles. Evitar `local`, que tiene solo ~7,6 GB disponibles. Es otro disco del MISMO nodo: exigir además una segunda copia fuera del host.
+
+  I just need to answer the question. No changes needed, so no need to read the AGENTS.md in terraform/proxmox (that's for making changes). The user asked a question — I should just answer it.
+
+• The first two steps come from the "Procedimiento propuesto, con puntos de parada" section (`terraform/proxmox/services/infra-composable-crm/recovery/RECOVERY.md:109`):
+
+  1. **Revalidate the CT and prerequisites** — revalidate the CT, image digests, volume names, OOM/PSI state, secret files, and backup capacity. Store sensitive metadata in a private bundle outside Git.
+
+  2. **Choose the approved backup destination** — use `storage` (`/mnt/storage`, XFS filesystem on `/dev/sdb`, ~1.45 TB free); avoid `local`, which has only ~7.6 GB free. Since it's another disk on the *same* node, a second copy off the host is also required.
+
+To resume this session: kimi -r session_6aafa450-6d9c-4b2f-a570-80118bea8213

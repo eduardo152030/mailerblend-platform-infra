@@ -66,7 +66,9 @@ def expect_tool_success(response: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    agent = os.getenv("AI_MEMORY_AGENT", "kimi")
+    agent = os.getenv("AI_MEMORY_AGENT", "")
+    if not agent:
+        fail("AI_MEMORY_AGENT must be set explicitly (no default identity)")
     workspace = os.getenv("AI_MEMORY_WORKSPACE", "")
     project = os.getenv("AI_MEMORY_PROJECT", "")
     if not workspace or not project:
@@ -74,7 +76,9 @@ def main() -> None:
     if len(sys.argv) < 2:
         fail("usage: post-session.sh <session_id> [outcome] [summary]")
     session_id = sys.argv[1]
-    outcome = sys.argv[2] if len(sys.argv) > 2 else "completed"
+    if len(sys.argv) < 3:
+        fail("outcome is required: completed|blocked|abandoned (no implicit success)")
+    outcome = sys.argv[2]
     summary = sys.argv[3] if len(sys.argv) > 3 else ""
     if outcome not in ("completed", "blocked", "abandoned"):
         fail(f"invalid outcome {outcome!r}; must be completed|blocked|abandoned")

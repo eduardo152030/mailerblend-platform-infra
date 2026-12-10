@@ -25,3 +25,9 @@
 - [x] T+0 baseline + fresh-process smoke (Kimi PID 2657736 OK; MCA fresh recovery already verified post-activation)
 - [ ] T+12h availability/resources/spool/auth-failure check
 - [ ] T+24h final observation summary + PO sign-off
+
+## Load analysis on 2 vCPU (Workstream H, read-only 2026-12-10T12:05Z)
+
+- `nproc` = 2. `vmstat 2 3`: run queue 1–8, `us` 13–30%, `sy` 11–31%, `id` 16–37%, **`wa` (I/O wait) 24–29%**.
+- cAdvisor (HTTP `:8085/metrics`): backend CPU total 389.8s over ~17.5h ≈ **0.6% average**; working set 64.8 MB (usage 79.5 MB); ingress 42.9s CPU.
+- Interpretation: load average ~3 is driven by short bursts + guest I/O wait on the shared disk, not by ai-memory CPU saturation. **No resize or restart performed or recommended now**; keep watching `wa` at T+12h/T+24h.

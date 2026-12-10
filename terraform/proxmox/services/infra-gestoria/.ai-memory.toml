@@ -1,0 +1,3 @@
+# Approved AI-Memory scope for infra-gestoria
+workspace = "gestifix"
+project = "platform"
