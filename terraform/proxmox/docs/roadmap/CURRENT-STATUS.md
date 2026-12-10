@@ -1,6 +1,7 @@
-## AI-Memory — Incidente CRITICAL #380 resuelto en monitorizacion (2026-12-10)
+## AI-Memory — Incidente CRITICAL #380 CERRADO (2026-12-10)
 
-10 de diciembre de 2026 (Europe/Madrid). [Issue #380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380)
+**Estado: DONE.** [Issue #380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380)
+· [PR #381](https://github.com/eduardo152030/mailerblend-platform-infra/pull/381) fusionado en `main` (`671b7d8be6eea9299ee60c852fc3178a213ee3ff`, 2026-12-10T19:44:56Z).
 · [Plan](planes/CT640-AGENT-MEMORY-INCIDENT.md) · Rama `ops/ct640-agent-memory`.
 Ejecucion supervisada #002: KIMI_MOONSHOT_AI (supervisor) y MCA `qwen4-35b-a3b-ud-iq4_xs` (ejecutor).
 La alerta `AgentMemoryDown` (activa desde `2026-12-09T18:50:12Z`) era un falso positivo de
@@ -13,8 +14,10 @@ Rollout acotado a CT616/CT610 con backups en `.rollback/20261210T191338Z/`: `pro
 `AgentMemoryDown` resuelta de forma natural. Integridad de memoria verificada (hashes SHA256 identicos,
 16 paginas intactas, pruebas cruzadas Kimi/MCA y de sesion fresca PASS). Conocimiento persistido en
 CT640 (`findings/ct640-agent-memory-2026-12-10.md`, `lessons/blackbox-selfsigned-pinned-ca.md`).
-Pendientes: revision independiente del PR (bloqueada para quien implemento, regla 06), warning
-preexistente `LxcCpuTargetMissing` en CT640 y automatizacion del timer de backup cifrado.
+Recibo Telegram `DELIVERED` enviado por MCA: notificacion `f929236d-22ce-4555-b864-4649d9c42392`,
+mensajes `4507`/`4508`, `2026-12-10T20:40:47+01:00`.
+Pendientes de seguimiento: warning preexistente `LxcCpuTargetMissing` en CT640 y automatizacion del
+timer de backup cifrado. PR #375 y #379 permanecen abiertos pendientes de revisiones independientes.
 
 ## AI-Memory — Controlled rollout initiated (2026-12-10)
 

@@ -1,0 +1,51 @@
+{
+  "issue": 380,
+  "pr": 381,
+  "merge_commit": "671b7d8be6eea9299ee60c852fc3178a213ee3ff",
+  "merged_at": "2026-12-10T19:44:56Z",
+  "head_sha": "16ab0a46abdca33354c5f4729f1ee0aad19474eb",
+  "po_acceptance": {
+    "confirmed": true,
+    "date": "2026-12-10",
+    "method": "Product Owner confirmed merge of PR #381 after independent review"
+  },
+  "probes_up": {
+    "total": 25,
+    "up": 25,
+    "window_start": "2026-12-10T19:20:23Z",
+    "window_end": "2026-12-10T19:35:30Z"
+  },
+  "stability_window": {
+    "duration_minutes": 15,
+    "status": "PASS",
+    "restarts": 0,
+    "oom_events": 0
+  },
+  "memory_integrity": {
+    "sha256_identical": true,
+    "pages_intact": 16,
+    "cross_agent_test": "PASS",
+    "fresh_session_test": "PASS"
+  },
+  "notification": {
+    "status": "DELIVERED",
+    "agent": "mac-ai",
+    "notification_id": "f929236d-22ce-4555-b864-4649d9c42392",
+    "messages": [4507, 4508],
+    "timestamp": "2026-12-10T20:40:47+01:00"
+  },
+  "mca_tokens": {
+    "sessions": 8,
+    "input": 466570,
+    "output": 44491,
+    "cache_read": 11405668,
+    "reasoning": 0,
+    "cost_usd": 0.00
+  },
+  "kimi_commercial_tokens": "NOT_AVAILABLE",
+  "pending_followups": [
+    "LxcCpuTargetMissing warning on CT640 (pre-existing)",
+    "Encrypted backup timer automation: configure INFRA_AGENT_MEMORY_BACKUP_AGE_RECIPIENT"
+  ],
+  "open_prs": [375, 379]
+}
