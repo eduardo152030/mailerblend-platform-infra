@@ -267,6 +267,44 @@ All tools return a JSON-RPC `2.0` envelope. The adapter normalizes upstream
 
 **Event emission:** `memory.created`.
 
+## memory.update_page
+
+**Purpose:** Modify an existing page; emits `memory.updated` only when content actually changes.
+
+**Input schema:** `path`, `body` required; optional `title`, `tags`, scope and correlation fields.
+
+**Semantics:** Returns `updated: false` without emitting an event when the new body is identical to the stored body.
+
+## memory.correct_page
+
+**Purpose:** Perform and record a verified correction; emits `memory.corrected`.
+
+**Input schema:** `path`, `correction`, `verification` required; optional `evidence_reference`.
+
+**Semantics:** Refuses to "correct" when the correction is identical to current content or when `verification` is missing.
+
+## memory.confirm_reuse
+
+**Purpose:** Explicitly confirm reuse of a knowledge page; emits `memory.reused`.
+
+**Input schema:** `path`, `confirmed` (must be `true`) required.
+
+**Semantics:** Reuse is never inferred; `confirmed=true` is mandatory.
+
+## memory.complete_task
+
+**Purpose:** Record task completion distinctly from session completion; emits `task.completed`.
+
+**Input schema:** `task_id` required; optional `summary`, `evidence_reference`.
+
+## memory.record_context_usage
+
+**Purpose:** Record measured context usage; emits `context.usage`.
+
+**Input schema:** `input_tokens`, `output_tokens` (integers >= 0) required; optional `duration_ms`, `model_id`, `provider`, `session_id`, `task_id`.
+
+**Semantics:** Only measured values are accepted; estimates or missing counters are rejected.
+
 ## memory.checkpoint
 
 **Purpose:** Persist a recoverable task state.

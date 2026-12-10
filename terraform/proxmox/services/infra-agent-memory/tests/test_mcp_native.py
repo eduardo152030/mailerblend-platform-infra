@@ -1089,3 +1089,142 @@ class TestEventGuarantees359(unittest.TestCase):
                     adapter.resolve_scope({})
             finally:
                 os.chdir(cwd)
+
+
+class TestDeferredEventContracts360(unittest.TestCase):
+    """#360: the five deferred event contracts."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.config_dir = Path(self.tmp.name)
+        (self.config_dir / "agent-kimi.key").write_text("aim_testtoken")
+        (self.config_dir / "agent-kimi.key").chmod(0o600)
+        (self.config_dir / "ca.crt").write_text("ca")
+        os.environ["AI_MEMORY_CONFIG_DIR"] = str(self.config_dir)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AI_MEMORY_CONFIG_DIR", None)
+
+    def _mk(self):
+        self.emitted = []
+        def fake_emit(server, ca_file, token, event_type, ws, proj, agent, corr, outcome, payload, **kw):
+            self.emitted.append((event_type, outcome, payload))
+        self.emit_patch = mock.patch.object(adapter, "emit_event", side_effect=fake_emit)
+        self.emit_patch.start()
+        self.addCleanup(self.emit_patch.stop)
+
+    def test_update_page_emits_only_on_actual_change(self):
+        pages = {"lessons/x.md": {"title": "X", "body": "old", "kind": "fact"}}
+        def fake_call(server, ca_file, token, tool, arguments):
+            if tool == "memory_read_page":
+                return {"content": [{"type": "text", "text": json.dumps(pages[arguments["path"]])}]}
+            if tool == "memory_write_page":
+                pages[arguments["path"]] = {"title": arguments["title"], "body": arguments["body"], "kind": "fact"}
+                return {"content": [{"type": "text", "text": "{}"}]}
+            return {}
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                r1 = adapter.tool_update_page({"workspace": "w", "project": "p", "path": "lessons/x.md", "body": "old"},
+                                              "srv", self.config_dir / "ca.crt", "t", "kimi")
+                self.assertFalse(json.loads(r1["content"][0]["text"])["updated"])
+                r2 = adapter.tool_update_page({"workspace": "w", "project": "p", "path": "lessons/x.md", "body": "new"},
+                                              "srv", self.config_dir / "ca.crt", "t", "kimi")
+                self.assertTrue(json.loads(r2["content"][0]["text"])["updated"])
+        self.assertEqual([e[0] for e in self.emitted], ["memory.updated"])
+        self.assertTrue(self.emitted[0][2]["changed"])
+
+    def test_update_page_missing_page_fails(self):
+        def fake_call(server, ca_file, token, tool, arguments):
+            raise adapter.memory.MemoryClientError("not found")
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                r = adapter.tool_update_page({"workspace": "w", "project": "p", "path": "lessons/x.md", "body": "new"},
+                                             "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertTrue(r.get("isError"))
+
+    def test_correct_page_requires_verification(self):
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+            call_mock.side_effect = lambda *a, **k: {"content": [{"type": "text", "text": json.dumps({"title": "X", "body": "old"})}]}
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                r = adapter.tool_correct_page({"workspace": "w", "project": "p", "path": "lessons/x.md", "correction": "new"},
+                                              "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertTrue(r.get("isError"))
+
+    def test_correct_page_emits_corrected(self):
+        page = {"title": "X", "body": "old"}
+        def fake_call(server, ca_file, token, tool, arguments):
+            if tool == "memory_read_page":
+                return {"content": [{"type": "text", "text": json.dumps(page)}]}
+            if tool == "memory_write_page":
+                page["body"] = arguments["body"]
+                return {"content": [{"type": "text", "text": "{}"}]}
+            return {}
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool", side_effect=fake_call):
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                r = adapter.tool_correct_page({
+                    "workspace": "w", "project": "p", "path": "lessons/x.md",
+                    "correction": "fixed", "verification": "re-ran tests",
+                }, "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertFalse(r.get("isError"))
+        self.assertEqual([e[0] for e in self.emitted], ["memory.corrected"])
+        self.assertEqual(self.emitted[0][2]["verification"], "re-ran tests")
+
+    def test_confirm_reuse_requires_explicit_confirmation(self):
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+            call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"body": "x"})}]}
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                r = adapter.tool_confirm_reuse({"workspace": "w", "project": "p", "path": "lessons/x.md"},
+                                               "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertTrue(r.get("isError"))
+        r2 = adapter.tool_confirm_reuse({"workspace": "w", "project": "p", "path": "lessons/x.md", "confirmed": False},
+                                        "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertTrue(r2.get("isError"))
+
+    def test_confirm_reuse_emits_reused(self):
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+            call_mock.return_value = {"content": [{"type": "text", "text": json.dumps({"body": "x"})}]}
+            with mock.patch.object(adapter.memory, "extract_text", side_effect=lambda r: json.loads(r["content"][0]["text"])):
+                r = adapter.tool_confirm_reuse({"workspace": "w", "project": "p", "path": "lessons/x.md", "confirmed": True},
+                                               "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertFalse(r.get("isError"))
+        self.assertEqual([e[0] for e in self.emitted], ["memory.reused"])
+        self.assertTrue(self.emitted[0][2]["confirmation_explicit"])
+
+    def test_complete_task_distinct_from_session(self):
+        self._mk()
+        with mock.patch.object(adapter.memory, "call_tool") as call_mock:
+            call_mock.return_value = {"content": [{"type": "text", "text": "{}"}]}
+            r = adapter.tool_complete_task({"workspace": "w", "project": "p", "task_id": "t1", "summary": "done"},
+                                           "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertFalse(r.get("isError"))
+        self.assertEqual([e[0] for e in self.emitted], ["task.completed"])
+
+    def test_context_usage_requires_measured_values(self):
+        err = adapter._validate_arguments("memory.record_context_usage", {"workspace": "w", "project": "p"})
+        self.assertIsNotNone(err)
+        err2 = adapter._validate_arguments("memory.record_context_usage", {
+            "workspace": "w", "project": "p", "input_tokens": -1, "output_tokens": 5,
+        })
+        self.assertIsNotNone(err2)
+        err3 = adapter._validate_arguments("memory.record_context_usage", {
+            "workspace": "w", "project": "p", "input_tokens": 10, "output_tokens": 5, "duration_ms": -1,
+        })
+        self.assertIsNotNone(err3)
+
+    def test_context_usage_emits_event(self):
+        self._mk()
+        r = adapter.tool_record_context_usage({
+            "workspace": "w", "project": "p", "input_tokens": 1200, "output_tokens": 300,
+            "duration_ms": 1500, "model_id": "kimi-k2",
+        }, "srv", self.config_dir / "ca.crt", "t", "kimi")
+        self.assertFalse(r.get("isError"))
+        self.assertEqual([e[0] for e in self.emitted], ["context.usage"])
+        self.assertEqual(self.emitted[0][2]["input_tokens"], 1200)
+        self.assertTrue(self.emitted[0][2]["measured"])
