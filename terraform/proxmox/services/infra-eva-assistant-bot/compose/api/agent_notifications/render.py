@@ -1,5 +1,12 @@
-"""Human-readable Telegram rendering with safe fragmentation."""
+"""Human-readable Telegram rendering with safe fragmentation.
+
+Agent display names come exclusively from the centrally managed identity
+registry keyed by the authenticated agent ID; payload fields can never
+override them (the contract already rejects unknown fields).
+"""
 from __future__ import annotations
+
+from .identity import IdentityRegistry, default_registry
 
 ICONS = {
     "TASK_STARTED": "🚀", "TASK_PROGRESS": "🔄", "TASK_COMPLETED": "✅",
@@ -9,12 +16,23 @@ ICONS = {
 }
 
 
-def render(payload: dict, include_full: bool = True) -> str:
+def resolve_display(payload: dict, registry: IdentityRegistry | None = None) -> str:
+    """Display name of the authenticated emitting agent, never caller-supplied."""
+    active = registry if registry is not None else default_registry()
+    return active.display_name(str(payload.get("agent", "")))
+
+
+def report_caption(payload: dict, registry: IdentityRegistry | None = None) -> str:
+    """Caption for the separate full-report document, consistent with the message."""
+    return f"EVA full report · {resolve_display(payload, registry)} · {payload['notification_id']}"
+
+
+def render(payload: dict, include_full: bool = True, registry: IdentityRegistry | None = None) -> str:
     lines = [
         "🤖 EVA — AI Agent Notification",
         "",
         f"{ICONS[payload['event']]} {payload['event'].replace('_', ' ')}",
-        f"Agent: {payload['agent']}",
+        f"Agent: {resolve_display(payload, registry)}",
         f"Project: {payload['project']}",
     ]
     optional = (

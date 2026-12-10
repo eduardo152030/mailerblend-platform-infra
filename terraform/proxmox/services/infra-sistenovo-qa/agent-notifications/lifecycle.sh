@@ -31,6 +31,9 @@ PY
   if ! grep -q '^AGENT_QA_CLINE_KEY=' "$ENV_FILE"; then
     python3 -c 'import secrets; print("AGENT_QA_CLINE_KEY=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
   fi
+  if ! grep -q '^AGENT_QA_MACAI_KEY=' "$ENV_FILE"; then
+    python3 -c 'import secrets; print("AGENT_QA_MACAI_KEY=" + secrets.token_urlsafe(32))' >> "$ENV_FILE"
+  fi
   chmod 0600 "$ENV_FILE"
   printf 'Synthetic QA secrets ready: %s\n' "$ENV_FILE"
   exit 0

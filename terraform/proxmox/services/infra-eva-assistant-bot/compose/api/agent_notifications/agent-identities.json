@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "agents": {
+    "kimi": {
+      "display_name": "KIMI_MOONSHOT_AI",
+      "provider": "moonshot-ai",
+      "runtime": "cloud",
+      "aliases": ["kimi-cloud", "kimi-moonshot-ai"],
+      "note": "Cloud Moonshot supervisor, including when invoked through the Cline editor. Logical identity independent of editor, CLI or inference model."
+    },
+    "mac-ai": {
+      "display_name": "MCA",
+      "provider": "local-mac",
+      "model": "qwen4",
+      "runtime": "local",
+      "aliases": ["mca", "mac-coding-agent"],
+      "note": "Local Mac Coding Agent, including Kimi Code CLI or VS Code Chat on the Mac local model. Model metadata is informational; the logical identity is MCA regardless of provider/model changes."
+    },
+    "codex": {
+      "display_name": "Codex",
+      "provider": "openai",
+      "runtime": "cloud",
+      "aliases": [],
+      "note": "OpenAI Codex CLI logical identity."
+    },
+    "cline": {
+      "display_name": "cline (legacy, unattributed)",
+      "status": "legacy",
+      "aliases": [],
+      "note": "Legacy shared editor-era identity, ambiguous between cloud Kimi and local MCA. Never attributed automatically to either logical agent; migrate emitters to dedicated kimi/mac-ai credentials."
+    }
+  }
+}
