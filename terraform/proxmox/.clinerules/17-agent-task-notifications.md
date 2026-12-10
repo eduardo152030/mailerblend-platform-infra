@@ -4,6 +4,22 @@
 
 Las notificaciones Telegram son **opt-in** y usan el workflow central `AI Agent Notifications - EVA Telegram` y la interfaz `agent-notify`. Ningún agente necesita ni puede solicitar el token del bot o el `chat_id`. Esta regla no autoriza despliegues ni comunicaciones externas fuera del alcance aprobado.
 
+## Política permanente: MCA como agente ejecutor por defecto
+
+Cuando el propietario pida notificaciones, informes de cierre, resúmenes operativos o resultados programados por Telegram, **MCA es el agente ejecutor por defecto**: prepara el contenido con inferencia local Qwen4, lo envía por EVA con `--agent mac-ai` y verifica el recibo `DELIVERED`.
+
+**Separación de roles:** se distingue siempre al agente que ejecutó la tarea de ingeniería del agente que entrega la notificación. Los agentes comerciales (Kimi/Codex) aportan evidencia estructurada cuando aplica y **no deben enviar notificaciones rutinarias si MCA puede hacerlo**. Toda excepción debe justificarse y registrarse en el plan o issue.
+
+**Procedimiento de aprovisionamiento de la clave `mac-ai`:**
+1. La clave individual ya existe en CT622 desde #333 (`AGENT_NOTIFICATIONS_AGENT_KEYS`).
+2. Instalación en cliente WSL: copiar a `~/.config/agent-notify/config.env` (permisos `0600`) con backup de la clave legacy `cline` como `config.cline-legacy.bak` (también `0600`).
+3. Uso del CLI: `agent-notify --agent mac-ai ...` siempre con identidad dedicada.
+4. Verificación: usar `--wait` o consultar con `--status-id UUID`. Solo `DELIVERED` confirma entrega.
+5. Idempotencia: usar `--idempotency-key` y `--occurrence-id` estables para reintentos sin duplicados.
+6. Solución HTTP 401: verificar que `config.env` tiene la clave `mac-ai` instalada (no la legacy `cline`). El archivo debe ser `0600` y contener `AGENT_NOTIFY_URL` y `AGENT_NOTIFY_TOKEN` válidos.
+
+**Alertas automáticas de monitorización:** siguen siendo independientes de esta política; no se modifican por la activación de MCA como notificador.
+
 ## Contrato obligatorio para agentes
 
 1. Las notificaciones están desactivadas por defecto en tareas ordinarias. No enviar inicio, progreso, cierre, PR o pruebas sin petición explícita del propietario.

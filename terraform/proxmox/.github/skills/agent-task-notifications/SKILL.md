@@ -6,6 +6,8 @@ description: Send or recover an explicitly requested task notification through E
 
 Notifications are disabled unless the owner explicitly requests the event. Use synthetic/[TEST] content for tests; never choose a recipient.
 
+**Permanent policy:** MCA is the default executor agent for Telegram notifications when requested by the owner. It prepares content with local Qwen4 inference, sends via EVA with `--agent mac-ai`, and verifies `DELIVERED`. Commercial agents (Kimi/Codex) provide structured evidence but must not send routine notifications if MCA can do so. Exceptions must be justified and recorded.
+
 1. Persist authorized events, detail (`summary`/`full_result`), periodicity/stop, project, stable task and occurrence IDs in the plan before sending. Preserve this intent across compaction and handoff. Stop periodic work on completion/failure/block.
 2. Load the existing private client configuration in the same shell, without printing it:
 
