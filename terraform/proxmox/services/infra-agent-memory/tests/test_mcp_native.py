@@ -858,8 +858,19 @@ class TestPublicAdapterInputValidation(unittest.TestCase):
         self.assertTrue(err["isError"])
 
     def test_validate_rejects_missing_scope(self):
-        err = adapter._validate_arguments("memory.search", {"query": "x"})
-        self.assertIsNotNone(err)
+        # Validation no longer checks scope; resolve_scope enforces atomic scope.
+        self.assertIsNone(adapter._validate_arguments("memory.search", {"query": "x"}))
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                os.environ.pop("AI_MEMORY_WORKSPACE", None)
+                os.environ.pop("AI_MEMORY_PROJECT", None)
+                with self.assertRaises(adapter.memory.MemoryClientError):
+                    adapter.resolve_scope({"query": "x"})
+            finally:
+                os.chdir(cwd)
 
     def test_validate_rejects_invalid_limit(self):
         err = adapter._validate_arguments("memory.search", {

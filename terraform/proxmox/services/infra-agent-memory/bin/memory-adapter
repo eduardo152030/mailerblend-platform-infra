@@ -20,6 +20,7 @@ import json
 import os
 import sys
 import time
+import fcntl
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -290,18 +291,42 @@ def event_exists(server: str, ca_file: Path, token: str, workspace: str, project
         return classify_memory_error(exc)
 
 
+def _spool_lock(directory: Path):
+    """Advisory inter-process lock for spool directory access."""
+    lock_path = directory / ".lock"
+    fh = open(lock_path, "a+b")
+    fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+    return fh
+
+
+def _fsync_dir(directory: Path) -> None:
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def spool_event(envelope: dict[str, Any], payload: dict[str, Any]) -> Path:
-    """B5: durable, crash-safe spool (tmp file + fsync + atomic rename), B3: isolated by agent/scope."""
+    """Durable, crash-safe spool: 0700 dirs, 0600 files, flock, tmp+fsync+rename+dir-fsync.
+    Isolated by authenticated agent and project scope."""
     record = {"envelope": envelope, "payload": payload}
     directory = spool_dir(envelope.get("agent_id"), envelope.get("workspace_id"), envelope.get("project_id"))
-    tmp = directory / f".{envelope['event_id']}.tmp"
-    target = directory / f"{envelope['event_id']}.json"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(record, fh, ensure_ascii=False, indent=2)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, target)
-    return target
+    os.chmod(directory, 0o700)
+    lock = _spool_lock(directory)
+    try:
+        tmp = directory / f".{envelope['event_id']}.tmp"
+        target = directory / f"{envelope['event_id']}.json"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(record, fh, ensure_ascii=False, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, target)
+        _fsync_dir(directory)
+        return target
+    finally:
+        lock.close()
 
 
 def drain_spool(server: str, ca_file: Path, token: str, agent: str) -> dict[str, int]:
@@ -313,9 +338,26 @@ def drain_spool(server: str, ca_file: Path, token: str, agent: str) -> dict[str,
     the envelope scope.
     """
     delivered = failed = quarantined = 0
-    for record_file in sorted(spool_dir(agent).glob("*/*.json")):
-        record = json.loads(record_file.read_text(encoding="utf-8"))
-        env, payload = record["envelope"], record["payload"]
+    for scope_dir in sorted(spool_dir(agent).glob("*")):
+        if not scope_dir.is_dir():
+            continue
+        lock = _spool_lock(scope_dir)
+        try:
+            records = sorted(scope_dir.glob("*.json"))
+        finally:
+            lock.close()
+        for record_file in records:
+            try:
+                record = json.loads(record_file.read_text(encoding="utf-8"))
+                env, payload = record["envelope"], record["payload"]
+            except (ValueError, KeyError, OSError) as exc:
+                # Malformed/partial records must never block recovery of valid ones.
+                quarantine = record_file.parent / "quarantine"
+                quarantine.mkdir(exist_ok=True)
+                os.replace(record_file, quarantine / record_file.name)
+                quarantined += 1
+                print(f"warning: quarantined malformed spool record {record_file.name}: {exc}", file=sys.stderr)
+                continue
         scope_dir = record_file.parent.name
         expected_scope = f"{env.get('workspace_id')}__{env.get('project_id')}"
         if (
@@ -456,11 +498,11 @@ def _validate_string(args: dict[str, Any], field: str) -> str | None:
 
 
 def _validate_arguments(tool: str, args: dict[str, Any]) -> dict[str, Any] | None:
-    """Lightweight schema enforcement (no external jsonschema dependency)."""
-    if err := _validate_string(args, "workspace"):
-        return _fail(err)
-    if err := _validate_string(args, "project"):
-        return _fail(err)
+    """Lightweight schema enforcement (no external jsonschema dependency).
+
+    Scope is intentionally NOT validated here: resolve_scope enforces atomic
+    single-source scope with precise conflicting/partial configuration errors.
+    """
 
     for field in ("path", "task_id", "session_id", "handoff_id"):
         if field in args:
@@ -627,8 +669,11 @@ def tool_confirm_reuse(args: dict[str, Any], server: str, ca_file: Path, token: 
         _read_page_body(server, ca_file, token, ws, proj, path)
     except memory.MemoryClientError as exc:
         return _error(f"cannot confirm reuse of missing page: {exc}")
-    # C5: duplicate reuse prevention — same agent confirming the same page reuses the event id.
-    dedup_event_id = hashlib.sha256(f"reuse:{agent}:{proj}:{path}".encode()).hexdigest()
+    # C5: duplicate reuse prevention scoped to the logical operation: repeated delivery
+    # of the SAME confirmation (same correlation) dedups; legitimate reuse in a
+    # different task/session has a different correlation id and emits a new event.
+    reuse_key = args.get("correlation_id") or args.get("session_id") or str(uuid4())
+    dedup_event_id = hashlib.sha256(f"reuse:{agent}:{proj}:{path}:{reuse_key}".encode()).hexdigest()
     emit_event(server, ca_file, token, "memory.reused", ws, proj, agent,
                args.get("correlation_id", ""), "success",
                {"tool": "memory.confirm_reuse", "path": path,
