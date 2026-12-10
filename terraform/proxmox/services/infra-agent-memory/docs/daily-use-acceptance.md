@@ -20,7 +20,8 @@
 | Fresh Kimi PID 2676628 (`mailerblend/crm`) | Summarize first 3 CRM recovery steps | Answered accurately from `RECOVERY.md`; skipped memory for a trivial read (avoiding pollution) | /tmp/daily-crm-kimi.log |
 | Fresh MCA PID 2676629 (`sistenovo/platform`) | Identify CT638 purpose/IP | Answered accurately (serving/preview SGTM, 192.168.1.138); noted stale inventory status | /tmp/daily-sistenovo-mca.log |
 | Fresh Kimi PID 2680264 (`mailerblend/crm`) | Verify whether `storage` datastore alone is sufficient backup for CT618 | **Searched memory first, verified gotcha in RECOVERY.md, persisted lesson** `lessons/ct618-storage-datastore-not-offhost-backup.md` | CT640 `mailerblend/crm` page + /tmp/daily-crm-kimi5.log |
-| Fresh MCA PID 2681718 (`mailerblend/crm`) | Recall CT618 backup storage sufficiency | **Timed out at >3 min observation cutoff** (local Qwen4 slow generation; process left running, not killed) | /tmp/daily-crm-mca-recall.log |
+| Fresh MCA PID 2681718 (`mailerblend/crm`) | Recall CT618 backup storage sufficiency | **Completed (no orphan process)** — slow local inference exceeded initial 3-min check; final answer correctly cited RECOVERY.md:113 & :207 (session `06064a66`) | /tmp/daily-crm-mca-recall.log |
+| Fresh MCA PID 2688255 (`mailerblend/eva-assistant`, `timeout 180`) | How does agent-notify confirm actual Telegram delivery? | **Completed within 180s** (`--wait` polls to DELIVERED vs immediate queue exit, session `b8817957`); no lesson saved due to `AI_MEMORY_AGENT=kimi-code` override + sandbox `$HOME` friction | /tmp/daily-eva-mca.log |
 
 **Honest adoption assessment:** search-first + persist-on-gotcha works naturally
 for durable operational lessons. Zero-touch memory for every micro-lookup is

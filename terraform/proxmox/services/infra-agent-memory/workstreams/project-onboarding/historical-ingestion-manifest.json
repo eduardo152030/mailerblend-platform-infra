@@ -1,12 +1,12 @@
 {
   "schema_version": "v1.0.0-overnight",
-  "status": "PENDING_PO_APPROVAL — no bulk historical ingestion executed",
+  "status": "KIMI_CANDIDATES_INGESTED; MCA_CANDIDATES_CORRECTED_PENDING_PO_APPROVAL",
   "note": "cand-001 and cand-002 were separately approved and ingested under D9.",
   "kimi_reviewed_mca_candidates": [
     {
       "id": "hist-mca-01",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "verified against Git source — PENDING_PO_APPROVAL before ingestion",
       "topic": "CRM composable architecture: PostgreSQL as source of truth, Budibase as UI layer",
       "target_project": "mailerblend/crm",
       "source_path": "terraform/proxmox/services/infra-composable-crm/lecciones-aprendidas.md",
@@ -16,27 +16,29 @@
       "evidence": "lecciones-aprendidas.md sections 1, 4.2-4.4; recovery/RECOVERY.md architecture diagram confirming external CouchDB 3.5.1 / Redis 7.4.7 / PostgreSQL 16.11",
       "freshness": "fresh",
       "sensitivity_exclusions": "Exclude bcrypt hashes, COUCHDB_PASSWORD values, Postgres user/password (pgadmin2026f) and any .env contents; doc itself references private credential files outside Git.",
-      "confidence": "high"
+      "confidence": "high",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-02",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "CORRECTED per PO QC — PENDING_PO_APPROVAL before ingestion",
       "topic": "CT639 infra-auth: production identity authority for CRM and EVA (GoTrue)",
       "target_project": "mailerblend/crm",
       "source_path": "terraform/proxmox/services/infra-composable-crm/compose/crm-auth/bootstrap.py",
       "source_revision": "origin/main (a12e284a)",
-      "verified_knowledge": "CT639 (infra-auth, 192.168.1.75) runs the production GoTrue identity service; bootstrap.py refuses to run unless hostname is infra-auth and reaches GoTrue at container infra-auth-auth-1 on private IP port 9999, with issuer https://infra-svc01.mailerblend.com/auth/v1. The legacy CT618 GoTrue config is preserved for rollback only (recovery/README.md) and the active provisioning/probe belongs to CT639.",
+      "verified_knowledge": "CT639 (infra-auth, 192.168.1.75) is the Official Centralized Authentication Service (Rule 14, INFRA-AUTH.md). Migration is NOT complete: INFRA-AUTH.md states coverage is currently limited to verifying the single migrated CRM operator; other consumers (including EVA) have not all completed migration. Legacy CT618 GoTrue config is retained for rollback only.",
       "applicability": "Any auth-related CRM/EVA work must target CT639, not the retired CT618 GoTrue; operator provisioning runs inside the verified guest.",
       "evidence": "compose/crm-auth/bootstrap.py ct639_base(); compose/crm-auth/recovery/README.md stating active identity is CT639 with legacy schema kept NOLOGIN; LXC-INVENTORY.md row 639 (Observado RUNNING)",
-      "freshness": "fresh",
+      "freshness": "fresh (migration IN PROGRESS, not complete)",
       "sensitivity_exclusions": "Exclude JWT signing keys, service-account secrets and any generated operator credentials; script reads them from the environment.",
-      "confidence": "high"
+      "confidence": "high",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-03",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "verified against Git source — PENDING_PO_APPROVAL before ingestion",
       "topic": "Sistenovo lead attribution V1: click-ID/UTM claim pipeline in CRM API",
       "target_project": "sistenovo/platform",
       "source_path": "terraform/proxmox/services/infra-composable-crm/api/app/attribution/",
@@ -46,27 +48,29 @@
       "evidence": "api/app/attribution/validation.py and authority.py; api/tests/test_attribution_v1.py; api/app/commercial/sistenovo-commercial-v1.json",
       "freshness": "fresh",
       "sensitivity_exclusions": "Exclude Fernet capability keys, HMAC secrets and any real lead PII from test fixtures when ingesting.",
-      "confidence": "high"
+      "confidence": "high",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-04",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "CORRECTED per PO QC — PENDING_PO_APPROVAL before ingestion",
       "topic": "Sistenovo QA environment (CT103 stack) isolation rules",
       "target_project": "sistenovo/platform",
       "source_path": "terraform/proxmox/services/infra-composable-crm/compose/sistenovo-qa/README.md",
       "source_revision": "origin/main (a12e284a)",
-      "verified_knowledge": "Sistenovo QA stack runs on CT103 with dedicated database sistenovo_qa, internal-only network for PostgreSQL/GoTrue/API/UI/worker/Mailpit, single loopback-bound HTTP proxy (default 18095); synthetic users/secrets only, no client data or CT9618 backups. initialize.sh migrations apply only at fresh DB creation; new-contact notifications go to Mailpit, never commercial relay.",
+      "verified_knowledge": "The CT103 stack under services/infra-composable-crm/compose/sistenovo-qa/ was a disposable/historical component QA environment. Current authoritative policy (Rule 13, docs/runbooks/CT637-SHARED-QA.md) designates CT637 (infra-sistenovo-qa) as the Official Shared QA Environment; use CT637 for compatible QA acceptance rather than CT103.",
       "applicability": "Prevents cross-contamination between QA and production Sistenovo/CRM data; defines the approved QA provisioning path (R2-D).",
       "evidence": "compose/sistenovo-qa/README.md smoke-test notes; LXC-INVENTORY.md CT637 infra-sistenovo-qa row (Declarado, no desplegado)",
-      "freshness": "fresh",
+      "freshness": "STALE — superseded by CT637 (corrected)",
       "sensitivity_exclusions": "Exclude synthetic credential values and any QA origin URLs with tokens; keep Mailpit unpublished.",
-      "confidence": "medium"
+      "confidence": "medium",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-05",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "CORRECTED per PO QC — PENDING_PO_APPROVAL before ingestion",
       "topic": "LinkedIn Stealth Sourcing (CT620 infra-excraper): real worker endpoints vs business docs",
       "target_project": "mailerblend/linkedin-sourcing",
       "source_path": "terraform/proxmox/services/infra-excraper/NOTES.md",
@@ -74,14 +78,15 @@
       "verified_knowledge": "CT620 runs linkedin-worker (Node/Playwright, port 3000: /login, /search/people with limit 5 and in-memory rate-limit, /job/invite, /job/check-connection) and signals-worker (Flask, 3001: /enrich, /enrich/places, /enrich/batch via Google Places + PageSpeed). The /job/search endpoint in business documentation does not exist (404, verified 2026-11-15); worker imports leads via CRM_API_BASE (infra-svc01).",
       "applicability": "Corrects a documented-vs-real API mismatch; essential before building any sourcing automation or enrichment integration.",
       "evidence": "NOTES.md endpoint tables (verified 2026-11-15); LXC-INVENTORY.md CT620 row listing both workers + redis",
-      "freshness": "fresh",
+      "freshness": "deployed capability vs historical doc discrepancy (verified 2026-11-15; re-check before acting)",
       "sensitivity_exclusions": "Exclude LINKEDIN_USERNAME/PASSWORD, CRM_API_KEY, GOOGLE_PLACES_KEY, PAGESPEED_KEY values and login/search screenshots (SCREENSHOTS_PATH).",
-      "confidence": "high"
+      "confidence": "high",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-06",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "CORRECTED per PO QC — PENDING_PO_APPROVAL before ingestion",
       "topic": "CT620 security containment: enrichment token, loopback binds, nft gate BLOCKED",
       "target_project": "mailerblend/linkedin-sourcing",
       "source_path": "terraform/proxmox/services/infra-excraper/SECURITY.md",
@@ -89,39 +94,42 @@
       "verified_knowledge": "Wave-1 security (not deployed): signals-worker fails closed without X-Enrichment-Token; legacy browser port 3000 binds loopback behind explicit legacy-linkedin profile; candidate security/enrichment.nft allows only CT619 and loopback but is NOT installed — firewall gate remains BLOCKED pending a Docker-capable isolated test host. Historical CT619 Lead Enrichment is the identified consumer; n8n remains inactive.",
       "applicability": "Constraints any deployment of enrichment or LinkedIn automation: token enforcement must be coordinated with CT619 first, and no autonomous outreach rollback to unauthenticated public endpoints.",
       "evidence": "SECURITY.md sections on provider endpoint trust and independent review runtime evidence",
-      "freshness": "fresh",
+      "freshness": "UN Deployed security proposal — firewall gate BLOCKED (not operational)",
       "sensitivity_exclusions": "Never commit ENRICHMENT_API_TOKEN real values; .env.example contains names only.",
-      "confidence": "high"
+      "confidence": "high",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-07",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "CORRECTED per PO QC — PENDING_PO_APPROVAL before ingestion",
       "topic": "EVA (CT622) agent notification contract v1 and storage-recovery operations",
       "target_project": "mailerblend/eva-assistant",
       "source_path": "terraform/proxmox/services/infra-eva-assistant-bot/agent-notifications/contract.schema.json",
       "source_revision": "origin/main (a12e284a)",
-      "verified_knowledge": "EVA AI Agent Notification v1 schema requires agent, project, event (TASK_STARTED/COMPLETED/FAILED/APPROVAL_REQUIRED/etc.), title and idempotency_key, and explicitly forbids chat_id/recipient/destination/telegram_chat_id fields — delivery routing is resolved server-side. CT622 storage recovery (STORAGE-PLAN.md, accepted 2026-11-02 with UAT waiver) mandates no global prune, journal retention 1 GiB/30 days proposal, and preserving *-pre-storage-recovery originals for rollback.",
+      "verified_knowledge": "EVA agent-notifications v1 forbids recipient/chat_id fields and resolves routing server-side. PR #365 (merged 2026-12-10, infra-eva-assistant-bot/compose/api/agent_notifications/identity.py) added centralized agent display identities, duplicate-display rejection and deterministic rendering. Storage recovery rules (no global prune, preserve pre-storage-recovery originals) remain per STORAGE-PLAN.md.",
       "applicability": "Any agent integrating with EVA notifications must follow the schema (no direct Telegram addressing); storage/maintenance work on CT622 must use the versioned helper scripts, not generic deploy.",
       "evidence": "agent-notifications/contract.schema.json; recovery/STORAGE-PLAN.md policy and rollback sections; LXC-INVENTORY.md CT622 app list (eva-api, eva-scheduler, eva-sync, eva-cron-digest)",
-      "freshness": "fresh",
+      "freshness": "fresh (updated for PR #365 merged/deployed EVA identity display)",
       "sensitivity_exclusions": "Exported journal/logs may contain personal data or credentials in messages — exclude from ingestion; keep private helper scripts out of public scopes.",
-      "confidence": "high"
+      "confidence": "high",
+      "ingestion_status": "pending_po_approval"
     },
     {
       "id": "hist-mca-08",
       "author": "mca (local Qwen4)",
-      "kimi_review": "approved_for_future_bootstrap — sanitized, repo-grounded; contains no credentials",
+      "kimi_review": "CORRECTED per PO QC — PENDING_PO_APPROVAL before ingestion",
       "topic": "Gestifix/Gestoria (CT623) Odoo 17 accounting stack with Spanish localization addons",
       "target_project": "gestifix/platform",
       "source_path": "terraform/proxmox/services/infra-gestoria/compose/docker-compose.yml",
       "source_revision": "origin/main (a12e284a)",
-      "verified_knowledge": "CT623 runs Odoo 17 + PostgreSQL 15 bound to 127.0.0.1:8069 (SSH tunnel access per readm.md), with OCA l10n-spain addons mounted at /mnt/extra-addons covering AEAT models (303/130/190/390 etc.), SII immediate submission (l10n_es_aeat_sii_oca) and VERI*FACTU invoicing (l10n_es_verifactu_oca, minute-batch submission); verifactu-test/ holds only a certificate. No PHASE4-HANDOFF.md exists inside the service dir — the inventory points to docs/roadmap/PHASE4-HANDOFF.md.",
+      "verified_knowledge": "CT623 (infra-gestoria) inventory describes an Odoo 17 + PostgreSQL stack with Spanish l10n addons, but docs/roadmap/PHASE4-HANDOFF.md is monitoring history, not a Gestifix app handoff. Current Gestifix application state lives in GitHub eduardo152030/gestorias (no local checkout; content unverified). Do not treat CT623 inventory as current application state.",
       "applicability": "Baseline for invoicing/accounting feature work: which compliance modules are present, how Odoo is accessed, and that passwords come only from private env files.",
       "evidence": "compose/docker-compose.yml; compose/addons/l10n-spain/README.md module table; l10n_es_verifactu_oca/readme/USAGE.md; LXC-INVENTORY.md CT623 row",
-      "freshness": "stale",
+      "freshness": "HISTORICAL CT623 infrastructure only — NOT verified current Gestifix app knowledge",
       "sensitivity_exclusions": "Exclude POSTGRES_PASSWORD/Odoo PASSWORD (must come from private .env), verifactu.crt private material if any, and client accounting data.",
-      "confidence": "medium"
+      "confidence": "medium",
+      "ingestion_status": "pending_po_approval"
     }
   ],
   "kimi_candidates": [
@@ -138,7 +146,10 @@
       "confidence": "high",
       "kimi_review": "approved_for_future_bootstrap",
       "applicability": "shared engineering",
-      "evidence": "terraform/proxmox/.clinerules/07-lxc-swap-workflow-routing.md; issue #362"
+      "evidence": "terraform/proxmox/.clinerules/07-lxc-swap-workflow-routing.md; issue #362",
+      "ingestion_status": "ingested",
+      "page_id": "01a25fdc-4dfe-7bb2-a3d0-5bbd8cca02f1",
+      "path": "lessons/hist-a19ac7b6c7.md"
     },
     {
       "id": "hist-kimi-02",
@@ -153,7 +164,10 @@
       "confidence": "high",
       "kimi_review": "approved_for_future_bootstrap",
       "applicability": "shared engineering",
-      "evidence": "terraform/proxmox/.clinerules/14-centralized-authentication.md; 15-centralized-email.md"
+      "evidence": "terraform/proxmox/.clinerules/14-centralized-authentication.md; 15-centralized-email.md",
+      "ingestion_status": "ingested",
+      "page_id": "01a25fdc-4e25-7f32-bdd5-9eea828b6c56",
+      "path": "lessons/hist-13d4922367.md"
     },
     {
       "id": "hist-kimi-03",
@@ -168,7 +182,10 @@
       "confidence": "high",
       "kimi_review": "approved_for_future_bootstrap",
       "applicability": "shared engineering",
-      "evidence": "terraform/proxmox/.clinerules/13-ct637-qa-acceptance.md; docs/runbooks/CT637-SHARED-QA.md"
+      "evidence": "terraform/proxmox/.clinerules/13-ct637-qa-acceptance.md; docs/runbooks/CT637-SHARED-QA.md",
+      "ingestion_status": "ingested",
+      "page_id": "01a25fdc-4e4d-79f3-a7c6-2104207f62f5",
+      "path": "lessons/hist-c4c3bd1576.md"
     },
     {
       "id": "hist-kimi-04",
@@ -183,8 +200,11 @@
       "confidence": "high",
       "kimi_review": "approved_for_future_bootstrap",
       "applicability": "shared engineering",
-      "evidence": "services/infra-agent-memory/docs/adr/EVENT-LEDGER.md; issue #311"
+      "evidence": "services/infra-agent-memory/docs/adr/EVENT-LEDGER.md; issue #311",
+      "ingestion_status": "ingested",
+      "page_id": "01a25fdc-4e80-7092-af6c-839ea409dd5f",
+      "path": "lessons/hist-5b16e3952e.md"
     }
   ],
-  "total_pending": 12
+  "total_pending": 8
 }
