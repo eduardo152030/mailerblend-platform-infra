@@ -41,7 +41,7 @@ REPO_DEFAULTS: dict[str, Any] = {
         "max_diagnostic_lines": 200,
         "action_pattern": "^[$] ",
     },
-    "repetition": {"observation_threshold": 4, "escalate": False},
+    "repetition": {"observation_threshold": 4},
     "escalation": {
         "escalate_on_idle": False,
         "escalate_on_repetition": False,
@@ -150,13 +150,32 @@ def atomic_write_json(path: Path, obj: dict[str, Any], mode: int = 0o600) -> Non
             pass
 
 
+def validate_existing_ancestors(path: Path) -> None:
+    """Check that all existing ancestors of path are non-symlink directories."""
+    if not path.is_absolute():
+        raise PolicyError("UNSAFE_PATH", "runs root must be an absolute path")
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current = current / part
+        if not current.exists() and not current.is_symlink():
+            break
+        st = os.lstat(current)
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+            raise PolicyError("UNSAFE_PATH", f"unsafe ancestor component: {current}")
+
+
 def read_bounded_json(path: Path, max_bytes: int = MAX_POLICY_BYTES) -> dict[str, Any]:
     _check_safe_regular_file(path, max_bytes)
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as exc:
+        raise PolicyError("UNREADABLE_CONFIG", f"cannot open JSON file: {exc.strerror}") from exc
     try:
         raw = os.read(fd, max_bytes + 1)
         if len(raw) > max_bytes:
             raise PolicyError("OVERSIZED_CONFIG", "JSON file exceeds size limit")
+    except OSError as exc:
+        raise PolicyError("UNREADABLE_CONFIG", f"cannot read JSON file: {exc.strerror}") from exc
     finally:
         os.close(fd)
     try:
@@ -293,7 +312,7 @@ def resolve_policy(
         resolved, applied = apply_overrides(raw, agent, project, category)
         if state_dir is not None and raw["status"] == "APPROVED":
             try:
-                save_lkg(state_dir, resolved)
+                save_lkg(state_dir, raw)  # Store base canonical policy, never per-project overrides.
             except (PolicyError, OSError):
                 pass  # LKG refresh failure never blocks a valid canonical policy
         return resolved, "canonical_repository", applied

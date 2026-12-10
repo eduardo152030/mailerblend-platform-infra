@@ -49,10 +49,9 @@
     "repetition": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["observation_threshold", "escalate"],
+      "required": ["observation_threshold"],
       "properties": {
-        "observation_threshold": {"type": "integer", "minimum": 2, "maximum": 100},
-        "escalate": {"type": "boolean"}
+        "observation_threshold": {"type": "integer", "minimum": 2, "maximum": 100}
       }
     },
     "escalation": {

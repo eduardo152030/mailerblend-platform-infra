@@ -16,6 +16,7 @@ import os
 import re
 import select
 import signal
+import socket
 import stat
 import sys
 import time
@@ -27,16 +28,6 @@ from typing import Any
 BIN_DIR = Path(__file__).resolve().parent
 wpl = SourceFileLoader("wait_policy_lib", str(BIN_DIR / "wait-policy-lib")).load_module()
 
-STATE_TO_EXIT = {
-    "EXITED": 0,
-    "USAGE": 2,
-    "REPETITION_OBSERVED": 3,
-    "LOOPING": 3,  # Backward-compatible alias for exit code 3.
-    "IDLE": 4,
-    "STILL_RUNNING": 5,
-    "INVALID_EXIT": 6,
-    "MONITOR_ERROR": 7,
-}
 EXIT_CODE_RE = re.compile(r"^-?[0-9]{1,3}$")
 MAX_EXIT_FILE_BYTES = 64
 EXIT_GRACE_SECONDS = 1.0
@@ -54,7 +45,10 @@ def emit(payload: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
-def error_payload(task: str, run_id: str, state: str, reason: str, elapsed: float = 0.0) -> dict[str, Any]:
+def error_payload(
+    task: str, run_id: str, state: str, reason: str, elapsed: float = 0.0,
+    policy: dict[str, Any] | None = None, policy_hash: str | None = None,
+) -> dict[str, Any]:
     return {
         "schema_version": 1,
         "task": task,
@@ -64,10 +58,22 @@ def error_payload(task: str, run_id: str, state: str, reason: str, elapsed: floa
         "process_state": "UNKNOWN",
         "activity_assessment": "UNKNOWN",
         "task_outcome": "NONE",
+        "telemetry_status": "UNAVAILABLE" if state == "MONITOR_ERROR" else "AVAILABLE",
+        "policy_version": policy["policy_version"] if policy else None,
+        "policy_hash": policy_hash,
+        "policy_source": policy.get("policy_source", "canonical_repository") if policy else None,
+        "policy_status": policy["status"] if policy else None,
         "elapsed_seconds": round(max(0.0, elapsed), 3),
         "agent_exit_code": None,
         "reason_code": reason,
-        "observations": {"monitor_checks": 0, "diagnostic_checks": 0},
+        "observations": {
+            "monitor_checks": 0,
+            "diagnostic_checks": 0,
+            "idle_seconds": 0.0,
+            "repeats": 0,
+            "action_hash": None,
+            "completion_detection_latency_ms": None,
+        },
     }
 
 
@@ -118,6 +124,8 @@ class ExitFile:
                 os.close(fd)
         except FileNotFoundError:
             return "missing", None, None
+        except OSError as exc:
+            raise MonitorError("UNSAFE_PERMISSIONS", f"cannot read exit file: {exc.strerror}") from exc
         if len(raw) > MAX_EXIT_FILE_BYTES:
             return "invalid", None, st.st_mtime
         try:
@@ -160,7 +168,10 @@ class LogObserver:
         offset = st.st_size - read_size
         raw = os.pread(self.fd, read_size, offset) if read_size > 0 else b""
         text = raw.decode("utf-8", errors="replace")
-        lines = text.splitlines()[-self.max_lines :]
+        all_lines = text.splitlines()
+        if offset > 0 and all_lines:
+            all_lines = all_lines[1:]  # Drop truncated first line at byte-window boundary.
+        lines = all_lines[-self.max_lines :]
         counts: collections.Counter[str] = collections.Counter()
         for line in lines:
             if self.regex.search(line):
@@ -229,10 +240,17 @@ def main(argv: list[str] | None = None) -> int:
     run_id = args.run_id or ""
     t0 = time.monotonic()
     interrupted = False
+    sig_r, sig_w = socket.socketpair()
+    sig_r.setblocking(False)
+    sig_w.setblocking(False)
 
     def _on_signal(signum: int, _frame: Any) -> None:
         nonlocal interrupted
         interrupted = True
+        try:
+            sig_w.send(b"\x00")
+        except OSError:
+            pass
 
     signal.signal(signal.SIGTERM, _on_signal)
     signal.signal(signal.SIGINT, _on_signal)
@@ -274,11 +292,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise wpl.PolicyError("UNKNOWN_RUNTIME", f"no supervisor runtime profile for {args.runtime}")
             wait_s = min(wait_s, max(1, rt["max_foreground_tool_seconds"] - TOOL_TIMEOUT_MARGIN_SECONDS))
     except wpl.PolicyError as exc:
-        emit({**error_payload(task_id, run_id, "USAGE", exc.reason_code),
-              "policy_version": None, "policy_hash": None})
+        emit(error_payload(task_id, run_id, "USAGE", exc.reason_code))
+        sig_r.close()
+        sig_w.close()
         return 2
-    except MonitorError as exc:
-        emit(error_payload(task_id, run_id, "MONITOR_ERROR", exc.reason_code))
+    except (MonitorError, OSError) as exc:
+        reason = exc.reason_code if isinstance(exc, MonitorError) else "OS_ERROR"
+        emit(error_payload(task_id, run_id, "MONITOR_ERROR", reason))
+        sig_r.close()
+        sig_w.close()
         return 7
 
     policy_hash = wpl.compute_policy_hash(policy)
@@ -289,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pidfd: int | None = None
     poller = select.poll()
+    poller.register(sig_r, select.POLLIN)
     try:
         if isinstance(pid, int) and pid > 0:
             current = proc_state_and_ticks(pid)
@@ -412,19 +435,34 @@ def main(argv: list[str] | None = None) -> int:
             timeout_ms = min(remaining_ms, diag_ms, poll_s * 1000)
             if interrupted:
                 continue
-            if pidfd is not None:
+            if not alive:
+                # Process already exited; poll briefly for the atomic .exit file without busy-spinning.
+                time.sleep(min(0.02, timeout_ms / 1000.0))
+            elif pidfd is not None:
                 events = poller.poll(timeout_ms)
-                if events and not alive:
+                for fd, _flags in events:
+                    if fd == sig_r:
+                        try:
+                            sig_r.recv(64)
+                        except OSError:
+                            pass
+                if events and not process_alive():
                     continue
             else:
                 time.sleep(timeout_ms / 1000.0)
             monitor_checks += 1
     except MonitorError as exc:
-        emit({**error_payload(task_id, run_id, "MONITOR_ERROR", exc.reason_code, time.monotonic() - t0),
-              "policy_version": policy["policy_version"], "policy_hash": policy_hash,
-              "telemetry_status": "UNAVAILABLE"})
+        emit(error_payload(task_id, run_id, "MONITOR_ERROR", exc.reason_code,
+                           time.monotonic() - t0, policy, policy_hash))
+        return 7
+    except OSError as exc:
+        emit(error_payload(task_id, run_id, "MONITOR_ERROR", "OS_ERROR",
+                           time.monotonic() - t0, policy, policy_hash))
+        print(f"error: monitor OS failure: {exc.strerror}", file=sys.stderr)
         return 7
     finally:
+        sig_r.close()
+        sig_w.close()
         if pidfd is not None:
             os.close(pidfd)
 

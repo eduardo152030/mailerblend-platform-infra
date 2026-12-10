@@ -46,7 +46,7 @@ def run_arm(task_id: str, seconds: float, arm: str, root: Path) -> dict:
             capture_output=True, text=True, check=True, timeout=60,
         )
         result = json.loads(wait.stdout)
-        supervisor_tool_invocations = 1
+        supervisor_tool_invocations = 2  # 1 launch + 1 blocking wait
         supervisor_reinvocations = 0
         premature_exits = 0
         false_idle = 0
@@ -54,14 +54,14 @@ def run_arm(task_id: str, seconds: float, arm: str, root: Path) -> dict:
         accuracy = result["state"] == "EXITED" and result["agent_exit_code"] == 0
     else:
         # Control: legacy sleep-28s supervisor polling loop until exit file appears.
-        supervisor_tool_invocations = 0
+        supervisor_tool_invocations = 1  # 1 launch call
         result = None
         exit_path = run_dir / f"{run_id}.exit"
         while not exit_path.exists():
             time.sleep(min(28.0, max(0.05, seconds - (time.monotonic() - t0))))
             supervisor_tool_invocations += 1
         result = {"state": "EXITED", "agent_exit_code": 0, "observations": {}}
-        supervisor_reinvocations = max(0, supervisor_tool_invocations - 1)
+        supervisor_reinvocations = max(0, (supervisor_tool_invocations - 1) - 1)
         premature_exits = 0
         false_idle = 0
         false_loop = 0
@@ -89,7 +89,7 @@ def run_arm(task_id: str, seconds: float, arm: str, root: Path) -> dict:
         "false_inactivity_observations": false_idle,
         "false_loop_observations": false_loop,
         "result_accuracy": accuracy,
-        "notes": "Legacy loop polls every 28s without streaming full logs; commercial token counters unavailable in CLI.",
+        "notes": "Illustrative replay: legacy loop polls every 28s without streaming full logs; both arms count 1 launch call. Commercial token counters unavailable in CLI.",
     }
 
 

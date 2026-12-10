@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-10 (Europe/Madrid)
 **Estado:** READY_FOR_INDEPENDENT_REVIEW — implementación y pruebas locales completadas; push/PR/activación pendientes de autorización PO
-**Rama:** `feat/agent-adaptive-wait-interim` (local; push/PR pendientes de autorización PO según §19 de la misión)
+**Rama:** `feat/agent-adaptive-wait-interim` · **PR:** [#383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383) (publicado con autorización PO; sin self-merge ni activación productiva)
 **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-adaptive-wait`
 **Base:** `origin/main` @ `d46bdff5c431301e5784ed029c7137fdd87202a2`
 **Ejecutor:** MCA (`qwen4-35b-a3b-ud-iq4_xs` vía Cline/VS Code en WSL, proveedor local `192.168.1.61:8080`)

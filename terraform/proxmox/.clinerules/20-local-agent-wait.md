@@ -20,8 +20,11 @@ services/infra-agent-memory/bin/wait-mca.sh <task-id> --run-dir <run-dir> --runt
 - **`EXITED` (exit 0):** inspeccionar `agent_exit_code` y verificar el resultado real y la
   evidencia del repositorio. `EXITED` no significa éxito de ingeniería.
 - **`STILL_RUNNING` (exit 5):** la ventana máxima venció o el monitor se interrumpió; el agente
-  sigue vivo. Reinvocar el monitor sin análisis adicional si el runtime lo requiere y contar
-  cada reinvocación comercial del supervisor. Nunca matar ni relanzar al agente.
+  sigue vivo. En Kimi Code CLI 2.9.0 puede preferirse lanzar `wait-mca.sh` como tarea en segundo
+  plano del CLI (`run_in_background=true`, `disable_timeout=true`) para recibir una única
+  notificación de finalización sin despertares intermedios (1 turno de inferencia al completar).
+  Si se usa primer plano, reinvocar el monitor sin análisis adicional y contar cada reinvocación
+  comercial del supervisor. Nunca matar ni relanzar al agente.
 - **`REPETITION_OBSERVED` (exit 3) o `IDLE` (exit 4):** solo se devuelven si una política
   explícita activa su escalado (desactivado por defecto); son observaciones, no pruebas de un
   bucle real ni de un proceso bloqueado (`STALLED`). Detener la espera y reportar la evidencia

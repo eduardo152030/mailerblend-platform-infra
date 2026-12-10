@@ -1,0 +1,70 @@
+{
+  "generated_at_utc": "2026-12-10T22:40:36.206341+00:00",
+  "executor": "MCA (qwen4-35b-a3b-ud-iq4_xs local) + synthetic 35s task",
+  "supervisor": "KIMI_MOONSHOT_AI (Kimi Code CLI 2.9.0, -p --output-format stream-json)",
+  "arms": [
+    {
+      "arm": "control",
+      "exit_code": 0,
+      "wall_seconds": 55.64,
+      "supervisor_assistant_turns": 6,
+      "supervisor_tool_invocations": 5,
+      "wait_tool_invocations": 3,
+      "tool_sequence": [
+        "Bash",
+        "sleep 12 + ls (polling)",
+        "sleep 12 + ls (polling)",
+        "sleep 12 + ls (polling)",
+        "Bash"
+      ],
+      "commercial_inference_requests": 6,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_tokens": null
+    },
+    {
+      "arm": "treatment",
+      "exit_code": 0,
+      "wall_seconds": 68.08,
+      "supervisor_assistant_turns": 6,
+      "supervisor_tool_invocations": 5,
+      "wait_tool_invocations": 1,
+      "tool_sequence": [
+        "launch-mca-run.sh",
+        "wait-mca.sh (blocking)",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "commercial_inference_requests": 6,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_tokens": null
+    },
+    {
+      "arm": "real_mca",
+      "exit_code": 0,
+      "wall_seconds": 60.8,
+      "supervisor_assistant_turns": 7,
+      "supervisor_tool_invocations": 10,
+      "wait_tool_invocations": 2,
+      "tool_sequence": [
+        "launch-mca-run.sh",
+        "wait-mca.sh (blocking)",
+        "Bash",
+        "Read",
+        "Read",
+        "wait-mca.sh (blocking)",
+        "Bash",
+        "Bash",
+        "Read",
+        "Read"
+      ],
+      "commercial_inference_requests": 7,
+      "input_tokens": null,
+      "output_tokens": null,
+      "cached_tokens": null
+    }
+  ],
+  "notes": "Kimi CLI stream-json exposes tool calls and assistant turns, not token counters (reported null). In treatment, wait-mca detected exit in 28ms with 1 blocking call vs 3 sleep-12 polling calls in control; treatment arm also ran 2 extra verification calls after a relative done.flag landed in the launch cwd. Real MCA arm created prime.py and passed 6 unittest cases with agent_exit_code=0."
+}

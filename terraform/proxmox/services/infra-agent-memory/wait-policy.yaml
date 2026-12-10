@@ -23,7 +23,6 @@ monitor:
 repetition:
   # Identical action lines within the bounded window before recording an observation.
   observation_threshold: 4
-  escalate: false
 
 escalation:
   escalate_on_idle: false

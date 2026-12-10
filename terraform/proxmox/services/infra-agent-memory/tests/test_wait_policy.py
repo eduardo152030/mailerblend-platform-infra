@@ -394,17 +394,123 @@ class ProcessAndLatencyTests(WaitPolicyTestCase):
         run_dir, run_id = self.make_run("mem-run")
         (run_dir / f"{run_id}.exit").write_text("0\n")
         result_file = run_dir / "result.json"
+        meta = json.loads((run_dir / "TASK.json").read_text())
         result_file.write_text(json.dumps({
             "state": "EXITED", "agent_exit_code": 0, "run_id": run_id,
-            "policy_version": "1.0.0-interim", "policy_hash": "abc", "elapsed_seconds": 1.0,
+            "policy_version": "1.0.0-interim", "policy_hash": meta["policy_hash"], "elapsed_seconds": 1.0,
             "observations": {"monitor_checks": 2},
         }))
-        proc = subprocess.run(
+        env = dict(os.environ, AI_MEMORY_WORKSPACE="ws", AI_MEMORY_PROJECT="proj",
+                   AI_MEMORY_SPOOL_DIR=str(self.tmp / "spool"))
+        bad_url = subprocess.run(
             [sys.executable, str(BIN_DIR / "wait-memory-report"), "--run-dir", str(run_dir),
              "--result-file", str(result_file), "--server", "https://127.0.0.1:1"],
-            capture_output=True, text=True, timeout=10,
-            env=dict(os.environ, AI_MEMORY_WORKSPACE="ws", AI_MEMORY_PROJECT="proj",
-                     AI_MEMORY_SPOOL_DIR=str(self.tmp / "spool")),
+            capture_output=True, text=True, timeout=10, env=env,
         )
-        self.assertEqual(proc.returncode, 0)
-        self.assertNotIn("input_tokens", proc.stdout)
+        self.assertEqual(bad_url.returncode, 2)
+        mod = SourceFileLoader("wait_mem_down", str(BIN_DIR / "wait-memory-report")).load_module()
+        with mock.patch.dict(os.environ, {"AI_MEMORY_WORKSPACE": "ws", "AI_MEMORY_PROJECT": "proj"}), \
+             mock.patch.object(mod.memory, "load_token", return_value="aim_test"), \
+             mock.patch.object(mod.adapter, "emit_event", side_effect=mod.memory.MemoryClientError("simulated timeout")):
+            rc = mod.main(["--run-dir", str(run_dir), "--result-file", str(result_file)])
+        self.assertEqual(rc, 0)
+
+
+class ReviewFindingsRegressionTests(WaitPolicyTestCase):
+    def test_unreadable_files_emit_one_json_without_traceback(self) -> None:
+        for target in ("TASK.json", "policy.json", "exit"):
+            run_dir, run_id = self.make_run(f"perm-{target}")
+            (run_dir / f"{run_id}.exit").write_text("0\n")
+            path = run_dir / (f"{run_id}.exit" if target == "exit" else target)
+            path.chmod(0o200)
+            proc = subprocess.run(
+                [sys.executable, str(BIN_DIR / "wait-agent"), f"perm-{target}",
+                 "--run-dir", str(run_dir), "--state-dir", str(self.state_dir)],
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertIn(proc.returncode, (2, 7), proc.stderr)
+            self.assertEqual(len(proc.stdout.splitlines()), 1, proc.stdout)
+            self.assertNotIn("Traceback", proc.stderr)
+            self.assertIn("policy_status", json.loads(proc.stdout))
+
+    def test_launcher_allows_0755_ancestors_and_validates_args_before_mkdir(self) -> None:
+        parent = self.tmp / "shared-0755"
+        parent.mkdir(mode=0o755)
+        parent.chmod(0o755)
+        runs = parent / "runs"
+        proc = subprocess.run(
+            [str(BIN_DIR / "launch-mca-run.sh"), "--task-id", "ok-0755",
+             "--runs-root", str(runs), "--dry-run-command", "exit 0"],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        missing = subprocess.run(
+            [str(BIN_DIR / "launch-mca-run.sh"), "--task-id", "no-cmd",
+             "--runs-root", str(parent / "unused-runs")],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(missing.returncode, 2)
+        self.assertFalse((parent / "unused-runs").exists())
+
+    def test_lkg_never_leaks_project_overrides(self) -> None:
+        base = copy.deepcopy(wpl.REPO_DEFAULTS)
+        base["status"] = "APPROVED"
+        base["overrides"] = [{
+            "match": {"project": "alpha"}, "set": {"blocking_wait_seconds": 120},
+            "audit_reason": "alpha only",
+        }]
+        path = self.tmp / "approved.yaml"
+        path.write_text(yaml.safe_dump(base))
+        path.chmod(0o600)
+        p_alpha, _, _ = wpl.resolve_policy(path, state_dir=self.state_dir, agent="mca", project="alpha")
+        self.assertEqual(p_alpha["monitor"]["blocking_wait_seconds"], 120)
+        path.unlink()
+        p_beta, src, _ = wpl.resolve_policy(self.tmp / "absent.yaml", state_dir=self.state_dir, agent="mca", project="beta")
+        self.assertEqual(src, "last_known_good")
+        self.assertEqual(p_beta["monitor"]["blocking_wait_seconds"], 2700)
+
+    def test_pid_reuse_not_attached_and_exit_status_missing(self) -> None:
+        run_dir, run_id = self.make_run("pid-reuse")
+        (run_dir / "agent.log").write_text("alive\n")
+        unrelated = subprocess.Popen(["sleep", "5"])
+        meta = json.loads((run_dir / "TASK.json").read_text())
+        meta.update({"pid": unrelated.pid, "proc_start_ticks": 1})
+        (run_dir / "TASK.json").write_text(json.dumps(meta))
+        rc, data, _, _ = self.run_wait("pid-reuse", run_dir, "4")
+        self.assertEqual((rc, data["reason_code"]), (7, "EXIT_STATUS_MISSING"))
+        self.assertIsNone(unrelated.poll())
+        unrelated.terminate()
+        unrelated.wait(timeout=5)
+
+        run_dir2, _ = self.make_run("no-exit-file")
+        child = subprocess.Popen(["sleep", "0.2"])
+        meta2 = json.loads((run_dir2 / "TASK.json").read_text())
+        meta2["pid"] = child.pid
+        (run_dir2 / "TASK.json").write_text(json.dumps(meta2))
+        rc2, data2, _, _ = self.run_wait("no-exit-file", run_dir2, "4")
+        self.assertEqual((rc2, data2["reason_code"]), (7, "EXIT_STATUS_MISSING"))
+        child.wait(timeout=5)
+
+    def test_memory_report_happy_path_mocked(self) -> None:
+        mod = SourceFileLoader("wait_mem_report", str(BIN_DIR / "wait-memory-report")).load_module()
+        run_dir, run_id = self.make_run("mem-happy")
+        meta = json.loads((run_dir / "TASK.json").read_text())
+        rf = run_dir / "result.json"
+        rf.write_text(json.dumps({
+            "state": "EXITED", "agent_exit_code": 0, "run_id": run_id,
+            "policy_hash": meta["policy_hash"], "policy_version": "1.0.0-interim",
+            "elapsed_seconds": 1.2, "observations": {},
+        }))
+        with mock.patch.object(mod.adapter, "emit_event") as emit_mock, \
+             mock.patch.object(mod.adapter, "tool_record_context_usage") as usage_mock, \
+             mock.patch.object(mod.memory, "load_token", return_value="aim_test"), \
+             mock.patch.object(mod.memory, "is_approved_url", return_value=True):
+            rc = mod.main(["--run-dir", str(run_dir), "--result-file", str(rf),
+                           "--workspace", "ws", "--project", "proj"])
+        self.assertEqual(rc, 0)
+        usage_mock.assert_not_called()
+        args, kwargs = emit_mock.call_args
+        self.assertEqual(args[3], "agent.wait.completed")
+        self.assertEqual(kwargs["outcome"], "unknown")
+        self.assertEqual(kwargs["payload"]["process_exit_zero"], True)
+        self.assertEqual(len(kwargs["event_id"]), 36)

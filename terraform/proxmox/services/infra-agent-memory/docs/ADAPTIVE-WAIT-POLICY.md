@@ -82,7 +82,7 @@ estáticos. Nunca se incluyen comandos, prompts ni extractos del log.
 
 | Exit | `state` | Significado interino |
 |---:|---|---|
-| 0 | `EXITED` | Exit status válido recibido (`agent_exit_code` real). **No implica éxito de ingeniería** (`task_outcome` sigue en `NONE`). |
+| 0 | `EXITED` | Exit status válido recibido (`agent_exit_code` real; admite `-signum` si el proceso murió por señal, según `Popen.returncode`). **No implica éxito de ingeniería** (`task_outcome` sigue en `NONE`). |
 | 2 | `USAGE` | Argumentos, configuración, ruta o snapshot de política inválidos/no autorizados. |
 | 3 | `REPETITION_OBSERVED` | Umbral de repetición alcanzado **solo si** `escalate_on_repetition=true` (desactivado por defecto). Sustituye al nombre `LOOPING` para no afirmar un bucle real. |
 | 4 | `IDLE` | Ausencia de actividad en el log **solo si** `escalate_on_idle=true` (desactivado por defecto). Nunca equivale a `STALLED`. |
@@ -105,7 +105,7 @@ de autorización necesaria o la imposibilidad de continuar la espera bloqueante.
 
 | Runtime | Capacidad verificada (solo lectura) | Estrategia de espera soportada | Límite / restricción |
 |---|---|---|---|
-| **Kimi Code CLI 2.9.0** (comercial KIMI_MOONSHOT_AI) | `Bash` foreground: defecto 60 s, **máx 300 s** (`BashInputSchema` en `main.mjs`). Al agotarse pasa a background sin matar por defecto. Dispone de `WaitFor` nativo para tareas background del propio CLI y notificación automática al completar. Soporta `-p` (no interactivo) y `-S`/`-c` (reanudar sesión). | Invocar `wait-mca.sh ... --runtime kimi-code-cli` (espera local de hasta 295 s). Al vencer, cada reinvocación del CLI **vuelve a invocar al modelo comercial** y debe contabilizarse. | Una instrucción de prompt no impide que el CLI razone tras cada tool response. `WaitFor` nativo solo supervisa tareas del propio proceso Kimi CLI, no un MCA externo. No se construye relanzamiento automático en esta fase. |
+| **Kimi Code CLI 2.9.0** (comercial KIMI_MOONSHOT_AI) | `Bash` foreground: defecto 60 s, **máx 300 s**. Al agotarse pasa a background sin matar. En background admite `disable_timeout=true`. `WaitFor` es **experimental desactivado** (`KIMI_CODE_EXPERIMENTAL_WAIT_FOR`), limitado a **1–90 s** por llamada y solo espera *slots* desacoplados de la propia sesión del CLI. Soporta `-p` y `-S`/`-c`. | (a) Primer plano: `wait-mca.sh ... --runtime kimi-code-cli` (hasta 295 s; cada reinvocación vuelve a llamar al modelo comercial). (b) **Sin despertares intermedios:** ejecutar `wait-mca.sh` con `Bash(run_in_background=true, disable_timeout=true)`; el monitor local espera con `pidfd` y el CLI entrega **una única notificación `task.completed`** al finalizar. | En modo background sigue requiriendo **1 turno de inferencia al completar** (no cero) y que el CLI supervisor siga vivo (si se cierra, la tarea queda `lost`, aunque MCA sobrevive). `WaitFor` no elimina inferencias: cada retorno (≤90 s) invoca al modelo (~20 turnos en 30 min, peor que 6 tramos de 295 s). La reactivación autónoma en TUI ociosa no está verificada en vivo. |
 | **MCA** (`mac-coding-agent` 2.9.0 sobre Qwen4 local) | `Bash` con las mismas cotas del framework, pero `[tools] enabled` en `agent-home/config.toml` solo habilita `Read, Write, Edit, Bash, Glob, Grep` (`WaitFor` deshabilitado). Proveedor fijo `http://192.168.1.61:8080/v1`. | Como ejecutor, se lanza mediante `launch-mca-run.sh` en sesión de proceso propia. | Nunca cambia a proveedor comercial; su inferencia es local. |
 | **Cline (VS Code)** | `run_commands` con `timeout` configurable en el comando. | Llamada bloqueante local acotada por perfil `cline` (`120 s` por defecto). | El timeout de la herramienta no termina al agente lanzado por `launch-mca-run.sh`. |
 | **Codex CLI** | **No ejecutado** por prohibición expresa de la misión. | Pendiente de verificación de `--help` cuando el PO lo autorice. | Sin capacidades asumidas ni relanzamiento automático. |
@@ -124,7 +124,15 @@ de autorización necesaria o la imposibilidad de continuar la espera bloqueante.
   canary en logs no aparecen en stdout/stderr. Log ausente → `MONITOR_ERROR` (`UNAVAILABLE`),
   nunca `IDLE`.
 - **W09/W10 (reloj y recursos):** `time.monotonic()` para espera e inactividad; lecturas con
-  `os.pread` acotadas a `log_window_bytes` (64 KiB por defecto).
+  `os.pread` acotadas a `log_window_bytes` (64 KiB por defecto). Despertar inmediato ante
+  `SIGTERM`/`SIGINT` mediante `socketpair` no bloqueante y sin bucle activo durante la gracia de salida.
+- **Limitaciones explícitas de detección de repetición/bucles:** (1) solo inspecciona los últimos
+  64 KiB y 200 líneas cada 30 s (descartando la primera línea parcial del corte); (2) cuenta
+  ocurrencias **totales, no consecutivas**, de líneas idénticas `^[$] `, por lo que comandos
+  legítimos repetidos o alternados pueden alcanzar el umbral 4 sin ser un bucle real; (3) depende
+  del formato `$ <comando>` de MCA; (4) `action_hash` es SHA-256 sin sal (reversible por diccionario
+  para comandos cortos comunes); (5) el escalado está desactivado por defecto y **nunca** se declara
+  `STALLED`.
 - **Garantías residuales AI-Memory (#329/#330):** los eventos se escriben como páginas
   `_events/<uuid>.md` con `create_only: true` y firma HMAC-SHA256 con la clave del agente. Como
   documenta `docs/adr/EVENT-LEDGER.md`, esto **no** proporciona append-only ni atribución
@@ -156,11 +164,11 @@ No se implementa frontend, backend ni endpoints nuevos en esta misión.
 Ejecutado con `python3 tests/ab_wait_replay.py` (artefacto completo en
 [`docs/evidence/phase7-wait/ab-replay-latest.json`](evidence/phase7-wait/ab-replay-latest.json)):
 
-| Métrica (3 tareas sintéticas: 2 s, 8 s, 32 s) | Control `sleep 28` | Espera determinista |
+| Métrica (3 tareas sintéticas: 2 s, 8 s, 32 s; incluye llamada de lanzamiento en ambos brazos) | Control `sleep 28` | Espera determinista |
 |---|---:|---:|
-| Invocaciones de herramienta del supervisor | 5 | 3 |
+| Invocaciones de herramienta del supervisor | 8 (3 lanzamientos + 5 sondeos) | 6 (3 lanzamientos + 3 esperas) |
 | Reinvocaciones del supervisor | 2 | 0 |
-| Latencia máxima de detección de finalización | N/A (hasta 28 s) | 36 ms |
+| Latencia máxima de detección de finalización | N/A (hasta 28 s) | 30 ms |
 | Salidas prematuras / falsos `IDLE` / falsos bucles | 0 / 0 / 0 | 0 / 0 / 0 |
 | Precisión del resultado | 100 % | 100 % |
 | Peticiones de inferencia comercial / tokens input/output/cached | `null` (no expuestos) | `null` (no expuestos) |
@@ -169,6 +177,23 @@ En el replay determinista de planificación para tareas largas (300 s / 900 s / 
 control realiza 11 / 32 / 64 sondeos frente a 2 / 4 / 7 esperas bloqueantes con tope de 295 s
 de Kimi CLI (y 1 llamada con `pidfd` si el runtime permite espera indefinida). No se fabrica
 ningún porcentaje de ahorro de tokens comerciales sin un A/B real autorizado.
+
+### Aceptación A/B real acotada (KIMI_MOONSHOT_AI + MCA)
+
+Ejecutada el 2026-12-10 en `/tmp/phase7-real-ab` (evidencia sanitizada en
+[`docs/evidence/phase7-wait/real-agent-ab-latest.json`](evidence/phase7-wait/real-agent-ab-latest.json))
+con KIMI_MOONSHOT_AI (`kimi -p --output-format stream-json`) supervisando tareas de 35 s:
+
+- **Control (`sleep 12` + `ls`):** 3 llamadas de sondeo (6 turnos de asistente, 5 tool calls, 55.6 s).
+- **Tratamiento (`launch-mca-run.sh` + `wait-mca.sh`):** **1 llamada bloqueante** al monitor con
+  detección de finalización en **28 ms**; el brazo realizó 2 llamadas extra de verificación porque
+  un `done.flag` relativo se escribió en el cwd de lanzamiento y no en `run_dir`.
+- **MCA real (`prime.py` + `test_prime.py`):** MCA escribió ambos archivos y pasó 6 tests
+  unitarios (`OK`); `wait-mca.sh` devolvió `EXITED` con `agent_exit_code=0` en ~38 s. Kimi llamó
+  primero a `wait-mca.sh` sin ruta absoluta (`command not found`, exit 127) y reintentó con la
+  ruta completa (2 llamadas al monitor).
+- **Tokens comerciales:** `stream-json` de Kimi CLI 2.9.0 expone turnos y tool calls, pero no
+  contadores de tokens; se reportan como `null` (no fabricados).
 
 ## 9. Integración con AI-Memory
 

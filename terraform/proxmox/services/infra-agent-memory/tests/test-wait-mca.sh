@@ -2,6 +2,7 @@
 # Synthetic Bash contract tests for wait-mca.sh (Linux/GNU only).
 # Uses private temporary directories and harmless synthetic processes only.
 set -euo pipefail
+umask 077
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 SVC_DIR="$(dirname "$SCRIPT_DIR")"
 WAIT="$SVC_DIR/bin/wait-mca.sh"
@@ -25,7 +26,6 @@ assert_case() {
   if [ "$rc" -ne "$expected_rc" ]; then
     echo "FAIL: expected rc=$expected_rc got=$rc out=$out" >&2; exit 1
   fi
-  if ! grep -q CANARY <<< "$out" && ! grep -q CANARY "$TMPD/stderr"; then :; fi
   json_state="$(python3 -c 'import json,sys; lines=sys.stdin.read().splitlines(); assert len(lines)==1, lines; print(json.loads(lines[0])["state"])' <<< "$out")"
   if [ "$json_state" != "$expected_state" ]; then
     echo "FAIL: expected state=$expected_state got=$json_state" >&2; exit 1
@@ -52,9 +52,8 @@ assert_case 6 INVALID_EXIT bad-exit --run-dir "$D3" --run-id run1
 
 # 4-5. Repetition observation with escalation enabled -> exit 3, hash only, no canary.
 D4="$TMPD/runs/loop/run1"; mkdir -p -m 700 "$D4"
-python3 -c 'import json; p=json.load(open("'"$SVC_DIR"'/wait-policy.yaml"))' 2>/dev/null || true
 cat > "$D4/policy.json" <<'EOF'
-{"policy":{"schema_version":1,"policy_version":"1.0.0-interim","status":"PROPOSED","strategy":"fixed","monitor":{"completion_poll_seconds":1,"diagnostic_interval_seconds":1,"blocking_wait_seconds":5,"idle_threshold_seconds":10,"log_window_bytes":65536,"max_diagnostic_lines":200,"action_pattern":"^[$] "},"repetition":{"observation_threshold":4,"escalate":false},"escalation":{"escalate_on_idle":false,"escalate_on_repetition":true,"allow_process_termination":false,"allow_commercial_fallback":false},"profiles":{"mca":{"agent":"mca","runtime":"local","supervisor_runtimes":{"kimi":{"max_foreground_tool_seconds":60}}}},"overrides":[]},"policy_hash":"placeholder"}
+{"policy":{"schema_version":1,"policy_version":"1.0.0-interim","status":"PROPOSED","strategy":"fixed","monitor":{"completion_poll_seconds":1,"diagnostic_interval_seconds":1,"blocking_wait_seconds":5,"idle_threshold_seconds":10,"log_window_bytes":65536,"max_diagnostic_lines":200,"action_pattern":"^[$] "},"repetition":{"observation_threshold":4},"escalation":{"escalate_on_idle":false,"escalate_on_repetition":true,"allow_process_termination":false,"allow_commercial_fallback":false},"profiles":{"mca":{"agent":"mca","runtime":"local","supervisor_runtimes":{"kimi":{"max_foreground_tool_seconds":60}}}},"overrides":[]},"policy_hash":"placeholder"}
 EOF
 python3 -c 'import json,hashlib; f="'"$D4"'/policy.json"; d=json.load(open(f)); d["policy_hash"]=hashlib.sha256(json.dumps(d["policy"],sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()).hexdigest(); json.dump(d,open(f,"w"))'
 printf '$ %s\n' "$CANARY" > "$D4/agent.log"

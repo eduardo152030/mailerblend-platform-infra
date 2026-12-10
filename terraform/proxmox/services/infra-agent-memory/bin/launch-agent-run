@@ -29,13 +29,25 @@ def default_runs_root() -> Path:
     return Path.home() / ".local" / "state" / "infra-agent-memory" / "runs"
 
 
-def ensure_private_dir(path: Path) -> Path:
-    if path.exists() or path.is_symlink():
+def ensure_private_dir(path: Path, boundary: Path | None = None) -> Path:
+    """Create path with 0700 from boundary downward; ancestors above boundary only reject symlinks."""
+    boundary = boundary or path
+    wpl.validate_existing_ancestors(boundary)
+    if path == boundary or path.is_relative_to(boundary):
+        return _mkdir_private_chain(path, boundary)
+    return path
+
+
+def _mkdir_private_chain(path: Path, boundary: Path) -> Path:
+    if path == boundary:
+        if path.exists() or path.is_symlink():
+            return wpl.validate_private_dir(path)
+        wpl.validate_existing_ancestors(path)
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
         return wpl.validate_private_dir(path)
-    parent = path.parent
-    if parent != path:
-        ensure_private_dir(parent)
-    path.mkdir(mode=0o700)
+    if not path.exists() and not path.is_symlink():
+        _mkdir_private_chain(path.parent, boundary)
+        path.mkdir(mode=0o700)
     return wpl.validate_private_dir(path)
 
 
@@ -67,19 +79,27 @@ def main(argv: list[str] | None = None) -> int:
         return run_worker(args)
 
     try:
+        if args.dry_run_command:
+            cmd = ["bash", "-c", args.dry_run_command]
+        elif args.prompt_file:
+            cmd = [args.mca_bin, "--prompt", Path(args.prompt_file).read_text(encoding="utf-8")]
+        elif args.prompt:
+            cmd = [args.mca_bin, "--prompt", args.prompt]
+        else:
+            raise wpl.PolicyError("INVALID_ARGUMENTS", "--prompt, --prompt-file or --dry-run-command required")
         policy, source, overrides = wpl.resolve_policy(
             Path(args.policy), state_dir=wpl.default_state_dir(),
             agent="mca", project=args.project, category=args.category,
         )
         runs_root = ensure_private_dir(Path(args.runs_root))
-        task_root = ensure_private_dir(runs_root / args.task_id)
+        task_root = ensure_private_dir(runs_root / args.task_id, boundary=runs_root)
     except (wpl.PolicyError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     run_id = f"{stamp}-{uuid4().hex[:12]}"
-    run_dir = ensure_private_dir(task_root / run_id)
+    run_dir = ensure_private_dir(task_root / run_id, boundary=runs_root)
     policy_hash = wpl.compute_policy_hash(policy)
     snapshot = {
         "policy": policy,
@@ -93,18 +113,6 @@ def main(argv: list[str] | None = None) -> int:
     log_path = run_dir / "agent.log"
     fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     os.close(fd)
-
-    if args.dry_run_command:
-        cmd = ["bash", "-c", args.dry_run_command]
-    else:
-        cmd = [args.mca_bin]
-        if args.prompt_file:
-            cmd += ["--prompt", Path(args.prompt_file).read_text(encoding="utf-8")]
-        elif args.prompt:
-            cmd += ["--prompt", args.prompt]
-        else:
-            print("error: --prompt, --prompt-file or --dry-run-command required", file=sys.stderr)
-            return 2
 
     worker_cmd = [
         sys.executable, str(BIN_DIR / "launch-agent-run"),
@@ -121,10 +129,14 @@ def main(argv: list[str] | None = None) -> int:
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(cmd, fh)
 
-    proc = subprocess.Popen(
-        worker_cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True,
-    )
+    err_fd = os.open(run_dir / "worker.err", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        proc = subprocess.Popen(
+            worker_cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=err_fd, start_new_session=True, close_fds=True,
+        )
+    finally:
+        os.close(err_fd)
     deadline = time.monotonic() + 10.0
     while time.monotonic() < deadline:
         if (run_dir / "TASK.json").exists():
