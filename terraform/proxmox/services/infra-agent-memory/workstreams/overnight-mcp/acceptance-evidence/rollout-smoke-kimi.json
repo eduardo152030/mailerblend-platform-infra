@@ -1,0 +1,2 @@
+{"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "{\"started\": true, \"session_id\": \"rollout-smoke-kimi-001\", \"page_id\": \"01a25fbc-1906-78a0-97d0-5556d0b1e623\", \"path\": \"sessions/rollout-smoke-kimi-001/start.md\", \"checkpoint\": null}"}]}}
+{"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "{\"page_id\": \"01a25fbc-195a-7d31-88ad-c12a17de0040\", \"path\": \"sessions/rollout-smoke-kimi-001/outcome.md\", \"checkpoint\": null}"}]}}

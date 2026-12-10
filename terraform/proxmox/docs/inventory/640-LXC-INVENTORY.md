@@ -58,3 +58,12 @@ Registro completo: issue #362 y
 [plan PVE-ROOT-CREDENTIALS-INCIDENT](../roadmap/planes/PVE-ROOT-CREDENTIALS-INCIDENT.md).
 Gobernanza nueva: regla 18 (`.clinerules/18-pve-host-credentials.md`) — prohibido
 cambiar/bloquear credenciales del host PVE sin autorizacion expresa.
+
+## Acceptance & resource baseline (2026-12-10T11:35Z)
+
+- Client stack merged to main: #358 `84a0fd0b`, #367 `889ef700`, #368 `bb8ad8b7`, #371 `d84db6dd` (120/120 tests on clean main).
+- Measured host: uptime 17h, load avg 3.69/2.98/2.95; RAM 2048 MiB total / 222 MiB used / 1825 MiB available.
+- Measured disk: 9.8 GiB root, 1.7 GiB used (18%), 7.6 GiB available. Encrypted `.age` backups present at `/mnt/infra-agent-memory-backup` (mode 0600, Dec 9 18:33).
+- Containers: `infra-agent-memory-backend` healthy (60.85 MiB / 1.758 GiB, 0.00% CPU), `infra-agent-memory-ingress` healthy (3.1 MiB), `cadvisor` healthy (24.2 MiB).
+- 24h observation: STARTED 2026-12-10T12:00Z (`services/infra-agent-memory/workstreams/overnight-mcp/observation-24h.md`).
+- Open security dependencies: #329 and #330 OPEN (not waived). Isolated restore proof: operator-gated (restore API is root-only by design).
