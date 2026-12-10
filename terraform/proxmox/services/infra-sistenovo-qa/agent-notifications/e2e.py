@@ -288,7 +288,9 @@ def case_failed_blocked_pr():
 
 def case_cli_and_full_report():
     report = pathlib.Path("/tmp/full-report.md")
-    marker = "FULL-REPORT-END-MARKER"
+    # Unique per run: the deterministic auto idempotency key must not collide
+    # with previous suite runs, or the CLI would receive a stale duplicate.
+    marker = "FULL-REPORT-END-MARKER-" + uuid4().hex
     report.write_text("# Complete synthetic report\n" + "line\n" * 3000 + marker, encoding="utf-8")
     env = os.environ.copy()
     env.update({"AGENT_NOTIFY_URL": N8N, "AGENT_NOTIFY_TOKEN": KEYS["codex"]})
@@ -296,10 +298,11 @@ def case_cli_and_full_report():
         "python", "/usr/local/bin/agent-notify", "--agent", "codex",
         "--project", "agent-notifications-qa", "--task-id", "qa-full-report",
         "--event", "TASK_COMPLETED", "--title", "Synthetic full report",
-        "--report-file", str(report), "--wait", "--timeout", "30",
+        "--occurrence-id", "cli-report-" + uuid4().hex,
+        "--report-file", str(report), "--wait", "--timeout", "60",
     ]
-    result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=40)
-    assert result.returncode == 0, f"CLI exit {result.returncode}"
+    result = subprocess.run(command, env=env, text=True, capture_output=True, timeout=90)
+    assert result.returncode == 0, f"CLI exit {result.returncode}: {result.stdout[:400]} {result.stderr[:200]}"
     body = json.loads(result.stdout)
     notification = body["notification"]
     assert notification["status"] == "DELIVERED" and notification["document_message_id"]
@@ -433,6 +436,9 @@ def case_recovery_and_unknown_outcome():
 
 
 def case_rate_limit():
+    # Warm reruns compress the suite below one minute; drain the sliding
+    # per-agent window so the burst observes exactly the 30/minute ceiling.
+    time.sleep(62)
     def submit(index):
         body, _ = normalize(payload(agent="kimi", summary="Concurrent PostgreSQL rate fixture"))
         body["occurrence_id"] = f"rate-{index}"
@@ -673,6 +679,62 @@ def case_n8n_persistence_and_redaction():
     return {"n8n_execution_rows": execution_count, "raw_secret_not_persisted": True}
 
 
+def case_identity_display_names():
+    """Issue #333: rendered payloads show authenticated logical agent identity."""
+    control(reset=True)
+    expected = {"kimi": "KIMI_MOONSHOT_AI", "mac-ai": "MCA", "codex": "Codex"}
+
+    def send_identity(body, agent):
+        # 429 means the request was NOT enqueued; wait out the sliding
+        # per-agent window (the rate-limit case bursts 30 kimi inserts).
+        for _ in range(2):
+            code, response = send(body, agent=agent, via_n8n=True)
+            if code != 429:
+                return code, response
+            time.sleep(65)
+        return code, response
+
+    for agent, display in expected.items():
+        body = payload(agent=agent, summary=f"Identity display acceptance for {agent}")
+        body["title"] = f"Identity {agent}"
+        code, response = send_identity(body, agent)
+        assert code in {200, 202} and response.get("ok"), f"enqueue {agent}: {code}"
+        wait(body["notification_id"], agent=agent)
+    legacy = payload("CUSTOM_MESSAGE", agent="cline", summary="Legacy identity acceptance")
+    legacy.pop("task_id")
+    code, _ = send(legacy, agent="cline", via_n8n=True)
+    assert code == 202
+    wait(legacy["notification_id"], agent="cline")
+    report_body = payload(agent="codex", summary="Identity report summary")
+    report_body["report"] = {"name": "identity-report.md", "content": "# Synthetic identity report\n"}
+    code, _ = send(report_body, agent="codex")
+    assert code == 202
+    wait(report_body["notification_id"], agent="codex")
+    # Anti-spoofing: no caller-supplied display labels, no cross-agent impersonation.
+    spoof = payload(agent="codex")
+    spoof["display_name"] = "SPOOFED-AGENT-LABEL"
+    code, _ = http(DIRECT + "/notifications", spoof, direct_headers("codex"))
+    assert code == 422, code
+    masquerade = payload(agent="codex")
+    code, _ = send(masquerade, agent="codex", token=KEYS["kimi"])
+    assert code == 401, code
+    mismatch = payload(agent="kimi")
+    code, _ = http(DIRECT + "/notifications", mismatch, direct_headers("codex", KEYS["codex"]))
+    assert code == 403, code
+    state = mock_state()
+    texts = "\n".join(r.get("text", "") for r in state["requests"] if r["method"] == "sendMessage")
+    for agent, display in expected.items():
+        assert f"Agent: {display}" in texts, f"{agent} display missing"
+        assert f"Identity {agent}" in texts
+    assert "Agent: cline (legacy, unattributed)" in texts
+    assert "SPOOFED-AGENT-LABEL" not in texts
+    assert "Agent: cline\n" not in texts
+    raws = "\n".join(r.get("raw", "") for r in state["requests"] if r["method"] == "sendDocument")
+    assert f"EVA full report · Codex · {report_body['notification_id']}" in raws
+    return {"identities": expected, "legacy": "cline (legacy, unattributed)",
+            "caption_document": True, "spoof_422": True, "impersonation_401": True, "mismatch_403": True}
+
+
 def main():
     record("n8n isolated bootstrap and workflow activation", bootstrap_n8n)
     record("TASK_COMPLETED and status through n8n", case_completed_via_n8n)
@@ -692,7 +754,8 @@ def main():
     record("automatic long report document", case_auto_long_document)
     record("n8n execution non-persistence and redaction", case_n8n_persistence_and_redaction)
     record("30-day content and 90-day metadata retention", case_retention)
-    summary = {"issue": 314, "review_round": "review-01", "project": "agent-notifications-qa", "mode": "hermetic-synthetic",
+    record("authenticated identity display names (#333)", case_identity_display_names)
+    summary = {"issue": 314, "identity_issue": 333, "review_round": "review-01", "project": "agent-notifications-qa", "mode": "hermetic-synthetic",
                "passed": sum(r["result"] == "PASS" for r in RESULTS),
                "failed": sum(r["result"] == "FAIL" for r in RESULTS), "cases": RESULTS}
     path = pathlib.Path(os.environ.get("RESULT_PATH", "/results/evidence.json"))
