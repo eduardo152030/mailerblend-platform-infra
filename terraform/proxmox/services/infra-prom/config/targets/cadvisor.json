@@ -246,5 +246,16 @@
       "vmid": "639",
       "source": "inventory"
     }
+  },
+  {
+    "targets": [
+      "192.168.1.76:8085"
+    ],
+    "labels": {
+      "job": "cadvisor",
+      "service": "infra-agent-memory",
+      "vmid": "640",
+      "source": "inventory"
+    }
   }
 ]

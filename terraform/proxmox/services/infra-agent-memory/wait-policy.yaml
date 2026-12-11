@@ -1,0 +1,45 @@
+# Canonical interim deterministic wait policy for local engineering agents.
+# Git is authoritative. Status APPROVED enables controlled daily usage for
+# KIMI_MOONSHOT_AI supervising MCA (PO approval 2026-12-11, PR #383).
+schema_version: 1
+policy_version: "1.0.0-interim"
+status: APPROVED
+strategy: fixed
+
+monitor:
+  # Lightweight completion check fallback when pidfd event-driven wait is unavailable.
+  completion_poll_seconds: 5
+  # Heavier bounded log/diagnostic observation cadence (never invokes a model).
+  diagnostic_interval_seconds: 30
+  # Maximum observation window per monitor invocation, capped by runtime tool limit.
+  blocking_wait_seconds: 2700
+  # Absence of log activity; observation only unless escalation is explicitly enabled.
+  idle_threshold_seconds: 900
+  # Bounded tail window read per diagnostic check (64 KiB).
+  log_window_bytes: 65536
+  max_diagnostic_lines: 200
+  action_pattern: '^[$] '
+
+repetition:
+  # Identical action lines within the bounded window before recording an observation.
+  observation_threshold: 4
+
+escalation:
+  escalate_on_idle: false
+  escalate_on_repetition: false
+  allow_process_termination: false
+  allow_commercial_fallback: false
+
+profiles:
+  mca:
+    agent: mca
+    runtime: kimi-code-cli-local-qwen4
+    supervisor_runtimes:
+      kimi-code-cli:
+        # Verified in Kimi Code CLI 2.9.0 BashInputSchema (foreground default 60s, max 300s).
+        max_foreground_tool_seconds: 300
+      cline:
+        max_foreground_tool_seconds: 120
+
+# Explicit, auditable per-agent/project/category overrides. Empty in the interim baseline.
+overrides: []

@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Shared policy resolver and filesystem safety helpers for local agent wait.
+
+Git is the authoritative source of policy. AI-Memory never activates policy.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import re
+import stat
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import jsonschema
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_POLICY_PATH = REPO_ROOT / "wait-policy.yaml"
+DEFAULT_SCHEMA_PATH = REPO_ROOT / "wait-policy.schema.json"
+MAX_POLICY_BYTES = 256 * 1024
+TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+# Explicit repository defaults (tier 3) used only when canonical and LKG are absent.
+REPO_DEFAULTS: dict[str, Any] = {
+    "schema_version": 1,
+    "policy_version": "1.0.0-defaults",
+    "status": "PROPOSED",
+    "strategy": "fixed",
+    "monitor": {
+        "completion_poll_seconds": 5,
+        "diagnostic_interval_seconds": 30,
+        "blocking_wait_seconds": 2700,
+        "idle_threshold_seconds": 900,
+        "log_window_bytes": 65536,
+        "max_diagnostic_lines": 200,
+        "action_pattern": "^[$] ",
+    },
+    "repetition": {"observation_threshold": 4},
+    "escalation": {
+        "escalate_on_idle": False,
+        "escalate_on_repetition": False,
+        "allow_process_termination": False,
+        "allow_commercial_fallback": False,
+    },
+    "profiles": {
+        "mca": {
+            "agent": "mca",
+            "runtime": "kimi-code-cli-local-qwen4",
+            "supervisor_runtimes": {
+                "kimi-code-cli": {"max_foreground_tool_seconds": 300},
+                "cline": {"max_foreground_tool_seconds": 120},
+            },
+        }
+    },
+    "overrides": [],
+}
+
+
+class PolicyError(ValueError):
+    """Invalid, unauthorized or unreadable policy configuration."""
+
+    def __init__(self, reason_code: str, message: str) -> None:
+        super().__init__(message)
+        self.reason_code = reason_code
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def canonical_json_bytes(value: Any) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def compute_policy_hash(policy: dict[str, Any]) -> str:
+    body = {k: v for k, v in policy.items() if k not in ("policy_hash", "policy_source")}
+    return hashlib.sha256(canonical_json_bytes(body)).hexdigest()
+
+
+def _check_safe_regular_file(path: Path, max_bytes: int) -> os.stat_result:
+    try:
+        st = os.lstat(path)
+    except OSError as exc:
+        raise PolicyError("MISSING_CONFIG", f"cannot stat file: {exc.strerror}") from exc
+    if not stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
+        raise PolicyError("UNSAFE_PATH", "expected a regular non-symlink file")
+    if st.st_uid != os.getuid():
+        raise PolicyError("UNSAFE_OWNERSHIP", "file is not owned by current user")
+    if st.st_mode & 0o022:
+        raise PolicyError("UNSAFE_PERMISSIONS", "file is group/world writable")
+    if st.st_size > max_bytes:
+        raise PolicyError("OVERSIZED_CONFIG", "file exceeds maximum allowed size")
+    return st
+
+
+def validate_private_dir(path: Path) -> Path:
+    """Reject symlinks in any component, wrong ownership or permissive modes."""
+    if not path.is_absolute():
+        raise PolicyError("UNSAFE_PATH", "run directory must be an absolute path")
+    parts = path.parts
+    current = Path(parts[0])
+    for part in parts[1:]:
+        current = current / part
+        try:
+            st = os.lstat(current)
+        except OSError as exc:
+            raise PolicyError("UNSAFE_PATH", f"cannot stat path component: {exc.strerror}") from exc
+        if stat.S_ISLNK(st.st_mode):
+            raise PolicyError("SYMLINK_REJECTED", "symlinks are not allowed in run directory path")
+        if not stat.S_ISDIR(st.st_mode):
+            raise PolicyError("UNSAFE_PATH", "path component is not a directory")
+    st = os.lstat(path)
+    if st.st_uid != os.getuid():
+        raise PolicyError("UNSAFE_OWNERSHIP", "run directory is not owned by current user")
+    if st.st_mode & 0o077:
+        raise PolicyError("UNSAFE_PERMISSIONS", "run directory must have mode 0700")
+    return path
+
+
+def atomic_write_json(path: Path, obj: dict[str, Any], mode: int = 0o600) -> None:
+    """Write JSON via a same-filesystem temp file and atomic rename."""
+    tmp = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    fd = os.open(
+        tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode
+    )
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8"))
+            fh.write(b"\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+        dir_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def validate_existing_ancestors(path: Path) -> None:
+    """Check that all existing ancestors of path are non-symlink directories."""
+    if not path.is_absolute():
+        raise PolicyError("UNSAFE_PATH", "runs root must be an absolute path")
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current = current / part
+        if not current.exists() and not current.is_symlink():
+            break
+        st = os.lstat(current)
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+            raise PolicyError("UNSAFE_PATH", f"unsafe ancestor component: {current}")
+
+
+def read_bounded_json(path: Path, max_bytes: int = MAX_POLICY_BYTES) -> dict[str, Any]:
+    _check_safe_regular_file(path, max_bytes)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as exc:
+        raise PolicyError("UNREADABLE_CONFIG", f"cannot open JSON file: {exc.strerror}") from exc
+    try:
+        raw = os.read(fd, max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise PolicyError("OVERSIZED_CONFIG", "JSON file exceeds size limit")
+    except OSError as exc:
+        raise PolicyError("UNREADABLE_CONFIG", f"cannot read JSON file: {exc.strerror}") from exc
+    finally:
+        os.close(fd)
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise PolicyError("MALFORMED_CONFIG", f"invalid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise PolicyError("MALFORMED_CONFIG", "JSON root must be an object")
+    return data
+
+
+def load_schema(schema_path: Path = DEFAULT_SCHEMA_PATH) -> dict[str, Any]:
+    try:
+        return json.loads(schema_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PolicyError("SCHEMA_UNAVAILABLE", f"cannot load policy schema: {exc}") from exc
+
+
+def validate_policy(policy: dict[str, Any], schema_path: Path = DEFAULT_SCHEMA_PATH) -> None:
+    schema = load_schema(schema_path)
+    validator = jsonschema.Draft7Validator(schema)
+    errors = sorted(validator.iter_errors(policy), key=lambda e: list(e.path))
+    if errors:
+        first = errors[0]
+        loc = ".".join(str(p) for p in first.path) or "<root>"
+        raise PolicyError("INVALID_CONFIG", f"schema violation at {loc}: {first.message}")
+    mon = policy["monitor"]
+    if mon["diagnostic_interval_seconds"] < mon["completion_poll_seconds"]:
+        raise PolicyError(
+            "INVALID_CONFIG", "diagnostic_interval_seconds must be >= completion_poll_seconds"
+        )
+    try:
+        re.compile(mon["action_pattern"])
+    except re.error as exc:
+        raise PolicyError("INVALID_PATTERN", f"invalid action_pattern regex: {exc}") from exc
+    if policy["escalation"]["allow_process_termination"]:
+        raise PolicyError("UNAUTHORIZED_CONFIG", "process termination is not supported in interim")
+    if policy["escalation"]["allow_commercial_fallback"]:
+        raise PolicyError("UNAUTHORIZED_CONFIG", "commercial fallback is not supported in interim")
+    if policy["status"] == "REJECTED":
+        raise PolicyError("UNAUTHORIZED_CONFIG", "policy status is REJECTED")
+
+
+def apply_overrides(
+    policy: dict[str, Any],
+    agent: str,
+    project: str | None = None,
+    category: str | None = None,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Apply explicit validated overrides; safety flags can never be overridden."""
+    resolved = copy.deepcopy(policy)
+    applied: list[dict[str, Any]] = []
+    context = {"agent": agent, "project": project, "category": category}
+    for item in resolved.get("overrides", []):
+        match = item["match"]
+        if all(context.get(k) == v for k, v in match.items()):
+            for key, value in item["set"].items():
+                if key in resolved["monitor"]:
+                    resolved["monitor"][key] = value
+                elif key in resolved["repetition"]:
+                    resolved["repetition"][key] = value
+            applied.append({"match": match, "audit_reason": item["audit_reason"]})
+    if applied:
+        validate_policy(resolved)
+    return resolved, applied
+
+
+def default_state_dir() -> Path:
+    base = os.getenv("XDG_STATE_HOME")
+    if base:
+        return Path(base) / "infra-agent-memory" / "wait-policy"
+    return Path.home() / ".local" / "state" / "infra-agent-memory" / "wait-policy"
+
+
+def save_lkg(state_dir: Path, policy: dict[str, Any]) -> None:
+    """Persist an APPROVED policy snapshot atomically for local fallback."""
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    validate_private_dir(state_dir)
+    snapshot = {
+        "policy": policy,
+        "policy_hash": compute_policy_hash(policy),
+        "saved_at_utc": utc_now_iso(),
+    }
+    atomic_write_json(state_dir / "wait-policy.last-good.json", snapshot, mode=0o600)
+
+
+def load_lkg(state_dir: Path) -> tuple[dict[str, Any] | None, str | None]:
+    lkg_path = state_dir / "wait-policy.last-good.json"
+    if not lkg_path.exists() and not lkg_path.is_symlink():
+        return None, None
+    try:
+        validate_private_dir(state_dir)
+        snapshot = read_bounded_json(lkg_path)
+        if stat.S_IMODE(os.lstat(lkg_path).st_mode) != 0o600:
+            return None, "LKG permissions must be 0600"
+        policy = snapshot.get("policy")
+        expected_hash = snapshot.get("policy_hash")
+        if not isinstance(policy, dict) or not isinstance(expected_hash, str):
+            return None, "LKG snapshot incomplete"
+        if compute_policy_hash(policy) != expected_hash:
+            return None, "LKG policy_hash mismatch"
+        validate_policy(policy)
+        return policy, None
+    except (PolicyError, OSError) as exc:
+        return None, f"LKG rejected: {exc}"
+
+
+def resolve_policy(
+    canonical_path: Path = DEFAULT_POLICY_PATH,
+    *,
+    state_dir: Path | None = None,
+    agent: str = "mca",
+    project: str | None = None,
+    category: str | None = None,
+    allow_proposed: bool = True,
+) -> tuple[dict[str, Any], str, list[dict[str, Any]]]:
+    """Resolve policy deterministically: canonical > verified LKG (if missing) > defaults.
+
+    Present but invalid canonical configuration always fails closed (PolicyError).
+    Returns (resolved_policy, source, applied_overrides). The returned policy contains
+    only schema-valid fields; hash and source are attached by the caller.
+    """
+    if canonical_path.exists() or canonical_path.is_symlink():
+        _check_safe_regular_file(canonical_path, MAX_POLICY_BYTES)
+        try:
+            raw = yaml.safe_load(canonical_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+            raise PolicyError("MALFORMED_CONFIG", f"invalid canonical YAML: {exc}") from exc
+        if not isinstance(raw, dict):
+            raise PolicyError("MALFORMED_CONFIG", "canonical policy root must be a mapping")
+        validate_policy(raw)
+        if raw["status"] == "PROPOSED" and not allow_proposed:
+            raise PolicyError("UNAUTHORIZED_CONFIG", "policy is PROPOSED and not yet approved")
+        resolved, applied = apply_overrides(raw, agent, project, category)
+        if state_dir is not None and raw["status"] == "APPROVED":
+            try:
+                save_lkg(state_dir, raw)  # Store base canonical policy, never per-project overrides.
+            except (PolicyError, OSError):
+                pass  # LKG refresh failure never blocks a valid canonical policy
+        return resolved, "canonical_repository", applied
+
+    if state_dir is not None:
+        lkg, _lkg_error = load_lkg(state_dir)
+        if lkg is not None:
+            resolved, applied = apply_overrides(lkg, agent, project, category)
+            return resolved, "last_known_good", applied
+
+    defaults, applied = apply_overrides(copy.deepcopy(REPO_DEFAULTS), agent, project, category)
+    validate_policy(defaults)
+    return defaults, "defaults", applied

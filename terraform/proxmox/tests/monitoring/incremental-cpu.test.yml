@@ -123,3 +123,55 @@ tests:
       or lxc:cpu_migration:pending
     eval_time: 12m
     exp_samples: []
+- name: metric cpu_source label on target is rejected and never treated as zero cpu
+  interval: 30s
+  input_series:
+  - series: lxc:cpu_inventory:expected{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",ct_id="640"}
+    values: 1x40
+  - series: up{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v2_textfile"}
+    values: 1x40
+  - series: lxc_cpu_usage_seconds_total{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 0+30x40
+  - series: lxc_cpu_capacity_cores{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 2x40
+  - series: lxc_cpu_collector_success{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 1x40
+  promql_expr_test:
+  - expr: count(ALERTS{alertstate="firing",alertname="LxcCpuTargetMissing",service="infra-agent-memory"})
+    eval_time: 12m
+    exp_samples:
+    - labels: '{}'
+      value: 1
+  - expr: lxc:cpu_contract:valid{service="infra-agent-memory"} or lxc:cpu_usage:percent{service="infra-agent-memory"}
+    eval_time: 12m
+    exp_samples: []
+- name: canonical cpu_contract target clears missing alert and produces cpu percent
+  interval: 30s
+  input_series:
+  - series: lxc:cpu_inventory:expected{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",ct_id="640"}
+    values: 1x40
+  - series: up{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1"}
+    values: 1x40
+  - series: node_textfile_scrape_error{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1"}
+    values: '0x40'
+  - series: lxc_cpu_usage_seconds_total{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 0+30x40
+  - series: lxc_cpu_user_seconds_total{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 0+20x40
+  - series: lxc_cpu_system_seconds_total{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 0+10x40
+  - series: lxc_cpu_capacity_cores{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 2x40
+  - series: lxc_cpu_collector_success{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 1x40
+  - series: lxc_cpu_collector_timestamp_seconds{job="node_exporter",instance="192.0.2.76:9100",service="infra-agent-memory",vmid="640",cpu_contract="lxc_cgroup_v1",ct_id="640",resource_scope="lxc",cpu_source="cgroup_v2"}
+    values: 0+30x40
+  promql_expr_test:
+  - expr: count(ALERTS{alertstate="firing",alertname="LxcCpuTargetMissing",service="infra-agent-memory"})
+    eval_time: 12m
+    exp_samples: []
+  - expr: lxc:cpu_usage:percent{service="infra-agent-memory"}
+    eval_time: 12m
+    exp_samples:
+    - labels: '{__name__="lxc:cpu_usage:percent",cpu_source="cgroup_v2",ct_id="640",instance="192.0.2.76:9100",job="node_exporter",resource_scope="lxc",service="infra-agent-memory"}'
+      value: 50

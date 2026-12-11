@@ -1,3 +1,31 @@
+## AI-Memory — Desbloqueo de acceso Codex · KEY DELIVERY + CERTIFICATION PENDING (2026-12-11)
+
+11 de diciembre de 2026 (Europe/Madrid). El Product Owner confirmó que Codex vuelve a estar
+operativo, levantando el bloqueo anterior `BLOCKED_BY_PROVIDER_QUOTA`. La identidad `agent-codex`
+ya existe en CT640 con permiso `write` en `mailerblend/platform-infra` (sin privilegios nuevos).
+El PR [#390](https://github.com/eduardo152030/mailerblend-platform-infra/pull/390) incorpora las
+plantillas MCP (`clients/codex-*.json` y `clients/vscode/codex-*.json`) y el procedimiento
+fail-closed de entrega de clave en [AGENT-MEMORY-CLIENT.md](../runbooks/AGENT-MEMORY-CLIENT.md).
+**Puerta restante:** entrega de `agent-codex.key` (`0600`) en WSL por el PO/operador autorizado,
+revisión e integración de #390 y certificación en vivo de MCP (`tools/list` / llamada real) en #361.
+T06-P / L3 siguen NO-GO (#311); #329 y #330 permanecen abiertos; el incidente P0 #362 requiere
+acciones exclusivas del PO sobre root, token `tf-ct640` y ACL `PVEAdmin`.
+
+## AI-Memory — Política interina de espera determinista · APPROVED / CONTROLLED DAILY USAGE (2026-12-11)
+
+11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)
+integrado en `origin/main` (merge SHA `59419e20f7c662f2ce8b821358207d6d9c306e97`, HEAD revisado
+`70a8361be396733574c9bef36e245fe49cba7f03`). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
+[Runbook técnico](../../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md).
+Regresión completa `infra-agent-memory` **151/151 OK** (31 tests Python + 11 Bash) y revisión
+independiente de KIMI_MOONSHOT_AI `APPROVED` en rondas 2 y 3. Verificación real en background con
+tarea de 305,004 s (>300 s): 0 sondeos, notificación terminal `EXITED`, `agent_exit_code=0`,
+presupuesto efectivo 2700 s y latencia 43 ms. El PO autorizó el uso diario controlado de
+KIMI_MOONSHOT_AI supervisando MCA (Regla 20 y política `APPROVED`), priorizando la espera en
+background (`--background`). Fallback comercial y terminación automática desactivados. Pendientes:
+ahorro de tokens comerciales no medido (#364 abierto), auditoría futura de Codex (#361),
+detección confirmada de bucles/`STALLED` y certificación Codex. No se tocó `llama-server` ni Codex.
+
 ## AI-Memory — Incidente CRITICAL #380 CERRADO (2026-12-10)
 
 **Estado: DONE.** [Issue #380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380)

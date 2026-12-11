@@ -11,7 +11,7 @@ Legend: **[CONFIRMED]** = verified in filesystem/Git/CT inventory today;
 | Repository / local path | `mailerblend-platform-infra` → `/home/jainer/work/mailerblend-platform-infra` (main checkout); worktrees under `/home/jainer/work/mailerblend-platform-infra-*` |
 | GitHub | https://github.com/eduardo152030/mailerblend-platform-infra |
 | Service / CT | CT640 `infra-agent-memory` (192.168.1.76:49374), ai-memory v3.7.4 |
-| Authorized agents | `agent-kimi` (write), `agent-mca` (write); `agent-codex` (identity exists, audit blocked by quota) |
+| Authorized agents | `agent-kimi` (write), `agent-mca` (write); `agent-codex` (identity exists; quota restored 2026-12-11; key delivery and live certification pending in #361) |
 | Outline | `https://infra-doc.mailerblend.com` (CT633; collection for infra/platform governed by Rule 16) |
 | Sources | Git, `.clinerules`, `docs/inventory/*`, runbooks, ADRs, issues/PRs |
 | Onboarding status | Active; client configs merged (#372), Rule 19 active |

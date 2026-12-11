@@ -1,19 +1,7 @@
-# Prometheus scrape configuration snippet for infra-agent-memory (CT640).
-# Place this file in the Prometheus rule/scrape directory on CT610 and include
-# it from prometheus.yml with a `scrape_config_files` or `rule_files` reference,
-# or merge it into the main configuration.
-
-scrape_configs:
-- job_name: agent_memory
-  scrape_interval: 15s
-  metrics_path: /healthz
-  scheme: https
-  tls_config:
-    insecure_skip_verify: true
-  bearer_token_file: /etc/prometheus/infra-agent-memory-auth-token
-  static_configs:
-  - targets:
-    - 192.168.1.76:49374
-    labels:
-      service: infra-agent-memory
-      ct_id: "640"
+# NOT AUTHORITATIVE FOR PRODUCTION SCRAPING.
+# CT640 (infra-agent-memory) is scraped through the central file_sd catalogs in
+# services/infra-prom/config/targets/{node-exporter,cadvisor,blackbox}.json.
+# Application health uses the Blackbox module `http_2xx_infra_agent_memory` on
+# CT616, which verifies the pinned CA without `insecure_skip_verify` and without
+# exposing the root admin token. See docs/runbooks/CT640-AGENT-MEMORY.md and
+# docs/roadmap/planes/CT640-CPU-CONTRACT-FIX.md.

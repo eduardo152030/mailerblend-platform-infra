@@ -8,6 +8,7 @@ AMTOOL="${AMTOOL:-amtool}"
 command -v "$PROMTOOL" >/dev/null
 command -v "$AMTOOL" >/dev/null
 python3 scripts/validate-blackbox-targets.py
+python3 scripts/validate-monitoring-catalogs.py
 python3 tests/monitoring/test_blackbox_catalog.py
 python3 scripts/prepare-telegram.py
 "$PROMTOOL" check rules "$BASE"/config/rules/*.yml

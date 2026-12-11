@@ -1,0 +1,8 @@
+{
+  "run": "sgtm-615-d048-20261210T152247Z",
+  "started_at_utc": "2026-12-10T15:22:47.173553+00:00",
+  "result": "HALT",
+  "steps": [],
+  "failed_stage": "preflight",
+  "failure_type": "AssertionError"
+}

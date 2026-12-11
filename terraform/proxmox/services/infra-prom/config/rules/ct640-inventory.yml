@@ -1,0 +1,15 @@
+groups:
+- name: provisioned_640
+  rules:
+  - record: lxc:cpu_inventory:expected
+    expr: vector(1)
+    labels:
+      job: node_exporter
+      instance: 192.168.1.76:9100
+      service: infra-agent-memory
+      ct_id: '640'
+  - record: lxc:cadvisor:required
+    expr: vector(1)
+    labels:
+      service: infra-agent-memory
+      ct_id: '640'

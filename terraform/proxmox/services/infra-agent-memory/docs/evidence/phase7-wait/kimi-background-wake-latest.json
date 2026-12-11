@@ -1,0 +1,34 @@
+{
+  "generated_at_utc": "2026-12-11T07:15:27.980779+00:00",
+  "verified_fact": "Kimi Code CLI 2.9.0 (-p --output-format stream-json) launched a 305s task (>300s foreground limit) via launch-mca-run.sh and monitored it with Bash(run_in_background=true, disable_timeout=true) plus wait-mca.sh --background.",
+  "session_id": "session_2acc2d05-58e8-43a4-bfe7-e2417cd28aca",
+  "wall_seconds_total": 365.67,
+  "supervisor_assistant_turns": 5,
+  "polling_commands_during_wait": 0,
+  "wait_tool_invocations": 1,
+  "monitor_invocation": "{\"command\":\"/home/jainer/work/mailerblend-platform-infra-agent-adaptive-wait/terraform/proxmox/services/infra-agent-memory/bin/wait-mca.sh runs2-final --run-dir /tmp/phase7-runs2/runs/runs2-final/20261211T070908Z-2ffbc3e88db7 --runtime kimi-code-cli --background\",\"run_in_background\":true,\"disable_timeout\":true,\"description\":\"Monitor runs2-final run\"}",
+  "monitor_result": {
+    "state": "EXITED",
+    "process_state": "EXITED",
+    "activity_assessment": "UNKNOWN",
+    "agent_exit_code": 0,
+    "elapsed_seconds_monitor_wait": 297.732,
+    "task_sleep_seconds": 305,
+    "note": "Agent started ~7.5s before the monitor call (after launch tool round-trip); total task duration 305s exceeded the 300s foreground limit while monitor wait was 297.732s with a 2700s background budget.",
+    "effective_policy": {
+      "wait_mode": "background",
+      "runtime": "kimi-code-cli",
+      "wait_budget_seconds": 2700,
+      "idle_threshold_seconds": 900,
+      "completion_poll_seconds": 5,
+      "diagnostic_interval_seconds": 30
+    },
+    "cli_overrides": [],
+    "completion_detection_latency_ms": 43
+  },
+  "finished_flag_verified": "bg-finished (written in supervisor session cwd)",
+  "commercial_inference_requests": 5,
+  "input_tokens": null,
+  "output_tokens": null,
+  "cached_tokens": null
+}
