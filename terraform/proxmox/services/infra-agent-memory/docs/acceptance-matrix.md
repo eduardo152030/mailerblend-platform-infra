@@ -35,12 +35,12 @@ reproducible artifacts. All agent work: Kimi (kimi-code 2.9.0) and MCA
 
 READY_FOR_FINAL_ACCEPTANCE. All client-side capabilities are implemented,
 tested (120/120 unit+integration+e2e) and demonstrated with genuine agent
-processes. The conditional rollout for Kimi and MCA is **already active** (see
-CURRENT-STATUS.md). Full operational sign-off still requires the 24h observation
-without degradation, security follow-ups #329/#330, and operator-gated isolated
-restore proof. Separately, Codex-specific acceptance (#361) requires independent
-review of #390, PO authorization, `agent-codex.key` delivery, and live MCP
-certification plus retrospective audit.
+processes. The conditional rollout for Kimi and MCA is **active and accepted for
+daily operation** by Product Owner direction on 2026-12-11 (the 24h observation
+gate is closed by PO decision). Security follow-ups #329/#330 and operator-gated
+isolated restore proof remain tracked separately. Codex-specific acceptance
+(#361) requires independent review of #390, PO authorization, `agent-codex.key`
+delivery, and live MCP certification plus retrospective audit.
 
 ## Required PO decisions
 
