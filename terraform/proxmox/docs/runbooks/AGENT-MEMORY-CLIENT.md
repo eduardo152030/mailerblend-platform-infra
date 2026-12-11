@@ -1,8 +1,8 @@
 # Agent Memory WSL Client
 
-This runbook enables Kimi and Mac Coding Agent (MCA) to read, write, share and
-recover persistent engineering memory on CT640 `infra-agent-memory` without
-native MCP client integration.
+This runbook enables Kimi, Codex and Mac Coding Agent (MCA) to read, write, share and
+recover persistent engineering memory on CT640 `infra-agent-memory` via the WSL
+wrapper or native MCP stdio bridge.
 
 - Endpoint: `https://192.168.1.76:49374`
 - Image: `akitaonrails/ai-memory:3.7.4`
@@ -44,6 +44,7 @@ native MCP client integration.
    ```bash
    chmod 600 ~/.config/infra-agent-memory/agent-kimi.key
    chmod 600 ~/.config/infra-agent-memory/agent-mca.key
+   chmod 600 ~/.config/infra-agent-memory/agent-codex.key
    ```
 
 4. Add the wrapper to your PATH. From the repository root:
@@ -55,6 +56,50 @@ native MCP client integration.
    ```
 
 The wrapper never sends the root token and keeps each workflow identity separate.
+
+## Codex native MCP onboarding (issue #332 / #361)
+
+The `agent-codex` identity already exists on CT640 with `write` access to
+`mailerblend/platform-infra` (granted by `setup-auth.sh`). Its private key must
+never be shared with or replaced by another agent's key, nor given root/admin
+privileges.
+
+1. **Operator/PO-only key delivery.** Because `/etc/infra-agent-memory/secrets`
+   is root-only (`0700`) on CT640, the Product Owner or an explicitly authorized
+   operator must install the key without printing it to stdout, shell history,
+   GitHub, Outline or Agent Memory:
+
+   ```bash
+   install -d -m 700 ~/.config/infra-agent-memory
+   ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+     'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' \
+     > ~/.config/infra-agent-memory/agent-codex.key
+   chmod 600 ~/.config/infra-agent-memory/agent-codex.key
+   ```
+
+2. **Verify the wrapper identity (no secrets printed):**
+
+   ```bash
+   services/infra-agent-memory/bin/memory --agent codex \
+     --workspace mailerblend --project platform-infra status
+   ```
+
+3. **Register the MCP server in Codex.** For VS Code / `mcp.json`-style clients,
+   merge `services/infra-agent-memory/clients/codex-mcp-config.json` (native
+   bridge) or `codex-public-adapter-mcp-config.json` (semantic `memory.*` adapter).
+   For the Codex CLI (`~/.codex/config.toml`), add:
+
+   ```toml
+   [mcp_servers.infra-agent-memory]
+   command = "bash"
+   args = ["-lc", "cd /home/jainer/work/mailerblend-platform-infra/terraform/proxmox/services/infra-agent-memory && python3 bin/memory --agent codex mcp-bridge"]
+   env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
+   ```
+
+4. **Live certification.** Start a fresh Codex session, confirm `tools/list`
+   exposes the memory tools, and run a read-only search before any write. Record
+   the session evidence in #361; protocol-level wrapper tests alone do not
+   certify native client integration.
 
 ## Operating instructions
 
