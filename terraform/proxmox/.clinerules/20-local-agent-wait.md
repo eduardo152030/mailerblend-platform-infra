@@ -1,9 +1,11 @@
 # 20 — Espera local determinista para agentes de ingeniería (INTERINA)
 
-**Estado:** `PROPOSED` — pendiente de aprobación del Product Owner. No activa cambios en
-producción ni sustituye la Regla 19 ni las guardas de seguridad vigentes.
+**Estado:** `APPROVED` — uso diario controlado para KIMI_MOONSHOT_AI supervisando MCA
+(aprobado por el Product Owner el 2026-12-11 tras la integración del PR #383). No sustituye
+la Regla 19 ni las guardas de seguridad vigentes. Detección confirmada de bucles/`STALLED` y
+certificación de Codex permanecen pendientes.
 
-## Regla propuesta para supervisores (KIMI_MOONSHOT_AI / Codex / futuros)
+## Regla vigente para supervisores (KIMI_MOONSHOT_AI / futuros; Codex pendiente de certificación)
 
 Para esperar una tarea MCA lanzada mediante
 `services/infra-agent-memory/bin/launch-mca-run.sh`, invocar únicamente el monitor local

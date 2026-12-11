@@ -1,7 +1,7 @@
 # Política interina de espera determinista para agentes locales
 
 **Versión:** `1.0.0-interim` · **Fecha:** 2026-12-10 (Europe/Madrid)
-**Estado:** `PROPOSED` — preparación local y revisión; **no activada en producción**
+**Estado:** `APPROVED` — uso diario controlado para KIMI_MOONSHOT_AI supervisando MCA (PR #383 integrado en `59419e20`; activación gobernada por el PO el 2026-12-11)
 **Plan:** [AGENT-ADAPTIVE-WAIT-INTERIM-PLAN](../../../docs/roadmap/planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md)
 
 ## 1. Objetivo y principio de latencia cero
@@ -229,10 +229,11 @@ regla propuesta. Si se hubiera adoptado localmente, desactivar el uso de `launch
 `wait-mca.sh` y revertir el commit de la rama restaura el comportamiento previo; los directorios
 sintéticos de prueba se crean bajo `/tmp` y se eliminan solos.
 
-**Decisiones exactas requeridas antes de activación:**
-1. Aprobar la ubicación canónica en `services/infra-agent-memory/` y la desviación de rutas.
-2. Autorizar push del worktree, apertura de PR y revisión independiente de KIMI_MOONSHOT_AI.
-3. Aprobar la regla de supervisor `.clinerules/20-local-agent-wait.md` (cambio de `PROPOSED` a
-   activa) y el presupuesto bloqueante efectivo por runtime (295 s para Kimi CLI).
-4. Autorizar una prueba A/B real con tareas MCA equivalentes y contadores de uso del proveedor
-   comercial, manteniendo prohibida cualquier activación de fallback comercial o terminación.
+**Activación gobernada (2026-12-11):** el Product Owner aprobó la integración del PR #383
+(merge SHA `59419e20f7c662f2ce8b821358207d6d9c306e97`) y la activación de la Regla 20 y de esta
+política (`status: APPROVED`) para uso diario controlado de KIMI_MOONSHOT_AI supervisando MCA,
+priorizando la espera nativa en background (`run_in_background=true`, `disable_timeout=true` +
+`--background`). El ahorro de tokens comerciales sigue sin medirse; #364 permanece abierto y la
+auditoría futura de Codex queda registrada en #361. La detección confirmada de bucles/`STALLED` y
+la certificación de Codex siguen pendientes, y la terminación automática de procesos y el fallback
+comercial permanecen desactivados.

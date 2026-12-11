@@ -1,11 +1,13 @@
-## Fase 7 · Política interina de espera determinista para agentes · READY_FOR_INDEPENDENT_REVIEW (local)
+## Fase 7 · Política interina de espera determinista para agentes · APPROVED / CONTROLLED DAILY USAGE
 
-10 de diciembre de 2026 (Europe/Madrid). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
-[Documentación](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md) · Rama local
-`feat/agent-adaptive-wait-interim`. Preparación local del monitor determinista (`pidfd`/5 s),
-política canónica validada por schema, launcher MCA aislado, integración compacta con AI-Memory
-y medición A/B sintética. **Sin push, PR ni activación en producción** hasta autorización expresa
-del Product Owner y revisión independiente de KIMI_MOONSHOT_AI.
+11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)
+integrado en `origin/main` (`59419e20`, HEAD revisado `70a8361b`) · [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
+[Documentación](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md). Tras revisión
+independiente de KIMI_MOONSHOT_AI (rondas 1–3 `APPROVED`) y aceptación real en background de 305 s
+sin sondeos, el PO aprobó el uso diario controlado de KIMI_MOONSHOT_AI supervisando MCA con la
+Regla 20 y `wait-policy.yaml` en `APPROVED`. Fallback comercial y terminación automática
+desactivados; detección confirmada de bucles/`STALLED`, certificación de Codex (#361) y ahorro
+comercial medido (#364) permanecen pendientes.
 
 ## Fase 7 · Agent Memory y Continuity · Phase 1A BLOCKED / infra candidata aprobada
 

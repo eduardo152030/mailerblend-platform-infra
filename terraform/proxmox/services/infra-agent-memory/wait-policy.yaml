@@ -1,9 +1,9 @@
 # Canonical interim deterministic wait policy for local engineering agents.
-# Git is authoritative. Status PROPOSED means opt-in local preparation only;
-# production activation requires explicit Product Owner approval.
+# Git is authoritative. Status APPROVED enables controlled daily usage for
+# KIMI_MOONSHOT_AI supervising MCA (PO approval 2026-12-11, PR #383).
 schema_version: 1
 policy_version: "1.0.0-interim"
-status: PROPOSED
+status: APPROVED
 strategy: fixed
 
 monitor:
