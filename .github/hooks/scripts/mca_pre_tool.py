@@ -22,13 +22,14 @@ GIT_WRITE_OPTION_NAMES = {
 }
 GIT_SUBCOMMANDS_WITH_WRITE_OPTIONS = {"diff", "log", "show", "format-patch"}
 REDIRECT_OPERATORS = {">>", ">"}
-SHELL_CONTROL_TOKENS = {"&&", "||", ";", "|"}
+SHELL_CONTROL_TOKENS = {"&&", "||", ";", "|", "\n"}
 ENV_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 WRITER_COMMANDS = {"cp", "mv", "install", "mkdir", "touch", "tee", "ln", "chmod", "chown", "truncate", "dd"}
 OUTPUT_OPTION_TARGETS = {
     "curl": {"-o", "--output"},
     "wget": {"-O", "-o", "--output-document", "--output-file"},
 }
+GENERIC_OUTPUT_OPTION_NAMES = GIT_WRITE_OPTION_NAMES - {"--file"}
 
 
 def emit(payload: dict) -> None:
@@ -228,12 +229,54 @@ def git_segments(tokens: list[tuple[str, bool]]) -> list[list[tuple[str, bool]]]
     return [segment for segment in split_simple_commands(tokens) if git_executable_index(segment) is not None]
 
 
-def split_simple_commands(tokens: list[tuple[str, bool]]) -> list[list[tuple[str, bool]]]:
-    """Split a token stream on unquoted shell control operators.
+def git_effective_directory(segment: list[tuple[str, bool]]) -> str | None:
+    """Return the directory a git invocation resolves relative paths from.
 
-    ``&&``, ``||``, ``;`` and ``|`` are only treated as separators when they
-    arrive as standalone tokens from the quote-preserving tokenizer, so quoted
-    or escaped occurrences stay inside their word.
+    ``git -C <path>`` (and its attached ``-C<path>`` form) makes Git resolve
+    relative paths — including ``--output=rel.patch`` destinations — against
+    ``<path>``, not the repository root. ``--git-dir`` only relocates the git
+    database and does not change output resolution, so it is not considered
+    here. The value is returned only for segments whose executable is ``git``;
+    when no ``-C`` option is present, or several conflicting ones are given,
+    None means "the repository root".
+    """
+    if git_executable_index(segment) is None:
+        return None
+    directory: str | None = None
+    cursor = 0
+    while cursor < len(segment):
+        candidate, _ = segment[cursor]
+        if candidate.startswith("-"):
+            name, separator, attached = candidate.partition("=")
+            if name == "-C":
+                value = attached if separator else (segment[cursor + 1][0] if cursor + 1 < len(segment) else None)
+                if value is None:
+                    return None
+                if directory is not None and directory != value:
+                    return None
+                directory = value
+                if not separator:
+                    cursor += 1
+            elif candidate.startswith("-C") and len(candidate) > 2:
+                value = candidate[2:]
+                if directory is not None and directory != value:
+                    return None
+                directory = value
+            elif candidate in GIT_VALUE_OPTIONS and "=" not in candidate:
+                cursor += 1
+        cursor += 1
+    return directory
+
+
+def split_simple_commands(tokens: list[tuple[str, bool]]) -> list[list[tuple[str, bool]]]:
+    """Split a token stream on unquoted shell control operators and newlines.
+
+    ``&&``, ``||``, ``;``, ``|`` and newline tokens are only treated as
+    separators when they arrive as standalone tokens from the quote-preserving
+    tokenizer, so quoted or escaped occurrences stay inside their word. An
+    unquoted newline ends a simple command exactly like ``;`` does, so each
+    line of a multi-line input is classified independently (a read-only git
+    line followed by a writer line is not exempted).
     """
     segments: list[list[tuple[str, bool]]] = []
     current: list[tuple[str, bool]] = []
@@ -371,6 +414,13 @@ def tokenize_shell(command: str) -> list[tuple[str, bool]] | None:
             index += 1
             continue
 
+        if char == "\n":
+            flush()
+            tokens.append(("\n", False))
+            at_word_start = True
+            index += 1
+            continue
+
         if char.isspace():
             flush()
             at_word_start = True
@@ -474,23 +524,78 @@ def writer_path_positions(segment: list[tuple[str, bool]]) -> set[int]:
 
 
 def output_option_denial(segment: list[tuple[str, bool]]) -> str | None:
-    """Deny known non-Git output options that write outside the repository.
+    """Deny output options that write outside the repository.
 
     Covers ``curl -o/--output``, ``wget -O/-o/--output-document`` and friends
-    in both ``--opt=value`` and ``--opt value`` forms. Input-only options such
-    as ``gawk --file`` are not output options and stay allowed.
+    in both ``--opt=value`` and ``--opt value`` forms, plus generic attached
+    ``--output=...``/``--output-file=...`` destinations for ANY command (for
+    example ``sort data --output=/tmp/outside``). Short flags are matched
+    case-sensitively because their meaning depends on the letter's case:
+    ``curl -O`` downloads to the remote filename in the current directory and
+    takes no separate destination, while ``curl -o <path>`` does. Input-only
+    options such as ``gawk --file`` are not output options and stay allowed.
     """
     executable = segment_executable(segment)
     options = OUTPUT_OPTION_TARGETS.get(executable)
-    if not options:
-        return None
     for index, (word, _) in enumerate(segment):
         name, separator, attached = word.partition("=")
-        if name.lower() not in {option.lower() for option in options}:
-            continue
+        if options:
+            matched = False
+            for option in options:
+                if option.startswith("--"):
+                    if name == option:
+                        matched = True
+                        break
+                elif word == option:
+                    matched = True
+                    break
+            if not matched:
+                continue
+        else:
+            if executable == "git" or name not in GENERIC_OUTPUT_OPTION_NAMES:
+                continue
+            if not separator:
+                continue
         target = attached if separator else (segment[index + 1][0] if index + 1 < len(segment) else None)
         if target and relative_path(target) is None:
             return "Command output outside the repository or through a symlink is forbidden."
+    return None
+
+
+def git_output_segment_denial(segment: list[tuple[str, bool]]) -> str | None:
+    """Deny git write-option destinations that resolve outside the repository.
+
+    Git resolves relative ``--output``/``--file`` destinations against its
+    effective directory: ``git -C <dir> diff --output=rel.patch`` writes
+    ``<dir>/rel.patch``, not ``ROOT/rel.patch``. The effective ``-C`` directory
+    must itself be inside the repository/worktree for an output-writing
+    invocation; a relative ``--output`` with ``-C`` pointing outside the allowed
+    root is denied, and so is any absolute destination outside the repository.
+    """
+    directory = git_effective_directory(segment)
+    if directory is not None and relative_path(directory) is None:
+        return "Git -C directory outside the repository cannot receive command output."
+    base = ROOT / directory if directory else ROOT
+    for index, (token, _) in enumerate(segment):
+        name, separator, attached = token.partition("=")
+        if name.lower() not in GIT_WRITE_OPTION_NAMES:
+            continue
+        target = attached if separator else (segment[index + 1][0] if index + 1 < len(segment) else None)
+        if not target:
+            continue
+        candidate = Path(target).expanduser()
+        if not candidate.is_absolute():
+            candidate = base / candidate
+        try:
+            lexical = Path(os.path.abspath(candidate))
+            lexical.relative_to(ROOT)
+        except ValueError:
+            return "Command output outside the repository or through a symlink is forbidden."
+        current = ROOT
+        for part in lexical.relative_to(ROOT).parts:
+            current = current / part
+            if current.is_symlink():
+                return "Command output outside the repository or through a symlink is forbidden."
     return None
 
 
@@ -517,13 +622,9 @@ def outside_write_denial(command: str) -> str | None:
                 if clean.startswith(("/", "~/", "../")) and relative_path(clean) is None:
                     return "Commands mutating paths outside the repository are forbidden."
     for segment in git_write_segments:
-        for index, (token, _) in enumerate(segment):
-            name, separator, attached = token.partition("=")
-            if name.lower() not in GIT_WRITE_OPTION_NAMES:
-                continue
-            target = attached if separator else (segment[index + 1][0] if index + 1 < len(segment) else None)
-            if target and relative_path(target) is None:
-                return "Command output outside the repository or through a symlink is forbidden."
+        denial = git_output_segment_denial(segment)
+        if denial:
+            return denial
     for segment in segments:
         denial = output_option_denial(segment)
         if denial:

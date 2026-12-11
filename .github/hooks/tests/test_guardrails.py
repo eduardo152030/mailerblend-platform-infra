@@ -474,6 +474,102 @@ class GuardrailTests(unittest.TestCase):
                 payload = event("execute/runInTerminal", {"command": command})
                 self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
 
+    def test_unquoted_newline_splits_command_boundaries(self):
+        # Codex round-4 P1: an unquoted newline ends a simple command like ';',
+        # so each line is classified independently; a read-only git line must
+        # not exempt a writer on the next line.
+        denied = [
+            "git status\ncp file /tmp/outside",
+            "git log --oneline\nwget -O /tmp/out http://x",
+            "git diff --check\necho x > /tmp/outside",
+            "git status # done\ncp file /tmp/outside",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "git status\ngit log --oneline",
+            "git diff --check\n# comment line\necho done",
+            "echo 'a\nb'",
+            "git status\necho ok",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_git_output_resolved_from_effective_directory(self):
+        # Codex round-4 P1: git -C <dir> diff --output=rel.patch resolves
+        # rel.patch against <dir>, not ROOT; the -C directory must itself be
+        # inside the repo for an output-writing invocation.
+        denied = [
+            "git -C /tmp/other-repo diff --output=rel.patch",
+            "git -C/tmp/other-repo diff --output=rel.patch",
+            "git -C /tmp/other-repo diff --output /tmp/inside-looking",
+            "git -C terraform/proxmox diff --output=/tmp/outside",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "git -C terraform/proxmox diff --output=rel.patch",
+            "git -Cterraform/proxmox diff --output=PLAN.md",
+            "git diff --output=PLAN.md",
+            "git diff --output PLAN.md",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_generic_attached_output_options_checked_for_any_command(self):
+        # Codex round-4 P1: generic attached --output=/--output-file=
+        # destinations are validated for ANY command, while input-only options
+        # like gawk --file stay allowed.
+        denied = [
+            "sort data --output=/tmp/outside",
+            "somecmd --output-file=/tmp/outside",
+            "mytool --patch-output=/tmp/outside",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "gawk --file /tmp/report.awk data.txt",
+            "sort --files0-from=/tmp/list data.txt",
+            "somecmd --output=PLAN.md",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_curl_short_output_options_case_sensitive(self):
+        # Codex round-4 P2: curl -O downloads to the remote filename in the
+        # current directory (no separate path argument); curl -o <path> takes a
+        # destination. Short flags must not be lowercased (-O != -o).
+        denied = [
+            "curl -o /tmp/outside http://x",
+            "curl --output=/tmp/outside http://x",
+            "wget -O /tmp/outside http://x",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "curl -O http://x/file",
+            "curl -OJ http://x/file",
+            "curl -o PLAN.md http://x",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
     def test_planner_can_only_write_plan_and_state(self):
         for path in ("PLAN.md", "STATE.md"):
             self.assertEqual(self.decision(event(tool_input={"filePath": path}), "planner"), None)
