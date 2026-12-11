@@ -91,7 +91,7 @@ privileges.
        sys.exit("ca.crt must be a regular non-symlink file with mode 0644 or stricter")
    ssl.create_default_context(cafile=str(p))
    PY
-   ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve)
+   ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ControlMaster=no -o ControlPath=none pve)
    root_check='bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
    pre_state=$("${ssh_pve[@]}" "$root_check")
    install -d -m 700 "$cfg_dir"
