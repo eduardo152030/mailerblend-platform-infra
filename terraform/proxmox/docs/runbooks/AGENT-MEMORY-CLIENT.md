@@ -67,14 +67,20 @@ privileges.
 1. **Operator/PO-only atomic key delivery.** Because `/etc/infra-agent-memory/secrets`
    is root-only (`0700`) on CT640, the Product Owner or an explicitly authorized
    operator must install the key without printing it to stdout, shell history,
-   GitHub, Outline or Agent Memory. Stage into a private `0600` temporary file
-   and replace the destination only after SSH and format validation succeed, so
-   a failed retry never truncates an existing working key:
+   GitHub, Outline or Agent Memory.
+
+   First, run the mandatory read-only [Rule 18](../../.clinerules/18-pve-host-credentials.md)
+   pre-flight integrity check (and repeat it after delivery). **STOP and escalate
+   to the Product Owner** if the root account state or shadow hash changes:
 
    ```bash
-   Follow [Rule 18](../../.clinerules/18-pve-host-credentials.md): run the
-   read-only pre/post integrity check (`passwd -S root` and the sha256 of root's
-   `/etc/shadow` line) before and after `pct exec`, and STOP if anything changes.
+   ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+     'passwd -S root; grep "^root:" /etc/shadow | sha256sum'
+   ```
+
+   Stage into a private `0600` temporary file and replace the destination only
+   after SSH and format validation succeed, so a failed retry never truncates an
+   existing working key:
 
    ```bash
    install -d -m 700 ~/.config/infra-agent-memory
@@ -102,14 +108,19 @@ privileges.
    ```
 
 3. **Register the MCP server in the intended client:**
-   - **VS Code native MCP host (`.vscode/mcp.json`):** use the top-level `servers`
-     schema with `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
+   - **Windows-host VS Code native MCP (`.vscode/mcp.json`):** use the top-level
+     `servers` schema with `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
      (native bridge) or `clients/vscode/codex-public-adapter-mcp.json` (semantic
      `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/pu` translates a Windows
      `${workspaceFolder}` (or explicit Windows checkout path) into a WSL path.
+   - **VS Code Remote–WSL:** the MCP subprocess already runs inside WSL, so
+     `${workspaceFolder}` is a Linux path. Use `servers` → `type: stdio` →
+     `command: "bash"`, `args: ["-lc", "cd \"${workspaceFolder}/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]`,
+     and `env: { "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374", "AI_MEMORY_AGENT": "codex" }`.
    - **Cursor / `mcpServers`-schema clients:** merge
      `services/infra-agent-memory/clients/codex-mcp-config.json` or
-     `codex-public-adapter-mcp-config.json`, and ensure `AI_MEMORY_REPO_ROOT` is
+     `codex-public-adapter-mcp-config.json`. Replace `<WINDOWS_CHECKOUT_PATH>`
+     with the absolute Windows checkout path before starting the client; it is
      forwarded to WSL via `WSLENV=AI_MEMORY_REPO_ROOT/pu` in the client `env`.
    - **Codex CLI and Codex IDE extension (`~/.codex/config.toml`):** both share
      the Codex MCP configuration (not VS Code's MCP host). Replace

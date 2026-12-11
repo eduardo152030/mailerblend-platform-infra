@@ -138,7 +138,8 @@ uses its own pre-existing `agent-codex` identity (`write` on
 `mailerblend/platform-infra`). Client templates live in
 `clients/codex-mcp-config.json`, `clients/codex-public-adapter-mcp-config.json`
 and `clients/vscode/codex-*.json`; onboarding is documented in
-`docs/runbooks/AGENT-MEMORY-CLIENT.md`. Live certification remains gated on
+[AGENT-MEMORY-CLIENT.md](../../../docs/runbooks/AGENT-MEMORY-CLIENT.md).
+Live certification remains gated on
 operator delivery of `~/.config/infra-agent-memory/agent-codex.key` (`0600`)
 and is tracked in #361.
 
