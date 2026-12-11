@@ -95,6 +95,9 @@ privileges.
    root_check='bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
    pre_state=$("${ssh_pve[@]}" "$root_check")
    install -d -m 700 "$cfg_dir"
+   [ -d "$cfg_dir" ] && [ ! -L "$cfg_dir" ] \
+     && [ "$(stat -c '%u:%a' "$cfg_dir")" = "$(id -u):700" ] \
+     || { echo "Credential directory must be owned by you, non-symlink, mode 0700: $cfg_dir" >&2; exit 1; }
    tmp_key=$(mktemp "$cfg_dir/.agent-codex.key.XXXXXX")
    trap 'rm -f "$tmp_key"' EXIT
    chmod 600 "$tmp_key"
