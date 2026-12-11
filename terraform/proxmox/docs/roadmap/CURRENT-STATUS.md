@@ -3,7 +3,7 @@
 11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)
 integrado en `origin/main` (merge SHA `59419e20f7c662f2ce8b821358207d6d9c306e97`, HEAD revisado
 `70a8361be396733574c9bef36e245fe49cba7f03`). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
-[Runbook técnico](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md).
+[Runbook técnico](../../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md).
 Regresión completa `infra-agent-memory` **151/151 OK** (31 tests Python + 11 Bash) y revisión
 independiente de KIMI_MOONSHOT_AI `APPROVED` en rondas 2 y 3. Verificación real en background con
 tarea de 305,004 s (>300 s): 0 sondeos, notificación terminal `EXITED`, `agent_exit_code=0`,
