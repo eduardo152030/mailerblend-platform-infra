@@ -133,6 +133,107 @@ class GuardrailTests(unittest.TestCase):
                 payload = event("execute/runInTerminal", {"command": command})
                 self.assertEqual(self.decision(payload), "deny")
 
+    def test_no_space_outside_redirection_denied(self):
+        # Codex review P1: shlex.split() leaves '>' embedded in an ordinary
+        # word (echo x>/tmp/outside); the anchored match must not miss it.
+        commands = [
+            "echo x>/tmp/outside",
+            "echo hi>>/tmp/outside",
+            "cat src>/tmp/outside",
+            "git status && echo x>/tmp/outside",
+            "echo x>/tmp/outside && git status",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_readonly_git_exemption_scoped_to_single_command(self):
+        # Codex review P1: the read-only git exemption must not cover a chain
+        # that mixes read-only git with a writer.
+        commands = [
+            "git status && cp file /tmp/outside",
+            "git log; mv file /tmp/outside",
+            "git diff | tee /tmp/outside",
+            "git status || truncate -s 0 /tmp/outside",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_readonly_git_chain_without_writer_allowed(self):
+        # Control: chains of read-only git and plain non-writer commands stay
+        # allowed; the exemption is scoped per simple command, not per chain.
+        commands = [
+            "git status && git log",
+            "git diff --check | head -5",
+            "git status; echo done",
+            "git log --oneline | grep fix",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_git_write_options_denied_before_readonly_exemption(self):
+        # Codex review P1: subcommand name alone is insufficient; write-capable
+        # git options (both --opt=value and --opt value forms) must be checked.
+        commands = [
+            "git diff --output /tmp/outside",
+            "git log --output=/tmp/outside",
+            "git diff --file /tmp/outside",
+            "git log --file=/tmp/outside",
+            "git show --output-file /tmp/outside",
+            "git status && git diff --output /tmp/outside",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_git_write_options_to_repo_paths_allowed(self):
+        # Control: write-capable git options pointing inside the repository are
+        # not outside writes and must stay allowed.
+        commands = [
+            "git diff --output=PLAN.md",
+            "git diff --output PLAN.md",
+            "git log --file=STATE.md",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_quoted_leading_redirect_literal_allowed(self):
+        # Codex review P2: quoting/escaping context must be preserved so a
+        # literal argument starting with '>' or '>>' is data, not redirection.
+        commands = [
+            'echo "> /tmp/literal"',
+            'echo ">hello"',
+            "echo '> /tmp/literal'",
+            'echo "\\> /tmp/literal"',
+            'git commit -m "docs: > /tmp/guide"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_input_only_redirect_not_write_checked(self):
+        # Codex review P2: input-only '<' does not open an output file for
+        # writing; outside-write and protected-edit write checks must skip it.
+        commands = [
+            "cat < /etc/passwd",
+            "sort < /tmp/outside",
+            "grep pattern < README.md",
+            "sed -i 's/a/b/' < PLAN.md",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
     def test_mutating_git_still_denied_with_outside_paths(self):
         # Read-only classification must not weaken mutation restrictions.
         commands = [

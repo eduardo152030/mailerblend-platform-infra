@@ -16,7 +16,12 @@ COMMAND_KEYS = {"command", "cmd", "script", "code"}
 LOCKFILES = {".terraform.lock.hcl", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock", "cargo.lock", "go.sum"}
 GIT_READ_SUBCOMMANDS = {"status", "diff", "log", "show", "ls-files", "shortlog", "blame", "describe", "reflog", "whatchanged"}
 GIT_VALUE_OPTIONS = {"-C", "--git-dir", "--work-tree", "--namespace", "-c"}
-REDIRECT_OPERATORS = {">>", "<", ">"}
+GIT_WRITE_OPTION_NAMES = {
+    "--output", "--output-file", "--file", "--index-output", "--patch-output",
+    "--format-index-output", "--squash-output", "--result-output", "--filter-output",
+}
+REDIRECT_OPERATORS = {">>", ">"}
+SHELL_CONTROL_TOKENS = {"&&", "||", ";", "|"}
 
 
 def emit(payload: dict) -> None:
@@ -102,63 +107,190 @@ def protected_reason(relative: str) -> str | None:
 
 
 def git_read_only(tokens: list[str]) -> bool:
-    """True when the command is a read-only git invocation (status/diff/log/show, ...).
+    """True when every simple command in the chain is a read-only git invocation.
 
-    Global options such as ``-C <path>`` are skipped; the first non-option token
-    after ``git`` must be a known read-only subcommand. Anything else (push,
-    commit, checkout, reset, rebase, clean, add, ...) is not read-only.
+    The token stream is split on unquoted ``&&``, ``||``, ``;`` and ``|`` so a
+    chain mixing read-only git with any other command (for example
+    ``git status && cp file /tmp/outside``) is not exempted. Within one simple
+    command, global options such as ``-C <path>`` are skipped and the first
+    non-option token after ``git`` must be a known read-only subcommand; every
+    remaining argument is then checked for write-capable options (``--output``,
+    ``--file``, ...) in both ``--opt=value`` and ``--opt value`` forms, because
+    those options write files outside the repository even on read-only
+    subcommands. Anything else (push, commit, checkout, reset, rebase, clean,
+    add, ...) is not read-only.
     """
-    for index, token in enumerate(tokens):
-        if token != "git":
-            continue
+    for segment in split_simple_commands(tokens):
+        if "git" not in segment:
+            return False
+        index = segment.index("git")
         cursor = index + 1
-        while cursor < len(tokens):
-            candidate = tokens[cursor]
+        subcommand_seen = False
+        while cursor < len(segment):
+            candidate = segment[cursor]
             if candidate.startswith("-"):
+                name = candidate.split("=", 1)[0]
+                if name in GIT_WRITE_OPTION_NAMES:
+                    return False
                 if candidate in GIT_VALUE_OPTIONS and "=" not in candidate:
                     cursor += 2
-                else:
-                    cursor += 1
+                    continue
+                cursor += 1
                 continue
-            return candidate.lower() in GIT_READ_SUBCOMMANDS
+            if not subcommand_seen:
+                if candidate.lower() not in GIT_READ_SUBCOMMANDS:
+                    return False
+                subcommand_seen = True
+            elif git_write_option_value(segment, cursor):
+                return False
+            cursor += 1
+        if not subcommand_seen:
+            return False
+    return True
+
+
+def split_simple_commands(tokens: list[str]) -> list[list[str]]:
+    """Split a token stream on unquoted shell control operators.
+
+    ``&&``, ``||``, ``;`` and ``|`` are only treated as separators when they
+    arrive as standalone tokens from the quote-preserving tokenizer, so quoted
+    or escaped occurrences stay inside their word.
+    """
+    segments: list[list[str]] = []
+    current: list[str] = []
+    for token in tokens:
+        if token in SHELL_CONTROL_TOKENS:
+            segments.append(current)
+            current = []
+        else:
+            current.append(token)
+    segments.append(current)
+    return [segment for segment in segments if segment]
+
+
+def git_write_option_value(segment: list[str], index: int) -> bool:
+    """True when ``segment[index]`` is the value of a write-capable git option.
+
+    Only options that consume a separate value (``--output``, ``--file``, ...)
+    are considered; subcommand names and ordinary arguments return False.
+    """
+    candidate = segment[index]
+    if candidate.startswith("-"):
         return False
-    return False
+    previous = segment[index - 1].split("=", 1)[0] if index > 0 else ""
+    return previous.lower() in GIT_WRITE_OPTION_NAMES
 
 
-def redirection_targets(tokens: list[str]) -> list[tuple[str, str]]:
-    """Return (operator, target) pairs for real shell redirection operators.
+def tokenize_shell(command: str) -> list[tuple[str, bool]] | None:
+    """Tokenize shell text into (word, quoted) pairs, quote-preserving.
 
-    Only unquoted operator tokens produced by shlex count; ``>`` or ``>>``
-    embedded inside a quoted string literal is data, not redirection. The
-    target may be attached to the operator token (``>/dev/null``) or be the
-    following token (``> /tmp/out``). FD-duplication targets such as ``&1``
-    are skipped because they reference another descriptor, not a file.
+    Unlike ``shlex.split()``, this keeps quoting context: a word that contains
+    any quoted or escaped character is marked as quoted so downstream checks can
+    treat it as data instead of shell syntax. Unquoted redirection operators are
+    split out even when attached to an adjacent word (``echo x>/tmp/outside``),
+    while ``>`` inside quotes stays part of the quoted word. Returns None when
+    quoting is malformed, so callers fail closed.
+    """
+    tokens: list[tuple[str, bool]] = []
+    current: list[str] = []
+    had_quote = False
+    index = 0
+    length = len(command)
+
+    def flush() -> None:
+        nonlocal current, had_quote
+        if current:
+            tokens.append(("".join(current), had_quote))
+        current = []
+        had_quote = False
+
+    while index < length:
+        char = command[index]
+        if char in SHELL_CONTROL_TOKENS and not had_quote:
+            flush()
+            tokens.append((char, False))
+            index += 1
+            if char == "|" and index < length and command[index] == "|":
+                tokens.append(("|", False))
+                index += 1
+            elif char == "&" and index < length and command[index] == "&":
+                tokens.append(("&", False))
+                index += 1
+            continue
+        if char == "#":
+            break
+        if char.isspace():
+            flush()
+            index += 1
+            continue
+        if char == "\\":
+            if index + 1 < length:
+                current.append(command[index + 1])
+                had_quote = True
+                index += 2
+                continue
+            current.append(char)
+            index += 1
+            continue
+        if char in "'\"":
+            quote = char
+            index += 1
+            while index < length and command[index] != quote:
+                current.append(command[index])
+                index += 1
+            if index >= length:
+                return None
+            had_quote = True
+            index += 1
+            continue
+        if not had_quote and char in "><":
+            flush()
+            operator = char
+            if index + 1 < length and command[index + 1] == char:
+                operator += char
+                index += 1
+            tokens.append((operator, False))
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    flush()
+    return tokens
+
+
+def redirection_targets(tokens: list[tuple[str, bool]]) -> list[tuple[str, str]]:
+    """Return (operator, target) pairs for real output redirection operators.
+
+    Only unquoted ``>`` and ``>>`` operator tokens produced by the tokenizer
+    count; a quoted or escaped leading ``>`` (for example ``echo "> /tmp/x"``)
+    stays inside its word and is data, not redirection. Input-only ``<`` does
+    not open a file for writing and is excluded. The target may be attached to
+    the operator token (``>/dev/null``, ``x>/tmp/out``) or be the following
+    token (``> /tmp/out``). FD-duplication targets such as ``&1`` are skipped
+    because they reference another descriptor, not a file.
     """
     found: list[tuple[str, str]] = []
-    for index, token in enumerate(tokens):
-        match = re.fullmatch(r"(\d*)(>>?|<&?)\s*(.*)", token, re.DOTALL)
-        if not match:
+    for index, (token, quoted) in enumerate(tokens):
+        if quoted or token not in REDIRECT_OPERATORS:
             continue
-        operator = match.group(2)
-        attached = match.group(3)
-        if attached:
-            target = attached
-        elif index + 1 < len(tokens):
-            target = tokens[index + 1]
+        if index + 1 < len(tokens):
+            target_token, target_quoted = tokens[index + 1]
+            if target_quoted:
+                continue
+            target = target_token
         else:
             continue
-        if operator in REDIRECT_OPERATORS and not target.startswith("&"):
-            found.append((operator, target))
+        if not target.startswith("&"):
+            found.append((token, target))
     return found
 
 
 def outside_write_denial(command: str) -> str | None:
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
+    tokens = tokenize_shell(command)
+    if tokens is None:
         return "Malformed shell quoting is denied fail closed."
     lowered = command.lower()
-    read_only_git = git_read_only(tokens)
+    read_only_git = git_read_only([token for token, _ in tokens])
     write_operation = not read_only_git and bool(
         re.search(r"(?:^|[;&|]+\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\b", lowered)
     )
@@ -166,21 +298,22 @@ def outside_write_denial(command: str) -> str | None:
         if target not in {"/dev/null", "/dev/stdout", "/dev/stderr"} and relative_path(target) is None:
             return "Shell writes outside the repository are forbidden."
     if write_operation:
-        for token in tokens:
+        for token, _ in tokens:
             clean = token.strip("'\"")
             if clean.startswith(("/", "~/", "../")) and relative_path(clean) is None:
                 return "Commands mutating paths outside the repository are forbidden."
-    for option in ("--output=", "--output-file=", "--file="):
-        for token in tokens:
-            if token.startswith(option):
-                target = token.split("=", 1)[1]
-                if relative_path(target) is None:
-                    return "Command output outside the repository or through a symlink is forbidden."
+    for index, (token, _) in enumerate(tokens):
+        name, separator, attached = token.partition("=")
+        if name.lower() not in GIT_WRITE_OPTION_NAMES:
+            continue
+        target = attached if separator else (tokens[index + 1][0] if index + 1 < len(tokens) else None)
+        if target and relative_path(target) is None:
+            return "Command output outside the repository or through a symlink is forbidden."
     shell_edit = bool(redirection_targets(tokens)) or bool(
         re.search(r"(?:^|[;&|]+\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
     )
     if shell_edit:
-        for raw in tokens:
+        for raw, _ in tokens:
             relative = relative_path(raw.strip("'\""))
             if relative and protected_reason(relative):
                 return f"Shell edit to protected path denied: {relative}"
