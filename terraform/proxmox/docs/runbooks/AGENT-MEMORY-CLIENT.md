@@ -145,8 +145,11 @@ privileges.
      `servers` schema with `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
      (native bridge) or `clients/vscode/codex-public-adapter-mcp.json` (semantic
      `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR`
-     translates the Windows `${workspaceFolder}` into a WSL path and forwards any
-     `AI_MEMORY_CONFIG_DIR` override (a Linux path inside the target WSL distro).
+     translates the Windows `${workspaceFolder}` into a WSL path and forwards
+     `AI_MEMORY_CONFIG_DIR`. If you overrode `AI_MEMORY_CONFIG_DIR` during key
+     delivery, set its Linux WSL path explicitly in the Windows server's `env`
+     (for example `"AI_MEMORY_CONFIG_DIR": "/home/jainer/.config/infra-agent-memory"`),
+     because `WSLENV` does not read variables set only in a separate WSL shell.
    - **VS Code Remote–WSL:** the MCP subprocess already runs inside WSL, so
      `${workspaceFolder}` is a Linux path. Use `servers` → `type: stdio` →
      `command: "python3"`, `cwd: "${workspaceFolder}/terraform/proxmox/services/infra-agent-memory"`,
