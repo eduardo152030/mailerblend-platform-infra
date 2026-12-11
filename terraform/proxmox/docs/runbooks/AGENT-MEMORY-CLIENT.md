@@ -120,7 +120,8 @@ privileges.
    local_hash=$(sha256sum "$tmp_key" | awk '{print $1}')
    [ "$hash_rc" -eq 0 ] && [ -n "$remote_hash" ] && [ "$local_hash" = "$remote_hash" ] \
      || { echo "Staged key does not match CT640 agent-codex.key; existing key left untouched" >&2; exit 1; }
-   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra status >/dev/null \
+   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+     --workspace mailerblend --project platform-infra status >/dev/null \
      || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
@@ -200,8 +201,11 @@ privileges.
 
 4. **Live certification (gated on step 1):** The earlier provider-quota block
    was lifted by Product Owner direction on 2026-12-11. Once `agent-codex.key`
-   is installed, start a fresh Codex session and run the checks for the server(s)
-   you registered (registering both is required for full dual-path acceptance):
+   is installed, start a fresh Codex session and first run live `tools/list` in
+   that client for every registered server, confirming and recording the expected
+   native (`memory_query`, `memory_read_page`, ...) or adapter (`memory.search`,
+   ...) tool names. Then run the checks for the server(s) you registered
+   (registering both is required for full dual-path acceptance):
    - **Native bridge (`infra-agent-memory`):** invoke read-only `memory_query`
      with explicit `workspace: "mailerblend"`, `project: "platform-infra"`, and
      query `"Codex access"`. Confirm it returns
