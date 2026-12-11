@@ -1,3 +1,11 @@
+## Fase 7 · Fase VI Agente autónomo de conocimiento MCA (#378) · DONE
+
+11 de diciembre de 2026 (Europe/Madrid). [Issue #378](https://github.com/eduardo152030/mailerblend-platform-infra/issues/378) ·
+[Plan](planes/PHASE6-MCA-KNOWLEDGE-AGENT-PLAN.md) · [Informe](planes/PHASE6-MCA-KNOWLEDGE-AGENT-REPORT.md).
+MCA (Qwen4 local) completó el flujo integral de Content Agent: credencial Outline `0600` en WSL,
+ficha canónica AI-Memory CT640 sin duplicados (rev. 21), diagrama Draw.io nativo editable (CT634) y
+secuencia PlantUML idempotente (CT635), onboarding multi-agente, memoria en CT640 y aviso EVA `DELIVERED`.
+
 ## Fase 7 · Política interina de espera determinista para agentes · APPROVED / CONTROLLED DAILY USAGE
 
 11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)

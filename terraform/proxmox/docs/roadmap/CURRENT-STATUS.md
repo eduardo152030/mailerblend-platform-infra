@@ -1,3 +1,17 @@
+## Plataforma de conocimiento — Fase VI Agente autónomo MCA · DONE (2026-12-11)
+
+11 de diciembre de 2026 (Europe/Madrid). [Issue #378](https://github.com/eduardo152030/mailerblend-platform-infra/issues/378)
+· [Plan](planes/PHASE6-MCA-KNOWLEDGE-AGENT-PLAN.md) · [Informe](planes/PHASE6-MCA-KNOWLEDGE-AGENT-REPORT.md).
+MCA (`qwen4-35b-a3b-ud-iq4_xs`, supervisado por KIMI_MOONSHOT_AI) quedó operativo como Content Agent
+autónomo: almacén privado WSL `~/.config/knowledge-platform/agent.env` (`0700`/`0600`) con clave unificada
+de mínimo privilegio y cargador versionado `scripts/knowledge-platform/agent_env.py` (8 tests unitarios).
+Ficha canónica [AI-Memory · Arquitectura, integración y operación (CT640)](https://infra-doc.mailerblend.com/doc/ai-memory-arquitectura-integracion-y-operacion-ct640-x7dLdKIQ45)
+creada sin duplicados (UUID `93ebe37f-bc12-4e63-ae13-817918ef77de`, rev. 21), con diagrama nativo Draw.io
+editable (CT634, reapertura y segunda edición verificadas) y diagrama de secuencia PlantUML (CT635, PNG +
+fuente, idempotencia `unchanged`). Onboarding multi-agente de 13 pasos documentado. Lecciones persistidas
+en CT640 (`agent-mca`), revisión independiente Kimi aplicada y notificación EVA Telegram `DELIVERED`.
+Pendientes: integración del PR por el PO, purga admin de 2 reservas huérfanas sin bytes y gates #329/#330.
+
 ## AI-Memory — Desbloqueo de acceso Codex · KEY DELIVERY + CERTIFICATION PENDING (2026-12-11)
 
 11 de diciembre de 2026 (Europe/Madrid). El Product Owner confirmó que Codex vuelve a estar
@@ -2347,3 +2361,18 @@ y autenticación compuesta PASS. El mensaje llegó a correo no deseado
 de referencias legadas se completó en solo lectura. El relay sigue con la
 configuración aceptada.
 [Plan y evidencia](planes/CT632-SENDER-TRANSLATION-PLAN.md).
+
+## Fase 7 · Identidades lógicas de agentes en notificaciones EVA · DONE
+
+10/12/2026 Europe/Madrid. Issue #333 implementada (PR #365, aprobada por el PO
+en `f55f0e41` con excepción de gobernanza para esta entrega y auditoría
+retrospectiva Codex obligatoria). Merge `292c117a`; despliegue controlado en
+CT622 con drenaje de outbox y backup de `.env`; producción en
+`eva-backend:sha-292c117ac4c506be380a519715155e46077ce241`. Registry de
+identidades versionado (kimi→KIMI_MOONSHOT_AI, mac-ai→MCA, codex→Codex,
+cline→legacy no atribuida); verificación real Kimi DELIVERED (Telegram 4476).
+Idempotencia, health, métricas ready=1 y 401 de monitoring verificados.
+Pendientes: emisión real MCA desde el Mac (clave `mac-ai` provisionada
+servidor-side), clave Codex productiva (#316) y scrape Prometheus de
+agent-notifications en CT610 (ausente previamente; requiere autorización).
+[Plan](planes/AGENT-IDENTITY-DISPLAY-333.md).
