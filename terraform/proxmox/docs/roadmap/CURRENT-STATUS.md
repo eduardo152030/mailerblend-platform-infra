@@ -2344,3 +2344,18 @@ y autenticación compuesta PASS. El mensaje llegó a correo no deseado
 de referencias legadas se completó en solo lectura. El relay sigue con la
 configuración aceptada.
 [Plan y evidencia](planes/CT632-SENDER-TRANSLATION-PLAN.md).
+
+## Fase 7 · Identidades lógicas de agentes en notificaciones EVA · DONE
+
+10/12/2026 Europe/Madrid. Issue #333 implementada (PR #365, aprobada por el PO
+en `f55f0e41` con excepción de gobernanza para esta entrega y auditoría
+retrospectiva Codex obligatoria). Merge `292c117a`; despliegue controlado en
+CT622 con drenaje de outbox y backup de `.env`; producción en
+`eva-backend:sha-292c117ac4c506be380a519715155e46077ce241`. Registry de
+identidades versionado (kimi→KIMI_MOONSHOT_AI, mac-ai→MCA, codex→Codex,
+cline→legacy no atribuida); verificación real Kimi DELIVERED (Telegram 4476).
+Idempotencia, health, métricas ready=1 y 401 de monitoring verificados.
+Pendientes: emisión real MCA desde el Mac (clave `mac-ai` provisionada
+servidor-side), clave Codex productiva (#316) y scrape Prometheus de
+agent-notifications en CT610 (ausente previamente; requiere autorización).
+[Plan](planes/AGENT-IDENTITY-DISPLAY-333.md).
