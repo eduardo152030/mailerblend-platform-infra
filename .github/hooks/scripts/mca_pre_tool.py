@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parents[3]
 PATH_KEYS = {"path", "filepath", "file", "targetpath", "notebookpath", "uri", "files"}
 COMMAND_KEYS = {"command", "cmd", "script", "code"}
 LOCKFILES = {".terraform.lock.hcl", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock", "cargo.lock", "go.sum"}
+GIT_READ_SUBCOMMANDS = {"status", "diff", "log", "show", "ls-files", "shortlog", "blame", "describe", "reflog", "whatchanged"}
+GIT_VALUE_OPTIONS = {"-C", "--git-dir", "--work-tree", "--namespace", "-c"}
+REDIRECT_OPERATORS = {">>", "<", ">"}
 
 
 def emit(payload: dict) -> None:
@@ -98,15 +101,68 @@ def protected_reason(relative: str) -> str | None:
     return None
 
 
+def git_read_only(tokens: list[str]) -> bool:
+    """True when the command is a read-only git invocation (status/diff/log/show, ...).
+
+    Global options such as ``-C <path>`` are skipped; the first non-option token
+    after ``git`` must be a known read-only subcommand. Anything else (push,
+    commit, checkout, reset, rebase, clean, add, ...) is not read-only.
+    """
+    for index, token in enumerate(tokens):
+        if token != "git":
+            continue
+        cursor = index + 1
+        while cursor < len(tokens):
+            candidate = tokens[cursor]
+            if candidate.startswith("-"):
+                if candidate in GIT_VALUE_OPTIONS and "=" not in candidate:
+                    cursor += 2
+                else:
+                    cursor += 1
+                continue
+            return candidate.lower() in GIT_READ_SUBCOMMANDS
+        return False
+    return False
+
+
+def redirection_targets(tokens: list[str]) -> list[tuple[str, str]]:
+    """Return (operator, target) pairs for real shell redirection operators.
+
+    Only unquoted operator tokens produced by shlex count; ``>`` or ``>>``
+    embedded inside a quoted string literal is data, not redirection. The
+    target may be attached to the operator token (``>/dev/null``) or be the
+    following token (``> /tmp/out``). FD-duplication targets such as ``&1``
+    are skipped because they reference another descriptor, not a file.
+    """
+    found: list[tuple[str, str]] = []
+    for index, token in enumerate(tokens):
+        match = re.fullmatch(r"(\d*)(>>?|<&?)\s*(.*)", token, re.DOTALL)
+        if not match:
+            continue
+        operator = match.group(2)
+        attached = match.group(3)
+        if attached:
+            target = attached
+        elif index + 1 < len(tokens):
+            target = tokens[index + 1]
+        else:
+            continue
+        if operator in REDIRECT_OPERATORS and not target.startswith("&"):
+            found.append((operator, target))
+    return found
+
+
 def outside_write_denial(command: str) -> str | None:
     try:
         tokens = shlex.split(command)
     except ValueError:
         return "Malformed shell quoting is denied fail closed."
     lowered = command.lower()
-    write_operation = bool(re.search(r"(?:^|[;&|]+\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\b", lowered))
-    for match in re.finditer(r"(?<![0-9])>>?\s*([^\s;&|]+)|[0-9]>>?\s*([^\s;&|]+)", command):
-        target = next(item for item in match.groups() if item)
+    read_only_git = git_read_only(tokens)
+    write_operation = not read_only_git and bool(
+        re.search(r"(?:^|[;&|]+\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\b", lowered)
+    )
+    for operator, target in redirection_targets(tokens):
         if target not in {"/dev/null", "/dev/stdout", "/dev/stderr"} and relative_path(target) is None:
             return "Shell writes outside the repository are forbidden."
     if write_operation:
@@ -120,7 +176,9 @@ def outside_write_denial(command: str) -> str | None:
                 target = token.split("=", 1)[1]
                 if relative_path(target) is None:
                     return "Command output outside the repository or through a symlink is forbidden."
-    shell_edit = re.search(r">|(?:^|[;&|]+\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
+    shell_edit = bool(redirection_targets(tokens)) or bool(
+        re.search(r"(?:^|[;&|]+\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
+    )
     if shell_edit:
         for raw in tokens:
             relative = relative_path(raw.strip("'\""))

@@ -77,6 +77,76 @@ class GuardrailTests(unittest.TestCase):
         payload = event("execute/runInTerminal", {"command": "python3 -m unittest discover -s tests -v"})
         self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
 
+    def test_readonly_git_with_repo_root_not_denied(self):
+        # Issue #331 FP1: read-only git -C <repo-root> must not be misclassified
+        # as a write/mutation operation in either workspace layout.
+        commands = [
+            f"git -C {ROOT} status",
+            f"git -C {ROOT} diff --check",
+            f"git -C {ROOT} log --oneline -5",
+            f"git -C {ROOT} show HEAD",
+            "git -C terraform/proxmox status",
+            "git status",
+            "git diff --check",
+            "git log --oneline -5",
+            "git show HEAD",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_readonly_git_control_case_with_redirection_allowed(self):
+        # Control case that already passed and must keep passing.
+        for command in ("git status >/dev/null 2>&1", "git diff --check > /dev/null"):
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_quoted_redirection_shaped_string_allowed(self):
+        # Issue #331 FP2: quoted text containing a redirection-shaped string is
+        # data, not a shell redirection operator.
+        commands = [
+            'echo "see docs > /tmp/guide"',
+            "grep 'a > /etc/passwd' file.txt",
+            'git commit -m "fix: a > b"',
+            'echo "x >> y"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_unquoted_outside_redirection_still_denied(self):
+        # Negative cases proving the token-based redirection detection keeps
+        # genuine unquoted outside-repository writes denied.
+        commands = [
+            "echo x > /tmp/outside",
+            "echo hi >> /tmp/outside",
+            "cat src && cp dst /tmp/outside",
+            "python3 -c 'print(1)' > /tmp/mca-outside",
+            "grep 'a > /etc/passwd' file.txt > /tmp/outside",
+            "git log --output=/tmp/evil",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_mutating_git_still_denied_with_outside_paths(self):
+        # Read-only classification must not weaken mutation restrictions.
+        commands = [
+            "git push origin HEAD",
+            "git reset --hard HEAD",
+            "git rebase main",
+            "git clean -fd",
+            f"git -C {ROOT} push origin HEAD",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
     def test_planner_can_only_write_plan_and_state(self):
         for path in ("PLAN.md", "STATE.md"):
             self.assertEqual(self.decision(event(tool_input={"filePath": path}), "planner"), None)
