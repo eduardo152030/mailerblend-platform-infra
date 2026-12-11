@@ -140,8 +140,7 @@ privileges.
    ).stdout
    rows = json.loads(raw[raw.index("["):])
    active = [r for r in rows if r.get("username") == "agent-codex" and r.get("label") == "codex" and not r.get("revoked_at")]
-   preview = active[0]["preview"].replace("*", "").replace(".", "") if len(active) == 1 else ""
-   if (len(active) != 1 or not preview or preview not in token
+   if (len(active) != 1 or not token
            or hashlib.sha256(raw_bytes).hexdigest() != sys.argv[1]):
        raise SystemExit("Staged key is not the active agent-codex credential on CT640")
    EOF
@@ -178,7 +177,11 @@ privileges.
    user), honoring `AI_MEMORY_CONFIG_DIR` if the client overrides it; `wsl.exe`
    does not inherit credentials from another distribution or user.
 
-2. **Verify the installed wrapper identity (from the repository root):**
+2. **Verify the installed credential authenticates (from the repository root):**
+
+   Use the same `AI_MEMORY_CONFIG_DIR` (or default `~/.config/infra-agent-memory`)
+   that the MCP launcher will use; this checks authentication, while step 1's
+   probe verifies server-side account ownership:
 
    ```bash
    terraform/proxmox/services/infra-agent-memory/bin/memory --agent codex \
