@@ -67,38 +67,36 @@ privileges.
 1. **Operator/PO-only atomic key delivery.** Because `/etc/infra-agent-memory/secrets`
    is root-only (`0700`) on CT640, the Product Owner or an explicitly authorized
    operator must install the key without printing it to stdout, shell history,
-   GitHub, Outline or Agent Memory.
-
-   First, run the mandatory read-only [Rule 18](../../.clinerules/18-pve-host-credentials.md)
-   pre-flight integrity check (and repeat it after delivery). **STOP and escalate
-   to the Product Owner** if the root account state or shadow hash changes:
-
-   ```bash
-   ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
-   ```
-
-   Stage into a private `0600` temporary file and replace the destination only
-   after SSH and format validation succeed, so a failed retry never truncates an
-   existing working key:
+   GitHub, Outline or Agent Memory. Run the single fail-closed block below: it
+   requires a valid root-integrity baseline ([Rule 18](../../.clinerules/18-pve-host-credentials.md))
+   before delivery, stages into a private `0600` temporary file (never truncating
+   an existing key on failure), and verifies the baseline is unchanged afterward.
+   Any failure stops execution; **STOP and escalate to the Product Owner** on any
+   root status/hash mismatch:
 
    ```bash
+   set -euo pipefail
+   pre_state=$(ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+     'bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\''')
    install -d -m 700 ~/.config/infra-agent-memory
    tmp_key=$(mktemp ~/.config/infra-agent-memory/.agent-codex.key.XXXXXX)
-   chmod 600 "$tmp_key"
    trap 'rm -f "$tmp_key"' EXIT
-   if ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" \
-     && [ "$(stat -c '%a' "$tmp_key")" = "600" ] \
-     && python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key" \
-     && mv -fT "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key; then
-     trap - EXIT
-     echo "agent-codex.key installed and validated"
-   else
-     echo "Key delivery failed validation; existing key left untouched" >&2
-     exit 1
-   fi
+   chmod 600 "$tmp_key"
+   ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+     'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key"
+   [ "$(stat -c '%a' "$tmp_key")" = "600" ]
+   python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key"
+   mv -fT "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key
+   trap - EXIT
+   post_state=$(ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+     'bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\''')
+   [ "$pre_state" = "$post_state" ] || { echo "PVE root integrity changed; STOP and escalate to PO" >&2; exit 1; }
+   echo "agent-codex.key installed, validated, and PVE root state unchanged"
    ```
+
+   Install both `agent-codex.key` and `ca.crt` in the **exact WSL distribution
+   and Unix user** the MCP client launches (for example `wsl -d Ubuntu` default
+   user); `wsl.exe` does not inherit credentials from another distribution or user.
 
 2. **Verify the wrapper identity (from the repository root, no secrets printed):**
 
