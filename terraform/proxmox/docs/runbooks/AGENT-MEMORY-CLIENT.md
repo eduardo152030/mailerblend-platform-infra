@@ -76,10 +76,18 @@ privileges.
 
    ```bash
    set -euo pipefail
-   git rev-parse --show-toplevel >/dev/null
-   wrapper=terraform/proxmox/services/infra-agent-memory/bin/memory
+   repo_root=$(git rev-parse --show-toplevel)
+   wrapper="$repo_root/terraform/proxmox/services/infra-agent-memory/bin/memory"
+   [ -x "$wrapper" ] || { echo "Run from a checkout containing infra-agent-memory" >&2; exit 1; }
    cfg_dir=${AI_MEMORY_CONFIG_DIR:-$HOME/.config/infra-agent-memory}
-   [ -f "$cfg_dir/ca.crt" ] && [ ! -L "$cfg_dir/ca.crt" ] || { echo "Install the pinned ca.crt in $cfg_dir first (step 2 above)" >&2; exit 1; }
+   python3 - "$cfg_dir/ca.crt" <<'PY'
+import pathlib, ssl, stat, sys
+p = pathlib.Path(sys.argv[1])
+st = p.lstat()
+if p.is_symlink() or not p.is_file() or (st.st_mode & ~0o600):
+    sys.exit("ca.crt must be a regular non-symlink file with mode 0600 or stricter")
+ssl.create_default_context(cafile=str(p))
+PY
    ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve)
    root_check='bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
    pre_state=$("${ssh_pve[@]}" "$root_check")
