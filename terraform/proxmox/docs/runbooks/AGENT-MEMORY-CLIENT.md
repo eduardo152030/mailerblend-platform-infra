@@ -123,6 +123,19 @@ privileges.
    "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
      --workspace mailerblend --project platform-infra status >/dev/null \
      || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
+   # Verify server-side account ownership before replacing any existing key.
+   probe_path="scratch/codex-key-owner-$(basename "$tmp_key").md"
+   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+     --workspace mailerblend --project platform-infra write \
+     --path "$probe_path" --title "Codex key ownership probe" --body "Ownership verification probe."
+   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+     --workspace mailerblend --project platform-infra read --path "$probe_path" \
+     | head -n 5 | grep -q '^author: agent-codex ' \
+     || { echo "Staged key is not owned by agent-codex on CT640; existing key left untouched" >&2; exit 1; }
+   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+     --workspace mailerblend --project platform-infra write \
+     --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable ownership probe; no operational content." \
+     || echo "Warning: probe tombstone update failed (ownership already verified)" >&2
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
    echo "agent-codex.key verified, authenticated, installed, and PVE root state unchanged"
