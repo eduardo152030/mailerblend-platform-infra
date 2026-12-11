@@ -5,7 +5,7 @@
       "args": [
         "--distribution", "Ubuntu",
         "--exec", "bash", "-c",
-        "AI_MEMORY_REPO_ROOT=${AI_MEMORY_REPO_ROOT:?AI_MEMORY_REPO_ROOT must be set} && cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && AI_MEMORY_AGENT=codex python3 bin/memory-adapter"
+        "AI_MEMORY_REPO_ROOT=${AI_MEMORY_REPO_ROOT:?AI_MEMORY_REPO_ROOT must be set} && cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && AI_MEMORY_AGENT=codex python3 bin/memory-adapter --agent codex"
       ],
       "env": {
         "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",

@@ -189,7 +189,7 @@ privileges.
 
    [mcp_servers.infra-agent-memory-public]
    command = "wsl"
-   args = ["--distribution", "Ubuntu", "--exec", "bash", "-c", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && exec python3 bin/memory-adapter"]
+   args = ["--distribution", "Ubuntu", "--exec", "bash", "-c", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && exec python3 bin/memory-adapter --agent codex"]
    env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR" }
    ```
@@ -205,10 +205,12 @@ privileges.
      `memory_read_page` with that `path`, `workspace`, and `project`, and confirm
      its frontmatter has `last_modified_by.username == "agent-kimi"`.
    - **Public adapter (`infra-agent-memory-public`):** invoke `memory.search`
-     scoped to `workspace: "mailerblend"`, `project: "platform-infra"`. Because
-     `emit_event` can spool locally on failure, do not treat search hits alone as
-     a write pass: confirm on CT640 that the matching `memory.retrieved` page
-     under `_events/` was persisted with server-recorded author `agent-codex`.
+     scoped to `workspace: "mailerblend"`, `project: "platform-infra"`, query
+     `"Codex access"`, and a fresh unique `correlation_id` (for example a UUID).
+     Because `emit_event` can spool locally on failure, do not treat search hits
+     or older events as a write pass: confirm on CT640 that the `memory.retrieved`
+     page under `_events/` carrying that exact `correlation_id` was persisted with
+     server-recorded author `agent-codex`.
    - **Adapter-only setup:** certify the adapter check alone and record native
      L1 as untested; do not claim full native certification from one path.
    Record the session evidence in #361; protocol-level wrapper tests alone do
