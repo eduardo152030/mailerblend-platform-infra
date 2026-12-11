@@ -45,8 +45,13 @@ LAUNCH_JSON=$(bin/launch-mca-run.sh --task-id mi-tarea --workdir "$PWD" \
   --project platform-infra --prompt "Implementa el cambio acotado")
 RUN_DIR=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["run_dir"])' <<< "$LAUNCH_JSON")
 
-# 2. Espera determinista (una única llamada bloqueante local, acotada por el runtime).
+# 2a. Espera determinista en primer plano (tope de 295 s para kimi-code-cli).
 bin/wait-mca.sh mi-tarea --run-dir "$RUN_DIR" --runtime kimi-code-cli > /tmp/wait-result.json
+
+# 2b. Alternativa sin despertares intermedios: en Kimi CLI, invocar con la herramienta Bash
+#     run_in_background=true y disable_timeout=true, añadiendo --background (usa 2700 s de política).
+#     Al llegar la notificación task.completed, comprobar que state == "EXITED" antes de darla por terminada.
+bin/wait-mca.sh mi-tarea --run-dir "$RUN_DIR" --runtime kimi-code-cli --background > /tmp/wait-result.json
 
 # 3. Registrar resumen compacto en AI-Memory (tolerante a indisponibilidad).
 bin/wait-memory-report --run-dir "$RUN_DIR" --result-file /tmp/wait-result.json \
@@ -86,7 +91,7 @@ estáticos. Nunca se incluyen comandos, prompts ni extractos del log.
 | 2 | `USAGE` | Argumentos, configuración, ruta o snapshot de política inválidos/no autorizados. |
 | 3 | `REPETITION_OBSERVED` | Umbral de repetición alcanzado **solo si** `escalate_on_repetition=true` (desactivado por defecto). Sustituye al nombre `LOOPING` para no afirmar un bucle real. |
 | 4 | `IDLE` | Ausencia de actividad en el log **solo si** `escalate_on_idle=true` (desactivado por defecto). Nunca equivale a `STALLED`. |
-| 5 | `STILL_RUNNING` | Presupuesto máximo de observación agotado o monitor interrumpido; el agente sigue vivo. |
+| 5 | `STILL_RUNNING` | Presupuesto máximo de observación (2700 s por defecto) agotado o monitor interrumpido. **`process_state: "RUNNING"` y `task_outcome: "NONE"`**: el agente sigue vivo y la tarea NO ha terminado. La notificación `task.completed` del CLI sobre el monitor no equivale a finalización de la tarea salvo que `state == "EXITED"`. |
 | 6 | `INVALID_EXIT` | Exit file vacío, malformado, fuera de rango o anterior al inicio de la ejecución. |
 | 7 | `MONITOR_ERROR` | Telemetría ausente/ilegible, symlink rechazado o exit status ausente tras finalizar el proceso. |
 
@@ -94,7 +99,10 @@ Campos principales: `schema_version`, `task_id`, `run_id`, `state`, `process_sta
 `activity_assessment`, `task_outcome`, `telemetry_status`, `policy_version`, `policy_hash`,
 `policy_source`, `policy_status`, `elapsed_seconds`, `agent_exit_code`, `reason_code` y
 `observations` (`monitor_checks`, `diagnostic_checks`, `idle_seconds`, `repeats`, `action_hash`,
-`completion_detection_latency_ms`).
+`completion_detection_latency_ms`), `effective_policy` (presupuesto y umbrales realmente aplicados
+tras tope de runtime o modo `--background`) y `cli_overrides`. `activity_assessment` solo es
+`ACTIVE` si se observó escritura del log durante la espera; si no hay evidencia suficiente es
+`UNKNOWN` (nunca se asume `ACTIVE` por defecto).
 
 ## 6. Política del supervisor y compatibilidad de wake-up
 
@@ -105,7 +113,7 @@ de autorización necesaria o la imposibilidad de continuar la espera bloqueante.
 
 | Runtime | Capacidad verificada (solo lectura) | Estrategia de espera soportada | Límite / restricción |
 |---|---|---|---|
-| **Kimi Code CLI 2.9.0** (comercial KIMI_MOONSHOT_AI) | `Bash` foreground: defecto 60 s, **máx 300 s**. Al agotarse pasa a background sin matar. En background admite `disable_timeout=true`. `WaitFor` es **experimental desactivado** (`KIMI_CODE_EXPERIMENTAL_WAIT_FOR`), limitado a **1–90 s** por llamada y solo espera *slots* desacoplados de la propia sesión del CLI. Soporta `-p` y `-S`/`-c`. | (a) Primer plano: `wait-mca.sh ... --runtime kimi-code-cli` (hasta 295 s; cada reinvocación vuelve a llamar al modelo comercial). (b) **Sin despertares intermedios:** ejecutar `wait-mca.sh` con `Bash(run_in_background=true, disable_timeout=true)`; el monitor local espera con `pidfd` y el CLI entrega **una única notificación `task.completed`** al finalizar. | En modo background sigue requiriendo **1 turno de inferencia al completar** (no cero) y que el CLI supervisor siga vivo (si se cierra, la tarea queda `lost`, aunque MCA sobrevive). `WaitFor` no elimina inferencias: cada retorno (≤90 s) invoca al modelo (~20 turnos en 30 min, peor que 6 tramos de 295 s). La reactivación autónoma en TUI ociosa no está verificada en vivo. |
+| **Kimi Code CLI 2.9.0** (comercial KIMI_MOONSHOT_AI) | `Bash` foreground: defecto 60 s, **máx 300 s**. Al agotarse pasa a background sin matar. En background admite `disable_timeout=true`. `WaitFor` es **experimental desactivado** (`KIMI_CODE_EXPERIMENTAL_WAIT_FOR`), limitado a **1–90 s** por llamada y solo espera *slots* desacoplados de la propia sesión del CLI. Soporta `-p` y `-S`/`-c`. | (a) Primer plano: `wait-mca.sh ... --runtime kimi-code-cli` (hasta 295 s; cada reinvocación vuelve a llamar al modelo comercial). (b) **Sin despertares intermedios:** ejecutar `wait-mca.sh ... --runtime kimi-code-cli --background` con `Bash(run_in_background=true, disable_timeout=true)`; el flag `--background` usa los 2700 s completos de la política y el CLI entrega **una única notificación `task.completed`** al finalizar. | En modo background sigue requiriendo **1 turno de inferencia al completar** (no cero) y que el CLI supervisor siga vivo (si se cierra, la tarea queda `lost`, aunque MCA sobrevive). Si el presupuesto de 2700 s vence con `STILL_RUNNING`, `process_state` sigue en `RUNNING`. `WaitFor` no elimina inferencias (~20 turnos en 30 min). |
 | **MCA** (`mac-coding-agent` 2.9.0 sobre Qwen4 local) | `Bash` con las mismas cotas del framework, pero `[tools] enabled` en `agent-home/config.toml` solo habilita `Read, Write, Edit, Bash, Glob, Grep` (`WaitFor` deshabilitado). Proveedor fijo `http://192.168.1.61:8080/v1`. | Como ejecutor, se lanza mediante `launch-mca-run.sh` en sesión de proceso propia. | Nunca cambia a proveedor comercial; su inferencia es local. |
 | **Cline (VS Code)** | `run_commands` con `timeout` configurable en el comando. | Llamada bloqueante local acotada por perfil `cline` (`120 s` por defecto). | El timeout de la herramienta no termina al agente lanzado por `launch-mca-run.sh`. |
 | **Codex CLI** | **No ejecutado** por prohibición expresa de la misión. | Pendiente de verificación de `--help` cuando el PO lo autorice. | Sin capacidades asumidas ni relanzamiento automático. |
@@ -184,16 +192,19 @@ Ejecutada el 2026-12-10 en `/tmp/phase7-real-ab` (evidencia sanitizada en
 [`docs/evidence/phase7-wait/real-agent-ab-latest.json`](evidence/phase7-wait/real-agent-ab-latest.json))
 con KIMI_MOONSHOT_AI (`kimi -p --output-format stream-json`) supervisando tareas de 35 s:
 
-- **Control (`sleep 12` + `ls`):** 3 llamadas de sondeo (6 turnos de asistente, 5 tool calls, 55.6 s).
-- **Tratamiento (`launch-mca-run.sh` + `wait-mca.sh`):** **1 llamada bloqueante** al monitor con
-  detección de finalización en **28 ms**; el brazo realizó 2 llamadas extra de verificación porque
-  un `done.flag` relativo se escribió en el cwd de lanzamiento y no en `run_dir`.
+- **Llamadas de espera:** el control (`sleep 12` + `ls`) requirió **3 llamadas de sondeo** frente a
+  **1 llamada bloqueante** de `wait-mca.sh` en tratamiento (detección en **28 ms**).
+- **Turnos totales del supervisor:** permanecieron en **6 vs 6** (5 tool calls en ambos brazos): en
+  tratamiento, Kimi realizó 2 llamadas extra de verificación porque un `done.flag` relativo se
+  escribió en el cwd de lanzamiento y no en `run_dir`. Por tanto, **no se reduce el número total de
+  turnos en tareas cortas**; el beneficio crece con la duración (un sondeo de 28 s en una tarea de
+  900 s implicaría ~32 turnos frente a 4 tramos de 295 s o 1 espera en background).
 - **MCA real (`prime.py` + `test_prime.py`):** MCA escribió ambos archivos y pasó 6 tests
   unitarios (`OK`); `wait-mca.sh` devolvió `EXITED` con `agent_exit_code=0` en ~38 s. Kimi llamó
   primero a `wait-mca.sh` sin ruta absoluta (`command not found`, exit 127) y reintentó con la
-  ruta completa (2 llamadas al monitor).
-- **Tokens comerciales:** `stream-json` de Kimi CLI 2.9.0 expone turnos y tool calls, pero no
-  contadores de tokens; se reportan como `null` (no fabricados).
+  ruta completa (2 llamadas al monitor; 7 turnos totales).
+- **Ahorro de tokens comerciales:** **NO medido**. `stream-json` de Kimi CLI 2.9.0 expone turnos y
+  tool calls, pero no contadores de tokens; se reportan como `null` (no fabricados).
 
 ## 9. Integración con AI-Memory
 
@@ -201,9 +212,13 @@ con KIMI_MOONSHOT_AI (`kimi -p --output-format stream-json`) supervisando tareas
 `memory-adapter` (`emit_event`), con `event_id` determinista (`uuid5` de `run_id`) para
 idempotencia y spool local en caso de fallo de red. Nunca emite eventos por chequeo del monitor.
 
-Registra identidades de agente/supervisor, proyecto, `task_id`, `run_id`, versión/hash de
-política, duración de espera, latencia de detección, chequeos locales, llamadas/reinvocaciones
-del supervisor cuando se midan y referencia de evidencia. Solo invoca
+Vincula la evidencia al scope autorizado de `TASK.json` (`workspace`, `project`) rechazando
+overrides de scope conflictivos (exit 2), y distingue `executor_agent`, `supervisor_agent` y
+`reporting_agent` (identidad autenticada). La clave idempotente `uuid5` incluye la fase de ciclo
+de vida (`interim` vs `terminal`) y el estado: un `STILL_RUNNING` intermedio **nunca** impide
+registrar el resumen terminal definitivo del mismo `run_id`, y los reintentos terminales siguen
+siendo idempotentes. Valida esquema del resultado (objeto JSON ≤64 KiB, estado conocido,
+`elapsed_seconds` acotado) y contadores enteros no negativos. Solo invoca
 `memory.record_context_usage` si se aportan contadores reales de tokens; en caso contrario los
 campos quedan en `null`. La indisponibilidad de AI-Memory nunca bloquea la ejecución local.
 

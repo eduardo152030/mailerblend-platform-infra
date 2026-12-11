@@ -19,21 +19,34 @@ wpl = SourceFileLoader("wait_policy_lib", str(BIN_DIR / "wait-policy-lib")).load
 adapter = SourceFileLoader("memory_adapter", str(BIN_DIR / "memory-adapter")).load_module()
 memory = adapter.memory
 
+MAX_RESULT_BYTES = 65536
+VALID_STATES = {"EXITED", "USAGE", "REPETITION_OBSERVED", "IDLE", "STILL_RUNNING", "INVALID_EXIT", "MONITOR_ERROR"}
+TERMINAL_STATES = {"EXITED", "INVALID_EXIT", "MONITOR_ERROR", "USAGE"}
+
+
+def nonnegative_int(value: str) -> int:
+    if not value.isdigit():
+        raise argparse.ArgumentTypeError("counter must be a nonnegative integer")
+    number = int(value)
+    if number > 10**12:
+        raise argparse.ArgumentTypeError("counter exceeds maximum")
+    return number
+
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="wait-memory-report")
     p.add_argument("--run-dir", required=True)
-    p.add_argument("--result-file", help="JSON output from wait-mca.sh (defaults to stdin if '-')")
+    p.add_argument("--result-file", help="JSON output from wait-mca.sh (or '-' for stdin)")
     p.add_argument("--agent", default=os.getenv("AI_MEMORY_AGENT", "mca"))
     p.add_argument("--server", default=os.getenv("AI_MEMORY_SERVER_URL", memory.DEFAULT_SERVER))
     p.add_argument("--workspace")
     p.add_argument("--project")
-    p.add_argument("--supervisor-calls", type=int, default=None)
-    p.add_argument("--supervisor-reinvocations", type=int, default=None)
-    p.add_argument("--inference-requests", type=int, default=None)
-    p.add_argument("--input-tokens", type=int, default=None)
-    p.add_argument("--output-tokens", type=int, default=None)
-    p.add_argument("--cached-tokens", type=int, default=None)
+    p.add_argument("--supervisor-calls", type=nonnegative_int, default=None)
+    p.add_argument("--supervisor-reinvocations", type=nonnegative_int, default=None)
+    p.add_argument("--inference-requests", type=nonnegative_int, default=None)
+    p.add_argument("--input-tokens", type=nonnegative_int, default=None)
+    p.add_argument("--output-tokens", type=nonnegative_int, default=None)
+    p.add_argument("--cached-tokens", type=nonnegative_int, default=None)
     p.add_argument("--evidence-reference", default="")
     args = p.parse_args(argv)
 
@@ -42,36 +55,71 @@ def main(argv: list[str] | None = None) -> int:
         if not args.result_file:
             print("error: --result-file required", file=sys.stderr)
             return 2
-        raw_result = sys.stdin.read() if args.result_file == "-" else Path(args.result_file).read_text(encoding="utf-8")
-        result = json.loads(raw_result)
+        if args.result_file == "-":
+            raw_result = sys.stdin.read(MAX_RESULT_BYTES + 1)
+            if len(raw_result) > MAX_RESULT_BYTES:
+                raise wpl.PolicyError("OVERSIZED_CONFIG", "stdin result exceeds size limit")
+            result = json.loads(raw_result)
+        else:
+            result = wpl.read_bounded_json(Path(args.result_file), MAX_RESULT_BYTES)
+        if not isinstance(result, dict):
+            raise wpl.PolicyError("MALFORMED_CONFIG", "result JSON must be an object")
+        state = result.get("state")
+        if state not in VALID_STATES:
+            raise wpl.PolicyError("MALFORMED_CONFIG", f"unsupported result state: {state!r}")
+        elapsed = result.get("elapsed_seconds")
+        if isinstance(elapsed, bool) or not isinstance(elapsed, (int, float)) or not (0 <= elapsed <= 86400):
+            raise wpl.PolicyError("MALFORMED_CONFIG", "invalid elapsed_seconds in result")
+        if not isinstance(result.get("run_id"), str) or not wpl.RUN_ID_RE.fullmatch(result["run_id"]):
+            raise wpl.PolicyError("MALFORMED_CONFIG", "invalid run_id in result")
+
         meta = wpl.read_bounded_json(run_dir / "TASK.json")
         if result.get("run_id") != meta.get("run_id") or result.get("policy_hash") != meta.get("policy_hash"):
             print("error: result run_id/policy_hash does not match TASK.json", file=sys.stderr)
             return 2
-        agent = memory.normalize_agent(args.agent)
+        reporting_agent = memory.normalize_agent(args.agent)
         if not memory.is_approved_url(args.server):
             print("error: unapproved AI-Memory server URL", file=sys.stderr)
             return 2
+        # Bind evidence to the run's authorized scope when present; reject conflicting overrides.
+        if meta.get("workspace") and args.workspace and meta["workspace"] != args.workspace:
+            print("error: workspace conflicts with run scope", file=sys.stderr)
+            return 2
+        if meta.get("project") and args.project and meta["project"] != args.project:
+            print("error: project conflicts with run scope", file=sys.stderr)
+            return 2
         scope_args = {}
-        if args.workspace:
-            scope_args["workspace"] = args.workspace
-        if args.project:
-            scope_args["project"] = args.project
+        bound_ws = meta.get("workspace") or args.workspace
+        bound_proj = meta.get("project") or args.project
+        if bound_ws:
+            scope_args["workspace"] = bound_ws
+        if bound_proj:
+            scope_args["project"] = bound_proj
         ws, proj = adapter.resolve_scope(scope_args)
-        token = memory.load_token(memory.default_token_file(agent))
+        token = memory.load_token(memory.default_token_file(reporting_agent))
         ca_file = memory.default_ca_file()
 
-        state = result.get("state", "UNKNOWN")
+        executor_agent = meta.get("executor_agent") or meta.get("agent") or "unknown"
+        supervisor_agent = meta.get("supervisor_agent") or meta.get("supervisor") or "unknown"
         exit_code = result.get("agent_exit_code")
         # EXITED != engineering success; record process completion factually.
         outcome = "failure" if state in ("INVALID_EXIT", "MONITOR_ERROR", "USAGE") else "unknown"
+        lifecycle_phase = "terminal" if state in TERMINAL_STATES else "interim"
 
         obs = result.get("observations") or {}
         payload = {
             "tool": "wait-memory-report",
             "run_id": result.get("run_id"),
-            "agent": agent,
-            "supervisor": meta.get("supervisor"),
+            "agent": reporting_agent,
+            "reporting_agent": reporting_agent,
+            "executor_agent": executor_agent,
+            "supervisor_agent": supervisor_agent,
+            "supervisor": supervisor_agent,
+            "workspace_id": ws,
+            "project_id": proj,
+            "lifecycle_phase": lifecycle_phase,
+            "effective_policy": result.get("effective_policy"),
+            "cli_overrides": result.get("cli_overrides"),
             "policy_version": result.get("policy_version"),
             "policy_hash": result.get("policy_hash"),
             "policy_status": result.get("policy_status"),
@@ -94,9 +142,11 @@ def main(argv: list[str] | None = None) -> int:
             "telemetry_trust": "token_backed",
         }
         run_id = str(result.get("run_id") or run_dir.name)
-        event_id = str(uuid5(NAMESPACE_URL, f"agent-wait:{ws}:{proj}:{run_id}"))
+        # Distinct lifecycle-aware idempotency key: an interim STILL_RUNNING event
+        # never blocks the definitive terminal summary for the same run_id.
+        event_id = str(uuid5(NAMESPACE_URL, f"agent-wait:{ws}:{proj}:{run_id}:{lifecycle_phase}:{state}"))
         adapter.emit_event(
-            args.server, ca_file, token, "agent.wait.completed", ws, proj, agent,
+            args.server, ca_file, token, "agent.wait.completed", ws, proj, reporting_agent,
             correlation_id=run_id, outcome=outcome, payload=payload,
             event_id=event_id, task_id=meta.get("task_id"),
         )
@@ -109,14 +159,14 @@ def main(argv: list[str] | None = None) -> int:
                 "task_id": meta.get("task_id"), "correlation_id": run_id,
                 "measurement_source": "cli_usage_export",
             }
-            adapter.tool_record_context_usage(usage_args, args.server, ca_file, token, agent)
-        print(json.dumps({"recorded": True, "event_id": event_id, "event_type": "agent.wait.completed"}))
+            adapter.tool_record_context_usage(usage_args, args.server, ca_file, token, reporting_agent)
+        print(json.dumps({"recorded": True, "event_id": event_id, "event_type": "agent.wait.completed", "lifecycle_phase": lifecycle_phase}))
         return 0
     except memory.MemoryClientError as exc:
         # AI-Memory unavailability (or adapter spool failure) never blocks local execution.
         print(f"warning: AI-Memory wait summary deferred: {type(exc).__name__}", file=sys.stderr)
         return 0
-    except (wpl.PolicyError, OSError, ValueError, KeyError) as exc:
+    except (wpl.PolicyError, OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"error: invalid wait-memory-report input: {type(exc).__name__}", file=sys.stderr)
         return 2
 

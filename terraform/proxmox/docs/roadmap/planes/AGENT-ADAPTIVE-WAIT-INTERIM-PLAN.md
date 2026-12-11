@@ -112,10 +112,10 @@ Se mantiene una única implementación canónica y un único launcher reutilizab
 - [x] Ejecuciones cortas (0.2 s), medias (6–8 s) y largas (12–32 s) completan sin esperas mínimas
       artificiales ni llamadas comerciales de supervisión durante la espera.
 - [x] Un exit code distinto de cero se propaga en `agent_exit_code` sin declarar éxito de ingeniería.
-- [x] Todos los casos de prueba obligatorios (22 tests Python + 11 casos Bash) pasan usando
-      únicamente procesos y ficheros sintéticos.
+- [x] Todos los casos de prueba obligatorios y de aceptación dirigida (31 tests Python + 11 casos
+      Bash) pasan usando únicamente procesos y ficheros sintéticos.
 - [x] La suite de regresión completa de AI-Memory (`python3 -m unittest discover -s tests`)
-      pasa: **142/142 OK**, sin fallos de baseline ajenos.
+      pasa: **151/151 OK**, sin fallos de baseline ajenos.
 - [x] La medición A/B sintética (control 5 llamadas / 2 reinvocaciones vs tratamiento 3 llamadas /
       0 reinvocaciones; 36 ms latencia máxima) se archiva en `docs/evidence/phase7-wait/`.
 - [x] Ningún artefacto versionado contiene secretos, logs reales ni canarios sin redactar.

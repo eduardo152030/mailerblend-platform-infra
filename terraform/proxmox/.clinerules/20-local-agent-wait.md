@@ -19,10 +19,14 @@ services/infra-agent-memory/bin/wait-mca.sh <task-id> --run-dir <run-dir> --runt
   monitor detecta la finalización del proceso por eventos (`pidfd`) o cada 5 s como máximo.
 - **`EXITED` (exit 0):** inspeccionar `agent_exit_code` y verificar el resultado real y la
   evidencia del repositorio. `EXITED` no significa éxito de ingeniería.
-- **`STILL_RUNNING` (exit 5):** la ventana máxima venció o el monitor se interrumpió; el agente
-  sigue vivo. En Kimi Code CLI 2.9.0 puede preferirse lanzar `wait-mca.sh` como tarea en segundo
-  plano del CLI (`run_in_background=true`, `disable_timeout=true`) para recibir una única
-  notificación de finalización sin despertares intermedios (1 turno de inferencia al completar).
+- **`STILL_RUNNING` (exit 5):** la ventana máxima de observación (2700 s por defecto) venció o el
+  monitor se interrumpió; **`process_state: "RUNNING"` indica que el agente sigue vivo y la tarea
+  NO ha terminado**. La notificación `task.completed` de la herramienta del CLI solo indica que
+  terminó el monitor: nunca la interpretes como finalización de la tarea salvo que `state` sea
+  `EXITED`. En Kimi Code CLI 2.9.0, al lanzar `wait-mca.sh` en segundo plano
+  (`run_in_background=true`, `disable_timeout=true`), pasa también `--background` para usar el
+  presupuesto completo de la política (2700 s) en lugar del tope de primer plano de 295 s, y
+  recibirás una única notificación sin despertares intermedios (1 turno de inferencia al completar).
   Si se usa primer plano, reinvocar el monitor sin análisis adicional y contar cada reinvocación
   comercial del supervisor. Nunca matar ni relanzar al agente.
 - **`REPETITION_OBSERVED` (exit 3) o `IDLE` (exit 4):** solo se devuelven si una política

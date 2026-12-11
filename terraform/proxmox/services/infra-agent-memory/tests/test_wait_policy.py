@@ -514,3 +514,121 @@ class ReviewFindingsRegressionTests(WaitPolicyTestCase):
         self.assertEqual(kwargs["outcome"], "unknown")
         self.assertEqual(kwargs["payload"]["process_exit_zero"], True)
         self.assertEqual(len(kwargs["event_id"]), 36)
+
+
+class TargetedAcceptanceTests(WaitPolicyTestCase):
+    def test_background_mode_budget_and_overrides_recorded(self) -> None:
+        policy = copy.deepcopy(wpl.REPO_DEFAULTS)
+        run_dir, run_id = self.make_run("bg-budget", policy=policy, log_text="working\n")
+        child = subprocess.Popen(["bash", "-c", f'sleep 2.5; echo 0 > "{run_id}.exit"'], cwd=run_dir)
+        meta = json.loads((run_dir / "TASK.json").read_text())
+        meta["pid"] = child.pid
+        (run_dir / "TASK.json").write_text(json.dumps(meta))
+        rc_fg, d_fg, _, _ = self.run_wait("bg-budget", run_dir, "1", "--runtime", "kimi-code-cli")
+        self.assertEqual(rc_fg, 5)
+        self.assertEqual(d_fg["process_state"], "RUNNING")
+        self.assertEqual(d_fg["task_outcome"], "NONE")
+        self.assertEqual(d_fg["effective_policy"]["wait_budget_seconds"], 1)
+        child.wait(timeout=5)
+
+        r2, id2 = self.make_run("fg-cap", policy=policy)
+        c2 = subprocess.Popen(["bash", "-c", f'sleep 1.5; echo 0 > "{id2}.exit"'], cwd=r2)
+        m2 = json.loads((r2 / "TASK.json").read_text())
+        m2["pid"] = c2.pid
+        (r2 / "TASK.json").write_text(json.dumps(m2))
+        rc_c, d_c, _, _ = self.run_wait("fg-cap", r2, "--runtime", "kimi-code-cli")
+        self.assertEqual(rc_c, 0)
+        self.assertEqual(d_c["effective_policy"]["wait_budget_seconds"], 295)
+        self.assertEqual(d_c["cli_overrides"][0]["source"], "runtime_cap:kimi-code-cli")
+
+        rc_bg, d_bg, _, _ = self.run_wait("fg-cap", r2, "--runtime", "kimi-code-cli", "--background")
+        self.assertEqual(rc_bg, 0)
+        self.assertEqual(d_bg["effective_policy"]["wait_budget_seconds"], 2700)
+        self.assertEqual(d_bg["effective_policy"]["wait_mode"], "background")
+        self.assertEqual(d_bg["cli_overrides"], [])
+        self.assertNotEqual(d_bg["activity_assessment"], "ACTIVE")
+        c2.wait(timeout=5)
+
+    def test_activity_unknown_without_evidence_and_active_with_writes(self) -> None:
+        policy = copy.deepcopy(wpl.REPO_DEFAULTS)
+        policy["monitor"].update({"completion_poll_seconds": 1, "diagnostic_interval_seconds": 1})
+        r1, id1 = self.make_run("act-static", policy=policy, log_text="unchanged\n")
+        (r1 / f"{id1}.exit").write_text("0\n")
+        _, d1, _, _ = self.run_wait("act-static", r1)
+        self.assertEqual(d1["activity_assessment"], "UNKNOWN")
+
+        r2, id2 = self.make_run("act-live", policy=policy, log_text="start\n")
+        script = f'sleep 0.3; echo progress >> "{r2}/agent.log"; sleep 1.2; echo 0 > "{id2}.exit"'
+        child = subprocess.Popen(["bash", "-c", script], cwd=r2)
+        meta = json.loads((r2 / "TASK.json").read_text())
+        meta["pid"] = child.pid
+        (r2 / "TASK.json").write_text(json.dumps(meta))
+        rc2, d2, _, _ = self.run_wait("act-live", r2)
+        self.assertEqual(rc2, 0)
+        self.assertEqual(d2["activity_assessment"], "ACTIVE")
+        child.wait(timeout=5)
+
+    def test_interim_still_running_never_blocks_terminal_summary(self) -> None:
+        mod = SourceFileLoader("wait_mem_lifecycle", str(BIN_DIR / "wait-memory-report")).load_module()
+        run_dir, run_id = self.make_run("lifecycle")
+        meta = json.loads((run_dir / "TASK.json").read_text())
+        meta.update({"workspace": "mailerblend", "project": "platform-infra",
+                     "executor_agent": "mca", "supervisor_agent": "kimi"})
+        (run_dir / "TASK.json").write_text(json.dumps(meta))
+        rf = run_dir / "result.json"
+        with mock.patch.object(mod.adapter, "emit_event") as emit_mock, \
+             mock.patch.object(mod.memory, "load_token", return_value="aim_test"), \
+             mock.patch.object(mod.memory, "is_approved_url", return_value=True):
+            rf.write_text(json.dumps({
+                "state": "STILL_RUNNING", "agent_exit_code": None, "run_id": run_id,
+                "policy_hash": meta["policy_hash"], "elapsed_seconds": 295.0, "observations": {},
+            }))
+            rc1 = mod.main(["--run-dir", str(run_dir), "--result-file", str(rf),
+                            "--project", "wrong-project"])
+            self.assertEqual(rc1, 2)
+            rc1 = mod.main(["--run-dir", str(run_dir), "--result-file", str(rf),
+                            "--workspace", "mailerblend", "--project", "platform-infra"])
+            self.assertEqual(rc1, 0)
+            interim_id = emit_mock.call_args.kwargs["event_id"]
+            rf.write_text(json.dumps({
+                "state": "EXITED", "agent_exit_code": 0, "run_id": run_id,
+                "policy_hash": meta["policy_hash"], "elapsed_seconds": 310.0, "observations": {},
+            }))
+            rc2 = mod.main(["--run-dir", str(run_dir), "--result-file", str(rf),
+                            "--workspace", "mailerblend", "--project", "platform-infra"])
+            terminal_id = emit_mock.call_args.kwargs["event_id"]
+            mod.main(["--run-dir", str(run_dir), "--result-file", str(rf),
+                      "--workspace", "mailerblend", "--project", "platform-infra"])
+            retry_id = emit_mock.call_args.kwargs["event_id"]
+        self.assertEqual((rc1, rc2), (0, 0))
+        self.assertNotEqual(interim_id, terminal_id)
+        self.assertEqual(terminal_id, retry_id)
+        payload = emit_mock.call_args.kwargs["payload"]
+        self.assertEqual(payload["lifecycle_phase"], "terminal")
+        self.assertEqual(payload["executor_agent"], "mca")
+        self.assertEqual(payload["supervisor_agent"], "kimi")
+        self.assertEqual(payload["reporting_agent"], "mca")
+        self.assertEqual((payload["workspace_id"], payload["project_id"]), ("mailerblend", "platform-infra"))
+
+    def test_nonnegative_counters_and_bounded_result_schema(self) -> None:
+        run_dir, run_id = self.make_run("counters")
+        meta = json.loads((run_dir / "TASK.json").read_text())
+        rf = run_dir / "result.json"
+        rf.write_text(json.dumps({
+            "state": "EXITED", "agent_exit_code": 0, "run_id": run_id,
+            "policy_hash": meta["policy_hash"], "elapsed_seconds": 1.0, "observations": {},
+        }))
+        base = [sys.executable, str(BIN_DIR / "wait-memory-report"),
+                "--run-dir", str(run_dir), "--result-file", str(rf),
+                "--workspace", "ws", "--project", "proj"]
+        neg = subprocess.run(base + ["--supervisor-calls", "-1"], capture_output=True, text=True)
+        self.assertEqual(neg.returncode, 2)
+        rf.write_text("[1]")
+        arr = subprocess.run(base, capture_output=True, text=True)
+        self.assertEqual(arr.returncode, 2)
+        self.assertNotIn("Traceback", arr.stderr)
+        rf.write_text(json.dumps({"state": "EXITED", "run_id": run_id,
+                                  "policy_hash": meta["policy_hash"],
+                                  "elapsed_seconds": 1.0, "pad": "x" * 70000}))
+        big = subprocess.run(base, capture_output=True, text=True)
+        self.assertEqual(big.returncode, 2)

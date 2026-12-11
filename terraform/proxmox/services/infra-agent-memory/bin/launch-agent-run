@@ -56,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--task-id", required=True)
     p.add_argument("--workdir", default=os.getcwd())
     p.add_argument("--project")
+    p.add_argument("--workspace")
     p.add_argument("--category")
     p.add_argument("--supervisor", default="kimi")
     p.add_argument("--workstream-id")
@@ -121,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if args.project:
         worker_cmd += ["--project", args.project]
+    if args.workspace:
+        worker_cmd += ["--workspace", args.workspace]
     if args.workstream_id:
         worker_cmd += ["--workstream-id", args.workstream_id]
 
@@ -201,7 +204,10 @@ def run_worker(args: argparse.Namespace) -> int:
         "task_id": task_id,
         "run_id": run_id,
         "agent": "mca",
+        "executor_agent": "mca",
         "supervisor": args.supervisor,
+        "supervisor_agent": args.supervisor,
+        "workspace": args.workspace,
         "project": args.project,
         "workstream_id": args.workstream_id,
         "pid": child.pid,
