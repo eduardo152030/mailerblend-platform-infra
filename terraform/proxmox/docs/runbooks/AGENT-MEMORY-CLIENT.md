@@ -141,6 +141,11 @@ privileges.
    ```
 
 3. **Register the MCP server in the intended client:**
+
+   If you installed the key into a non-default `AI_MEMORY_CONFIG_DIR` during
+   step 1, set that absolute Linux path explicitly as `"AI_MEMORY_CONFIG_DIR"`
+   in the `env` block of every MCP launcher below (VS Code Remote–WSL, Cursor,
+   and Windows-native Codex do not inherit a separate delivery shell's variables).
    - **Windows-host VS Code native MCP (`.vscode/mcp.json`):** use the top-level
      `servers` schema with `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
      (native bridge) or `clients/vscode/codex-public-adapter-mcp.json` (semantic
