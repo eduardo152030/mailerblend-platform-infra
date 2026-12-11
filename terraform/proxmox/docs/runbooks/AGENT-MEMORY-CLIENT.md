@@ -91,15 +91,19 @@ privileges.
    else
      [ "$delivery_rc" -ne 0 ] || delivery_rc=1
    fi
-   post_state=$("${ssh_pve[@]}" "$root_check")
-   if [ "$pre_state" != "$post_state" ]; then
-     printf 'P0 INTEGRITY MISMATCH — preserve this evidence and open a P0 issue per Rule 18:\nPRE:  %s\nPOST: %s\n' "$pre_state" "$post_state" >&2
+   post_rc=0
+   post_state=$("${ssh_pve[@]}" "$root_check") || post_rc=$?
+   if [ "$post_rc" -ne 0 ] || [ "$pre_state" != "$post_state" ]; then
+     printf 'P0 INTEGRITY CHECK FAILED (rc=%s) — preserve evidence, notify PO, and open a P0 issue per Rule 18:\nPRE:  %s\nPOST: %s\n' "$post_rc" "$pre_state" "$post_state" >&2
      exit 1
    fi
    [ "$delivery_rc" -eq 0 ] || { echo "Key delivery/validation failed; existing key left untouched" >&2; exit "$delivery_rc"; }
+   terraform/proxmox/services/infra-agent-memory/bin/memory --agent codex \
+     --token-file "$tmp_key" --workspace mailerblend --project platform-infra status \
+     || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
    mv -fT "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key
    trap - EXIT
-   echo "agent-codex.key installed, validated, and PVE root state unchanged"
+   echo "agent-codex.key authenticated, installed, and PVE root state unchanged"
    ```
 
    Install both `agent-codex.key` and `ca.crt` in the **exact WSL distribution
