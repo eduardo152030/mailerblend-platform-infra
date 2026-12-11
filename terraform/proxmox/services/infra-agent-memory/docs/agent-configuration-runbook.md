@@ -133,7 +133,14 @@ memory --agent kimi read lessons/mcp-lesson-001.md --path
 
 ## Codex compatibility
 
-Codex configuration may be documented but live Codex integration is `BLOCKED_BY_PROVIDER_QUOTA`. Do not attempt live Codex calls.
+Provider quota was restored by Product Owner direction on 2026-12-11. Codex
+uses its own pre-existing `agent-codex` identity (`write` on
+`mailerblend/platform-infra`). Client templates live in
+`clients/codex-mcp-config.json`, `clients/codex-public-adapter-mcp-config.json`
+and `clients/vscode/codex-*.json`; onboarding is documented in
+`docs/runbooks/AGENT-MEMORY-CLIENT.md`. Live certification remains gated on
+operator delivery of `~/.config/infra-agent-memory/agent-codex.key` (`0600`)
+and is tracked in #361.
 
 ## Daily-use activation (Kimi & MCA)
 

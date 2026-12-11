@@ -64,17 +64,29 @@ The `agent-codex` identity already exists on CT640 with `write` access to
 never be shared with or replaced by another agent's key, nor given root/admin
 privileges.
 
-1. **Operator/PO-only key delivery.** Because `/etc/infra-agent-memory/secrets`
+1. **Operator/PO-only atomic key delivery.** Because `/etc/infra-agent-memory/secrets`
    is root-only (`0700`) on CT640, the Product Owner or an explicitly authorized
    operator must install the key without printing it to stdout, shell history,
-   GitHub, Outline or Agent Memory:
+   GitHub, Outline or Agent Memory. Stage into a private `0600` temporary file
+   and replace the destination only after SSH and format validation succeed, so
+   a failed retry never truncates an existing working key:
 
    ```bash
    install -d -m 700 ~/.config/infra-agent-memory
-   ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' \
-     > ~/.config/infra-agent-memory/agent-codex.key
-   chmod 600 ~/.config/infra-agent-memory/agent-codex.key
+   tmp_key=$(mktemp ~/.config/infra-agent-memory/.agent-codex.key.XXXXXX)
+   chmod 600 "$tmp_key"
+   trap 'rm -f "$tmp_key"' EXIT
+   if ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
+     'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" \
+     && grep -q '^aim_[A-Za-z0-9_-]\+$' "$tmp_key"; then
+     mv -f "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key
+     chmod 600 ~/.config/infra-agent-memory/agent-codex.key
+     trap - EXIT
+     echo "agent-codex.key installed and validated"
+   else
+     echo "Key delivery failed validation; existing key left untouched" >&2
+     exit 1
+   fi
    ```
 
 2. **Verify the wrapper identity (no secrets printed):**
@@ -84,22 +96,32 @@ privileges.
      --workspace mailerblend --project platform-infra status
    ```
 
-3. **Register the MCP server in Codex.** For VS Code / `mcp.json`-style clients,
-   merge `services/infra-agent-memory/clients/codex-mcp-config.json` (native
-   bridge) or `codex-public-adapter-mcp-config.json` (semantic `memory.*` adapter).
-   For the Codex CLI (`~/.codex/config.toml`), add:
+3. **Register the MCP server in the intended client:**
+   - **VS Code (`.vscode/mcp.json`):** use the top-level `servers` schema with
+     `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
+     (native bridge) or `clients/vscode/codex-public-adapter-mcp.json` (semantic
+     `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/u` forwards and translates
+     `${workspaceFolder}` (or an explicit Windows checkout path) into WSL.
+   - **Cursor / `mcpServers`-schema clients:** merge
+     `services/infra-agent-memory/clients/codex-mcp-config.json` or
+     `codex-public-adapter-mcp-config.json`, and ensure `AI_MEMORY_REPO_ROOT` is
+     forwarded to WSL via `WSLENV=AI_MEMORY_REPO_ROOT/u` in the client `env`.
+   - **Codex CLI (`~/.codex/config.toml`):** replace `<CHECKOUT_PATH>` with the
+     absolute Linux path of the exact checkout or worktree you intend to certify:
 
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "bash"
-   args = ["-lc", "cd /home/jainer/work/mailerblend-platform-infra/terraform/proxmox/services/infra-agent-memory && python3 bin/memory --agent codex mcp-bridge"]
+   args = ["-lc", "cd <CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory && python3 bin/memory --agent codex mcp-bridge"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
    ```
 
-4. **Live certification.** Start a fresh Codex session, confirm `tools/list`
-   exposes the memory tools, and run a read-only search before any write. Record
-   the session evidence in #361; protocol-level wrapper tests alone do not
-   certify native client integration.
+4. **Live certification (gated on step 1):** The earlier provider-quota block
+   was lifted by Product Owner direction on 2026-12-11. Once `agent-codex.key`
+   is installed, start a fresh Codex session, confirm `tools/list` exposes the
+   memory tools, and run a read-only search before any write. Record the session
+   evidence in #361; protocol-level wrapper tests alone do not certify native
+   client integration.
 
 ## Operating instructions
 

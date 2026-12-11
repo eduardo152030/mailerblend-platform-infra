@@ -8,7 +8,10 @@
         "AI_MEMORY_REPO_ROOT=${AI_MEMORY_REPO_ROOT:?AI_MEMORY_REPO_ROOT must be set} && cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && AI_MEMORY_AGENT=codex python3 bin/memory-adapter"
       ],
       "env": {
-        "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374"
+        "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",
+        "AI_MEMORY_AGENT": "codex",
+        "AI_MEMORY_REPO_ROOT": "<WINDOWS_CHECKOUT_PATH>",
+        "WSLENV": "AI_MEMORY_REPO_ROOT/u"
       },
       "disabled": false
     }
