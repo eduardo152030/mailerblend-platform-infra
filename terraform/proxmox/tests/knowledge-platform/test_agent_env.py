@@ -61,7 +61,7 @@ class AgentEnvTests(unittest.TestCase):
         foreign = mock.Mock()
         foreign.st_mode = original.st_mode
         foreign.st_uid = original.st_uid + 1
-        with mock.patch.object(agent_env.os, "lstat", return_value=foreign):
+        with mock.patch.object(agent_env.os, "fstat", return_value=foreign):
             with self.assertRaisesRegex(ValueError, "not owned by the current user"):
                 agent_env.load_secure_env(self.file)
 
@@ -88,21 +88,24 @@ class AgentEnvTests(unittest.TestCase):
         replaced = mock.Mock()
         replaced.st_mode = stat.S_IFLNK | 0o777
         replaced.st_uid = original.st_uid
-        with mock.patch.object(agent_env.os, "fstat", return_value=replaced):
+        directory_info = self.directory.stat()
+        with mock.patch.object(agent_env.os, "fstat", side_effect=[directory_info, replaced]):
             with self.assertRaisesRegex(ValueError, "not a regular file"):
                 agent_env.load_secure_env(self.file)
 
     def test_reads_from_the_verified_descriptor_with_nofollow(self):
         seen = {}
         real_open = os.open
+        real_fstat = os.fstat
 
         def spy_open(path, flags, *args, **kwargs):
             seen.setdefault("flags", []).append(flags)
+            seen.setdefault("dir_fds", []).append(kwargs.get("dir_fd"))
             return real_open(path, flags, *args, **kwargs)
 
         def spy_fstat(fd):
-            seen["fstat_fd"] = fd
-            return mock.Mock(st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid())
+            seen.setdefault("checked_fds", []).append(fd)
+            return real_fstat(fd)
 
         def spy_read(fd, size):
             seen.setdefault("reads", []).append(fd)
@@ -114,10 +117,29 @@ class AgentEnvTests(unittest.TestCase):
             values = agent_env.load_secure_env(self.file)
 
         self.assertEqual(values["OUTLINE_API_TOKEN"], "test-secret-token")
-        self.assertEqual(seen["flags"], [os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)])
+        self.assertEqual(seen["dir_fds"], [None, seen["checked_fds"][0]])
         self.assertTrue(all(flags & getattr(os, "O_NOFOLLOW", 0) for flags in seen["flags"]))
         self.assertTrue(seen["reads"])
-        self.assertTrue(all(fd == seen["fstat_fd"] for fd in seen["reads"]))
+        self.assertTrue(all(fd == seen["checked_fds"][1] for fd in seen["reads"]))
+
+    def test_directory_replacement_keeps_verified_descriptor(self):
+        old_directory = self.root / "original-custody"
+        real_open = os.open
+
+        def replace_before_file_open(path, flags, *args, **kwargs):
+            if kwargs.get("dir_fd") is not None:
+                self.directory.rename(old_directory)
+                self.directory.mkdir(mode=0o700)
+                self.write_valid()
+                self.file.write_text(
+                    "OUTLINE_URL=https://example.test\nOUTLINE_API_TOKEN=replacement\n",
+                    encoding="utf-8",
+                )
+            return real_open(path, flags, *args, **kwargs)
+
+        with mock.patch.object(agent_env.os, "open", side_effect=replace_before_file_open):
+            values = agent_env.load_secure_env(self.file)
+        self.assertEqual(values["OUTLINE_API_TOKEN"], "test-secret-token")
 
     def test_reject_non_https_or_embedded_credentials(self):
         for bad in ("http://infra-doc.mailerblend.com", "ftp://infra-doc.mailerblend.com"):
@@ -128,6 +150,21 @@ class AgentEnvTests(unittest.TestCase):
         for bad in ("https://user:pass@infra-doc.mailerblend.com", "https://u@infra-doc.mailerblend.com"):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "credentials"):
                 agent_env.validate_url(bad)
+
+    def test_malformed_url_is_redacted_in_cli(self):
+        sentinel = "synthetic-credential-sentinel"
+        self.file.write_text(
+            f"OUTLINE_URL=https://user:{sentinel}@example.test\uff20invalid\n"
+            "OUTLINE_API_TOKEN=synthetic-test-token\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [sys.executable, str(agent_env.__file__), "check", "--file", str(self.file)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(sentinel, result.stdout + result.stderr)
+        self.assertIn("valid HTTPS origin", result.stderr)
 
     def test_reject_url_path_query_and_fragment(self):
         for bad in ("https://infra-doc.mailerblend.com/home",

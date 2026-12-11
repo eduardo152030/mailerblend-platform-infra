@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Load scoped Outline credentials from the private WSL store without exposing secrets."""
 import argparse
+import errno
 import ipaddress
 import json
 import os
@@ -26,7 +27,10 @@ def validate_url(value):
     """
     if not isinstance(value, str) or not value.strip():
         raise ValueError("OUTLINE_URL must be an HTTPS origin without embedded credentials")
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        raise ValueError("OUTLINE_URL must be a valid HTTPS origin") from None
     if parts.scheme != "https":
         raise ValueError("OUTLINE_URL must use the https scheme (HTTPS origin only)")
     if parts.username is not None or parts.password is not None:
@@ -101,15 +105,8 @@ def parse_env(text):
     return values
 
 
-def _check_custody_directory(directory, label):
-    try:
-        info = os.lstat(directory)
-    except FileNotFoundError as exc:
-        raise ValueError(f"Credential directory not found: {label}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"Refusing symlink credential directory: {label}")
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"Credential path is not a regular directory: {label}")
+def _check_custody_directory(fd, label):
+    info = os.fstat(fd)
     if info.st_uid != os.getuid():
         raise ValueError(f"Credential directory is not owned by the current user: {label}")
     if stat.S_IMODE(info.st_mode) != CUSTODY_MODE:
@@ -118,17 +115,15 @@ def _check_custody_directory(directory, label):
         )
 
 
-def _read_secure_env(path):
-    """Open, verify and read the credential file through a single descriptor."""
-    path = Path(path).expanduser()
-    label = str(path)
-    if path.is_symlink():
-        raise ValueError(f"Refusing symlink credential file: {label}")
+def _read_secure_env(directory_fd, name, label):
+    """Open, verify and read the credential file relative to its verified directory."""
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
     except FileNotFoundError as exc:
         raise ValueError(f"Credential file not found: {label}") from exc
     except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError(f"Refusing symlink credential file: {label}") from None
         raise ValueError(f"Cannot open credential file safely: {label}") from None
     try:
         info = os.fstat(fd)
@@ -151,8 +146,18 @@ def _read_secure_env(path):
 
 def load_secure_env(path):
     path = Path(path).expanduser()
-    _check_custody_directory(path.parent, str(path.parent))
-    text = _read_secure_env(path)
+    label = str(path.parent)
+    try:
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError as exc:
+        raise ValueError(f"Credential directory not found: {label}") from exc
+    except OSError:
+        raise ValueError(f"Cannot open credential directory (symlink or inaccessible path): {label}") from None
+    try:
+        _check_custody_directory(directory_fd, label)
+        text = _read_secure_env(directory_fd, path.name, str(path))
+    finally:
+        os.close(directory_fd)
     values = parse_env(text)
     missing = [key for key in REQUIRED_KEYS if not values.get(key)]
     if missing:
