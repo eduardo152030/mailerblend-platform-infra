@@ -84,8 +84,8 @@ privileges.
 import pathlib, ssl, stat, sys
 p = pathlib.Path(sys.argv[1])
 st = p.lstat()
-if p.is_symlink() or not p.is_file() or (st.st_mode & ~0o600):
-    sys.exit("ca.crt must be a regular non-symlink file with mode 0600 or stricter")
+if p.is_symlink() or not p.is_file() or (st.st_mode & ~0o644):
+    sys.exit("ca.crt must be a regular non-symlink file with mode 0644 or stricter")
 ssl.create_default_context(cafile=str(p))
 PY
    ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve)
