@@ -123,11 +123,15 @@ privileges.
    "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
      --workspace mailerblend --project platform-infra status >/dev/null \
      || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
-   # Read-only server-side ownership gate on CT640 before any shared-memory write:
-   # confirm the staged key hash belongs to an active agent-codex / codex record.
-   "${ssh_pve[@]}" 'pct exec 640 -- python3 - '"$local_hash" <<'EOF'
+   # Verify ownership (read-only gate + unique probe) in a subshell so the final
+   # PVE postflight ALWAYS runs afterward, even if ownership verification fails.
+   gate_rc=0
+   (
+     set -e
+     "${ssh_pve[@]}" 'pct exec 640 -- python3 - '"$local_hash" <<'EOF'
 import hashlib, json, pathlib, subprocess, sys
-key = pathlib.Path("/etc/infra-agent-memory/secrets/agent-codex.key").read_text().strip()
+raw_bytes = pathlib.Path("/etc/infra-agent-memory/secrets/agent-codex.key").read_bytes()
+token = raw_bytes.decode("utf-8").strip()
 raw = subprocess.run(
     ["docker", "exec", "-e", "AI_MEMORY_SERVER_URL=http://localhost:49374",
      "infra-agent-memory-backend", "sh", "-c",
@@ -137,29 +141,30 @@ raw = subprocess.run(
 rows = json.loads(raw[raw.index("["):])
 active = [r for r in rows if r.get("username") == "agent-codex" and r.get("label") == "codex" and not r.get("revoked_at")]
 preview = active[0]["preview"].replace("*", "").replace(".", "") if len(active) == 1 else ""
-if (len(active) != 1 or not preview or preview not in key
-        or hashlib.sha256(key.encode()).hexdigest() != sys.argv[1]):
+if (len(active) != 1 or not preview or preview not in token
+        or hashlib.sha256(raw_bytes).hexdigest() != sys.argv[1]):
     raise SystemExit("Staged key is not the active agent-codex credential on CT640")
 EOF
-   probe_path="scratch/codex-key-owner-$(basename "$tmp_key").md"
-   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
-     --workspace mailerblend --project platform-infra write \
-     --path "$probe_path" --title "Codex key ownership probe" --body "Ownership verification probe."
-   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
-     --workspace mailerblend --project platform-infra read --path "$probe_path" \
-     | head -n 5 | grep -q '^author: agent-codex ' \
-     || { echo "Staged key is not owned by agent-codex on CT640; existing key left untouched" >&2; exit 1; }
-   "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
-     --workspace mailerblend --project platform-infra write \
-     --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable ownership probe; no operational content." \
-     || echo "Warning: probe tombstone update failed (ownership already verified)" >&2
-   # Final PVE integrity check after all privileged PVE operations, before activation.
+     probe_path="scratch/codex-key-owner-$(basename "$tmp_key").md"
+     "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+       --workspace mailerblend --project platform-infra write \
+       --path "$probe_path" --title "Codex key ownership probe" --body "Ownership verification probe."
+     "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+       --workspace mailerblend --project platform-infra read --path "$probe_path" \
+       | head -n 5 | grep -q '^author: agent-codex '
+     "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
+       --workspace mailerblend --project platform-infra write \
+       --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable ownership probe; no operational content." \
+       || echo "Warning: probe tombstone update failed (ownership already verified)" >&2
+   ) || gate_rc=$?
+   # Final PVE integrity check after all privileged PVE operations, on both success and failure.
    final_rc=0
    final_state=$("${ssh_pve[@]}" "$root_check") || final_rc=$?
    if [ "$final_rc" -ne 0 ] || [ "$pre_state" != "$final_state" ]; then
      printf 'P0 FINAL INTEGRITY CHECK FAILED (rc=%s) — preserve evidence and notify PO per Rule 18:\nPRE:   %s\nFINAL: %s\n' "$final_rc" "$pre_state" "$final_state" >&2
      exit 1
    fi
+   [ "$gate_rc" -eq 0 ] || { echo "Ownership verification failed; existing key left untouched" >&2; exit "$gate_rc"; }
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
    echo "agent-codex.key verified, authenticated, installed, and PVE root state unchanged"
