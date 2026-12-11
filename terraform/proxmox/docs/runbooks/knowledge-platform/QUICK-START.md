@@ -5,7 +5,7 @@ Follow [repository Rule 16](../../../.clinerules/16-centralized-knowledge-docume
 Outline Community is the wiki. Draw.io is the browser editor, and PlantUML renders text diagrams. Read the [deployment manifest](platform.json), [integration guide](../KNOWLEDGE-PLATFORM-AI-INTEGRATION.md), and [Content Agent prompt and publishing contract](CONTENT-AGENT.md).
 
 1. Reach CT109 through the LAN or an approved private route. Current Outline origin is `https://infra-doc.mailerblend.com`. See the [operator runbook](../KNOWLEDGE-PLATFORM.md). Render access through the CT635 tunnel is typically `http://127.0.0.1:18080`.
-2. Ask the workspace administrator for the scoped agent key through the approved secret manager. Set `OUTLINE_API_TOKEN`, `OUTLINE_URL` and `PLANTUML_URL` in the client environment. Keep standard TLS certificate verification enabled.
+2. Ask the workspace administrator for the scoped agent key through the approved secret manager. On WSL, install it in `~/.config/knowledge-platform/agent.env` (directory `0700`, file `0600`) and inject it with `python3 scripts/knowledge-platform/agent_env.py run -- <command>` (see [WSL private credential custody](../KNOWLEDGE-PLATFORM-AI-INTEGRATION.md#wsl-private-credential-custody-issue-378)). Set `PLANTUML_URL` (normally `http://127.0.0.1:18080` through the strict CT635 tunnel). Keep standard TLS certificate verification enabled.
 3. Search, then read the existing page by its UUID.
 
 ```bash

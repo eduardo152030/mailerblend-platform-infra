@@ -25,6 +25,77 @@ The Outline origin was verified through normal DNS. The native Draw.io integrati
 
 Use POST requests to `${OUTLINE_URL}/api/<method>`. Obtain a dedicated key in Outline under **Settings → API keys**, using an agent account with access only to its assigned collection. Store the key in the approved secret manager and inject it as `OUTLINE_API_TOKEN`. Use a read key for browsing and a narrowly scoped publishing key for writes. Never include token values in command history, project files, logs, or workflow exports.
 
+### WSL private credential custody (Issue #378)
+
+Authorized WSL agents store the scoped key in `~/.config/knowledge-platform/agent.env` (custody directory mode `0700` owned by the operator, regular file mode `0600`, no symlinks in the file or in the custody directory). Never place the key on the command line: it would leak into the shell history, process arguments and any captured log.
+
+```bash
+python3 - <<'PY'
+import getpass, os, tempfile
+from pathlib import Path
+
+directory = Path.home() / ".config" / "knowledge-platform"
+target = directory / "agent.env"
+url = input("Outline origin (https://...): ").strip()
+token = getpass.getpass("Scoped Outline API key (input hidden): ").strip()
+
+previous = os.umask(0o077)
+try:
+    handle, temporary = tempfile.mkstemp(dir=str(directory), prefix=".agent.env.", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(f"OUTLINE_URL={url}\nOUTLINE_API_TOKEN={token}\n")
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+finally:
+    os.umask(previous)
+PY
+```
+
+The prompt is read without echo (`getpass`), the file is written atomically with mode `0600` inside the `0700` directory (temporary file in the same directory plus `os.replace`, under `umask 077`), and no secret appears in arguments, history or logs. If the key already lives in a private file, read it from there instead of retyping it:
+
+```bash
+python3 - <<'PY'
+import os, tempfile
+from pathlib import Path
+
+directory = Path.home() / ".config" / "knowledge-platform"
+source = directory / "incoming-key"
+target = directory / "agent.env"
+previous = os.umask(0o077)
+try:
+    handle, temporary = tempfile.mkstemp(dir=str(directory), prefix=".agent.env.", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write("OUTLINE_URL=https://infra-doc.mailerblend.com\n"
+                         f"OUTLINE_API_TOKEN={source.read_text(encoding='utf-8').strip()}\n")
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+finally:
+    os.umask(previous)
+PY
+shred -u ~/.config/knowledge-platform/incoming-key
+```
+
+Use the versioned loader `scripts/knowledge-platform/agent_env.py` to validate ownership/permissions and inject the variables into any agent process without printing the token. The loader fails closed when the custody directory is not a regular, user-owned `0700` directory (even if owned by another user), when either the file or the directory is a symlink, and it verifies and reads through a single descriptor opened with `O_NOFOLLOW` to avoid time-of-check/time-of-use races:
+
+```bash
+python3 scripts/knowledge-platform/agent_env.py check
+python3 scripts/knowledge-platform/agent_env.py run -- python3 docs/runbooks/knowledge-platform/outline-example.py collections
+```
+
+For MCA (`mac-ai` / OpenCode), export the environment before launching the agent or wrap the launcher with `agent_env.py run -- mac-ai agent ...`; OpenCode passes the parent environment to its bash tool while its read guardrails deny `*.env` files. The same loader works for any future provider-independent agent. Unit tests live in `tests/knowledge-platform/test_agent_env.py`.
+
+- **Renewal:** an Outline workspace administrator creates a replacement scoped key for the agent account, updates `~/.config/knowledge-platform/agent.env` atomically with `0600`, runs `agent_env.py check` and a read-only `collections.list` verification, and only then revokes the old key.
+- **Revocation:** delete the compromised or retired key in Outline (**Settings → API keys** or the agent user's sessions/keys), remove or replace the value in `agent.env`, and verify that the old value returns HTTP 401. Never reuse another agent's key.
+- **Negative authorization:** verify that a key without write permission cannot call `documents.create`/`documents.update` (HTTP 403) and that unrelated private collections remain inaccessible.
+
 | Operation | Method | Minimum body |
 |---|---|---|
 | List collections | `collections.list` | `{}` |
