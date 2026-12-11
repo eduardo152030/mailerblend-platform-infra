@@ -102,10 +102,11 @@ privileges.
    fi
    [ "$delivery_rc" -eq 0 ] || { echo "Key delivery/validation failed; existing key left untouched" >&2; exit "$delivery_rc"; }
    # Confirm the staged key authenticates as agent-codex on CT640 before activation.
+   probe_path="findings/codex-key-verification-$(basename "$tmp_key").md"
    "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra write \
-     --path findings/codex-key-verification.md --title "Codex key verification" --body "Identity verification probe."
+     --path "$probe_path" --title "Codex key verification" --body "Identity verification probe."
    "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra \
-     read --path findings/codex-key-verification.md | head -n 5 | grep -q '^author: agent-codex ' \
+     read --path "$probe_path" | head -n 5 | grep -q '^author: agent-codex ' \
      || { echo "Staged key is not agent-codex; existing key left untouched" >&2; exit 1; }
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
