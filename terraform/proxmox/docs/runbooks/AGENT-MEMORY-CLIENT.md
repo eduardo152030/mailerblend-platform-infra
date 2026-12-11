@@ -76,11 +76,14 @@ privileges.
 
    ```bash
    set -euo pipefail
+   git rev-parse --show-toplevel >/dev/null
+   wrapper=terraform/proxmox/services/infra-agent-memory/bin/memory
+   cfg_dir=${AI_MEMORY_CONFIG_DIR:-$HOME/.config/infra-agent-memory}
    ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve)
    root_check='bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
    pre_state=$("${ssh_pve[@]}" "$root_check")
-   install -d -m 700 ~/.config/infra-agent-memory
-   tmp_key=$(mktemp ~/.config/infra-agent-memory/.agent-codex.key.XXXXXX)
+   install -d -m 700 "$cfg_dir"
+   tmp_key=$(mktemp "$cfg_dir/.agent-codex.key.XXXXXX")
    trap 'rm -f "$tmp_key"' EXIT
    chmod 600 "$tmp_key"
    delivery_rc=0
@@ -98,19 +101,23 @@ privileges.
      exit 1
    fi
    [ "$delivery_rc" -eq 0 ] || { echo "Key delivery/validation failed; existing key left untouched" >&2; exit "$delivery_rc"; }
-   terraform/proxmox/services/infra-agent-memory/bin/memory --agent codex \
-     --token-file "$tmp_key" --workspace mailerblend --project platform-infra status \
-     || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
-   mv -fT "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key
+   # Confirm the staged key authenticates as agent-codex on CT640 before activation.
+   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra write \
+     --path findings/codex-key-verification.md --title "Codex key verification" --body "Identity verification probe."
+   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra \
+     read --path findings/codex-key-verification.md | head -n 5 | grep -q '^author: agent-codex ' \
+     || { echo "Staged key is not agent-codex; existing key left untouched" >&2; exit 1; }
+   mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
-   echo "agent-codex.key authenticated, installed, and PVE root state unchanged"
+   echo "agent-codex.key authenticated as agent-codex, installed, and PVE root state unchanged"
    ```
 
    Install both `agent-codex.key` and `ca.crt` in the **exact WSL distribution
    and Unix user** the MCP client launches (for example `wsl -d Ubuntu` default
-   user); `wsl.exe` does not inherit credentials from another distribution or user.
+   user), honoring `AI_MEMORY_CONFIG_DIR` if the client overrides it; `wsl.exe`
+   does not inherit credentials from another distribution or user.
 
-2. **Verify the wrapper identity (from the repository root, no secrets printed):**
+2. **Verify the installed wrapper identity (from the repository root):**
 
    ```bash
    terraform/proxmox/services/infra-agent-memory/bin/memory --agent codex \
