@@ -104,7 +104,7 @@ privileges.
    trap 'rm -f "$tmp_key"' EXIT
    chmod 600 "$tmp_key"
    delivery_rc=0
-   "${ssh_pve[@]}" 'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" || delivery_rc=$?
+   "${ssh_pve[@]}" 'pct exec 640 -- cat /opt/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" || delivery_rc=$?
    if [ "$delivery_rc" -eq 0 ] && [ "$(stat -c '%a' "$tmp_key")" = "600" ] \
      && python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key"; then
      delivery_rc=0
@@ -112,7 +112,7 @@ privileges.
      [ "$delivery_rc" -ne 0 ] || delivery_rc=1
    fi
    hash_rc=0
-   remote_hash=$("${ssh_pve[@]}" 'pct exec 640 -- sha256sum /etc/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}') || hash_rc=$?
+   remote_hash=$("${ssh_pve[@]}" 'pct exec 640 -- sha256sum /opt/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}') || hash_rc=$?
    post_rc=0
    post_state=$("${ssh_pve[@]}" "$root_check") || post_rc=$?
    if [ "$post_rc" -ne 0 ] || [ "$pre_state" != "$post_state" ]; then
