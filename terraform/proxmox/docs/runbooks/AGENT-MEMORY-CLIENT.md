@@ -111,7 +111,8 @@ privileges.
    # Neutralize the one-off probe so retries do not leave misleading findings
    # (the WSL wrapper does not expose upstream page deletion).
    "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra write \
-     --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable onboarding verification record; no operational content."
+     --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable onboarding verification record; no operational content." \
+     || echo "Warning: probe tombstone update failed (key already verified)" >&2
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
    echo "agent-codex.key authenticated as agent-codex, installed, and PVE root state unchanged"
@@ -167,6 +168,7 @@ privileges.
    [mcp_servers.infra-agent-memory]
    command = "wsl"
    args = ["--distribution", "Ubuntu", "--exec", "bash", "-lc", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR" }
    ```
 
