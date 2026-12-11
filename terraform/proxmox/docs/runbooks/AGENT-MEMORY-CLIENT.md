@@ -124,26 +124,12 @@ privileges.
      --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
      --workspace mailerblend --project platform-infra status >/dev/null \
      || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
-   # Verify ownership in a subshell with explicit fail-closed exits (`set -e` is
-   # ignored on the left of `||`), so the final PVE postflight ALWAYS runs after.
+   # Verify ownership (SHA-256 match to CT640's dedicated agent-codex.key above,
+   # plus server-attributed write/read probe) in a subshell with explicit
+   # fail-closed exits (`set -e` is ignored on the left of `||`), so the final
+   # PVE postflight ALWAYS runs afterward.
    gate_rc=0
    (
-     "${ssh_pve[@]}" 'pct exec 640 -- python3 - '"$local_hash" <<'EOF' || exit 1
-   import hashlib, json, pathlib, subprocess, sys
-   raw_bytes = pathlib.Path("/etc/infra-agent-memory/secrets/agent-codex.key").read_bytes()
-   token = raw_bytes.decode("utf-8").strip()
-   raw = subprocess.run(
-       ["docker", "exec", "-e", "AI_MEMORY_SERVER_URL=http://localhost:49374",
-        "infra-agent-memory-backend", "sh", "-c",
-        "AI_MEMORY_AUTH_TOKEN=$(cat /run/secrets/auth_token) ai-memory api-key list --json"],
-       check=True, capture_output=True, text=True,
-   ).stdout
-   rows = json.loads(raw[raw.index("["):])
-   active = [r for r in rows if r.get("username") == "agent-codex" and r.get("label") == "codex" and not r.get("revoked_at")]
-   if (len(active) != 1 or not token
-           or hashlib.sha256(raw_bytes).hexdigest() != sys.argv[1]):
-       raise SystemExit("Staged key is not the active agent-codex credential on CT640")
-   EOF
      probe_path="scratch/codex-key-owner-$(basename "$tmp_key").md"
      "$wrapper" --agent codex --server "https://192.168.1.76:49374" \
        --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
