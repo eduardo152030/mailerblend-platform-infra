@@ -2,7 +2,7 @@
 
 11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)
 integrado en `origin/main` (`59419e20`, HEAD revisado `70a8361b`) · [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
-[Documentación](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md). Tras revisión
+[Documentación](../../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md). Tras revisión
 independiente de KIMI_MOONSHOT_AI (rondas 1–3 `APPROVED`) y aceptación real en background de 305 s
 sin sondeos, el PO aprobó el uso diario controlado de KIMI_MOONSHOT_AI supervisando MCA con la
 Regla 20 y `wait-policy.yaml` en `APPROVED`. Fallback comercial y terminación automática

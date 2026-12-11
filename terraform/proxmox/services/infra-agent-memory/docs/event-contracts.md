@@ -22,7 +22,7 @@ mapped to the proposed public events:
 | `memory.reused` | caller confirmation or derived evidence | instrumentation required |
 | `checkpoint.restored` | `memory_handoff_accept` / page checkpoint read | instrumentation required |
 | `task.completed` | successful tool outcome with task closure | instrumentation required |
-| `agent.wait.completed` | `bin/wait-memory-report` — one compact, idempotent summary per local agent run (policy hash, wait duration, detection latency, supervisor calls when measured) | implemented in interim wait policy (`PROPOSED`); token counters only via `memory.record_context_usage` when measured |
+| `agent.wait.completed` | `bin/wait-memory-report` — one compact, lifecycle-idempotent summary per local agent run (scope-bound project, executor/supervisor/reporting identities, policy hash, wait duration, detection latency, supervisor calls when measured) | implemented in interim wait policy (`APPROVED` — controlled daily usage); token counters only via `memory.record_context_usage` when measured |
 | `task.blocked` | `memory.report_failure` or explicit blocked outcome | instrumentation required |
 | `context.usage` | observation metadata + token counters if available | instrumentation required |
 

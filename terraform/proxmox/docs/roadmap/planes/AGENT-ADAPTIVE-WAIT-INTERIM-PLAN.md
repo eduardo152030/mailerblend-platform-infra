@@ -1,12 +1,12 @@
 # AGENT-ADAPTIVE-WAIT-INTERIM-PLAN — Política interina de espera local para agentes de ingeniería
 
-**Fecha:** 2026-12-10 (Europe/Madrid)
-**Estado:** READY_FOR_INDEPENDENT_REVIEW — implementación y pruebas locales completadas; push/PR/activación pendientes de autorización PO
-**Rama:** `feat/agent-adaptive-wait-interim` · **PR:** [#383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383) (publicado con autorización PO; sin self-merge ni activación productiva)
+**Fecha:** 2026-12-10 · **Cierre:** 2026-12-11 (Europe/Madrid)
+**Estado:** DONE / APPROVED — integrado en `origin/main` (PR #383 merge `59419e20`) y activado en uso diario controlado (PR #384 merge `0fbecbf2`)
+**Rama:** `feat/agent-adaptive-wait-interim` · **PR:** [#383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383) · **Activación:** [#384](https://github.com/eduardo152030/mailerblend-platform-infra/pull/384)
 **Worktree:** `/home/jainer/work/mailerblend-platform-infra-agent-adaptive-wait`
 **Base:** `origin/main` @ `d46bdff5c431301e5784ed029c7137fdd87202a2`
 **Ejecutor:** MCA (`qwen4-35b-a3b-ud-iq4_xs` vía Cline/VS Code en WSL, proveedor local `192.168.1.61:8080`)
-**Supervisor / revisor independiente:** KIMI_MOONSHOT_AI (pendiente de revisión sobre el SHA final)
+**Supervisor / revisor independiente:** KIMI_MOONSHOT_AI (`APPROVED` en rondas 2, 3 y activación)
 
 ## 1. Alcance
 
@@ -99,8 +99,9 @@ Se mantiene una única implementación canónica y un único launcher reutilizab
    como `READY_FOR_INDEPENDENT_REVIEW` y solicitud de autorización para publicar.
 2. **Solicitud §4 vs §6 de la misión:** la solicitud limitaba rutas a `scripts/knowledge-platform/`;
    la misión §6 autoriza explícitamente reevaluar la ubicación y registrar la desviación.
-3. **Estado de la regla:** la regla del supervisor se entrega en estado `PROPOSED`. No se marca
-   `APPROVED` ni se activa hasta decisión expresa del Product Owner.
+3. **Estado de la regla:** se entregó en estado `PROPOSED` hasta la revisión independiente; tras la
+   aprobación expresa del Product Owner del 2026-12-11 (PR #384), la Regla 20 y la política pasaron
+   a `APPROVED` para uso diario controlado.
 
 ## 4. Criterios de aceptación verificables
 
@@ -116,8 +117,11 @@ Se mantiene una única implementación canónica y un único launcher reutilizab
       Bash) pasan usando únicamente procesos y ficheros sintéticos.
 - [x] La suite de regresión completa de AI-Memory (`python3 -m unittest discover -s tests`)
       pasa: **151/151 OK**, sin fallos de baseline ajenos.
-- [x] La medición A/B sintética (control 5 llamadas / 2 reinvocaciones vs tratamiento 3 llamadas /
-      0 reinvocaciones; 36 ms latencia máxima) se archiva en `docs/evidence/phase7-wait/`.
+- [x] La medición A/B sintética (control 8 llamadas totales / 2 reinvocaciones vs tratamiento 6
+      llamadas / 0 reinvocaciones, incluyendo lanzamientos; 30 ms latencia máxima) y la aceptación
+      A/B real (3 → 1 llamadas de espera; 6 vs 6 turnos totales; tokens no medidos) se archivan en
+      `docs/evidence/phase7-wait/`. La espera en background de 305 s con 0 sondeos queda en
+      `kimi-background-wake-latest.json`.
 - [x] Ningún artefacto versionado contiene secretos, logs reales ni canarios sin redactar.
 
 ## 5. Pruebas requeridas
@@ -128,8 +132,15 @@ Se mantiene una única implementación canónica y un único launcher reutilizab
 4. `python3 services/infra-agent-memory/tests/ab_wait_replay.py` (replay A/B secuencial).
 5. `git diff --check` y revisión de secretos en el diff.
 
-## 6. Siguiente paso
+## 6. Cierre y siguiente paso
 
-Implementar los artefactos, ejecutar pruebas y A/B, persistir lección/resultado compacto en
-AI-Memory con la identidad `mca`, preparar commits locales y diff diferencial según Regla 10,
-y detenerse antes de push/PR/activación para revisión independiente de KIMI_MOONSHOT_AI.
+Implementación, pruebas, aceptación A/B real (>300 s en background sin sondeos), revisión
+independiente de KIMI_MOONSHOT_AI e integración completados el 2026-12-11:
+
+- **PR #383:** merge `59419e20f7c662f2ce8b821358207d6d9c306e97` (HEAD `70a8361b`).
+- **PR #384 (activación):** merge `0fbecbf22f37120bd8a4fffb4f72d6b2b6cc1b38` (HEAD `13c0e6dc`).
+- **Política efectiva:** `status: APPROVED`, `policy_hash` `933cbb5d56b0f14585dab7d22d53637553b51058c5534194368aacd535c1ad0a`.
+- **Documentación publicada:** ficha AI-Memory en Outline (`93ebe37f-bc12-4e63-ae13-817918ef77de`, rev 17).
+- **Pendientes:** ahorro de tokens comerciales sin medir (#364 abierto; evidencia de 45 min solo
+  cuando surja de forma natural), auditoría futura de Codex (#361), detección confirmada de
+  bucles/`STALLED` y certificación de Codex.
