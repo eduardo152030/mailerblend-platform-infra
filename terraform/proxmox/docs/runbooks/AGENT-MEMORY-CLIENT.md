@@ -208,10 +208,12 @@ privileges.
      `handoffs/codex-access-and-coordination-2026-12-11.md`, then call read-only
      `memory_read_page` with that `path`, `workspace`, and `project`, and confirm
      its frontmatter has `last_modified_by.username == "agent-kimi"`. Reading
-     Kimi's page proves project access, not caller identity: also verify the
-     live bridge process was spawned with `--agent codex` loading the intended
-     `agent-codex.key` (via Codex's MCP server logs/process arguments) and/or
-     confirm `agent-codex` on CT640's server-side auth/access log for that call.
+     Kimi's page proves project access, not caller identity: require
+     server-side attribution for the live certification call — confirm
+     `agent-codex` as the authenticated principal in CT640's server-side
+     auth/access log (or a native session record attributed to `agent-codex`).
+     Process arguments alone (`--agent codex`) only select a key filename and
+     are not sufficient evidence of the authenticated account.
    - **Public adapter (`infra-agent-memory-public`):** invoke `memory.search`
      scoped to `workspace: "mailerblend"`, `project: "platform-infra"`, query
      `"Codex access"`, and a fresh unique `correlation_id` (for example a UUID).
