@@ -42,7 +42,8 @@ wrapper or native MCP stdio bridge.
 3. Install your agent API key, also via the approved channel:
 
    ```bash
-   chmod 600 ~/.config/infra-agent-memory/agent-<agent>.key  # e.g. kimi, mca, or codex after operator delivery
+   AGENT=kimi  # set to your agent: kimi, mca, or codex after operator delivery
+   chmod 600 "$HOME/.config/infra-agent-memory/agent-$AGENT.key"
    ```
 
 4. Add the wrapper to your PATH. From the repository root:
@@ -158,10 +159,20 @@ privileges.
      worktree you intend to certify (keep the quotes for paths with spaces).
      When Codex runs inside Linux/WSL, launch `bash` directly:
 
+   Register both servers if you intend to certify both the native bridge and
+   the public `memory.*` adapter (for a single path, register just that one):
+
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "bash"
    args = ["-c", "cd \"$1/terraform/proxmox/services/infra-agent-memory\" && exec python3 bin/memory --agent codex mcp-bridge", "_", "<CHECKOUT_PATH>"]
+   env_vars = ["AI_MEMORY_CONFIG_DIR"]
+   env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
+
+   [mcp_servers.infra-agent-memory-public]
+   command = "python3"
+   cwd = "<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory"
+   args = ["bin/memory-adapter"]
    env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
    ```
