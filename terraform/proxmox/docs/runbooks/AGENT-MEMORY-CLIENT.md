@@ -79,6 +79,7 @@ privileges.
    git rev-parse --show-toplevel >/dev/null
    wrapper=terraform/proxmox/services/infra-agent-memory/bin/memory
    cfg_dir=${AI_MEMORY_CONFIG_DIR:-$HOME/.config/infra-agent-memory}
+   [ -f "$cfg_dir/ca.crt" ] && [ ! -L "$cfg_dir/ca.crt" ] || { echo "Install the pinned ca.crt in $cfg_dir first (step 2 above)" >&2; exit 1; }
    ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve)
    root_check='bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
    pre_state=$("${ssh_pve[@]}" "$root_check")
@@ -158,6 +159,7 @@ privileges.
    [mcp_servers.infra-agent-memory]
    command = "bash"
    args = ["-lc", "cd \"<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
    ```
 
