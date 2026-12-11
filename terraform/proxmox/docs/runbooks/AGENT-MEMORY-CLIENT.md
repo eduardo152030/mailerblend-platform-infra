@@ -76,21 +76,29 @@ privileges.
 
    ```bash
    set -euo pipefail
-   pre_state=$(ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\''')
+   ssh_pve=(ssh -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve)
+   root_check='bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
+   pre_state=$("${ssh_pve[@]}" "$root_check")
    install -d -m 700 ~/.config/infra-agent-memory
    tmp_key=$(mktemp ~/.config/infra-agent-memory/.agent-codex.key.XXXXXX)
    trap 'rm -f "$tmp_key"' EXIT
    chmod 600 "$tmp_key"
-   ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key"
-   [ "$(stat -c '%a' "$tmp_key")" = "600" ]
-   python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key"
+   delivery_rc=0
+   "${ssh_pve[@]}" 'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" || delivery_rc=$?
+   if [ "$delivery_rc" -eq 0 ] && [ "$(stat -c '%a' "$tmp_key")" = "600" ] \
+     && python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key"; then
+     delivery_rc=0
+   else
+     [ "$delivery_rc" -ne 0 ] || delivery_rc=1
+   fi
+   post_state=$("${ssh_pve[@]}" "$root_check")
+   if [ "$pre_state" != "$post_state" ]; then
+     printf 'P0 INTEGRITY MISMATCH — preserve this evidence and open a P0 issue per Rule 18:\nPRE:  %s\nPOST: %s\n' "$pre_state" "$post_state" >&2
+     exit 1
+   fi
+   [ "$delivery_rc" -eq 0 ] || { echo "Key delivery/validation failed; existing key left untouched" >&2; exit "$delivery_rc"; }
    mv -fT "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key
    trap - EXIT
-   post_state=$(ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\''')
-   [ "$pre_state" = "$post_state" ] || { echo "PVE root integrity changed; STOP and escalate to PO" >&2; exit 1; }
    echo "agent-codex.key installed, validated, and PVE root state unchanged"
    ```
 
