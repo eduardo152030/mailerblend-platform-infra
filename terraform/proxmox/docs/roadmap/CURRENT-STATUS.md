@@ -1,16 +1,17 @@
-## AI-Memory — Política interina de espera determinista (2026-12-10)
+## AI-Memory — Política interina de espera determinista · APPROVED / CONTROLLED DAILY USAGE (2026-12-11)
 
-10 de diciembre de 2026 (Europe/Madrid). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
-[Runbook técnico](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md) · Rama local
-`feat/agent-adaptive-wait-interim` (worktree `mailerblend-platform-infra-agent-adaptive-wait`).
-MCA implementa monitor local con detección por eventos (`pidfd_open`) o sondeo de 5 s, diagnóstico
-acotado cada 30 s, reloj monotónico, política canónica + schema en Git, launcher MCA con exit
-status atómico por `run_id` y resumen idempotente `agent.wait.completed` en AI-Memory.
-Pruebas: 22 tests sintéticos nuevos + regresión completa `infra-agent-memory` (142/142 OK) y
-11 casos Bash. Latencia de detección medida <50 ms en ejecuciones cortas/medias/largas.
-**Bloqueo pendiente de PO:** push/PR y activación de la regla 20 (`PROPOSED`) requieren permiso
-expreso; revisión independiente de KIMI_MOONSHOT_AI pendiente. No se tocó `llama-server`, Codex
-ni Fase VI.
+11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)
+integrado en `origin/main` (merge SHA `59419e20f7c662f2ce8b821358207d6d9c306e97`, HEAD revisado
+`70a8361be396733574c9bef36e245fe49cba7f03`). [Plan](planes/AGENT-ADAPTIVE-WAIT-INTERIM-PLAN.md) ·
+[Runbook técnico](../services/infra-agent-memory/docs/ADAPTIVE-WAIT-POLICY.md).
+Regresión completa `infra-agent-memory` **151/151 OK** (31 tests Python + 11 Bash) y revisión
+independiente de KIMI_MOONSHOT_AI `APPROVED` en rondas 2 y 3. Verificación real en background con
+tarea de 305,004 s (>300 s): 0 sondeos, notificación terminal `EXITED`, `agent_exit_code=0`,
+presupuesto efectivo 2700 s y latencia 43 ms. El PO autorizó el uso diario controlado de
+KIMI_MOONSHOT_AI supervisando MCA (Regla 20 y política `APPROVED`), priorizando la espera en
+background (`--background`). Fallback comercial y terminación automática desactivados. Pendientes:
+ahorro de tokens comerciales no medido (#364 abierto), auditoría futura de Codex (#361),
+detección confirmada de bucles/`STALLED` y certificación Codex. No se tocó `llama-server` ni Codex.
 
 ## AI-Memory — Incidente CRITICAL #380 resuelto en monitorizacion (2026-12-10)
 

@@ -81,7 +81,7 @@ class PolicyResolverTests(WaitPolicyTestCase):
     def test_canonical_policy_validates_and_hashes(self) -> None:
         policy, source, _ = wpl.resolve_policy()
         self.assertEqual(source, "canonical_repository")
-        self.assertEqual(policy["status"], "PROPOSED")
+        self.assertEqual(policy["status"], "APPROVED")
         self.assertEqual(len(wpl.compute_policy_hash(policy)), 64)
 
     def test_invalid_and_oversized_numeric_config_rejected(self) -> None:
