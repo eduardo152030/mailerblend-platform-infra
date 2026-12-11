@@ -72,15 +72,20 @@ privileges.
    a failed retry never truncates an existing working key:
 
    ```bash
+   Follow [Rule 18](../../.clinerules/18-pve-host-credentials.md): run the
+   read-only pre/post integrity check (`passwd -S root` and the sha256 of root's
+   `/etc/shadow` line) before and after `pct exec`, and STOP if anything changes.
+
+   ```bash
    install -d -m 700 ~/.config/infra-agent-memory
    tmp_key=$(mktemp ~/.config/infra-agent-memory/.agent-codex.key.XXXXXX)
    chmod 600 "$tmp_key"
    trap 'rm -f "$tmp_key"' EXIT
    if ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
      'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" \
+     && [ "$(stat -c '%a' "$tmp_key")" = "600" ] \
      && python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key" \
-     && mv -f "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key \
-     && chmod 600 ~/.config/infra-agent-memory/agent-codex.key; then
+     && mv -fT "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key; then
      trap - EXIT
      echo "agent-codex.key installed and validated"
    else
@@ -89,10 +94,10 @@ privileges.
    fi
    ```
 
-2. **Verify the wrapper identity (no secrets printed):**
+2. **Verify the wrapper identity (from the repository root, no secrets printed):**
 
    ```bash
-   services/infra-agent-memory/bin/memory --agent codex \
+   terraform/proxmox/services/infra-agent-memory/bin/memory --agent codex \
      --workspace mailerblend --project platform-infra status
    ```
 
@@ -109,13 +114,24 @@ privileges.
    - **Codex CLI and Codex IDE extension (`~/.codex/config.toml`):** both share
      the Codex MCP configuration (not VS Code's MCP host). Replace
      `<CHECKOUT_PATH>` with the absolute Linux path of the exact checkout or
-     worktree you intend to certify (keep the quotes for paths with spaces):
+     worktree you intend to certify (keep the quotes for paths with spaces).
+     When Codex runs inside Linux/WSL, launch `bash` directly:
 
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "bash"
    args = ["-lc", "cd \"<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
+   ```
+
+     For a Windows-native Codex extension session, launch through WSL instead
+     (using a Windows checkout path in `env` and `WSLENV` `/pu` translation):
+
+   ```toml
+   [mcp_servers.infra-agent-memory]
+   command = "wsl"
+   args = ["--distribution", "Ubuntu", "--exec", "bash", "-lc", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu" }
    ```
 
 4. **Live certification (gated on step 1):** The earlier provider-quota block
