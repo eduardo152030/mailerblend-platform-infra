@@ -182,9 +182,12 @@ privileges.
 4. **Live certification (gated on step 1):** The earlier provider-quota block
    was lifted by Product Owner direction on 2026-12-11. Once `agent-codex.key`
    is installed, start a fresh Codex session, confirm `tools/list` exposes the
-   memory tools, and run a read-only search before any write. Record the session
-   evidence in #361; protocol-level wrapper tests alone do not certify native
-   client integration.
+   memory tools, and invoke `memory_search` (or `memory.search` via the adapter)
+   with explicit `workspace: "mailerblend"`, `project: "platform-infra"`, and
+   query `"Codex access"`. Confirm the response returns
+   `handoffs/codex-access-and-coordination-2026-12-11.md` with server-side author
+   `agent-kimi` before any write. Record the session evidence in #361;
+   protocol-level wrapper tests alone do not certify native client integration.
 
 ## Operating instructions
 
