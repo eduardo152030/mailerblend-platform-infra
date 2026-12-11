@@ -103,6 +103,8 @@ privileges.
    else
      [ "$delivery_rc" -ne 0 ] || delivery_rc=1
    fi
+   hash_rc=0
+   remote_hash=$("${ssh_pve[@]}" 'pct exec 640 -- sha256sum /etc/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}') || hash_rc=$?
    post_rc=0
    post_state=$("${ssh_pve[@]}" "$root_check") || post_rc=$?
    if [ "$post_rc" -ne 0 ] || [ "$pre_state" != "$post_state" ]; then
@@ -111,14 +113,14 @@ privileges.
    fi
    [ "$delivery_rc" -eq 0 ] || { echo "Key delivery/validation failed; existing key left untouched" >&2; exit "$delivery_rc"; }
    # Confirm the staged key matches the dedicated agent-codex.key provisioned on
-   # CT640 (no shared-memory writes under an unverified identity).
-   remote_hash=$("${ssh_pve[@]}" 'pct exec 640 -- sha256sum /etc/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}')
+   # CT640 and authenticates over MCP (no shared-memory writes).
    local_hash=$(sha256sum "$tmp_key" | awk '{print $1}')
-   [ -n "$remote_hash" ] && [ "$local_hash" = "$remote_hash" ] \
+   [ "$hash_rc" -eq 0 ] && [ -n "$remote_hash" ] && [ "$local_hash" = "$remote_hash" ] \
      || { echo "Staged key does not match CT640 agent-codex.key; existing key left untouched" >&2; exit 1; }
+   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra status >/dev/null \
+     || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
-   "$wrapper" --agent codex --workspace mailerblend --project platform-infra status >/dev/null
    echo "agent-codex.key verified, authenticated, installed, and PVE root state unchanged"
    ```
 
