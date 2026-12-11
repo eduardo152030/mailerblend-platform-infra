@@ -163,7 +163,7 @@ privileges.
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "bash"
-   args = ["-c", "cd \"<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   args = ["-c", "cd \"$1/terraform/proxmox/services/infra-agent-memory\" && exec python3 bin/memory --agent codex mcp-bridge", "_", "<CHECKOUT_PATH>"]
    env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
    ```
@@ -281,7 +281,8 @@ Least-privilege remediation is tracked in #330.
 - `memory_handoff_accept` for another operator's handoff is root-only in
   multi-user mode. Cross-agent batons can therefore be implemented as durable
   pages or as same-operator handoffs.
-- Codex integration is **BLOCKED_BY_PROVIDER_QUOTA** and was not attempted.
+- Codex provider quota was restored on 2026-12-11; live certification is
+  pending operator delivery of `agent-codex.key` and tracked in #361.
 - The TLS certificate is self-signed; clients must trust the pinned CA file.
 - Project authorization enforcement and least-privilege runtime are tracked in
   #329 and #330.
