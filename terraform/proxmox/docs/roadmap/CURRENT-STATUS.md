@@ -1,3 +1,16 @@
+## AI-Memory — Desbloqueo de acceso Codex · KEY DELIVERY + CERTIFICATION PENDING (2026-12-11)
+
+11 de diciembre de 2026 (Europe/Madrid). El Product Owner confirmó que Codex vuelve a estar
+operativo, levantando el bloqueo anterior `BLOCKED_BY_PROVIDER_QUOTA`. La identidad `agent-codex`
+ya existe en CT640 con permiso `write` en `mailerblend/platform-infra` (sin privilegios nuevos).
+El PR [#390](https://github.com/eduardo152030/mailerblend-platform-infra/pull/390) incorpora las
+plantillas MCP (`clients/codex-*.json` y `clients/vscode/codex-*.json`) y el procedimiento
+fail-closed de entrega de clave en [AGENT-MEMORY-CLIENT.md](../runbooks/AGENT-MEMORY-CLIENT.md).
+**Puerta restante:** entrega de `agent-codex.key` (`0600`) en WSL por el PO/operador autorizado,
+revisión e integración de #390 y certificación en vivo de MCP (`tools/list` / llamada real) en #361.
+T06-P / L3 siguen NO-GO (#311); #329 y #330 permanecen abiertos; el incidente P0 #362 requiere
+acciones exclusivas del PO sobre root, token `tf-ct640` y ACL `PVEAdmin`.
+
 ## AI-Memory — Política interina de espera determinista · APPROVED / CONTROLLED DAILY USAGE (2026-12-11)
 
 11 de diciembre de 2026 (Europe/Madrid). [PR #383](https://github.com/eduardo152030/mailerblend-platform-infra/pull/383)
