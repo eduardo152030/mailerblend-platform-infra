@@ -78,9 +78,9 @@ privileges.
    trap 'rm -f "$tmp_key"' EXIT
    if ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
      'pct exec 640 -- cat /etc/infra-agent-memory/secrets/agent-codex.key' > "$tmp_key" \
-     && grep -q '^aim_[A-Za-z0-9_-]\+$' "$tmp_key"; then
-     mv -f "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key
-     chmod 600 ~/.config/infra-agent-memory/agent-codex.key
+     && python3 -c 'import re,sys; s=open(sys.argv[1],encoding="utf-8").read().strip(); sys.exit(0 if re.fullmatch(r"aim_[A-Za-z0-9_-]+", s) else 1)' "$tmp_key" \
+     && mv -f "$tmp_key" ~/.config/infra-agent-memory/agent-codex.key \
+     && chmod 600 ~/.config/infra-agent-memory/agent-codex.key; then
      trap - EXIT
      echo "agent-codex.key installed and validated"
    else
@@ -97,22 +97,24 @@ privileges.
    ```
 
 3. **Register the MCP server in the intended client:**
-   - **VS Code (`.vscode/mcp.json`):** use the top-level `servers` schema with
-     `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
+   - **VS Code native MCP host (`.vscode/mcp.json`):** use the top-level `servers`
+     schema with `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
      (native bridge) or `clients/vscode/codex-public-adapter-mcp.json` (semantic
-     `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/u` forwards and translates
-     `${workspaceFolder}` (or an explicit Windows checkout path) into WSL.
+     `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/pu` translates a Windows
+     `${workspaceFolder}` (or explicit Windows checkout path) into a WSL path.
    - **Cursor / `mcpServers`-schema clients:** merge
      `services/infra-agent-memory/clients/codex-mcp-config.json` or
      `codex-public-adapter-mcp-config.json`, and ensure `AI_MEMORY_REPO_ROOT` is
-     forwarded to WSL via `WSLENV=AI_MEMORY_REPO_ROOT/u` in the client `env`.
-   - **Codex CLI (`~/.codex/config.toml`):** replace `<CHECKOUT_PATH>` with the
-     absolute Linux path of the exact checkout or worktree you intend to certify:
+     forwarded to WSL via `WSLENV=AI_MEMORY_REPO_ROOT/pu` in the client `env`.
+   - **Codex CLI and Codex IDE extension (`~/.codex/config.toml`):** both share
+     the Codex MCP configuration (not VS Code's MCP host). Replace
+     `<CHECKOUT_PATH>` with the absolute Linux path of the exact checkout or
+     worktree you intend to certify (keep the quotes for paths with spaces):
 
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "bash"
-   args = ["-lc", "cd <CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory && python3 bin/memory --agent codex mcp-bridge"]
+   args = ["-lc", "cd \"<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
    ```
 
