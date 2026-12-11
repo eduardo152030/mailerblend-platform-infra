@@ -183,23 +183,34 @@ privileges.
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "wsl"
-   args = ["--distribution", "Ubuntu", "--exec", "bash", "-c", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   args = ["--distribution", "Ubuntu", "--exec", "bash", "-c", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && exec python3 bin/memory --agent codex mcp-bridge"]
+   env_vars = ["AI_MEMORY_CONFIG_DIR"]
+   env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR" }
+
+   [mcp_servers.infra-agent-memory-public]
+   command = "wsl"
+   args = ["--distribution", "Ubuntu", "--exec", "bash", "-c", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && exec python3 bin/memory-adapter"]
    env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR" }
    ```
 
 4. **Live certification (gated on step 1):** The earlier provider-quota block
    was lifted by Product Owner direction on 2026-12-11. Once `agent-codex.key`
-   is installed, start a fresh Codex session, confirm `tools/list` exposes the
-   memory tools, and invoke the native read-only `memory_query` tool with
-   explicit `workspace: "mailerblend"`, `project: "platform-infra"`, and query
-   `"Codex access"`. Confirm the response returns
-   `handoffs/codex-access-and-coordination-2026-12-11.md`, then call the native
-   read-only `memory_read_page` with that `path`, `workspace: "mailerblend"`,
-   and `project: "platform-infra"`, and confirm its returned frontmatter has
-   `last_modified_by.username` equal to `agent-kimi` before any write.
-   Only then test the public adapter's
-   `memory.search` (which emits a `memory.retrieved` audit page under `_events/`).
+   is installed, start a fresh Codex session and run the checks for the server(s)
+   you registered (registering both is required for full dual-path acceptance):
+   - **Native bridge (`infra-agent-memory`):** invoke read-only `memory_query`
+     with explicit `workspace: "mailerblend"`, `project: "platform-infra"`, and
+     query `"Codex access"`. Confirm it returns
+     `handoffs/codex-access-and-coordination-2026-12-11.md`, then call read-only
+     `memory_read_page` with that `path`, `workspace`, and `project`, and confirm
+     its frontmatter has `last_modified_by.username == "agent-kimi"`.
+   - **Public adapter (`infra-agent-memory-public`):** invoke `memory.search`
+     scoped to `workspace: "mailerblend"`, `project: "platform-infra"`. Because
+     `emit_event` can spool locally on failure, do not treat search hits alone as
+     a write pass: confirm on CT640 that the matching `memory.retrieved` page
+     under `_events/` was persisted with server-recorded author `agent-codex`.
+   - **Adapter-only setup:** certify the adapter check alone and record native
+     L1 as untested; do not claim full native certification from one path.
    Record the session evidence in #361; protocol-level wrapper tests alone do
    not certify native client integration.
 
