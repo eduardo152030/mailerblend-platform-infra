@@ -123,7 +123,23 @@ privileges.
    "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
      --workspace mailerblend --project platform-infra status >/dev/null \
      || { echo "Staged key failed CT640 authentication; existing key left untouched" >&2; exit 1; }
-   # Verify server-side account ownership before replacing any existing key.
+   # Read-only server-side ownership gate on CT640 before any shared-memory write:
+   # confirm the staged key matches an active (non-revoked) `codex` API-key record.
+   "${ssh_pve[@]}" 'pct exec 640 -- python3 -' <<'EOF'
+import json, pathlib, subprocess
+key = pathlib.Path("/etc/infra-agent-memory/secrets/agent-codex.key").read_text().strip()
+raw = subprocess.run(
+    ["docker", "exec", "-e", "AI_MEMORY_SERVER_URL=http://localhost:49374",
+     "infra-agent-memory-backend", "sh", "-c",
+     "AI_MEMORY_AUTH_TOKEN=$(cat /run/secrets/auth_token) ai-memory api-key list --json"],
+    check=True, capture_output=True, text=True,
+).stdout
+rows = json.loads(raw[raw.index("["):])
+active = [r for r in rows if r.get("label") == "codex" and not r.get("revoked_at")]
+preview = active[0]["preview"].replace("*", "").replace(".", "") if len(active) == 1 else ""
+if len(active) != 1 or not preview or preview not in key:
+    raise SystemExit("Staged key is not the active agent-codex credential on CT640")
+EOF
    probe_path="scratch/codex-key-owner-$(basename "$tmp_key").md"
    "$wrapper" --agent codex --token-file "$tmp_key" --ca-file "$cfg_dir/ca.crt" \
      --workspace mailerblend --project platform-infra write \
