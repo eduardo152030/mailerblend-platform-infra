@@ -20,6 +20,7 @@ GIT_WRITE_OPTION_NAMES = {
     "--output", "--output-file", "--file", "--index-output", "--patch-output",
     "--format-index-output", "--squash-output", "--result-output", "--filter-output",
 }
+GIT_SUBCOMMANDS_WITH_WRITE_OPTIONS = {"diff", "log", "show", "format-patch"}
 REDIRECT_OPERATORS = {">>", ">"}
 SHELL_CONTROL_TOKENS = {"&&", "||", ";", "|"}
 
@@ -106,47 +107,91 @@ def protected_reason(relative: str) -> str | None:
     return None
 
 
+def classify_git_segment(segment: list[str]) -> str | None:
+    """Classify one simple command segment as a read-only git invocation.
+
+    Returns ``"read_only"``, ``"write_option"``, or ``None`` (not a git
+    invocation, or a mutating subcommand such as push/commit/reset). Within the
+    segment, global options such as ``-C <path>`` are skipped and the first
+    non-option token after ``git`` must be a known read-only subcommand; every
+    remaining argument is then checked for write-capable options (``--output``,
+    ``--file``, ...) in both ``--opt=value`` and ``--opt value`` forms, but only
+    options that actually write through that subcommand are treated as writes.
+    """
+    if "git" not in segment:
+        return None
+    index = segment.index("git")
+    cursor = index + 1
+    subcommand_seen = False
+    subcommand = ""
+    while cursor < len(segment):
+        candidate = segment[cursor]
+        if candidate.startswith("-"):
+            name = candidate.split("=", 1)[0].lower()
+            if subcommand and name in git_write_options_for_subcommand(subcommand):
+                return "write_option"
+            if candidate in GIT_VALUE_OPTIONS and "=" not in candidate:
+                cursor += 2
+                continue
+            cursor += 1
+            continue
+        if not subcommand_seen:
+            if candidate.lower() not in GIT_READ_SUBCOMMANDS:
+                return None
+            subcommand = candidate.lower()
+            subcommand_seen = True
+        elif git_write_option_value(segment, cursor, subcommand):
+            return "write_option"
+        cursor += 1
+    if not subcommand_seen:
+        return None
+    return "read_only"
+
+
 def git_read_only(tokens: list[str]) -> bool:
     """True when every simple command in the chain is a read-only git invocation.
 
     The token stream is split on unquoted ``&&``, ``||``, ``;`` and ``|`` so a
     chain mixing read-only git with any other command (for example
-    ``git status && cp file /tmp/outside``) is not exempted. Within one simple
-    command, global options such as ``-C <path>`` are skipped and the first
-    non-option token after ``git`` must be a known read-only subcommand; every
-    remaining argument is then checked for write-capable options (``--output``,
-    ``--file``, ...) in both ``--opt=value`` and ``--opt value`` forms, because
-    those options write files outside the repository even on read-only
-    subcommands. Anything else (push, commit, checkout, reset, rebase, clean,
-    add, ...) is not read-only.
+    ``git status && cp file /tmp/outside``) is not exempted.
     """
     for segment in split_simple_commands(tokens):
-        if "git" not in segment:
-            return False
-        index = segment.index("git")
-        cursor = index + 1
-        subcommand_seen = False
-        while cursor < len(segment):
-            candidate = segment[cursor]
-            if candidate.startswith("-"):
-                name = candidate.split("=", 1)[0]
-                if name in GIT_WRITE_OPTION_NAMES:
-                    return False
-                if candidate in GIT_VALUE_OPTIONS and "=" not in candidate:
-                    cursor += 2
-                    continue
-                cursor += 1
-                continue
-            if not subcommand_seen:
-                if candidate.lower() not in GIT_READ_SUBCOMMANDS:
-                    return False
-                subcommand_seen = True
-            elif git_write_option_value(segment, cursor):
-                return False
-            cursor += 1
-        if not subcommand_seen:
+        if classify_git_segment(segment) != "read_only":
             return False
     return True
+
+
+def git_write_option_segments(tokens: list[str]) -> list[list[str]]:
+    """Return the simple-command segments that are git invocations writing
+    through write-capable options (``--output``, ``--file``, ...)."""
+    return [segment for segment in split_simple_commands(tokens) if classify_git_segment(segment) == "write_option"]
+
+
+def git_value_option_targets(segment: list[str]) -> set[str]:
+    """Return the path values consumed by git global value options.
+
+    ``git -C <path>``, ``--git-dir=<path>`` and friends take a filesystem path
+    that is not an output destination; those values are returned so callers can
+    skip them when scanning for outside-repository write targets.
+    """
+    targets: set[str] = set()
+    cursor = 0
+    while cursor < len(segment):
+        candidate = segment[cursor]
+        if candidate.startswith("-") and candidate in GIT_VALUE_OPTIONS:
+            _, separator, attached = candidate.partition("=")
+            if separator:
+                targets.add(attached)
+            elif cursor + 1 < len(segment):
+                targets.add(segment[cursor + 1])
+                cursor += 1
+        cursor += 1
+    return targets
+
+
+def git_segments(tokens: list[str]) -> list[list[str]]:
+    """Return the simple-command segments whose first word is ``git``."""
+    return [segment for segment in split_simple_commands(tokens) if segment and segment[0] == "git"]
 
 
 def split_simple_commands(tokens: list[str]) -> list[list[str]]:
@@ -168,17 +213,41 @@ def split_simple_commands(tokens: list[str]) -> list[list[str]]:
     return [segment for segment in segments if segment]
 
 
-def git_write_option_value(segment: list[str], index: int) -> bool:
+def git_write_option_value(segment: list[str], index: int, subcommand: str = "") -> bool:
     """True when ``segment[index]`` is the value of a write-capable git option.
 
     Only options that consume a separate value (``--output``, ``--file``, ...)
     are considered; subcommand names and ordinary arguments return False.
+    When ``subcommand`` is given, only options that actually write through them
+    for that subcommand are checked (e.g. ``--file`` is an input option for
+    ``gawk`` but a write option for ``git diff``).
     """
     candidate = segment[index]
     if candidate.startswith("-"):
         return False
     previous = segment[index - 1].split("=", 1)[0] if index > 0 else ""
-    return previous.lower() in GIT_WRITE_OPTION_NAMES
+    if previous.lower() not in GIT_WRITE_OPTION_NAMES:
+        return False
+    if subcommand and previous.lower() not in git_write_options_for_subcommand(subcommand):
+        return False
+    return True
+
+
+def git_write_options_for_subcommand(subcommand: str) -> set[str]:
+    """Return the write-capable option names that apply to a git subcommand.
+
+    Not all write-capable options apply to every subcommand. For example,
+    ``--file`` is an input option for some tools but a write option for
+    ``git diff``. This function returns the subset of GIT_WRITE_OPTION_NAMES
+    that actually write output for the given subcommand.
+    """
+    if subcommand in {"diff", "show", "format-patch"}:
+        return {"--output", "--output-file", "--patch-output", "--file"}
+    if subcommand == "log":
+        return {"--output", "--output-file", "--file"}
+    if subcommand in {"status", "ls-files", "shortlog", "blame", "describe", "reflog", "whatchanged"}:
+        return {"--output", "--output-file", "--file"}
+    return GIT_WRITE_OPTION_NAMES
 
 
 def tokenize_shell(command: str) -> list[tuple[str, bool]] | None:
@@ -186,75 +255,115 @@ def tokenize_shell(command: str) -> list[tuple[str, bool]] | None:
 
     Unlike ``shlex.split()``, this keeps quoting context: a word that contains
     any quoted or escaped character is marked as quoted so downstream checks can
-    treat it as data instead of shell syntax. Unquoted redirection operators are
-    split out even when attached to an adjacent word (``echo x>/tmp/outside``),
-    while ``>`` inside quotes stays part of the quoted word. Returns None when
-    quoting is malformed, so callers fail closed.
+    treat it as data instead of shell syntax. Unquoted redirection and control
+    operators are split out even when attached to an adjacent word
+    (``echo x>/tmp/outside``, ``"foo">/tmp/out``), while operators inside quotes
+    stay part of the quoted word. A ``#`` only starts a comment at a word
+    boundary (start of a token after whitespace, operator, or beginning of
+    input); an unquoted ``#`` mid-word (``file#1``, ``--format=%h#``) is part
+    of the word, matching POSIX shell behavior. Inside double quotes, ``\\"``
+    and ``\\\\`` are escape sequences; inside single quotes every character is
+    literal. Returns None when quoting is malformed, so callers fail closed.
     """
     tokens: list[tuple[str, bool]] = []
     current: list[str] = []
     had_quote = False
+    at_word_start = True
+    in_single_quote = False
+    in_double_quote = False
     index = 0
     length = len(command)
 
     def flush() -> None:
-        nonlocal current, had_quote
+        nonlocal current, had_quote, at_word_start
         if current:
             tokens.append(("".join(current), had_quote))
         current = []
         had_quote = False
+        at_word_start = False
 
     while index < length:
         char = command[index]
-        if char in SHELL_CONTROL_TOKENS and not had_quote:
-            flush()
-            tokens.append((char, False))
-            index += 1
-            if char == "|" and index < length and command[index] == "|":
-                tokens.append(("|", False))
-                index += 1
-            elif char == "&" and index < length and command[index] == "&":
-                tokens.append(("&", False))
-                index += 1
-            continue
-        if char == "#":
-            break
-        if char.isspace():
-            flush()
+
+        if in_single_quote:
+            if char == "'":
+                in_single_quote = False
+            else:
+                current.append(char)
             index += 1
             continue
-        if char == "\\":
+
+        if char == "\\" and not in_double_quote:
             if index + 1 < length:
                 current.append(command[index + 1])
                 had_quote = True
+                at_word_start = False
                 index += 2
                 continue
             current.append(char)
             index += 1
             continue
-        if char in "'\"":
-            quote = char
-            index += 1
-            while index < length and command[index] != quote:
-                current.append(command[index])
-                index += 1
-            if index >= length:
-                return None
-            had_quote = True
+
+        if char == "\\" and in_double_quote:
+            if index + 1 < length and command[index + 1] in ('"', "\\"):
+                current.append(command[index + 1])
+                index += 2
+                continue
+            current.append(char)
             index += 1
             continue
-        if not had_quote and char in "><":
+
+        if char == '"' and not in_double_quote:
+            in_double_quote = True
+            had_quote = True
+            at_word_start = False
+            index += 1
+            continue
+
+        if char == '"' and in_double_quote:
+            in_double_quote = False
+            index += 1
+            continue
+
+        if char == "'" and not in_single_quote:
+            in_single_quote = True
+            had_quote = True
+            at_word_start = False
+            index += 1
+            continue
+
+        if in_double_quote:
+            current.append(char)
+            index += 1
+            continue
+
+        if char.isspace():
             flush()
+            at_word_start = True
+            index += 1
+            continue
+
+        if char == "#" and at_word_start:
+            break
+
+        if char in "><|;&":
             operator = char
             if index + 1 < length and command[index + 1] == char:
                 operator += char
                 index += 1
+            flush()
             tokens.append((operator, False))
+            at_word_start = True
             index += 1
             continue
+
         current.append(char)
+        at_word_start = False
         index += 1
+
     flush()
+    if in_single_quote or in_double_quote:
+        return None
     return tokens
 
 
@@ -268,15 +377,18 @@ def redirection_targets(tokens: list[tuple[str, bool]]) -> list[tuple[str, str]]
     the operator token (``>/dev/null``, ``x>/tmp/out``) or be the following
     token (``> /tmp/out``). FD-duplication targets such as ``&1`` are skipped
     because they reference another descriptor, not a file.
+
+    Quote metadata on the target only decides whether the operator itself is
+    syntax; the destination path is always validated regardless of quoting
+    (``echo x > "/tmp/outside"`` is still a real redirection to an outside
+    path and must be denied).
     """
     found: list[tuple[str, str]] = []
     for index, (token, quoted) in enumerate(tokens):
         if quoted or token not in REDIRECT_OPERATORS:
             continue
         if index + 1 < len(tokens):
-            target_token, target_quoted = tokens[index + 1]
-            if target_quoted:
-                continue
+            target_token, _ = tokens[index + 1]
             target = target_token
         else:
             continue
@@ -290,25 +402,33 @@ def outside_write_denial(command: str) -> str | None:
     if tokens is None:
         return "Malformed shell quoting is denied fail closed."
     lowered = command.lower()
-    read_only_git = git_read_only([token for token, _ in tokens])
-    write_operation = not read_only_git and bool(
+    words = [token for token, _ in tokens]
+    segments = split_simple_commands(words)
+    git_write_segments = git_write_option_segments(words)
+    git_value_targets: set[str] = set()
+    for segment in git_segments(words):
+        git_value_targets |= git_value_option_targets(segment)
+    write_operation = bool(
         re.search(r"(?:^|[;&|]+\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\b", lowered)
-    )
+    ) and not all(classify_git_segment(segment) == "read_only" for segment in segments)
     for operator, target in redirection_targets(tokens):
         if target not in {"/dev/null", "/dev/stdout", "/dev/stderr"} and relative_path(target) is None:
             return "Shell writes outside the repository are forbidden."
     if write_operation:
         for token, _ in tokens:
             clean = token.strip("'\"")
+            if clean in git_value_targets:
+                continue
             if clean.startswith(("/", "~/", "../")) and relative_path(clean) is None:
                 return "Commands mutating paths outside the repository are forbidden."
-    for index, (token, _) in enumerate(tokens):
-        name, separator, attached = token.partition("=")
-        if name.lower() not in GIT_WRITE_OPTION_NAMES:
-            continue
-        target = attached if separator else (tokens[index + 1][0] if index + 1 < len(tokens) else None)
-        if target and relative_path(target) is None:
-            return "Command output outside the repository or through a symlink is forbidden."
+    for segment in git_write_segments:
+        for index, token in enumerate(segment):
+            name, separator, attached = token.partition("=")
+            if name.lower() not in GIT_WRITE_OPTION_NAMES:
+                continue
+            target = attached if separator else (segment[index + 1] if index + 1 < len(segment) else None)
+            if target and relative_path(target) is None:
+                return "Command output outside the repository or through a symlink is forbidden."
     shell_edit = bool(redirection_targets(tokens)) or bool(
         re.search(r"(?:^|[;&|]+\s*)(?:cp|mv|install|tee|truncate|dd|sed\s+-i|perl\s+-i)\b", lowered)
     )

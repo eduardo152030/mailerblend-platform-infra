@@ -234,6 +234,137 @@ class GuardrailTests(unittest.TestCase):
                 payload = event("execute/runInTerminal", {"command": command})
                 self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
 
+    def test_quoted_redirection_destination_denied(self):
+        # Codex round-2 P1: quote metadata only decides whether the operator is
+        # syntax; a quoted or escaped destination outside the repo is still a
+        # real redirection and must be denied.
+        commands = [
+            'echo x > "/tmp/outside"',
+            "echo x > '/tmp/outside'",
+            'echo x >"/tmp/outside"',
+            "echo x >>'/tmp/outside'",
+            'echo x > /tmp/"outside"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_quoted_redirection_destination_inside_repo_allowed(self):
+        # Control: quoted destinations inside the repository stay allowed.
+        commands = [
+            'echo x > "PLAN.md"',
+            "echo x > 'STATE.md'",
+            'echo x > "/dev/null"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_operator_after_quoted_fragment_denied(self):
+        # Codex round-2 P1: an unquoted operator attached after a quoted word
+        # fragment is syntax at the current position, not part of the word.
+        commands = [
+            '"foo">/tmp/outside',
+            'echo a"">/tmp/out',
+            '"git" status && cp x /tmp/out',
+            "echo x''>/tmp/out",
+            'printf %s"">>/tmp/out',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_hash_mid_word_preserved_comment_at_boundary(self):
+        # Codex round-2 P1: an unquoted '#' mid-word is part of the word in
+        # POSIX shells; only a '#' at a word boundary starts a comment.
+        denied = ["echo file#1 >/tmp/outside", "echo a#b > /tmp/outside"]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "git log --format=%h#",
+            "echo a#b",
+            "echo hello # comment",
+            "echo hello # > /tmp/outside",
+            "echo file#1",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_git_segment_classified_per_simple_command(self):
+        # Codex round-2 P2: each simple command in a chain is classified on its
+        # own; a read-only git segment piped into non-git readers stays allowed.
+        commands = [
+            "git -C /tmp/other-repo log --oneline | head -5",
+            "git status && echo ok",
+            "git diff --check | head -5",
+            "git log --oneline | grep fix",
+            "git status; echo done",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_escaped_quotes_inside_double_quotes_allowed(self):
+        # Codex round-2 P2: \" and \\ are escape sequences inside double quotes;
+        # the argument is valid shell, not malformed quoting.
+        commands = [
+            "printf '%s\\n' \"say \\\"hello\\\"\"",
+            'echo "a\\"b"',
+            'echo "path \\\\ sep"',
+            'git commit -m "msg with \\"quotes\\""',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_escaped_quote_inside_double_quotes_still_validates_destination(self):
+        # Negative control: an escaped quote inside a double-quoted word must
+        # not hide a real outside-repo redirection.
+        commands = [
+            'echo "a\\"b" > /tmp/outside',
+            'echo x >/tmp/"out\'"side"',
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
+    def test_input_option_not_treated_as_write_option(self):
+        # Codex round-2 P2: --file is an INPUT option for gawk and similar
+        # tools; only commands that write through an output option are checked.
+        commands = [
+            "gawk --file /tmp/report.awk data.txt",
+            "awk -f /tmp/script.awk data.txt",
+            "sort --files0-from=/tmp/list data.txt",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_git_write_option_still_denied_for_writing_subcommands(self):
+        # Negative control: git subcommands that write through --file/--output
+        # keep the outside-write denial.
+        commands = [
+            "git diff --file /tmp/outside",
+            "git log --file=/tmp/evil",
+            "git show --patch-output /tmp/evil",
+            "git diff --output /tmp/outside | head -5",
+        ]
+        for command in commands:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+
     def test_mutating_git_still_denied_with_outside_paths(self):
         # Read-only classification must not weaken mutation restrictions.
         commands = [
