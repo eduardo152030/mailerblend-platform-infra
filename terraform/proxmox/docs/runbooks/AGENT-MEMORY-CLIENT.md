@@ -110,21 +110,16 @@ privileges.
      exit 1
    fi
    [ "$delivery_rc" -eq 0 ] || { echo "Key delivery/validation failed; existing key left untouched" >&2; exit "$delivery_rc"; }
-   # Confirm the staged key authenticates as agent-codex on CT640 before activation.
-   probe_path="findings/codex-key-verification-$(basename "$tmp_key").md"
-   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra write \
-     --path "$probe_path" --title "Codex key verification" --body "Identity verification probe."
-   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra \
-     read --path "$probe_path" | head -n 5 | grep -q '^author: agent-codex ' \
-     || { echo "Staged key is not agent-codex; existing key left untouched" >&2; exit 1; }
-   # Neutralize the one-off probe so retries do not leave misleading findings
-   # (the WSL wrapper does not expose upstream page deletion).
-   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra write \
-     --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable onboarding verification record; no operational content." \
-     || echo "Warning: probe tombstone update failed (key already verified)" >&2
+   # Confirm the staged key matches the dedicated agent-codex.key provisioned on
+   # CT640 (no shared-memory writes under an unverified identity).
+   remote_hash=$("${ssh_pve[@]}" 'pct exec 640 -- sha256sum /etc/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}')
+   local_hash=$(sha256sum "$tmp_key" | awk '{print $1}')
+   [ -n "$remote_hash" ] && [ "$local_hash" = "$remote_hash" ] \
+     || { echo "Staged key does not match CT640 agent-codex.key; existing key left untouched" >&2; exit 1; }
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
-   echo "agent-codex.key authenticated as agent-codex, installed, and PVE root state unchanged"
+   "$wrapper" --agent codex --workspace mailerblend --project platform-infra status >/dev/null
+   echo "agent-codex.key verified, authenticated, installed, and PVE root state unchanged"
    ```
 
    Install both `agent-codex.key` and `ca.crt` in the **exact WSL distribution
@@ -166,7 +161,7 @@ privileges.
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "bash"
-   args = ["-lc", "cd \"<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   args = ["-c", "cd \"<CHECKOUT_PATH>/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
    env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex" }
    ```
@@ -177,7 +172,7 @@ privileges.
    ```toml
    [mcp_servers.infra-agent-memory]
    command = "wsl"
-   args = ["--distribution", "Ubuntu", "--exec", "bash", "-lc", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
+   args = ["--distribution", "Ubuntu", "--exec", "bash", "-c", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
    env_vars = ["AI_MEMORY_CONFIG_DIR"]
    env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR" }
    ```
