@@ -318,7 +318,12 @@ Los endpoints deben cumplir HTTP200 y regex funcional declarada cuando exista;
 no fabricar disponibilidad desde Docker/Node ni aceptar HTML para un contratoJSON.
 
 Solo tras PASS de SSH y exporters genera `activation/` con `cpu_contract=lxc_cgroup_v1`. Los targets
-iniciales carecen de esa etiqueta: YAML preparado no prueba una fuente verificada.
+iniciales carecen de esa etiqueta: YAML preparado no prueba una fuente verificada. **Nunca copies el
+campo `cpu_source: cgroup_v2_textfile` del recibo como etiqueta `cpu_contract` del target Prometheus**:
+el valor válido de la etiqueta es siempre `lxc_cgroup_v1`. Antes de dar por cerrado el alta (o una
+migración), ejecuta `python3 scripts/validate-monitoring-catalogs.py` y `scripts/validate-monitoring.sh`
+para comprobar que el servicio verificado está presente en `node-exporter.json`, `cadvisor.json` y
+`rules/ct<vmid>-inventory.yml` sin deriva respecto al inventario.
 El recibo es puntual; estabilidad/idempotencia/cadena de alertas siguen pendientes.
 Ante FAIL no activar discovery; preservar el CT/datos/backups y diagnosticar.
 
