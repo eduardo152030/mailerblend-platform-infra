@@ -26,4 +26,26 @@ class CT615Contract(base.RecoveryTests):
    self.assertEqual(args[args.index('--pull')+1],'never');self.assertEqual(args[args.index('--project-name')+1],'infra-mailerblend-edge')
  def test_unapproved_target_rejected(self):
   with self.assertRaises(AssertionError):base.m.configure_target(616)
+ def test_snapshot_allows_preexisting_overlay_identical_to_recipe(self):
+  m=base.m;here=Path(tempfile.mkdtemp())
+  staged=here/'overlay.yml';staged.write_text('recipe content')
+  overlay=here/'healthcheck.native.yml';overlay.write_text(staged.read_text())
+  recipe=here/'recipe.yml';recipe.write_text('recipe content')
+  self.assertEqual(m.sha(overlay),m.sha(staged),'Fixture must stage an overlay identical to the recipe')
+  base_file=here/'docker-compose.yml';base_file.write_text('services: {}')
+  with patch.object(m,'BASE',base_file),patch.object(m,'OVERLAY',overlay),patch.object(m,'RECIPE',recipe),\
+       patch.object(m,'inspect_all',side_effect=RuntimeError('sentinel')),\
+       patch.object(m,'model',return_value={'services':{n:{} for n in m.NAMES}}),\
+       patch.object(m,'cmd',return_value='[]'):
+    with self.assertRaises(RuntimeError) as ctx:m.remote_action('snapshot',here)
+  self.assertEqual(str(ctx.exception),'sentinel','Overlay gate must pass before any later snapshot step')
+ def test_snapshot_rejects_preexisting_overlay_different_from_recipe(self):
+  m=base.m;here=Path(tempfile.mkdtemp())
+  (here/'overlay.yml').write_text('content')
+  overlay=here/'healthcheck.native.yml';overlay.write_text('different content')
+  recipe=here/'recipe.yml';recipe.write_text('recipe content')
+  base_file=here/'docker-compose.yml';base_file.write_text('services: {}')
+  with patch.object(m,'BASE',base_file),patch.object(m,'OVERLAY',overlay),patch.object(m,'RECIPE',recipe):
+   with self.assertRaises(AssertionError) as ctx:m.remote_action('snapshot',here)
+   self.assertIn('differs from recipe',str(ctx.exception))
 if __name__=='__main__':unittest.main()
