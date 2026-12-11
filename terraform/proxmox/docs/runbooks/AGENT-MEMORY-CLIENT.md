@@ -78,6 +78,10 @@ privileges.
    repo_root=$(git rev-parse --show-toplevel)
    wrapper="$repo_root/terraform/proxmox/services/infra-agent-memory/bin/memory"
    [ -x "$wrapper" ] || { echo "Run from a checkout containing infra-agent-memory" >&2; exit 1; }
+   if [ "${AI_MEMORY_CONFIG_DIR+x}" = x ] && [ -z "$AI_MEMORY_CONFIG_DIR" ]; then
+     echo "AI_MEMORY_CONFIG_DIR must not be empty" >&2
+     exit 1
+   fi
    cfg_dir=${AI_MEMORY_CONFIG_DIR:-$HOME/.config/infra-agent-memory}
    python3 - "$cfg_dir/ca.crt" <<'PY'
    import pathlib, ssl, stat, sys
