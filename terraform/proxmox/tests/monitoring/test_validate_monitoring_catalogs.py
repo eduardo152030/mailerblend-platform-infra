@@ -48,6 +48,12 @@ class ValidateMonitoringCatalogsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing from cadvisor.json"):
             MOD.validate_catalogs(self.nodes, cad, self.services, self.rules)
 
+    def test_rejects_unknown_service_outside_inventory(self) -> None:
+        nodes = copy.deepcopy(self.nodes)
+        nodes[0]["labels"]["service"] = "pve-host-physical-fallback"
+        with self.assertRaisesRegex(ValueError, "Unknown service"):
+            MOD.validate_catalogs(nodes, self.cad, self.services, self.rules)
+
 
 if __name__ == "__main__":
     unittest.main()

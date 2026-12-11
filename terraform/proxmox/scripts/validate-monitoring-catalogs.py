@@ -71,6 +71,8 @@ def validate_catalogs(
             raise ValueError(f"Duplicate node-exporter service: {service}")
         seen_services.add(service)
         node_by_service[service] = labels
+        if service not in services:
+            raise ValueError(f"Unknown service in node-exporter.json (not in inventory): {service}")
         if service in services:
             inv = services[service]
             if inv["ip"] and address != f"{inv['ip']}:9100":

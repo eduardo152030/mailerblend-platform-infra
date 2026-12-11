@@ -5,7 +5,7 @@
 **Rama:** `fix/ct640-cpu-contract` · **Worktree:** `/home/jainer/work/mailerblend-platform-infra-ct640-cpu-contract`
 **Base SHA:** `919027d60dda6a542a3804f99d0f0e2344d7a4e5` (`origin/main`)
 **Ejecutor:** MCA · **Supervisor / revisor:** KIMI_MOONSHOT_AI
-**Estado:** CHECKPOINT 1 — causa raíz y plan de implementación (sin cambios en producción)
+**Estado:** READY_FOR_INDEPENDENT_REVIEW — Checkpoints 1 y 2 completados; pendiente Checkpoint 3 y autorización PO para despliegue/merge (sin cambios en producción)
 
 ## 1. Síntoma y evidencia observada (2026-12-11 ~10:05 Europe/Madrid)
 
@@ -109,14 +109,30 @@ Ajustes incorporados tras la supervisión del Checkpoint 1 de KIMI_MOONSHOT_AI:
   `test_crm_recovery`, `test_phase5_routing`) ya existían en `origin/main` sin cambios; ninguno
   afecta a los archivos modificados.
 
-### Despliegue acotado propuesto en CT610 (pendiente de autorización PO)
+### Despliegue acotado en CT610 (corregido tras Checkpoint 2; pendiente de autorización PO)
 
-1. Backup con marca UTC en CT610 de `/etc/prometheus/targets/node-exporter.json`,
-   `/etc/prometheus/targets/cadvisor.json` y `/etc/prometheus/rules/ct640-inventory.yml`.
-2. Actualizar únicamente `node-exporter.json` y `cadvisor.json` (la regla `ct640-inventory.yml`
-   desplegada ya coincide con la versionada; verificar hash antes/después).
-3. Validar con `promtool check config` y recargar Prometheus de forma controlada.
-4. Esperar ≥3 min (scrape 30 s + `for: 2m`) y comprobar `up{cpu_contract="lxc_cgroup_v1",instance="192.168.1.76:9100"} == 1`,
+En CT610 los archivos activos viven en el host bajo `/opt/infra-prom/config/` (montados en solo
+lectura en el contenedor; `/etc/prometheus` no existe en el host), `promtool` se ejecuta vía
+contenedor y la recarga en caliente es `docker kill --signal=SIGHUP prometheus` (patrón de
+`scripts/apply-monitoring.sh:131-147`), verificando `prometheus_config_last_reload_successful == 1`
+y el incremento de `prometheus_config_last_reload_success_timestamp_seconds`.
+
+1. **Verificación previa:** `python3 scripts/validate-monitoring-catalogs.py` (5/5 tests unitarios OK).
+   En CT610, comprobar SHA256 de `/opt/infra-prom/config/rules/ct640-inventory.yml` (idéntico al
+   versionado `3c7fecd8…`; no se modifica).
+2. **Backup:** crear `/opt/infra-prom/.rollback/<marca-UTC>/` (0700) y copiar allí
+   `/opt/infra-prom/config/targets/node-exporter.json` y `cadvisor.json` (0600).
+3. **Aplicación:** actualizar únicamente `node-exporter.json` en `/opt/infra-prom/config/targets/`
+   (cambio semántico mínimo: `cpu_contract` de CT640 a `"lxc_cgroup_v1"`; `cadvisor.json` ya es
+   semánticamente idéntico en vivo).
+4. **Validación y recarga:**
+   `cd /opt/infra-prom && docker compose run --rm --no-deps --entrypoint /bin/promtool prometheus check config /etc/prometheus/prometheus.yml`
+   y, si pasa, `docker kill --signal=SIGHUP prometheus`, verificando las métricas de recarga
+   exitosa sin reiniciar el contenedor.
+5. **Aceptación:** esperar ≥3 min (scrape 30 s + `for: 2m` + evaluación 30 s) y comprobar
+   `up{cpu_contract="lxc_cgroup_v1",instance="192.168.1.76:9100"} == 1`,
    `lxc:cpu_contract:valid{ct_id="640"} == 1`, `lxc:cpu_usage:percent{ct_id="640"}` ≥0 y
-   `LxcCpuTargetMissing` en `RESOLVED` de forma natural (más notificación Telegram RESOLVED si aplica).
-5. **Rollback:** restaurar los dos archivos JSON desde el backup y recargar Prometheus; sin tocar CT640.
+   `LxcCpuTargetMissing` en `RESOLVED` de forma natural (≥2 evaluaciones), preservando los 26 CT restantes.
+6. **Rollback:** restaurar `node-exporter.json` desde `/opt/infra-prom/.rollback/<marca-UTC>/`,
+   repetir el `promtool check config` vía contenedor + `SIGHUP` verificado, y comprobar el estado
+   previo. CT640 y `ai-memory` no se reinician ni modifican.
