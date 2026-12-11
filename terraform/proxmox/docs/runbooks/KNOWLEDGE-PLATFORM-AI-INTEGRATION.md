@@ -27,16 +27,63 @@ Use POST requests to `${OUTLINE_URL}/api/<method>`. Obtain a dedicated key in Ou
 
 ### WSL private credential custody (Issue #378)
 
-Authorized WSL agents store the scoped key in `~/.config/knowledge-platform/agent.env` (directory mode `0700`, regular file mode `0600`, owned by the operator):
+Authorized WSL agents store the scoped key in `~/.config/knowledge-platform/agent.env` (custody directory mode `0700` owned by the operator, regular file mode `0600`, no symlinks in the file or in the custody directory). Never place the key on the command line: it would leak into the shell history, process arguments and any captured log.
 
 ```bash
-install -d -m 700 ~/.config/knowledge-platform
-umask 077
-printf 'OUTLINE_URL=https://infra-doc.mailerblend.com\nOUTLINE_API_TOKEN=<scoped-key>\n' > ~/.config/knowledge-platform/agent.env
-chmod 600 ~/.config/knowledge-platform/agent.env
+python3 - <<'PY'
+import getpass, os, tempfile
+from pathlib import Path
+
+directory = Path.home() / ".config" / "knowledge-platform"
+target = directory / "agent.env"
+url = input("Outline origin (https://...): ").strip()
+token = getpass.getpass("Scoped Outline API key (input hidden): ").strip()
+
+previous = os.umask(0o077)
+try:
+    handle, temporary = tempfile.mkstemp(dir=str(directory), prefix=".agent.env.", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(f"OUTLINE_URL={url}\nOUTLINE_API_TOKEN={token}\n")
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+finally:
+    os.umask(previous)
+PY
 ```
 
-Use the versioned loader `scripts/knowledge-platform/agent_env.py` to validate ownership/permissions and inject the variables into any agent process without printing the token:
+The prompt is read without echo (`getpass`), the file is written atomically with mode `0600` inside the `0700` directory (temporary file in the same directory plus `os.replace`, under `umask 077`), and no secret appears in arguments, history or logs. If the key already lives in a private file, read it from there instead of retyping it:
+
+```bash
+python3 - <<'PY'
+import os, tempfile
+from pathlib import Path
+
+directory = Path.home() / ".config" / "knowledge-platform"
+source = directory / "incoming-key"
+target = directory / "agent.env"
+previous = os.umask(0o077)
+try:
+    handle, temporary = tempfile.mkstemp(dir=str(directory), prefix=".agent.env.", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write("OUTLINE_URL=https://infra-doc.mailerblend.com\n"
+                         f"OUTLINE_API_TOKEN={source.read_text(encoding='utf-8').strip()}\n")
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+finally:
+    os.umask(previous)
+PY
+shred -u ~/.config/knowledge-platform/incoming-key
+```
+
+Use the versioned loader `scripts/knowledge-platform/agent_env.py` to validate ownership/permissions and inject the variables into any agent process without printing the token. The loader fails closed when the custody directory is not a regular, user-owned `0700` directory (even if owned by another user), when either the file or the directory is a symlink, and it verifies and reads through a single descriptor opened with `O_NOFOLLOW` to avoid time-of-check/time-of-use races:
 
 ```bash
 python3 scripts/knowledge-platform/agent_env.py check

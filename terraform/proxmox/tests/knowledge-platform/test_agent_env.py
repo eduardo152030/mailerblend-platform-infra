@@ -1,12 +1,15 @@
 import importlib.util
 import os
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+REAL_READ = os.read
 
 spec = importlib.util.spec_from_file_location(
     "agent_env", ROOT / "scripts/knowledge-platform/agent_env.py",
@@ -19,7 +22,8 @@ class AgentEnvTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.directory = Path(self.tmp.name) / "knowledge-platform"
+        self.root = Path(self.tmp.name)
+        self.directory = self.root / "knowledge-platform"
         self.directory.mkdir(mode=0o700)
         self.file = self.directory / "agent.env"
         self.write_valid()
@@ -47,16 +51,115 @@ class AgentEnvTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "directory"):
             agent_env.load_secure_env(self.file)
 
+    def test_reject_world_writable_directory(self):
+        self.directory.chmod(0o777)
+        with self.assertRaisesRegex(ValueError, "0700"):
+            agent_env.load_secure_env(self.file)
+
+    def test_reject_directory_owned_by_another_user(self):
+        original = os.lstat(self.directory)
+        foreign = mock.Mock()
+        foreign.st_mode = original.st_mode
+        foreign.st_uid = original.st_uid + 1
+        with mock.patch.object(agent_env.os, "lstat", return_value=foreign):
+            with self.assertRaisesRegex(ValueError, "not owned by the current user"):
+                agent_env.load_secure_env(self.file)
+
+    def test_reject_symlinked_custody_directory(self):
+        real = self.root / "real-custody"
+        real.mkdir(mode=0o700)
+        moved = real / "agent.env"
+        os.replace(self.file, moved)
+        moved.chmod(0o600)
+        os.rmdir(self.directory)
+        link = self.root / "knowledge-platform"
+        link.symlink_to(real, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            agent_env.load_secure_env(link / "agent.env")
+
     def test_reject_symlink(self):
         link = self.directory / "link.env"
         link.symlink_to(self.file)
         with self.assertRaisesRegex(ValueError, "symlink"):
             agent_env.load_secure_env(link)
 
+    def test_reject_file_replaced_by_symlink_after_open_start(self):
+        original = os.lstat(self.file)
+        replaced = mock.Mock()
+        replaced.st_mode = stat.S_IFLNK | 0o777
+        replaced.st_uid = original.st_uid
+        with mock.patch.object(agent_env.os, "fstat", return_value=replaced):
+            with self.assertRaisesRegex(ValueError, "not a regular file"):
+                agent_env.load_secure_env(self.file)
+
+    def test_reads_from_the_verified_descriptor_with_nofollow(self):
+        seen = {}
+        real_open = os.open
+
+        def spy_open(path, flags, *args, **kwargs):
+            seen.setdefault("flags", []).append(flags)
+            return real_open(path, flags, *args, **kwargs)
+
+        def spy_fstat(fd):
+            seen["fstat_fd"] = fd
+            return mock.Mock(st_mode=stat.S_IFREG | 0o600, st_uid=os.getuid())
+
+        def spy_read(fd, size):
+            seen.setdefault("reads", []).append(fd)
+            return REAL_READ(fd, size)
+
+        with mock.patch.object(agent_env.os, "open", side_effect=spy_open), \
+                mock.patch.object(agent_env.os, "fstat", side_effect=spy_fstat), \
+                mock.patch.object(agent_env.os, "read", side_effect=spy_read):
+            values = agent_env.load_secure_env(self.file)
+
+        self.assertEqual(values["OUTLINE_API_TOKEN"], "test-secret-token")
+        self.assertEqual(seen["flags"], [os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)])
+        self.assertTrue(all(flags & getattr(os, "O_NOFOLLOW", 0) for flags in seen["flags"]))
+        self.assertTrue(seen["reads"])
+        self.assertTrue(all(fd == seen["fstat_fd"] for fd in seen["reads"]))
+
     def test_reject_non_https_or_embedded_credentials(self):
-        for bad in ("http://infra-doc.mailerblend.com", "https://user:pass@infra-doc.mailerblend.com"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "HTTPS"):
+        for bad in ("http://infra-doc.mailerblend.com", "ftp://infra-doc.mailerblend.com"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "https"):
                 agent_env.validate_url(bad)
+
+    def test_reject_embedded_credentials_without_echoing_them(self):
+        for bad in ("https://user:pass@infra-doc.mailerblend.com", "https://u@infra-doc.mailerblend.com"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "credentials"):
+                agent_env.validate_url(bad)
+
+    def test_reject_url_path_query_and_fragment(self):
+        for bad in ("https://infra-doc.mailerblend.com/home",
+                    "https://infra-doc.mailerblend.com/a/b",
+                    "https://infra-doc.mailerblend.com?x=1",
+                    "https://infra-doc.mailerblend.com#frag"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                agent_env.validate_url(bad)
+
+    def test_reject_invalid_ports(self):
+        for bad in ("https://infra-doc.mailerblend.com:0",
+                    "https://infra-doc.mailerblend.com:99999",
+                    "https://infra-doc.mailerblend.com:abc"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "port"):
+                agent_env.validate_url(bad)
+
+    def test_reject_invalid_hostnames(self):
+        for bad in ("https://", "https://bad_host.example.com", "https://exa mple.com",
+                    "https://-broken.example.com"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                agent_env.validate_url(bad)
+
+    def test_normalize_origin_without_trailing_slash(self):
+        self.assertEqual(agent_env.validate_url("https://infra-doc.mailerblend.com/"),
+                         "https://infra-doc.mailerblend.com")
+        self.assertEqual(agent_env.validate_url("https://192.168.1.76:8443/"),
+                         "https://192.168.1.76:8443")
+
+    def test_error_messages_never_echo_credentials(self):
+        with self.assertRaises(ValueError) as caught:
+            agent_env.validate_url("https://user:supersecret@infra-doc.mailerblend.com/home")
+        self.assertNotIn("supersecret", str(caught.exception))
 
     def test_missing_required_key_fails_closed(self):
         self.file.write_text("OUTLINE_URL=https://infra-doc.mailerblend.com\n", encoding="utf-8")

@@ -8,13 +8,17 @@
 
 ## 1. Estado del issue #378
 
-**Resuelto.** Se reutilizó la cuenta de agente existente `outline-agent@knowledge.test` (rol `member`, sin privilegios globales de administrador) y se emitió una clave de API unificada de mínimo privilegio (ID `5f8af593-eedf-470c-b195-3e66e228fc76`) que cubre los scopes necesarios para todo el flujo del Content Agent:
+**Resuelto.** Se reutilizó la cuenta de agente existente `outline-agent@knowledge.test` (rol `member`, sin privilegios globales de administrador) y se emitió una clave de API unificada de mínimo privilegio (ID `488d30d7-72d1-4bc9-9775-dddee84a8722`) que cubre los scopes necesarios para todo el flujo del Content Agent:
 
 - `collections.list`
 - `documents.list`, `documents.search`, `documents.info`, `documents.create`, `documents.update`
 - `attachments.create`, `attachments.redirect`
 
 La credencial quedó instalada en `~/.config/knowledge-platform/agent.env` (directorio `0700`, archivo regular `0600`, propiedad del operador). Las claves antiguas de noviembre quedan reemplazadas porque una carecía de `attachments:read` (403 en `attachments.redirect`) y la otra de `documents.search` (403 en `documents.search`).
+
+**Rotación 2026-12-11:** La clave ID `5f8af593-eedf-470c-b195-3e66e228fc76` fue sobrescrita accidentalmente durante pruebas de F4 y requiere revocación por administrador (los miembros no pueden borrar claves). La nueva clave activa es `488d30d7-72d1-4bc9-9775-dddee84a8722` con los mismos 8 scopes.
+
+**Verificación F4 (2026-12-11):** Colección privada creada con `permission: null` → HTTP 200. Intentos de acceso con clave de agente (`collections.info`, `documents.list`, `documents.create`, `documents.update`) → todos HTTP 403 (esperado, mínimo privilegio). Limpieza completa: `documents.delete` HTTP 200, `collections.delete` HTTP 200. Sin restos `tmp-sec`.
 
 Se añadió el cargador determinista e independiente del proveedor `scripts/knowledge-platform/agent_env.py` (valida propietario, permisos `0700`/`0600`, rechaza symlinks y orígenes no HTTPS, e inyecta `OUTLINE_URL`/`OUTLINE_API_TOKEN` sin imprimir secretos) con 8 tests unitarios en `tests/knowledge-platform/test_agent_env.py`. La custodia, renovación, revocación y pruebas negativas quedaron documentadas en `docs/runbooks/KNOWLEDGE-PLATFORM-AI-INTEGRATION.md` y `docs/runbooks/knowledge-platform/QUICK-START.md`.
 
@@ -31,6 +35,8 @@ Se añadió el cargador determinista e independiente del proveedor `scripts/know
 - [x] Procedimiento de onboarding futuro multi-agente (13 pasos) documentado.
 - [x] Revisión independiente de Kimi y corrección del hallazgo de formato por MCA.
 - [x] Notificación final por EVA Telegram con `--agent mac-ai` y recibo `DELIVERED`.
+- [x] Rotación de clave tras sobrescritura accidental en pruebas F4 (nueva ID `488d30d7-72d1-4bc9-9775-dddee84a8722`).
+- [x] Verificación F4: colección privada con `permission: null` → HTTP 200, acceso agente → HTTP 403 (esperado), limpieza completa sin restos.
 
 ## 3. Documento canónico en Outline
 
@@ -42,6 +48,11 @@ Se añadió el cargador determinista e independiente del proveedor `scripts/know
 - **Contenido:** propósito y arquitectura, responsabilidades de CT640 (`192.168.1.76:49374`, ai-memory v3.7.4, TLS con CA anclada), integración Kimi/MCA, herramientas MCP nativas y adaptador Rule 19, organización por proyecto, alimentación y recuperación de conocimiento, handoffs/checkpoints, relación con GitHub/Outline, limitaciones operativas (T06-P/L3 NO-GO, HTTP LAN de inferencia, restauración root-only), gates #329/#330 y observación 24h, y onboarding multi-agente de 13 pasos.
 
 ## 4. Diagrama Draw.io (CT634)
+
+- **Bloque nativo en Outline:** `![](/api/attachments.redirect?id=177a6890-20e0-4c00-afd3-86586d7dc2cc "source=diagrams.net =1162x882")`
+- **Verificación de editabilidad:** inserción mediante `Extras` → `Edit Diagram...` en el popup `https://infra-diagrams.mailerblend.com/`, `POST /api/files.create` HTTP 200, recarga, reapertura con `Edit diagram` (`GET /api/files.get` HTTP 200, XML persistido de 8.782 bytes) y segunda edición guardada. El SVG descargado (40.067 bytes, SHA256 `ae8efef085d3d0689c8b80d19faca65ae5dbbc9c13a2436b3edd5546006f7d41`) conserva el `mxfile` editable comprimido en su atributo `content`.
+- **Fuente editable versionada:** `docs/runbooks/knowledge-platform/diagrams/ct640-ai-memory-architecture.drawio` (15 nodos, 11 aristas; SHA256 `570d6dd10b99375658806499d11e2c10e4d2b8a758b4a54812959758278e92fa`).
+- **Nodos representados:** Kimi, MCA, Codex (marcado `PENDIENTE — bloqueado por cuota`), VS Code/CLI, cliente MCP, CT640 AI-Memory, conocimiento por proyecto, CT633 Outline, CT634 Draw.io, CT635 PlantUML, GitHub, EVA Telegram y fronteras de confianza/autenticación.
 
 ## 5. Diagrama PlantUML (CT635)
 
@@ -81,8 +92,19 @@ Se añadió el cargador determinista e independiente del proveedor `scripts/know
 2. **Limpieza menor en Outline:** durante el diagnóstico inicial se crearon dos reservas de adjunto huérfanas sin bytes (`45343698-1ca2-4b8c-8107-21547dea5280` y `4b067a8d-d9d4-4034-93ef-10985ac722e6`) sobre el borrador inicial. La clave de agente no tiene permiso `attachments.delete` (mínimo privilegio); un administrador puede purgarlas si lo desea. No afectan al contenido ni a los diagramas publicados.
 3. **Gates de AI-Memory:** #329 (autorización), #330 (mínimo privilegio runtime), observación de 24h, T06-P/L3 (NO-GO) y certificación de Codex permanecen abiertos y sin cambios.
 
+## 9. Reversión
 
-- **Bloque nativo en Outline:** `![](/api/attachments.redirect?id=177a6890-20e0-4c00-afd3-86586d7dc2cc "source=diagrams.net =1162x882")`
-- **Verificación de editabilidad:** inserción mediante `Extras` → `Edit Diagram...` en el popup `https://infra-diagrams.mailerblend.com/`, `POST /api/files.create` HTTP 200, recarga, reapertura con `Edit diagram` (`GET /api/files.get` HTTP 200, XML persistido de 8.782 bytes) y segunda edición guardada. El SVG descargado (40.067 bytes, SHA256 `ae8efef085d3d0689c8b80d19faca65ae5dbbc9c13a2436b3edd5546006f7d41`) conserva el `mxfile` editable comprimido en su atributo `content`.
-- **Fuente editable versionada:** `docs/runbooks/knowledge-platform/diagrams/ct640-ai-memory-architecture.drawio` (15 nodos, 11 aristas; SHA256 `570d6dd10b99375658806499d11e2c10e4d2b8a758b4a54812959758278e92fa`).
-- **Nodos representados:** Kimi, MCA, Codex (marcado `PENDIENTE — bloqueado por cuota`), VS Code/CLI, cliente MCP, CT640 AI-Memory, conocimiento por proyecto, CT633 Outline, CT634 Draw.io, CT635 PlantUML, GitHub, EVA Telegram y fronteras de confianza/autenticación.
+**Responsable autorizado:** propietario/operador del sistema.
+
+**Disparadores de reversión:**
+- Fuga de credencial `OUTLINE_API_TOKEN`.
+- Fallo de autorización o carga en Outline.
+- Compromiso del entorno de ejecución.
+
+**Procedimiento de reversión:**
+
+1. **Desactivación del cargador:** eliminar o renombrar `scripts/knowledge-platform/agent_env.py` y limpiar la variable de entorno `OUTLINE_API_TOKEN`.
+2. **Revocación coordinada en Outline:** el administrador debe revocar la clave de API desde la consola de administración de Outline (los miembros no pueden borrar claves). La clave actual es `488d30d7-72d1-4bc9-9775-dddee84a8722`.
+3. **Recuperación desde respaldo privado:** el almacén `~/.config/knowledge-platform/agent.env` (permisos `0600`) puede restaurarse desde copia de seguridad si es necesario, sin exponer secretos en logs ni commits.
+
+**Nota crítica:** revertir cambios en Git **no revoca la clave emitida**. La revocación debe ejecutarse explícitamente en Outline por el administrador.
