@@ -12,7 +12,7 @@
         "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374",
         "AI_MEMORY_AGENT": "codex",
         "AI_MEMORY_REPO_ROOT": "${workspaceFolder}",
-        "WSLENV": "AI_MEMORY_REPO_ROOT/pu"
+        "WSLENV": "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR"
       }
     }
   }

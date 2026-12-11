@@ -108,6 +108,10 @@ privileges.
    "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra \
      read --path "$probe_path" | head -n 5 | grep -q '^author: agent-codex ' \
      || { echo "Staged key is not agent-codex; existing key left untouched" >&2; exit 1; }
+   # Neutralize the one-off probe so retries do not leave misleading findings
+   # (the WSL wrapper does not expose upstream page deletion).
+   "$wrapper" --agent codex --token-file "$tmp_key" --workspace mailerblend --project platform-infra write \
+     --path "$probe_path" --title "Superseded Codex key probe" --body "Disposable onboarding verification record; no operational content."
    mv -fT "$tmp_key" "$cfg_dir/agent-codex.key"
    trap - EXIT
    echo "agent-codex.key authenticated as agent-codex, installed, and PVE root state unchanged"
@@ -129,8 +133,9 @@ privileges.
    - **Windows-host VS Code native MCP (`.vscode/mcp.json`):** use the top-level
      `servers` schema with `type: stdio` in `services/infra-agent-memory/clients/vscode/codex-mcp.json`
      (native bridge) or `clients/vscode/codex-public-adapter-mcp.json` (semantic
-     `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/pu` translates a Windows
-     `${workspaceFolder}` (or explicit Windows checkout path) into a WSL path.
+     `memory.*` adapter). `WSLENV=AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR`
+     translates the Windows `${workspaceFolder}` into a WSL path and forwards any
+     `AI_MEMORY_CONFIG_DIR` override (a Linux path inside the target WSL distro).
    - **VS Code Remote–WSL:** the MCP subprocess already runs inside WSL, so
      `${workspaceFolder}` is a Linux path. Use `servers` → `type: stdio` →
      `command: "python3"`, `cwd: "${workspaceFolder}/terraform/proxmox/services/infra-agent-memory"`,
@@ -140,7 +145,8 @@ privileges.
      `services/infra-agent-memory/clients/codex-mcp-config.json` or
      `codex-public-adapter-mcp-config.json`. Replace `<WINDOWS_CHECKOUT_PATH>`
      with the absolute Windows checkout path before starting the client; it is
-     forwarded to WSL via `WSLENV=AI_MEMORY_REPO_ROOT/pu` in the client `env`.
+     forwarded to WSL via `WSLENV=AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR`
+     in the client `env`.
    - **Codex CLI and Codex IDE extension (`~/.codex/config.toml`):** both share
      the Codex MCP configuration (not VS Code's MCP host). Replace
      `<CHECKOUT_PATH>` with the absolute Linux path of the exact checkout or
@@ -161,7 +167,7 @@ privileges.
    [mcp_servers.infra-agent-memory]
    command = "wsl"
    args = ["--distribution", "Ubuntu", "--exec", "bash", "-lc", "cd \"$AI_MEMORY_REPO_ROOT/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]
-   env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu" }
+   env = { AI_MEMORY_SERVER_URL = "https://192.168.1.76:49374", AI_MEMORY_AGENT = "codex", AI_MEMORY_REPO_ROOT = "C:\\path\\to\\mailerblend-platform-infra", WSLENV = "AI_MEMORY_REPO_ROOT/pu:AI_MEMORY_CONFIG_DIR" }
    ```
 
 4. **Live certification (gated on step 1):** The earlier provider-quota block
