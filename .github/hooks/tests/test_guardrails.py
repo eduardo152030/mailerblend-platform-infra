@@ -379,6 +379,101 @@ class GuardrailTests(unittest.TestCase):
                 payload = event("execute/runInTerminal", {"command": command})
                 self.assertEqual(self.decision(payload), "deny")
 
+    def test_git_token_as_argument_not_classified_as_git(self):
+        # Codex round-3 P1: 'git' only classifies as a git invocation when it is
+        # the executable token of the simple command (after env assignments);
+        # 'echo git status' must not ride the read-only git exemption.
+        denied = [
+            "echo git status > /tmp/outside",
+            "git status && echo git status > /tmp/outside",
+            "printf git log >/tmp/outside",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "echo git status",
+            "printf git log",
+            "grep git file.txt",
+            "FOO=bar git status",
+            '"git" status',
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_git_value_option_exemption_scoped_to_own_segment(self):
+        # Codex round-3 P1: -C/--git-dir values are exempted only at the exact
+        # argument positions of a verified read-only git invocation; an
+        # unrelated writer reusing the same path string is still denied, and
+        # mutating git commands get no -C exemption.
+        denied = [
+            "git -C /tmp/repo status && cp x /tmp/repo",
+            "git -C /tmp/x commit -m msg",
+            "git log --oneline && mv file /tmp/other-repo",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "git -C /tmp/other-repo log --oneline | head -5",
+            "git -C /tmp/repo status && git -C /tmp/repo diff --check",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_comment_ends_line_and_tokenizing_resumes(self):
+        # Codex round-3 P1: an unquoted '#' comments out only to the end of its
+        # line; redirections on later lines must still be seen and denied.
+        denied = [
+            "echo hi # comment\necho x >/tmp/outside",
+            "echo hi # comment\necho x > /tmp/outside",
+            "git status # done\n# another comment\necho x >>/tmp/outside",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "echo hi # comment\necho ok",
+            "git status # trailing comment",
+            "echo hello # > /tmp/outside",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
+    def test_non_git_output_options_still_checked(self):
+        # Codex round-3 P1: known non-Git output options (curl -o/--output,
+        # wget -O/--output-document) keep outside-write validation while
+        # input-only options such as gawk --file stay allowed.
+        denied = [
+            "curl -o /tmp/outside http://x",
+            "curl --output /tmp/outside http://x",
+            "curl --output=/tmp/outside http://x",
+            "wget -O /tmp/outside http://x",
+            "wget --output-document=/tmp/outside http://x",
+        ]
+        for command in denied:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.decision(payload), "deny")
+        allowed = [
+            "curl -o PLAN.md http://x",
+            "gawk --file /tmp/report.awk data.txt",
+            "awk -f /tmp/script.awk data.txt",
+        ]
+        for command in allowed:
+            with self.subTest(command=command):
+                payload = event("execute/runInTerminal", {"command": command})
+                self.assertEqual(self.invoke("mca_pre_tool.py", payload), {})
+
     def test_planner_can_only_write_plan_and_state(self):
         for path in ("PLAN.md", "STATE.md"):
             self.assertEqual(self.decision(event(tool_input={"filePath": path}), "planner"), None)
