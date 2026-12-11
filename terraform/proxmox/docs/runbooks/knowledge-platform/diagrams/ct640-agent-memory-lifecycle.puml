@@ -1,0 +1,73 @@
+@startuml
+!theme plain
+title AI-Memory CT640 — ciclo de vida de memoria por agente (secuencia)
+
+actor "Agente IA\n(mca · kimi)" as agent
+participant "Cliente WSL\nbin/memory --agent <id>" as client
+participant "CT640 · ai-memory v3.7.4\n192.168.1.76:49374" as api
+participant "EVA/Telegram\nnotificación opt-in" as eva
+
+== Inicio de sesión ==
+agent -> client : start_session (título, objetivo)
+client -> api : HTTPS estricto + clave del agente (TLS + pinning CA autofirmada)
+api --> client : session_id
+client --> agent : sesión registrada
+
+== Contexto y búsqueda ==
+agent -> client : get_project_context
+client -> api : contexto del proyecto activo
+api --> client : páginas recientes, decisiones
+client --> agent : contexto disponible
+
+agent -> client : search "<tema>" --limit N
+client -> api : búsqueda en lecciones/soluciones
+api --> client : resultados verificados con fuente
+client --> agent : hallazgos previos (search-first)
+
+== Ejecución de tarea ==
+agent -> client : resolución atómica de scope\n(args explícitos → env AI_MEMORY_WORKSPACE/PROJECT → .ai-memory.toml → fail-safe)
+note right of client
+  Ambos componentes (workspace y project)
+  deben provenir de la misma fuente;
+  mezclar fuentes se rechaza.
+end note
+client -> api : operaciones de tarea con scope atómico
+
+== Persistencia verificada ==
+agent -> client : save_lesson / save_solution\n(evidence_reference obligatorio)
+client -> api : escritura idempotente + HMAC
+api --> client : página persistida con evidencia
+client --> agent : lección/solución guardada
+
+agent -> client : confirm_reuse (solo si se usó realmente)
+client -> api : marca página como reutilizada
+api --> client : reused: true
+
+== Continuidad ==
+agent -> client : checkpoint (modo página advisory)\no handoff_begin (shared: true)
+client -> api : guarda progreso / traspaso estructurado
+api --> client : checkpoint_id / handoff_id
+note right of agent
+  L3 Managed Continuity NO-GO:
+  sin leases ni protección de
+  escritor obsoleto (T06-P).
+end note
+
+agent -> client : resume (handoff_id explícito)
+client -> api : retoma contexto del traspaso
+api --> client : estado recuperado
+
+== Cierre ==
+agent -> client : end_session (outcome: completed/blocked/abandoned)
+client -> api : cierre de sesión con resultado
+api --> client : outcome registrado
+client --> agent : sesión cerrada
+
+opt Notificación opt-in (--agent mac-ai)
+  client -> eva : evento TASK_COMPLETED / TASK_FAILED / TASK_BLOCKED
+  eva --> client : notification_id + estado real
+  client -> eva : --status-id / --wait
+  eva --> client : DELIVERED (verificado, no HTTP 202)
+end
+
+@enduml

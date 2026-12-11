@@ -25,6 +25,30 @@ The Outline origin was verified through normal DNS. The native Draw.io integrati
 
 Use POST requests to `${OUTLINE_URL}/api/<method>`. Obtain a dedicated key in Outline under **Settings → API keys**, using an agent account with access only to its assigned collection. Store the key in the approved secret manager and inject it as `OUTLINE_API_TOKEN`. Use a read key for browsing and a narrowly scoped publishing key for writes. Never include token values in command history, project files, logs, or workflow exports.
 
+### WSL private credential custody (Issue #378)
+
+Authorized WSL agents store the scoped key in `~/.config/knowledge-platform/agent.env` (directory mode `0700`, regular file mode `0600`, owned by the operator):
+
+```bash
+install -d -m 700 ~/.config/knowledge-platform
+umask 077
+printf 'OUTLINE_URL=https://infra-doc.mailerblend.com\nOUTLINE_API_TOKEN=<scoped-key>\n' > ~/.config/knowledge-platform/agent.env
+chmod 600 ~/.config/knowledge-platform/agent.env
+```
+
+Use the versioned loader `scripts/knowledge-platform/agent_env.py` to validate ownership/permissions and inject the variables into any agent process without printing the token:
+
+```bash
+python3 scripts/knowledge-platform/agent_env.py check
+python3 scripts/knowledge-platform/agent_env.py run -- python3 docs/runbooks/knowledge-platform/outline-example.py collections
+```
+
+For MCA (`mac-ai` / OpenCode), export the environment before launching the agent or wrap the launcher with `agent_env.py run -- mac-ai agent ...`; OpenCode passes the parent environment to its bash tool while its read guardrails deny `*.env` files. The same loader works for any future provider-independent agent. Unit tests live in `tests/knowledge-platform/test_agent_env.py`.
+
+- **Renewal:** an Outline workspace administrator creates a replacement scoped key for the agent account, updates `~/.config/knowledge-platform/agent.env` atomically with `0600`, runs `agent_env.py check` and a read-only `collections.list` verification, and only then revokes the old key.
+- **Revocation:** delete the compromised or retired key in Outline (**Settings → API keys** or the agent user's sessions/keys), remove or replace the value in `agent.env`, and verify that the old value returns HTTP 401. Never reuse another agent's key.
+- **Negative authorization:** verify that a key without write permission cannot call `documents.create`/`documents.update` (HTTP 403) and that unrelated private collections remain inaccessible.
+
 | Operation | Method | Minimum body |
 |---|---|---|
 | List collections | `collections.list` | `{}` |
