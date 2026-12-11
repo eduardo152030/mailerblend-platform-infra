@@ -75,7 +75,7 @@ privileges.
 
    ```bash
    ssh -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes pve \
-     'passwd -S root; grep "^root:" /etc/shadow | sha256sum'
+     'bash -o pipefail -c '\''test "$(id -u)" = 0 && passwd -S root && test "$(grep -c "^root:" /etc/shadow)" = 1 && grep "^root:" /etc/shadow | sha256sum'\'''
    ```
 
    Stage into a private `0600` temporary file and replace the destination only
@@ -115,8 +115,9 @@ privileges.
      `${workspaceFolder}` (or explicit Windows checkout path) into a WSL path.
    - **VS Code Remote–WSL:** the MCP subprocess already runs inside WSL, so
      `${workspaceFolder}` is a Linux path. Use `servers` → `type: stdio` →
-     `command: "bash"`, `args: ["-lc", "cd \"${workspaceFolder}/terraform/proxmox/services/infra-agent-memory\" && python3 bin/memory --agent codex mcp-bridge"]`,
-     and `env: { "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374", "AI_MEMORY_AGENT": "codex" }`.
+     `command: "python3"`, `cwd: "${workspaceFolder}/terraform/proxmox/services/infra-agent-memory"`,
+     `args: ["bin/memory", "--agent", "codex", "mcp-bridge"]`, and
+     `env: { "AI_MEMORY_SERVER_URL": "https://192.168.1.76:49374", "AI_MEMORY_AGENT": "codex" }`.
    - **Cursor / `mcpServers`-schema clients:** merge
      `services/infra-agent-memory/clients/codex-mcp-config.json` or
      `codex-public-adapter-mcp-config.json`. Replace `<WINDOWS_CHECKOUT_PATH>`
