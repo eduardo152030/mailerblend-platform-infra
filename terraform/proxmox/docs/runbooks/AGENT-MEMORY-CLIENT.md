@@ -215,10 +215,14 @@ privileges.
      `handoffs/codex-access-and-coordination-2026-12-11.md`, then call read-only
      `memory_read_page` with that `path`, `workspace`, and `project`, and confirm
      its frontmatter has `last_modified_by.username == "agent-kimi"`. Reading
-     Kimi's page proves project access, not caller identity: require
-     server-side attribution for the live certification call — confirm
-     `agent-codex` as the authenticated principal in CT640's server-side
-     auth/access log (or a native session record attributed to `agent-codex`).
+     Kimi's page proves project access, not caller identity. Read-only queries
+     emit no caller-attributed page, so for reproducible server-side attribution
+     (after the read-only checks pass), write one uniquely scoped page via
+     `memory_write_page` to `scratch/codex-native-cert-<fresh-uuid>.md` and read
+     it back with `memory_read_page`, confirming its frontmatter has
+     `last_modified_by.username == "agent-codex"`; then overwrite that exact path
+     with a tombstone body (`"Superseded certification probe"`). Alternatively,
+     correlate the call timestamp with `agent-codex` in CT640's container auth log.
      Process arguments alone (`--agent codex`) only select a key filename and
      are not sufficient evidence of the authenticated account.
    - **Public adapter (`infra-agent-memory-public`):** invoke `memory.search`
