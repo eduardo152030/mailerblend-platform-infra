@@ -42,9 +42,7 @@ wrapper or native MCP stdio bridge.
 3. Install your agent API key, also via the approved channel:
 
    ```bash
-   chmod 600 ~/.config/infra-agent-memory/agent-kimi.key
-   chmod 600 ~/.config/infra-agent-memory/agent-mca.key
-   chmod 600 ~/.config/infra-agent-memory/agent-codex.key
+   chmod 600 ~/.config/infra-agent-memory/agent-<agent>.key  # e.g. kimi, mca, or codex after operator delivery
    ```
 
 4. Add the wrapper to your PATH. From the repository root:
@@ -185,8 +183,11 @@ privileges.
    memory tools, and invoke the native read-only `memory_query` tool with
    explicit `workspace: "mailerblend"`, `project: "platform-infra"`, and query
    `"Codex access"`. Confirm the response returns
-   `handoffs/codex-access-and-coordination-2026-12-11.md` with server-side author
-   `agent-kimi` before any write. Only then test the public adapter's
+   `handoffs/codex-access-and-coordination-2026-12-11.md`, then call the native
+   read-only `memory_read_page` with that `path`, `workspace: "mailerblend"`,
+   and `project: "platform-infra"`, and confirm its returned frontmatter has
+   `last_modified_by.username` equal to `agent-kimi` before any write.
+   Only then test the public adapter's
    `memory.search` (which emits a `memory.retrieved` audit page under `_events/`).
    Record the session evidence in #361; protocol-level wrapper tests alone do
    not certify native client integration.
