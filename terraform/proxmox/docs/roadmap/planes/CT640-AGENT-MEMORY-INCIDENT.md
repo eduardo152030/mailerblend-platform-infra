@@ -1,6 +1,6 @@
 # CT640 Agent Memory Incident — Monitoring Integration Plan
 
-**Status:** IN PROGRESS (rollout y estabilidad >=15 min verificados; PR abierto pendiente de revision independiente)
+**Status:** DONE (incidencia resuelta, PR #381 fusionado en `671b7d8b`, aceptacion del Product Owner confirmada el 2026-12-10)
 **Issue:** [#380](https://github.com/eduardo152030/mailerblend-platform-infra/issues/380) · **PR:** [#381](https://github.com/eduardo152030/mailerblend-platform-infra/pull/381)
 **Branch:** `ops/ct640-agent-memory`
 **Base SHA:** `9fbfa6e49f1199c178f77e4a82ef9876b7342d1f`
@@ -145,3 +145,12 @@ git diff --check
 2. Cerrar commit, push y PR (sin auto-merge; revision independiente requerida por sesion ajena, regla 06).
 3. Notificacion final enviada por MCA (`--agent mac-ai`) con recibo `DELIVERED`.
 4. Seguimiento preventivo: configurar `INFRA_AGENT_MEMORY_BACKUP_AGE_RECIPIENT` y timer de backup cifrado en CT640; revisar `LxcCpuTargetMissing` en CT640.
+
+---
+
+## Cierre definitivo (2026-12-10)
+
+- **PR #381 fusionado** en `main` (`671b7d8be6eea9299ee60c852fc3178a213ee3ff`, merge commit de integracion, 2026-12-10T19:44:56Z). Revision independiente confirmada por el Product Owner.
+- **Recibo Telegram `DELIVERED`** enviado por MCA (`--agent mac-ai`): notificacion `f929236d-22ce-4555-b864-4649d9c42392`, mensajes `4507` (resumen) y `4508` (informe completo), `2026-12-10T20:40:47+01:00`.
+- **Consumo final medido de MCA en OpenCode:** 8 sesiones, 466570 input / 44491 output / 11405668 cache_read / 0 reasoning; coste local $0.00. Metricas comerciales de Kimi: `NOT_AVAILABLE`.
+- **Pendientes de seguimiento:** warning preexistente `LxcCpuTargetMissing` en CT640 y automatizacion del timer de backup cifrado (configurar `INFRA_AGENT_MEMORY_BACKUP_AGE_RECIPIENT`). PR #375 y #379 permanecen abiertos pendientes de sus revisiones independientes.
