@@ -4,6 +4,7 @@
 **Estado:** DONE (publicación y aceptación técnica verificadas; integración del PR reservada al PO)
 **Ejecutor principal:** MCA — `mac/qwen4-35b-a3b-ud-iq4_xs` (OpenCode 1.19.6, inferencia local en el Mac)
 **Supervisor:** Kimi (Cline / KIMI_MOONSHOT_AI) — planificación, desbloqueo técnico, verificación independiente y cierre Git
+**Pull Request:** [#388](https://github.com/eduardo152030/mailerblend-platform-infra/pull/388) (base `main`, sin auto-merge)
 
 ## 1. Estado del issue #378
 

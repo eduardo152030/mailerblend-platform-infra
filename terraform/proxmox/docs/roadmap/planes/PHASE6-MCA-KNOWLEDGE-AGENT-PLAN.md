@@ -3,6 +3,7 @@
 ## Trazabilidad
 
 - **Issue principal:** [#378](https://github.com/eduardo152030/mailerblend-platform-infra/issues/378)
+- **PR:** [#388](https://github.com/eduardo152030/mailerblend-platform-infra/pull/388)
 - **Rama:** `feat/phase6-mca-knowledge-agent`
 - **Worktree:** `../mailerblend-platform-infra-phase6-mca-knowledge`
 - **Base inicial (`review_base`):** `d46bdff5c431301e5784ed029c7137fdd87202a2`
