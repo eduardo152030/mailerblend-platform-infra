@@ -1,0 +1,44 @@
+{
+  "run": "sgtm-615-d048-20261210T153237Z",
+  "started_at_utc": "2026-12-10T15:32:37.632743+00:00",
+  "result": "HALT",
+  "steps": [],
+  "monitoring_before": {
+    "targets_up": {
+      "node_exporter": 27,
+      "cadvisor": 25,
+      "blackbox": 25
+    },
+    "prometheus_alertmanager_ready": true,
+    "blackbox_success": 1,
+    "blackbox_http_status": [
+      200
+    ],
+    "blackbox_sample_times": [
+      1796916744.966
+    ],
+    "telegram": {
+      "alertmanager_notifications_total": 74.0,
+      "alertmanager_notifications_failed_total": 0.0
+    }
+  },
+  "pve_before": {
+    "resources": {
+      "hostname": "infra-mailerblend-edge",
+      "cores": "2",
+      "memory": "2048",
+      "swap": "512",
+      "net0": "name=eth0,bridge=vmbr0,firewall=1,gw=192.168.1.254,hwaddr=BC:24:11:EB:F7:90,ip=192.168.1.115/24,type=veth"
+    },
+    "events": {
+      "low": "0",
+      "high": "0",
+      "max": "173",
+      "oom": "0",
+      "oom_kill": "0",
+      "oom_group_kill": "0"
+    }
+  },
+  "failed_stage": "backup",
+  "failure_type": "AssertionError"
+}

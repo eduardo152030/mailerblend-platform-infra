@@ -1,0 +1,144 @@
+{
+  "run": "sgtm-615-d048-20261210T155149Z",
+  "started_at_utc": "2026-12-10T15:51:49.556988+00:00",
+  "result": "DONE",
+  "steps": [
+    "snapshot",
+    "install",
+    "apply-preview",
+    "check-preview",
+    "apply-main",
+    "check-main",
+    "idempotence",
+    "final"
+  ],
+  "monitoring_before": {
+    "targets_up": {
+      "node_exporter": 27,
+      "cadvisor": 25,
+      "blackbox": 25
+    },
+    "prometheus_alertmanager_ready": true,
+    "blackbox_success": 1,
+    "blackbox_http_status": [
+      200
+    ],
+    "blackbox_sample_times": [
+      1796917884.966
+    ],
+    "telegram": {
+      "alertmanager_notifications_total": 74.0,
+      "alertmanager_notifications_failed_total": 0.0
+    }
+  },
+  "pve_before": {
+    "resources": {
+      "hostname": "infra-mailerblend-edge",
+      "cores": "2",
+      "memory": "2048",
+      "swap": "512",
+      "net0": "name=eth0,bridge=vmbr0,firewall=1,gw=192.168.1.254,hwaddr=BC:24:11:EB:F7:90,ip=192.168.1.115/24,type=veth"
+    },
+    "events": {
+      "low": "0",
+      "high": "0",
+      "max": "173",
+      "oom": "0",
+      "oom_kill": "0",
+      "oom_group_kill": "0"
+    }
+  },
+  "service_state": {
+    "steps": [
+      "snapshot_verified",
+      "health_only_candidate_verified",
+      "apply-preview_started",
+      "apply-preview_completed",
+      "preview_healthy",
+      "apply-main_started",
+      "apply-main_completed",
+      "serving_healthy",
+      "idempotence_verified"
+    ],
+    "backup_sha256": "6e8bdc9f6042eb0a54aa150eeba1af55320ab6fdf428b6a3db30f87f3c741761",
+    "image_ids": [
+      "sha256:16c407168e2089ef6ed6a43253be1294a2bf693dbdef98e05283ef1299dff8ba"
+    ],
+    "sgtm_preview": {
+      "id": "e58d8dcbc2adf75be26d50bd757ece43b1a18eb15344296ba7532d8c3682aed7",
+      "image_id": "sha256:16c407168e2089ef6ed6a43253be1294a2bf693dbdef98e05283ef1299dff8ba",
+      "health": "healthy",
+      "local_healthz": 200,
+      "public_healthz": 200,
+      "restarts": 0,
+      "startup_errors": false
+    },
+    "sgtm": {
+      "id": "249f9290086de4b41b81c7a6b838c67d866db87b0681d89b3b2ce33a2c5c5af5",
+      "image_id": "sha256:16c407168e2089ef6ed6a43253be1294a2bf693dbdef98e05283ef1299dff8ba",
+      "health": "healthy",
+      "local_healthz": 200,
+      "public_healthz": 200,
+      "restarts": 0,
+      "startup_errors": false
+    },
+    "overlay_sha256": "fd28a96d58c1abf7a49388735f9cd2cea9b6d2b0df439a2b72bb405388039a56",
+    "idempotence_verified": true,
+    "result": "DONE"
+  },
+  "backup": {
+    "local_path": "/home/jainer/.local/share/mailerblend-recovery/sgtm615/sgtm-615-d048-20261210T155149Z/backup.tar",
+    "pve_path": "/mnt/storage/mailerblend-recovery/sgtm-615-d048-20261210T155149Z/backup.tar",
+    "ct_path": "/opt/infra-mailerblend-edge/.runtime/sgtm-615-d048-20261210T155149Z/backup.tar",
+    "sha256": "6e8bdc9f6042eb0a54aa150eeba1af55320ab6fdf428b6a3db30f87f3c741761",
+    "bytes": 119859200,
+    "offhost_verified": true,
+    "archive_readable": true
+  },
+  "monitoring_transition_retries": 0,
+  "monitoring_after": {
+    "targets_up": {
+      "node_exporter": 27,
+      "cadvisor": 25,
+      "blackbox": 25
+    },
+    "prometheus_alertmanager_ready": true,
+    "blackbox_success": 1,
+    "blackbox_http_status": [
+      200
+    ],
+    "blackbox_sample_times": [
+      1796917974.966
+    ],
+    "telegram": {
+      "alertmanager_notifications_total": 74.0,
+      "alertmanager_notifications_failed_total": 0.0
+    }
+  },
+  "pve_after": {
+    "resources": {
+      "hostname": "infra-mailerblend-edge",
+      "cores": "2",
+      "memory": "2048",
+      "swap": "512",
+      "net0": "name=eth0,bridge=vmbr0,firewall=1,gw=192.168.1.254,hwaddr=BC:24:11:EB:F7:90,ip=192.168.1.115/24,type=veth"
+    },
+    "events": {
+      "low": "0",
+      "high": "0",
+      "max": "173",
+      "oom": "0",
+      "oom_kill": "0",
+      "oom_group_kill": "0"
+    }
+  },
+  "oom_deltas": {
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0
+  },
+  "duration_seconds": 69.519,
+  "overlay_path": "/opt/infra-mailerblend-edge/healthcheck.native.yml",
+  "no_image_pull_or_update": true,
+  "no_automatic_restarts_installed": true
+}

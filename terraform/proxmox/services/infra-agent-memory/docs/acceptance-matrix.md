@@ -6,7 +6,7 @@ reproducible artifacts. All agent work: Kimi (kimi-code 2.9.0) and MCA
 
 | Criterion | Status | Evidence | PR / SHA | Agent | Limitations |
 |---|---|---|---|---|---|
-| Native MCP integration | PASS | 27-tool catalog verified; adapter + bridge live-tested for 3 phases | #358 @ 6c87eb4f | Kimi+MCA | Codex client BLOCKED_BY_PROVIDER_QUOTA |
+| Native MCP integration | PASS | 27-tool catalog verified; adapter + bridge live-tested for 3 phases | #358 @ 6c87eb4f | Kimi+MCA | Codex client key delivery + live certification pending (#361) |
 | Memory CRUD | PASS | tool contracts + live smoke; update/correct verify stored content | #368 @ 812a0114, #371 @ 284de4aa | Kimi | — |
 | Corrections | PASS | correct_page requires verification; verified re-read | #368, #371 | Kimi | — |
 | Reuse across sessions | PASS | memory.confirm_reuse; scenarios C/D with real processes | #368, genuine-agent-acceptance.md | Kimi+MCA | reuse dedup scoped to correlation id |
@@ -28,15 +28,19 @@ reproducible artifacts. All agent work: Kimi (kimi-code 2.9.0) and MCA
 | Monitoring/ops readiness | PASS | healthz UP; Prometheus via CT610; resource spec documented | e2e-certification #16, production-acceptance-checklist.md | Kimi | — |
 | Server-enforced ledger (attribution/append-only) | BLOCKED (not authorized) | ADR-001 analysis + isolated PoC | docs/adr/EVENT-LEDGER.md, #371 | Kimi | PO decision: Option C NOT authorized; upstream contribution preserved as future work |
 | T06-P / L3 managed continuity | BLOCKED | #311 open | — | — | Not claimed; explicitly gated |
-| Codex certification | BLOCKED | provider quota | #361 register | — | retry when quota returns |
+| Codex certification | BLOCKED | `agent-codex.key` WSL delivery + live `tools/list`/call | #361 register | — | quota restored 2026-12-11; operator installs key, then certify |
 | Token consumption metrics | NOT TESTED (unavailable) | context.usage contract ready; no genuine provider source | #368 | — | reported null, never fabricated |
 
 ## Production readiness decision
 
 READY_FOR_FINAL_ACCEPTANCE. All client-side capabilities are implemented,
 tested (120/120 unit+integration+e2e) and demonstrated with genuine agent
-processes. Merge and rollout await: (1) independent review sign-off, (2) PO
-explicit authorization, (3) Codex retrospective when quota returns.
+processes. The conditional rollout for Kimi and MCA is **active and accepted for
+daily operation** by Product Owner direction on 2026-12-11 (the 24h observation
+gate is closed by PO decision). Security follow-ups #329/#330 and operator-gated
+isolated restore proof remain tracked separately. Codex-specific acceptance
+(#361) requires independent review of #390, PO authorization, `agent-codex.key`
+delivery, and live MCP certification plus retrospective audit.
 
 ## Required PO decisions
 

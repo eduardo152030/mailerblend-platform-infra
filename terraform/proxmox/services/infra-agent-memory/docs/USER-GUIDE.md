@@ -87,10 +87,14 @@ Or ask the agent to search; ask it to call `memory.confirm_reuse` when it uses a
 | `conflicting scope configuration` | Pass workspace+project together from one source (args OR env OR `.ai-memory.toml`) |
 | Agent doesn't follow memory steps | Check root `AGENTS.md` and Rule 19; ensure working directory is inside the repo |
 
-## 11. Future Codex integration
+## 11. Codex integration
 
-Client identity exists; live certification is **BLOCKED_BY_PROVIDER_QUOTA**.
-Run retrospective audit via issue #361 when quota returns.
+Provider quota was restored by Product Owner direction on 2026-12-11, and the
+`agent-codex` identity already has `write` on `mailerblend/platform-infra`.
+Remaining gates: operator delivery of `~/.config/infra-agent-memory/agent-codex.key`
+(`0600`) via [AGENT-MEMORY-CLIENT.md](../../../docs/runbooks/AGENT-MEMORY-CLIENT.md),
+PR #390 merge, and live MCP certification (`tools/list` + scoped call) tracked in
+issue #361, which also covers the retrospective audit.
 
 ## 12. Official knowledge platform publication (Rule 16)
 
