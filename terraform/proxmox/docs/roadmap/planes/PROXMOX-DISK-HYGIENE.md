@@ -92,3 +92,44 @@ lifecycle toma un inventario de IDs y volúmenes, arranca primero bases y Redis
 y después restaura el resto de los 30 contenedores previos. Los dos fixtures
 detenidos quedan detenidos. El piloto no requiere instalar Buildx para
 comprobar si el constructor integrado del Engine está disponible.
+
+## Seguimiento operativo tras la fusión de #410
+
+Base integrada `57eeef646ff1cf465d0ee6ad8bf0e03d223f478d`. Lectura secuencial de los 28 CT mediante el transporte del auditor. Antes en bytes usados de la raíz según `df -B1`. Un guion indica que falta una medición posterior a una intervención. El recuento corresponde a contenedores en marcha y no sustituye un probe de aplicación.
+
+| CT | Servicio | Perfil | Aplicado | Efectivo | Salud inicial | Idempotencia | Almacenamiento antes/después (B) | Estado |
+|---:|---|---|---|---|---|---|---|---|
+| 610 | infra-prom | standard | Sin verificar | Sin verificar | 5 en marcha, journald activo | Pendiente | 10768076800 / — | reconcile-pending |
+| 611 | infra-grafana | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 4874268672 / — | reconcile-pending |
+| 613 | infra-hola | standard | Sin verificar | Sin verificar | HTTP 000 en 8080, hola ausente | Pendiente | 2101293056 / — | blocked-service-baseline |
+| 615 | infra-mailerblend-edge | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 4072185856 / — | reconcile-pending |
+| 616 | infra-blackbox | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 2138222592 / — | reconcile-pending |
+| 617 | infra-orbit | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 6064754688 / — | reconcile-pending |
+| 618 | infra-composable-crm | standard | Sin verificar | Sin verificar | 6 en marcha, journald activo | Pendiente | 16154431488 / — | reconcile-pending |
+| 619 | infra-pulpo | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 5676879872 / — | reconcile-pending |
+| 620 | infra-excraper | standard | Sin verificar | Sin verificar | 5 en marcha, journald activo | Pendiente | 5596282880 / — | reconcile-pending |
+| 621 | infra-project-gestion | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 2311995392 / — | reconcile-pending |
+| 622 | infra-eva-assistant-bot | existing-eva | Sin verificar | Sin verificar | 11 en marcha, journald activo | Pendiente | 27768676352 / — | reconcile-pending |
+| 623 | infra-gestoria | standard | Sin verificar | Sin verificar | 5 en marcha, journald activo | Pendiente | 8350818304 / — | reconcile-pending |
+| 624 | infra-journal-web | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 3685928960 / — | reconcile-pending |
+| 625 | infra-journal-db | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 4305985536 / — | reconcile-pending |
+| 626 | infra-journal-api | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 3556716544 / — | reconcile-pending |
+| 627 | infra-voicebox | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 42009559040 / — | reconcile-pending |
+| 630 | infra-llm | standard | Sin verificar | Sin verificar | 0 en marcha, journald activo | Pendiente | 2358104064 / — | reconcile-pending |
+| 631 | infra-webui | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 11894927360 / — | reconcile-pending |
+| 632 | infra-mail | standard | Sin verificar | Sin verificar | 0 en marcha, journald activo | Pendiente | 1442209792 / — | reconcile-pending |
+| 633 | infra-knowledge | standard | Sin verificar | Sin verificar | 6 en marcha, journald activo | Pendiente | 4313141248 / — | reconcile-pending |
+| 634 | infra-diagrams | standard | Sin verificar | Sin verificar | Draw.io local HTTP 200, cAdvisor sano | Pendiente | 3320512512 / — | blocked-rollback |
+| 635 | infra-modeling | standard | Sin verificar | Sin verificar | 2 en marcha, journald activo | Pendiente | 3191955456 / — | reconcile-pending |
+| 636 | infra-eva-ui | standard | Sin verificar | Sin verificar | 0 en marcha, journald activo | Pendiente | 1074634752 / — | reconcile-pending |
+| 637 | infra-sistenovo-qa | compact | Sí (piloto) | Parcial | 30 en marcha, journald activo | Piloto validado | 14292615168 / — | partial-container-logging |
+| 638 | infra-sistenovo-edge | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 2112573440 / — | reconcile-pending |
+| 639 | infra-auth | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 2343538688 / — | reconcile-pending |
+| 640 | infra-agent-memory | standard | Sin verificar | Sin verificar | 3 en marcha, journald activo | Pendiente | 1835704320 / — | reconcile-pending |
+| 61211 | infra-svc01 | standard | Sin verificar | Sin verificar | 4 en marcha, journald activo | Pendiente | 5654937600 / — | blocked-hostname-mismatch |
+
+CT634 recibió ventana individual. Sus tres contenedores usan json-file y unless-stopped. La copia cifrada de la aplicación existe. El daemon carece de daemon.json y del perfil previo. Los almacenes PVE local y storage carecen de backup de CT634 y no hay snapshot de CT. El lifecycle de Draw.io reinicia únicamente la aplicación o revierte la implantación del gateway. La activación y reversión del daemon del piloto están acotadas a CT637. Queda pendiente una vía IaC de recuperación verificable antes de modificar CT634.
+
+CT637 conserva 30 contenedores en marcha, dos detenidos, 11 volúmenes y caché de 1,245 GB en 22 registros. Quedan 24 contenedores pendientes de rotación por lifecycle. CT61211 tiene hostname svc01 y el reconciliador exige el nombre de servicio infra-svc01.
+
+PVE raíz 24.619.470.848 B usados, local-lvm 77,06 %. Runner WSL raíz 38.408.122.368 B usados, compartida con /tmp. Reglas Prometheus HostDiskFilling y HostDiskAlmostFull cargadas, evaluación ok y estado inactive. Falta prueba de entrega de alertas y serie posterior de producción. Seguimiento independiente en #411 y #412.
