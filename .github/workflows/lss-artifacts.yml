@@ -67,8 +67,8 @@ jobs:
       - name: Install Syft 1.38.0 with release checksum verification
         run: |
           set -euo pipefail
-          work=/tmp/lss-syft-install
-          mkdir -p "$work"
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
           base=https://github.com/anchore/syft/releases/download/v1.38.0
           curl -fsSLo "$work/syft_1.38.0_linux_amd64.tar.gz" "$base/syft_1.38.0_linux_amd64.tar.gz"
           curl -fsSLo "$work/checksums.txt" "$base/syft_1.38.0_checksums.txt"
@@ -80,22 +80,22 @@ jobs:
         run: |
           python terraform/proxmox/scripts/verify-lss-reproducibility.py \
             --source "${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}" \
-            --output /tmp/lss-reproducibility-evidence
+            --output ${{ runner.temp }}/lss-reproducibility-evidence
       - name: Package and verify exact deployable OCI payloads
         run: |
           python terraform/proxmox/scripts/package-lss-oci-distribution.py \
-            --evidence /tmp/lss-reproducibility-evidence/evidence.json --execute
+            --evidence ${{ runner.temp }}/lss-reproducibility-evidence/evidence.json --execute
       - name: Publish sanitized reproducibility evidence and private deployable payloads
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lss-reproducibility-${{ github.event.pull_request.head.sha }}
           path: |
-            /tmp/lss-reproducibility-evidence/evidence.json
-            /tmp/lss-reproducibility-evidence/build.log
-            /tmp/lss-reproducibility-evidence/*.cdx.json
-            /tmp/lss-reproducibility-evidence/*.normalized.json
-            /tmp/lss-reproducibility-evidence/*.oci.tar
-            /tmp/lss-reproducibility-evidence/deployment-manifest.json
+            ${{ runner.temp }}/lss-reproducibility-evidence/evidence.json
+            ${{ runner.temp }}/lss-reproducibility-evidence/build.log
+            ${{ runner.temp }}/lss-reproducibility-evidence/*.cdx.json
+            ${{ runner.temp }}/lss-reproducibility-evidence/*.normalized.json
+            ${{ runner.temp }}/lss-reproducibility-evidence/*.oci.tar
+            ${{ runner.temp }}/lss-reproducibility-evidence/deployment-manifest.json
           if-no-files-found: error
           retention-days: 30

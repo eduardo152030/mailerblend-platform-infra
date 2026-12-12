@@ -13,6 +13,10 @@ compose=(docker compose -p sistenovo-crm-qa
 candidate=("${compose[@]}" -f "$root/runtime/compose.attribution-candidate.yml"
   --env-file "$root/candidate.env")
 
+check_space() {
+    python3 "$root/scripts/release-storage.py" "$root" space --docker
+}
+
 case "${1:-}" in
   candidate-plan)
     # Validate only. Compose JSON can contain secrets: keep it in the pipeline.
@@ -20,6 +24,7 @@ case "${1:-}" in
     ;;
 
   candidate-edge-check|candidate-ingress)
+    check_space
     "${candidate[@]}" config --format json | python3 "$root/runtime/candidate-policy.py"
     firewall="$root/runtime/candidate-edge.nft"
     # Replace atomically and retain the guard if startup fails.
@@ -32,17 +37,18 @@ case "${1:-}" in
         printf '%s\n' 'insert rule inet sistenovo_qa_candidate_edge forward oifname "snvqa-edge" counter drop'
       fi
     } | nft -f -
-    "${candidate[@]}" up -d --no-deps --no-build --pull never tls-upstream
+    "${candidate[@]}" up -d --wait --wait-timeout 120 --no-deps --no-build --pull never tls-upstream
     ;;
 
   up)
+    check_space
     umask 077
     if [[ ! -e "$state" ]]; then
       python3 "$lifecycle" init --state "$state" --origin https://qa-crm.mailerblend.com
       printf '%s\n' QA_RUNTIME_DIR=/opt/sistenovo-qa/runtime QA_WEB_ORIGIN=https://qa-web.mailerblend.com >> "$state"
     fi
     "${compose[@]}" config --quiet
-    "${compose[@]}" up -d --build --wait
+    "${compose[@]}" up -d --build --wait --wait-timeout 120
     for attempt in {1..20}; do
       if python3 "$lifecycle" check --state "$state" 2>/dev/null; then exit 0; fi
       sleep 2

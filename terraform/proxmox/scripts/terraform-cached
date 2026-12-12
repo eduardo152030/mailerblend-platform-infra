@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Keep plugin binaries outside checkouts and serialize Terraform's cache access.
+umask 077
+export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/mailerblend/terraform-providers}"
+[[ "$TF_PLUGIN_CACHE_DIR" = /* ]] || { echo 'TF_PLUGIN_CACHE_DIR must be absolute' >&2; exit 2; }
+TF_PLUGIN_CACHE_DIR=$(realpath -m -- "$TF_PLUGIN_CACHE_DIR")
+[[ "$TF_PLUGIN_CACHE_DIR/" != */releases/* ]] || { echo 'Cache belongs outside releases' >&2; exit 2; }
+workspace=$(pwd -P)
+if [[ "${1:-}" == -chdir=* ]]; then
+    workspace=$(realpath -e -- "${1#-chdir=}")
+fi
+if [[ "$workspace/" == */releases/* ]]; then
+    echo 'Terraform requires a dedicated IaC workspace outside releases' >&2
+    exit 2
+fi
+mkdir -p -- "$TF_PLUGIN_CACHE_DIR"
+unset TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE
+exec flock "$TF_PLUGIN_CACHE_DIR/.lock" terraform "$@"

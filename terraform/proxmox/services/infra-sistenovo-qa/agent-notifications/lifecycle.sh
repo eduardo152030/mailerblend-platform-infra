@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "$(dirname "$0")" && pwd -P)
 ENV_FILE=${AGENT_QA_ENV:?private synthetic env file required}
 ACTION=${1:-status}
 if [ "$ACTION" = init-secrets ]; then
@@ -44,10 +44,20 @@ COMPOSE_REAL=(docker compose --project-name agent-notifications-qa --env-file "$
 COMPOSE_MONITORING=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml" -f "$HERE/monitoring/service.yml")
 COMPOSE_AGENT_ACCEPTANCE=(docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$HERE/compose.yml" -f "$HERE/compose.agent-acceptance.yml")
 cd "$HERE/../../.."
+SOURCE_ROOT=$(cd "$HERE/../../../../.." && pwd -P)
+STORAGE=(python3 "$PWD/scripts/release-storage.py")
+QA_ROOT=/opt/agent-notifications-qa
+QA_SERVICES=(postgres mock-telegram agent-api worker n8n-postgres n8n)
+MANAGED=false
+if [[ "$SOURCE_ROOT" == "$QA_ROOT"/releases/* ]]; then
+    MANAGED=true
+    exec 9>"$QA_ROOT/.lifecycle.lock"
+    flock 9
+fi
 case "$ACTION" in
   build)
     test "${2:-}" = "--commit" || { echo 'build requires --commit SHA' >&2; exit 2; }
-    SOURCE_ROOT=$(cd "$HERE/../../../../.." && pwd)
+    "${STORAGE[@]}" "$HERE" space --docker
     if source_head=$(git rev-parse HEAD 2>/dev/null); then
         :
     else
@@ -72,7 +82,13 @@ PY
     docker image inspect -f 'IMAGE_ID={{.Id}}' "$tag"
     ;;
   up)
-    "${COMPOSE[@]}" up -d --no-build postgres mock-telegram agent-api worker n8n-postgres n8n
+    "${STORAGE[@]}" "$HERE" space --docker
+    "${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 120 "${QA_SERVICES[@]}"
+    if $MANAGED; then
+      "${STORAGE[@]}" "$QA_ROOT" retain --docker --activate "$SOURCE_ROOT" -- bash "$HERE/health.sh"
+    else
+      bash "$HERE/health.sh"
+    fi
     ;;
   test-503)
     "${COMPOSE[@]}" stop agent-api
@@ -144,6 +160,10 @@ PY
   test)
     "${COMPOSE[@]}" run --rm --no-deps e2e
     ;;
+  retain)
+    $MANAGED || { echo 'retain requires a published QA release' >&2; exit 2; }
+    "${STORAGE[@]}" "$QA_ROOT" retain --docker -- bash "$HERE/health.sh"
+    ;;
   status)
     "${COMPOSE[@]}" ps
     ;;
@@ -158,5 +178,5 @@ PY
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | status | stop | down | reset' >&2; exit 2;;
 esac

@@ -19,6 +19,10 @@ echo "==> Deploying ${SERVICE} to ${TARGET_IP}:${REMOTE_DIR}"
 
 # Crear directorios remotos
 ssh $SSH_OPTS "root@${TARGET_IP}" "mkdir -p ${REMOTE_DIR}"
+storage="$(dirname "$0")/release-storage.py"
+path=$(printf '%q' "$REMOTE_DIR")
+ssh $SSH_OPTS "root@${TARGET_IP}" "python3 - $path space --docker" < "$storage"
+
 
 # Copy compose y config usando los mismos SSH_OPTS
 rsync -av -e "ssh $SSH_OPTS" "${SRC_DIR}/compose/" "root@${TARGET_IP}:${REMOTE_DIR}/"
@@ -45,8 +49,8 @@ echo "==> Pulling and Starting containers..."
 # Caso 1: compose “clásico” en la raíz (NO rompemos nada existente)
 ssh $SSH_OPTS "root@${TARGET_IP}" "test -f ${REMOTE_DIR}/docker-compose.yml" && {
   ssh $SSH_OPTS "root@${TARGET_IP}" \
-    "cd ${REMOTE_DIR} && docker compose pull && docker compose up -d --remove-orphans"
-  echo "==> Done. Service ${SERVICE} should be up at http://${TARGET_IP}"
+    "cd ${REMOTE_DIR} && docker compose pull && docker compose up -d --wait --wait-timeout 120 --remove-orphans"
+  echo "==> Done. Service ${SERVICE} passed Compose startup checks on ${TARGET_IP}"
   exit 0
 }
 
@@ -61,14 +65,14 @@ ssh $SSH_OPTS "root@${TARGET_IP}" "ls -1 ${REMOTE_DIR}/*/docker-compose.yml >/de
 if ssh $SSH_OPTS "root@${TARGET_IP}" "test -f ${REMOTE_DIR}/supabase/docker-compose.yml"; then
   echo "==> Starting sub-stack: supabase"
   ssh $SSH_OPTS "root@${TARGET_IP}" \
-    "cd ${REMOTE_DIR}/supabase && docker compose pull && docker compose up -d --remove-orphans"
+    "cd ${REMOTE_DIR}/supabase && docker compose pull && docker compose up -d --wait --wait-timeout 120 --remove-orphans"
 fi
 
 # 2) Budibase (si existe)
 if ssh $SSH_OPTS "root@${TARGET_IP}" "test -f ${REMOTE_DIR}/budibase/docker-compose.yml"; then
   echo "==> Starting sub-stack: budibase"
   ssh $SSH_OPTS "root@${TARGET_IP}" \
-    "cd ${REMOTE_DIR}/budibase && docker compose pull && docker compose up -d --remove-orphans"
+    "cd ${REMOTE_DIR}/budibase && docker compose pull && docker compose up -d --wait --wait-timeout 120 --remove-orphans"
 fi
 
 # 3) Cualquier otro substack (por si creces a futuro)
@@ -79,7 +83,7 @@ ssh $SSH_OPTS "root@${TARGET_IP}" "
     base=\$(basename \"\$d\")
     if [ \"\$base\" != \"supabase\" ] && [ \"\$base\" != \"budibase\" ]; then
       echo \"==> Starting sub-stack: \$base\"
-      (cd \"\$d\" && docker compose pull && docker compose up -d --remove-orphans)
+      (cd \"\$d\" && docker compose pull && docker compose up -d --wait --wait-timeout 120 --remove-orphans)
     fi
   done
 "

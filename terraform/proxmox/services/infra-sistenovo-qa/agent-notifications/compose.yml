@@ -5,6 +5,11 @@ x-qa-service: &qa-service
   restart: "no"
   security_opt: ["no-new-privileges:true"]
   networks: [backend]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 x-agent-environment: &agent-environment
   DATABASE_URL: postgresql+psycopg://agent_qa:${AGENT_QA_DB_PASSWORD:?synthetic password required}@postgres:5432/agent_notifications_qa

@@ -9,7 +9,7 @@ ssh=['ssh','-o','UserKnownHostsFile='+str(Path.home()/'.ssh/known_hosts'),'-o','
 ca=subprocess.check_output(ssh+['cat /etc/pve/pve-root-ca.pem']);(private/'pve-ca.pem').write_bytes(ca)
 env=dict(os.environ,SSL_CERT_FILE=str(private/'pve-ca.pem'),TF_VAR_proxmox_tls_insecure='false')
 def run(args):
- p=subprocess.run(['terraform']+args,cwd=ROOT,env=env,capture_output=True)
+ p=subprocess.run([str(ROOT/'scripts/terraform-cached')]+args,cwd=ROOT,env=env,capture_output=True)
  if p.returncode not in [0,2]:
   (private/'last-error.log').write_bytes(p.stdout+p.stderr);os.chmod(private/'last-error.log',0o600);raise RuntimeError('Terraform falló; detalle privado en '+str(private/'last-error.log'))
  return p.stdout

@@ -32,6 +32,7 @@ paths=("$prefix/scripts/sistenovo-qa.py" "$prefix/$crm/api" "$prefix/$crm/compos
 for migration in "${base_migrations[@]}"; do paths+=("$prefix/$crm/database-schemas/$migration"); done
 git -C "$api" archive HEAD "${paths[@]}" | tar -xf - -C "$stage" --strip-components=2
 git -C "$ui" archive HEAD "$prefix/$crm/compose/crm-ui" | tar -xf - -C "$stage" --strip-components=2
+git -C "$repo" archive HEAD "$prefix/scripts/release-storage.py" | tar -xf - -C "$stage" --strip-components=2
 git -C "$repo" archive HEAD "$prefix/services/infra-sistenovo-qa/runtime" | tar -xf - -C "$stage" --strip-components=4
 install -m 0644 "$bundle" "$stage/runtime/lead-handler.mjs"
 install -m 0644 "$stage/$crm/database-schemas/15_webform_intake_receipts.sql" "$stage/runtime/"

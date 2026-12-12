@@ -24,6 +24,10 @@ echo "==> Deploying ${SERVICE} to ${TARGET_IP}:${REMOTE_DIR}"
 
 # Crear directorios remotos
 ssh $SSH_OPTS "root@${TARGET_IP}" "mkdir -p ${REMOTE_DIR}"
+storage="$(dirname "$0")/release-storage.py"
+path=$(printf '%q' "$REMOTE_DIR")
+ssh $SSH_OPTS "root@${TARGET_IP}" "python3 - $path space --docker" < "$storage"
+
 
 # Copy compose y config usando los mismos SSH_OPTS
 rsync -av -e "ssh $SSH_OPTS" "${SRC_DIR}/compose/" "root@${TARGET_IP}:${REMOTE_DIR}/"
@@ -42,6 +46,6 @@ else
 fi
 
 echo "==> Pulling and Starting containers..."
-ssh $SSH_OPTS "root@${TARGET_IP}" "cd ${REMOTE_DIR} && docker compose pull && docker compose up -d --remove-orphans"
+ssh $SSH_OPTS "root@${TARGET_IP}" "cd ${REMOTE_DIR} && docker compose pull && docker compose up -d --wait --wait-timeout 120 --remove-orphans"
 
-echo "==> Done. Service ${SERVICE} should be up at http://${TARGET_IP}"
+echo "==> Done. Service ${SERVICE} passed Compose startup checks on ${TARGET_IP}"

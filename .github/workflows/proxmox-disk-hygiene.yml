@@ -1,0 +1,54 @@
+name: Proxmox disk hygiene
+
+on:
+  pull_request:
+    paths:
+      - 'terraform/proxmox/**'
+      - '.github/workflows/proxmox-disk-hygiene.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: terraform/proxmox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mailerblend/terraform-providers
+          key: terraform-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('terraform/proxmox/.terraform.lock.hcl') }}
+      - name: Reject tracked Terraform runtime data
+        run: |
+          tracked=$(git ls-files -- .)
+          if grep -E '(^|/)\.terraform/|\.tfstate(\.|$)|\.tfplan$' <<< "$tracked"; then
+            echo 'Terraform runtime data must stay outside the Git index' >&2
+            exit 1
+          fi
+      - name: Validate release, temp and shell contracts
+        run: |
+          python3 -m unittest discover -s tests/disk-hygiene -v
+          for script in scripts/{deploy-common.sh,deploy-service.sh,deploy-service2.sh,install-ct-disk-hygiene.sh,terraform-cached,with-iac-tmp,new-lxc-root-session.sh,prepare-lxc-notes-plan.sh} \
+            services/infra-sistenovo-qa/agent-notifications/{qa-push,lifecycle,health}.sh \
+            services/infra-sistenovo-qa/runtime/{lifecycle,package,package-candidate}.sh; do
+            bash -n "$script"
+          done
+          root=$(mktemp -d)
+          trap 'rm -rf -- "$root"' EXIT
+          mkdir -p "$root/etc/tmpfiles.d" "$root/tmp"
+          cp templates/provisioning/disk-hygiene/iac-build-tmp.conf "$root/etc/tmpfiles.d/"
+          sudo systemd-tmpfiles --root="$root" --create iac-build-tmp.conf
+          test -d "$root/tmp/iac-build"
+      - name: Validate Terraform with the shared cache
+        run: |
+          ./scripts/terraform-cached init -backend=false -input=false -lockfile=readonly
+          make validate
