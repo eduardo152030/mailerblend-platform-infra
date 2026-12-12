@@ -41,8 +41,8 @@
 - **Disparador:** fallo del health check de `eva-api` (no `healthy` en 30 s), deriva en los IDs de `eva-postgres`/`focalboard`, o rechazo de autenticación en la prueba `[TEST]`.
 - **Responsable:** el operador autorizado que ejecuta `--execute` con `--authorized-by <ref>` (en esta ronda, KIMI_MOONSHOT_AI bajo autorización PO 2026-12-12).
 - **Medio:**
-  1. Automático en `scripts/rollout-eva-agent-key.sh` ante fallo de health/contenedores: restaura `/opt/infra-eva-assistant-bot/.env.bak.20261212-164121` y recrea únicamente `eva-api` y `eva-agent-notifications` con `--no-deps --pull never`.
-  2. Manual explícito: `scripts/rollout-eva-agent-key.sh --rollback --backup /opt/infra-eva-assistant-bot/.env.bak.20261212-164121 --authorized-by <ref>`.
+  1. Automático en `scripts/rollout-eva-agent-key.sh` ante fallo de health/contenedores: restaura quirúrgicamente la clave del agente desde `/opt/infra-eva-assistant-bot/.env.bak.20261212-164121` bajo `flock` y recrea únicamente `eva-api` y `eva-agent-notifications` con `--no-deps --pull never`.
+  2. Manual explícito: `scripts/rollout-eva-agent-key.sh --rollback --agent codex --backup /opt/infra-eva-assistant-bot/.env.bak.20261212-164121 --authorized-by <ref>`.
   3. En WSL, restaurar `~/.local/bin/agent-notify.bak.20261212-164147` y `~/.config/agent-notify/config.env.bak.20261212-164147`; eliminar `config.codex.env`. El historial de notificaciones no se reescribe.
 
 ## Resultado de ejecución (2026-12-12, Europe/Madrid)
@@ -54,3 +54,4 @@
   - Codex (confirmación independiente): `4bfbc3ef-8ad4-4100-be60-00b3e81a96ad` → `DELIVERED`, Telegram `4531` (tras 409 de ocurrencia por reutilizar `task_id` sin `--occurrence-id`).
 - **Revisión Codex `dab3dfa0` (mecanismo B):** acceso confirmado; veredicto `CHANGES_REQUESTED` con 2 HIGH (carrera read-modify-write; procedimiento SSH imperativo en runbook) y 4 MEDIUM + 1 LOW.
 - **Ronda `review-01`:** se añade bloqueo `flock` exclusivo `0600`, script versionado `scripts/rollout-eva-agent-key.sh` (pre-flight, recreate acotado, health check, rollback automático y transferencia staged con huella), resincronización de secrets-file en reintentos, rechazo de colisiones `.`/`_` en nombres de variable, chequeo previo de `--write-client-config`, bypass de archivo cuando QA/CI aporta URL+token por entorno y orden de guardado de env en tests. `--check` verificado en vivo (`status: existing`).
+- **Ronda `review-02` (tras 2ª revisión Codex en `79ce3880`):** resumen JSON por `--summary-file` en ambos modos (server-only y con cliente), propagación estricta de fallos en `verify_untouched` (`set -e` remoto + `diff` sin enmascarar), rollback quirúrgico `--restore-backup` bajo el mismo `flock` (no pisa claves añadidas posteriormente y reconcilia `.secrets`), `mktemp` con limpieza `trap` inmediata, validación de huella/URL/agente antes de `os.replace` sin `assert`, token emitido desde la misma transacción bloqueada, y `--check` sin creación de archivos de lock en dry-run. Suite ampliada a 78 tests.

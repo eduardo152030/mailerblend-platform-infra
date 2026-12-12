@@ -148,6 +148,7 @@ class ProvisionAgentKeyTests(unittest.TestCase):
         self.assertEqual({}, issued)
         self.assertEqual(self.original_env, self.env.read_text(encoding="utf-8"))
         self.assertEqual([], list(self.dir.glob(".env.bak.*")))
+        self.assertFalse((self.dir / ".env.agent-keys.lock").exists(), "dry-run must not create lock files")
 
     def test_apply_preserves_existing_keys_and_syncs_secrets_atomically(self):
         results, issued = provisioner.provision(
@@ -172,7 +173,7 @@ class ProvisionAgentKeyTests(unittest.TestCase):
         second, issued_again = provisioner.provision(self.env, ["codex"], apply=True)
         self.assertEqual("existing", second[0]["status"])
         self.assertEqual(first[0]["key_sha256_16"], second[0]["key_sha256_16"])
-        self.assertEqual({}, issued_again)
+        self.assertEqual(self.read_keys()["codex"], issued_again["codex"])
         self.assertEqual(backups, list(self.dir.glob(".env.bak.*")))
         rotated, _ = provisioner.provision(self.env, ["codex"], apply=True, rotate=True)
         self.assertEqual("rotated", rotated[0]["status"])
@@ -238,6 +239,38 @@ class ProvisionAgentKeyTests(unittest.TestCase):
             self.assertIn(agent, keys)
         lock = self.dir / ".env.agent-keys.lock"
         self.assertEqual(0o600, stat.S_IMODE(lock.stat().st_mode))
+
+    def test_surgical_rollback_preserves_other_agents_and_cleans_secrets(self):
+        first, _ = provisioner.provision(self.env, ["codex", "kimi"], apply=True, rotate=True, secrets_path=self.secrets)
+        backup = pathlib.Path(first[0]["backup"])
+        provisioner.provision(self.env, ["codex", "opencode"], apply=True, secrets_path=self.secrets)
+        rotated_kimi, _ = provisioner.provision(self.env, ["kimi"], apply=True, rotate=True, secrets_path=self.secrets)
+        provisioner.provision(self.env, ["codex"], apply=True, restore_backup=backup, secrets_path=self.secrets)
+        keys = self.read_keys()
+        self.assertNotIn("codex", keys)
+        self.assertIn("opencode", keys)
+        self.assertNotEqual(self.original_keys["kimi"], keys["kimi"])
+        self.assertNotIn("AGENT_NOTIFICATIONS_CODEX_KEY=", self.secrets.read_text())
+        restored, _ = provisioner.provision(self.env, ["kimi"], apply=True, restore_backup=backup, secrets_path=self.secrets)
+        self.assertEqual("restored", restored[0]["status"])
+        self.assertEqual(rotated_kimi[0]["key_sha256_16"] != restored[0]["key_sha256_16"], True)
+        self.assertIn("opencode", self.read_keys())
+
+    def test_summary_file_matches_emitted_client_token(self):
+        summary = self.dir / "summary.json"
+        out, err = io.StringIO(), io.StringIO()
+        argv = [
+            "provision-agent-key.py", "--agent", "codex", "--env-file", str(self.env),
+            "--summary-file", str(summary), "--apply", "--emit-client-config", "codex",
+        ]
+        with patch.object(sys, "argv", argv), redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(0, provisioner.main())
+        payload = out.getvalue()
+        token = dict(l.split("=", 1) for l in payload.splitlines() if "=" in l)["AGENT_NOTIFY_TOKEN"]
+        saved = json.loads(summary.read_text())
+        self.assertEqual(provisioner.fingerprint(token), saved["agents"][0]["key_sha256_16"])
+        self.assertNotIn(token, summary.read_text())
+        self.assertNotIn("AGENT_NOTIFY_TOKEN", err.getvalue())
 
 
 if __name__ == "__main__":

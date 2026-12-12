@@ -89,8 +89,9 @@ terraform/proxmox/scripts/rollout-eva-agent-key.sh --execute --agent codex \
   --authorized-by issue-412-po-20261212 \
   --install-client-config ~/.config/agent-notify
 
-# 3. Recuperación explícita a un backup concreto
-terraform/proxmox/scripts/rollout-eva-agent-key.sh --rollback \
+# 3. Recuperación explícita y quirúrgica del agente a un backup concreto
+#    (restaura solo la clave del agente bajo lock; conserva claves añadidas después)
+terraform/proxmox/scripts/rollout-eva-agent-key.sh --rollback --agent codex \
   --backup /opt/infra-eva-assistant-bot/.env.bak.YYYYMMDD-HHMMSS \
   --authorized-by issue-412-po-20261212
 ```

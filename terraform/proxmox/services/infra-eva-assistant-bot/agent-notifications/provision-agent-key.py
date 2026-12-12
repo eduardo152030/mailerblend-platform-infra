@@ -66,12 +66,15 @@ def secret_var_name(agent: str) -> str:
 
 @contextlib.contextmanager
 def env_lock(env_path: Path, exclusive: bool = True):
-    """Serialize the full read-modify-write cycle across concurrent runs."""
+    """Serialize the full read-modify-write cycle; dry-run never creates files."""
     lock_path = env_path.with_name(env_path.name + ".agent-keys.lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    if not exclusive and not lock_path.exists():
+        yield
+        return
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600) if exclusive else os.open(lock_path, os.O_RDONLY)
     try:
-        os.chmod(lock_path, 0o600)
+        if exclusive:
+            os.chmod(lock_path, 0o600)
         fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
         yield
     finally:
@@ -141,6 +144,20 @@ def format_client_config(agent: str, token: str, url: str) -> str:
     )
 
 
+def remove_env_line(text: str, key: str) -> str:
+    lines = text.splitlines()
+    prefix = key + "="
+    kept = []
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if stripped.startswith("export "):
+            stripped = stripped[len("export "):].lstrip()
+        if stripped.startswith(prefix) and not stripped.startswith("#"):
+            continue
+        kept.append(raw_line)
+    return "\n".join(kept) + ("\n" if kept else "")
+
+
 def provision(
     env_path: Path,
     agents: list[str],
@@ -148,6 +165,7 @@ def provision(
     apply: bool = False,
     rotate: bool = False,
     secrets_path: Path | None = None,
+    restore_backup: Path | None = None,
 ) -> tuple[list[dict[str, str]], dict[str, str]]:
     for agent in agents:
         if not AGENT_ID_PATTERN.fullmatch(agent):
@@ -156,7 +174,7 @@ def provision(
         for agent in agents:
             secret_var_name(agent)
     with env_lock(env_path, exclusive=apply):
-        return _provision_locked(env_path, agents, apply, rotate, secrets_path)
+        return _provision_locked(env_path, agents, apply, rotate, secrets_path, restore_backup)
 
 
 def _provision_locked(
@@ -165,30 +183,53 @@ def _provision_locked(
     apply: bool,
     rotate: bool,
     secrets_path: Path | None,
+    restore_backup: Path | None = None,
 ) -> tuple[list[dict[str, str]], dict[str, str]]:
     original_env = env_path.read_text(encoding="utf-8")
     env_values = parse_env_lines(original_env)
     try:
         keys = json.loads(env_values.get(KEYS_VAR, "{}"))
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"{KEYS_VAR} in {env_path} is not valid JSON") from exc
+        backup_keys = (
+            json.loads(parse_env_lines(restore_backup.read_text(encoding="utf-8"))[KEYS_VAR])
+            if restore_backup is not None else None
+        )
+    except (json.JSONDecodeError, KeyError) as exc:
+        raise ValueError(f"invalid {KEYS_VAR} JSON in env or backup file") from exc
     if not isinstance(keys, dict) or not all(
         isinstance(k, str) and isinstance(v, str) and v for k, v in keys.items()
     ):
         raise ValueError(f"{KEYS_VAR} must be a non-empty string map")
+    if backup_keys is not None and (
+        not isinstance(backup_keys, dict) or not all(isinstance(v, str) and v for v in backup_keys.values())
+    ):
+        raise ValueError("backup keys must be a non-empty string map")
 
     results: list[dict[str, str]] = []
-    issued: dict[str, str] = {}
+    effective: dict[str, str] = {}
     changed = False
     for agent in dict.fromkeys(agents):
         existed = agent in keys
-        if existed and not rotate:
+        if backup_keys is not None:
+            if not apply:
+                status = "would_restore" if agent in backup_keys else "would_remove"
+                token = ""
+            elif agent in backup_keys:
+                token = keys[agent] = backup_keys[agent]
+                effective[agent] = token
+                status = "restored" if existed else "created_from_backup"
+                changed = True
+            else:
+                token = ""
+                keys.pop(agent, None)
+                status = "removed" if existed else "absent"
+                changed = changed or existed
+        elif existed and not rotate:
             token = keys[agent]
+            effective[agent] = token if apply else ""
             status = "existing"
         elif apply:
-            token = secrets.token_urlsafe(32)
-            keys[agent] = token
-            issued[agent] = token
+            token = keys[agent] = secrets.token_urlsafe(32)
+            effective[agent] = token
             status = "rotated" if existed else "created"
             changed = True
         else:
@@ -207,8 +248,12 @@ def _provision_locked(
         current_secrets = parse_env_lines(secret_text)
         for agent in dict.fromkeys(agents):
             var = secret_var_name(agent)
-            if current_secrets.get(var) != keys[agent]:
-                secret_text = upsert_env_line(secret_text, var, keys[agent])
+            if agent in keys:
+                if current_secrets.get(var) != keys[agent]:
+                    secret_text = upsert_env_line(secret_text, var, keys[agent])
+                    secrets_changed = True
+            elif var in current_secrets:
+                secret_text = remove_env_line(secret_text, var)
                 secrets_changed = True
 
     if apply and changed:
@@ -220,13 +265,7 @@ def _provision_locked(
         atomic_write_private(secrets_path, secret_text, backup=True)
         for item in results:
             item["secrets_synced"] = "true"
-    return results, issued
-
-
-def read_agent_token(env_path: Path, agent: str) -> str:
-    with env_lock(env_path, exclusive=False):
-        values = parse_env_lines(env_path.read_text(encoding="utf-8"))
-        return json.loads(values[KEYS_VAR])[agent]
+    return results, {k: v for k, v in effective.items() if v}
 
 
 def main() -> int:
@@ -237,8 +276,10 @@ def main() -> int:
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--apply", action="store_true", help="persist changes (default: dry-run)")
     parser.add_argument("--rotate", action="store_true", help="replace existing key(s) for the requested agent(s)")
+    parser.add_argument("--restore-backup", type=Path, help="restore only the requested agent keys from a backup .env")
     parser.add_argument("--emit-client-config", metavar="AGENT", help="print client dotenv for AGENT on stdout")
     parser.add_argument("--write-client-config", type=Path, help="write client dotenv atomically (0600) to PATH")
+    parser.add_argument("--summary-file", type=Path, help="write the secret-free JSON summary atomically (0600) to PATH")
     args = parser.parse_args()
 
     if (args.emit_client_config or args.write_client_config) and (
@@ -250,23 +291,34 @@ def main() -> int:
             "error": "client config output requires --apply and a single matching --agent",
         }))
         return 2
+    if args.restore_backup and (not args.apply or args.rotate or args.emit_client_config or args.write_client_config):
+        print(json.dumps({"ok": False, "error": "--restore-backup requires --apply and excludes rotate/client output"}))
+        return 2
 
     try:
-        results, _ = provision(
+        results, effective = provision(
             args.env_file, args.agent, url=args.url, apply=args.apply,
-            rotate=args.rotate, secrets_path=args.secrets_file,
+            rotate=args.rotate, secrets_path=args.secrets_file, restore_backup=args.restore_backup,
         )
+        summary = json.dumps({"ok": True, "applied": args.apply, "agents": results})
+        if args.summary_file:
+            atomic_write_private(args.summary_file, summary + "\n", backup=False)
         if args.emit_client_config or args.write_client_config:
             agent = args.agent[0]
-            token = read_agent_token(args.env_file, agent)
+            token = effective.get(agent)
+            if not token:
+                raise ValueError(f"no active credential for {agent}")
             if args.emit_client_config:
                 sys.stdout.write(format_client_config(agent, token, args.url))
-                print(json.dumps({"ok": True, "applied": True, "agents": results}), file=sys.stderr)
+                if not args.summary_file:
+                    print(summary, file=sys.stderr)
             else:
                 atomic_write_private(args.write_client_config, format_client_config(agent, token, args.url), backup=True)
-                print(json.dumps({"ok": True, "applied": True, "agents": results}))
+                if not args.summary_file:
+                    print(summary)
             return 0
-        print(json.dumps({"ok": True, "applied": args.apply, "agents": results}))
+        if not args.summary_file:
+            print(summary)
         return 0
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
