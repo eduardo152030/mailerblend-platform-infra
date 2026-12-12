@@ -17,4 +17,9 @@ if [[ "$workspace/" == */releases/* ]]; then
 fi
 mkdir -p -- "$TF_PLUGIN_CACHE_DIR"
 unset TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE
-exec flock "$TF_PLUGIN_CACHE_DIR/.lock" terraform "$@"
+data_dir=${TF_DATA_DIR:-.terraform}
+[[ "$data_dir" = /* ]] || data_dir="$workspace/$data_dir"
+data_dir=$(realpath -m -- "$data_dir")
+[[ "$data_dir/" != */releases/* ]] || { echo 'TF_DATA_DIR belongs outside releases' >&2; exit 2; }
+exec flock "$TF_PLUGIN_CACHE_DIR/.lock" python3 "$(dirname "$0")/terraform-cache-budget.py" \
+    "$TF_PLUGIN_CACHE_DIR" "$workspace" "$data_dir" "$@"

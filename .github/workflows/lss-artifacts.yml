@@ -78,7 +78,7 @@ jobs:
           syft version
       - name: Execute two clean OCI builds and upstream SBOM verification
         run: |
-          python terraform/proxmox/scripts/verify-lss-reproducibility.py \
+          terraform/proxmox/scripts/with-iac-tmp python terraform/proxmox/scripts/verify-lss-reproducibility.py \
             --source "${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}" \
             --output ${{ runner.temp }}/lss-reproducibility-evidence
       - name: Package and verify exact deployable OCI payloads

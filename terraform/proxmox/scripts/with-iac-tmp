@@ -11,5 +11,5 @@ work=$(mktemp -d "$base/iac-XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 exec 9<"$work"
 flock -x 9
-export TMPDIR="$work"
+export TMPDIR="$work" IAC_TMP_ACTIVE=1
 "$@"

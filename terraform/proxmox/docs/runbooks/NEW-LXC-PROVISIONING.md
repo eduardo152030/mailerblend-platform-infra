@@ -1,5 +1,12 @@
 # Alta de un LXC mediante IaC
 
+El bundle de nuevos LXC incluye el perfil de
+[higiene de disco](PROXMOX-DISK-HYGIENE.md). Se renderiza desde el inventario
+de políticas y se aplica tras verificar la identidad del CT y el acceso SSH.
+Usa el perfil compacto para QA y el estándar para los demás CT nuevos.
+Al incorporar el servicio al inventario, añade su entrada en
+`inventory/disk-hygiene.json` y actualiza la matriz del runbook en el mismo PR.
+
 Estado: **primer provisioning real CT627 PASS**, D063, 2026-11-10.
 Los apartados D061/D062 conservan su contexto histórico; el alcance vigente de cada
 intervención se consulta en [CURRENT-STATUS](../roadmap/CURRENT-STATUS.md).

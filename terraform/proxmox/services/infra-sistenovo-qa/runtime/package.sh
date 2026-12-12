@@ -2,6 +2,10 @@
 # Package checked-out source and separately built QA artifacts. No deployments.
 set -euo pipefail
 
+if [[ "${IAC_TMP_ACTIVE:-}" != 1 ]]; then
+  exec "$(dirname "$0")/../../../scripts/with-iac-tmp" bash "$0" "$@"
+fi
+
 [[ $# == 6 ]] || { printf 'Uso: %s <crmapi> <crm-ui> <lambda> <preview> <bundle.mjs> <salida>\n' "$0" >&2; exit 2; }
 api=$(realpath "$1")
 ui=$(realpath "$2")

@@ -24,4 +24,5 @@ rsync -av "${SRC_DIR}/" "root@${TARGET_IP}:${REMOTE_DIR}/"
 
 ssh "root@${TARGET_IP}" "cd ${REMOTE_DIR} && docker compose up -d --wait --wait-timeout 120"
 
+ssh "root@${TARGET_IP}" "python3 - $path space --docker" < "$storage"
 echo "==> Done. Common ${COMMON} deployed to ${TARGET_IP}"

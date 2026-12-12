@@ -38,6 +38,7 @@ case "${1:-}" in
       fi
     } | nft -f -
     "${candidate[@]}" up -d --wait --wait-timeout 120 --no-deps --no-build --pull never tls-upstream
+    check_space
     ;;
 
   up)
@@ -49,6 +50,7 @@ case "${1:-}" in
     fi
     "${compose[@]}" config --quiet
     "${compose[@]}" up -d --build --wait --wait-timeout 120
+    check_space
     for attempt in {1..20}; do
       if python3 "$lifecycle" check --state "$state" 2>/dev/null; then exit 0; fi
       sleep 2

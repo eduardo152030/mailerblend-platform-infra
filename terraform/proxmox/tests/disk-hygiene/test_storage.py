@@ -1,7 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tarfile
@@ -116,6 +118,68 @@ class StorageTests(unittest.TestCase):
         for index in range(1, 5):
             self.assertTrue(storage.protected(self.release(index), paths))
 
+    def test_concurrent_retry_and_modified_candidate(self):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(self.publish, [1, 1]))
+        self.assertEqual([p.returncode for p in result], [0, 0])
+        (self.release(1) / "code").write_text("changed")
+        retry = self.publish(1)
+        self.assertNotEqual(retry.returncode, 0)
+        self.assertIn(b"integrity", retry.stderr)
+
+    def test_twenty_publications_with_consecutive_failed_deployments(self):
+        for index in (1, 2):
+            self.assertEqual(self.publish(index).returncode, 0)
+        storage.point(self.root, "active", self.release(2))
+        storage.point(self.root, "previous", self.release(1))
+        for index in range(3, 25):
+            sha = self.release(index).name
+            archive_input = type("Input", (), {"buffer": io.BytesIO(self.archive.getvalue())})()
+            pins = {str(self.release(i)) for i in (1, 2, index - 1)}
+
+            def extract(args, **kwargs):
+                if args[0] == "tar":
+                    kwargs["input"] = archive_input.buffer.read()
+                return actual_run(args, **kwargs)
+
+            actual_run = subprocess.run
+            with patch.object(storage, "references", return_value=pins), \
+                    patch.object(storage.subprocess, "run", side_effect=extract), \
+                    patch.dict(os.environ, {"IAC_MIN_FREE_MIB": "1", "IAC_MIN_FREE_PERCENT": "1"}):
+                with storage.locked(self.root) as releases:
+                    storage.publish(self.root, releases, sha, len(self.archive.getvalue()), 2, False, ["true"])
+                # Active workload remains healthy, the new deployment itself fails.
+                with self.assertRaises(subprocess.CalledProcessError):
+                    storage.retain(self.root, self.releases, 2, False, ["false"], self.release(index))
+            self.assertLessEqual(len(list(self.releases.iterdir())), 6)
+        self.assertEqual((self.root / "active").resolve(), self.release(2))
+        self.assertEqual((self.root / "previous").resolve(), self.release(1))
+
+    def test_abandoned_staging_recovered_only_with_ownership_and_health(self):
+        stage = self.releases / ".iac-upload"
+        stage.mkdir()
+        (stage / "partial").write_text("partial")
+        with self.assertRaisesRegex(ValueError, "Unverified"):
+            storage.publish(self.root, self.releases, self.release(1).name, 0, health=["true"])
+        (self.releases / ".iac-upload.owner").write_text("release-storage v1\n")
+        with patch.object(storage, "references", return_value={str(stage)}):
+            with self.assertRaisesRegex(ValueError, "still referenced"):
+                storage.publish(self.root, self.releases, self.release(1).name, 0, health=["true"])
+        self.assertTrue(stage.is_dir())
+        actual_run = subprocess.run
+
+        def extract(args, **kwargs):
+            if args[0] == "tar":
+                kwargs["input"] = self.archive.getvalue()
+            return actual_run(args, **kwargs)
+
+        with patch.object(storage, "references", return_value=set()), \
+                patch.object(storage.subprocess, "run", side_effect=extract), \
+                patch.dict(os.environ, {"IAC_MIN_FREE_MIB": "1", "IAC_MIN_FREE_PERCENT": "1"}):
+            storage.publish(self.root, self.releases, self.release(1).name, 0, health=["true"])
+        self.assertFalse(stage.exists())
+        self.assertTrue(storage.intact(self.release(1)))
+
     def test_tmpdir_is_removed_after_failure(self):
         result = subprocess.run(
             [str(ROOT / "scripts/with-iac-tmp"), "bash", "-c", 'echo "$TMPDIR"; exit 4'],
@@ -123,6 +187,58 @@ class StorageTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 4)
         self.assertFalse(Path(result.stdout.strip()).exists())
+
+
+class FleetAndCacheTests(unittest.TestCase):
+    def test_inventory_and_rendered_profiles(self):
+        inventory = json.loads((ROOT / "inventory/disk-hygiene.json").read_text())
+        declared = inventory["services"]
+        service_files = list((ROOT / "inventory/services").glob("*.yml"))
+        self.assertEqual(set(declared), {path.stem for path in service_files})
+        for path in service_files:
+            self.assertEqual(declared[path.stem]["ct"], int(re.search(r"(?m)^  vmid: (\d+)", path.read_text())[1]))
+        for profile in inventory["profiles"]:
+            guest = subprocess.check_output(
+                [str(ROOT / "scripts/install-ct-disk-hygiene.sh"), "--render", profile, "true"]
+            )
+            subprocess.run(["bash", "-n"], input=guest, check=True)
+
+    def test_cache_keeps_lockfiles_and_symlinks_and_blocks_when_unsafe(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cache, work = root / "cache", root / "work"
+            cache.mkdir()
+            work.mkdir()
+            data = work / ".terraform"
+            (data / "providers").mkdir(parents=True)
+            helper = ROOT / "scripts/terraform-cached"
+            terraform = root / "terraform"
+            terraform.write_text("#!/bin/sh\nexit 0\n")
+            terraform.chmod(0o755)
+            env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "TF_PLUGIN_CACHE_DIR": str(cache),
+                   "IAC_TF_CACHE_MAX_MIB": "1", "IAC_TF_INIT_HEADROOM_MIB": "0", "IAC_TF_CACHE_PRUNE": "exclusive",
+                   "TF_DATA_DIR": str(data)}
+            def run():
+                return subprocess.run([str(helper), "init"], cwd=work, env=env, capture_output=True)
+            self.assertEqual(run().returncode, 0)
+            versions = []
+            for version in ("1.0.0", "2.0.0", "3.0.0"):
+                path = cache / "registry.terraform.io/hashicorp/test" / version
+                path.mkdir(parents=True)
+                (path / "plugin").write_bytes(b"x" * 450_000)
+                versions.append(path)
+            (data / "providers/current").symlink_to(versions[1])
+            (work / ".terraform.lock.hcl").write_text(
+                'provider "registry.terraform.io/hashicorp/test" {\n  version = "1.0.0"\n}\n'
+            )
+            self.assertEqual(run().returncode, 0)
+            self.assertEqual([p.exists() for p in versions], [True, True, False])
+            (versions[0] / "plugin").write_bytes(b"y" * 1_000_000)
+            result = run()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"cache blocked", result.stderr)
+            self.assertTrue(versions[0].is_dir())
+            self.assertTrue(versions[1].is_dir())
 
 
 if __name__ == "__main__":

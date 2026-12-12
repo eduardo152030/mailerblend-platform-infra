@@ -54,6 +54,41 @@ if [[ "$SOURCE_ROOT" == "$QA_ROOT"/releases/* ]]; then
     exec 9>"$QA_ROOT/.lifecycle.lock"
     flock 9
 fi
+retire_qa_images() {
+    local tag image container ids listing current
+    local -a obsolete=()
+    local -A protected=()
+    current=$(sed -n 's/^AGENT_QA_API_IMAGE=//p' "$ENV_FILE")
+    protected["${current:-pending-build}"]=1
+    for release in "$QA_ROOT"/releases/*; do
+        if [[ -d "$release" && "${release##*/}" =~ ^[0-9a-f]{40}$ ]]; then
+            local sha=${release##*/}
+            protected["eva-agent-notifications:qa-${sha:0:12}"]=1
+            protected["eva-agent-notifications:qa-$sha"]=1
+        fi
+    done
+    ids=$(docker ps -aq)
+    local -A used=()
+    for container in $ids; do
+        image=$(docker inspect -f '{{.Image}}' "$container")
+        used["$image"]=1
+    done
+    listing=$(docker image ls --no-trunc --filter label=com.mailerblend.lifecycle=agent-notifications-qa \
+        --format '{{.Repository}}:{{.Tag}} {{.ID}}' eva-agent-notifications)
+    while read -r tag image; do
+        if [[ "$tag" =~ ^eva-agent-notifications:qa-[0-9a-f]{40}$ &&
+              -z "${protected[$tag]:-}" && -z "${used[$image]:-}" ]]; then
+            obsolete+=("$tag")
+        fi
+    done <<< "$listing"
+    if (( ${#obsolete[@]} )); then
+        bash "$HERE/health.sh"
+        local result=0
+        docker image rm -- "${obsolete[@]}" || result=$?
+        bash "$HERE/health.sh"
+        return "$result"
+    fi
+}
 case "$ACTION" in
   build)
     test "${2:-}" = "--commit" || { echo 'build requires --commit SHA' >&2; exit 2; }
@@ -64,8 +99,12 @@ case "$ACTION" in
         source_head=$(cat "$SOURCE_ROOT/CANDIDATE_SHA")
     fi
     test "${3:-}" = "$source_head" || { echo 'build SHA must equal source manifest/HEAD' >&2; exit 2; }
-    tag="eva-agent-notifications:qa-${3:0:12}"
-    docker build -t "$tag" services/infra-eva-assistant-bot/compose/api
+    if $MANAGED; then retire_qa_images; fi
+    tag="eva-agent-notifications:qa-${3}"
+    result=0
+    docker build --label com.mailerblend.lifecycle=agent-notifications-qa -t "$tag" services/infra-eva-assistant-bot/compose/api || result=$?
+    "${STORAGE[@]}" "$HERE" space --docker
+    if (( result )); then exit "$result"; fi
     ENV_FILE="$ENV_FILE" IMAGE_TAG="$tag" python3 - <<'PY'
 import os
 from pathlib import Path
@@ -84,8 +123,10 @@ PY
   up)
     "${STORAGE[@]}" "$HERE" space --docker
     "${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 120 "${QA_SERVICES[@]}"
+    "${STORAGE[@]}" "$HERE" space --docker
     if $MANAGED; then
       "${STORAGE[@]}" "$QA_ROOT" retain --docker --activate "$SOURCE_ROOT" -- bash "$HERE/health.sh"
+      retire_qa_images
     else
       bash "$HERE/health.sh"
     fi
@@ -160,9 +201,29 @@ PY
   test)
     "${COMPOSE[@]}" run --rm --no-deps e2e
     ;;
+  reconcile-storage)
+    $MANAGED || { echo 'storage reconciliation requires a published QA release' >&2; exit 2; }
+    bash "$HERE/health.sh"
+    scripts/install-ct-disk-hygiene.sh --local --apply infra-sistenovo-qa
+    bash "$HERE/health.sh"
+    ;;
+  historical-plan|historical-apply)
+    $MANAGED || { echo 'historical recovery requires a published QA release' >&2; exit 2; }
+    if [[ "$ACTION" == historical-plan ]]; then
+      "${STORAGE[@]}" "$QA_ROOT" historical --docker
+    else
+      manifest="$PWD/inventory/ct637-storage-recovery.json"
+      "${STORAGE[@]}" "$QA_ROOT" historical --docker --approved "$manifest" -- bash "$HERE/health.sh"
+    fi
+    ;;
+  retain-plan)
+    $MANAGED || { echo 'retain-plan requires a published QA release' >&2; exit 2; }
+    "${STORAGE[@]}" "$QA_ROOT" retain --docker --dry-run -- bash "$HERE/health.sh"
+    ;;
   retain)
     $MANAGED || { echo 'retain requires a published QA release' >&2; exit 2; }
     "${STORAGE[@]}" "$QA_ROOT" retain --docker -- bash "$HERE/health.sh"
+    retire_qa_images
     ;;
   status)
     "${COMPOSE[@]}" ps
@@ -178,5 +239,5 @@ PY
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | retain-plan | reconcile-storage | historical-plan | historical-apply | status | stop | down | reset' >&2; exit 2;;
 esac

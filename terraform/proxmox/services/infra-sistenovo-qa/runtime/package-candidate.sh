@@ -2,6 +2,10 @@
 # Package local, committed deployment sources and prebuilt artifacts. Does not install.
 set -euo pipefail
 
+if [[ "${IAC_TMP_ACTIVE:-}" != 1 ]]; then
+  exec "$(dirname "$0")/../../../scripts/with-iac-tmp" bash "$0" "$@"
+fi
+
 [[ $# == 6 ]] || { printf 'Uso: %s <web-repo> <dist> <lambda-repo> <handler> <artifact-dir> <archive>\n' "$0" >&2; exit 2; }
 web=$(realpath "$1")
 dist=$(realpath "$2")
