@@ -29,17 +29,28 @@
 
 ## Criterios de aceptación verificables
 
-- [ ] Suite `tests/agent_notifications` verde (61 previos + nuevos de onboarding).
-- [ ] Dry-run en CT622 sin cambios; `--apply` registra `codex` conservando intactas las claves de `cline`, `kimi` y `mac-ai`.
-- [ ] `~/.config/agent-notify/config.codex.env` instalado en WSL con modo `0600` y huella coincidente; `config.env` de MCA intacto.
-- [ ] `agent-notify --agent codex` (sin `source` manual) obtiene `DELIVERED` en una prueba `[TEST]` autorizada con `Agent: Codex`.
-- [ ] Revisión técnica independiente de Codex sobre el diff exacto y confirmación de acceso; cierre de #412 tras confirmación.
+- [x] Suite `tests/agent_notifications` verde (76 tests: 61 previos + 15 de onboarding/concurrencia/regresiones).
+- [x] Dry-run en CT622 sin cambios; `--apply` registra `codex` conservando intactas las claves de `cline`, `kimi` y `mac-ai`.
+- [x] `~/.config/agent-notify/config.codex.env` instalado en WSL con modo `0600` y huella coincidente (`933fa0364f5be66a`); `config.env` de MCA intacto (vinculado explícitamente con `AGENT_NOTIFY_AGENT=mac-ai`).
+- [x] `agent-notify --agent codex` (sin `source` manual) obtiene `DELIVERED` en una prueba `[TEST]` autorizada con `Agent: Codex`.
+- [x] Confirmación de acceso por parte de Codex con su propia credencial (`DELIVERED`).
+- [ ] Revisión independiente Codex `APPROVED` sobre el SHA final de `review-01` (la ronda inicial `dab3dfa0` obtuvo `CHANGES_REQUESTED` con acceso en vivo confirmado).
 
 ## Reversión
 
-1. En CT622, restaurar `/opt/infra-eva-assistant-bot/.env.bak.<timestamp>` generado por el script y recrear únicamente `eva-api` y `eva-agent-notifications` con `--no-deps --pull never`.
-2. En WSL, eliminar `~/.config/agent-notify/config.codex.env` y revertir `~/.local/bin/agent-notify` al binario previo si fuera necesario; el historial de notificaciones no se reescribe.
+- **Disparador:** fallo del health check de `eva-api` (no `healthy` en 30 s), deriva en los IDs de `eva-postgres`/`focalboard`, o rechazo de autenticación en la prueba `[TEST]`.
+- **Responsable:** el operador autorizado que ejecuta `--execute` con `--authorized-by <ref>` (en esta ronda, KIMI_MOONSHOT_AI bajo autorización PO 2026-12-12).
+- **Medio:**
+  1. Automático en `scripts/rollout-eva-agent-key.sh` ante fallo de health/contenedores: restaura `/opt/infra-eva-assistant-bot/.env.bak.20261212-164121` y recrea únicamente `eva-api` y `eva-agent-notifications` con `--no-deps --pull never`.
+  2. Manual explícito: `scripts/rollout-eva-agent-key.sh --rollback --backup /opt/infra-eva-assistant-bot/.env.bak.20261212-164121 --authorized-by <ref>`.
+  3. En WSL, restaurar `~/.local/bin/agent-notify.bak.20261212-164147` y `~/.config/agent-notify/config.env.bak.20261212-164147`; eliminar `config.codex.env`. El historial de notificaciones no se reescribe.
 
-## Resultado de ejecución
+## Resultado de ejecución (2026-12-12, Europe/Madrid)
 
-_Pendiente de actualizar tras la ejecución en CT622 y la revisión de Codex._
+- **CT622:** dry-run `would_create` → `--apply` `created` (`key_sha256_16=933fa0364f5be66a`), backup `/opt/infra-eva-assistant-bot/.env.bak.20261212-164121` y `.agent-notifications.secrets.bak.20261212-164121`. Recreados solo `eva-api` (healthy) y `eva-agent-notifications` sobre `eva-backend:sha-292c117ac4c506be380a519715155e46077ce241`; claves activas `['cline', 'codex', 'kimi', 'mac-ai']`.
+- **WSL:** `~/.config/agent-notify/config.codex.env` (`0600`) y `~/.local/bin/agent-notify` actualizado (backup previo `0600`/`0755`).
+- **Recibos reales `[TEST]`:**
+  - Kimi (verificación inicial): `d5dd6710-83b7-46c5-b5ec-571e71ad33a8` → `DELIVERED`, Telegram `4530`.
+  - Codex (confirmación independiente): `4bfbc3ef-8ad4-4100-be60-00b3e81a96ad` → `DELIVERED`, Telegram `4531` (tras 409 de ocurrencia por reutilizar `task_id` sin `--occurrence-id`).
+- **Revisión Codex `dab3dfa0` (mecanismo B):** acceso confirmado; veredicto `CHANGES_REQUESTED` con 2 HIGH (carrera read-modify-write; procedimiento SSH imperativo en runbook) y 4 MEDIUM + 1 LOW.
+- **Ronda `review-01`:** se añade bloqueo `flock` exclusivo `0600`, script versionado `scripts/rollout-eva-agent-key.sh` (pre-flight, recreate acotado, health check, rollback automático y transferencia staged con huella), resincronización de secrets-file en reintentos, rechazo de colisiones `.`/`_` en nombres de variable, chequeo previo de `--write-client-config`, bypass de archivo cuando QA/CI aporta URL+token por entorno y orden de guardado de env en tests. `--check` verificado en vivo (`status: existing`).

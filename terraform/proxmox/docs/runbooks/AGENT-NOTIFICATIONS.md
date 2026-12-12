@@ -58,31 +58,58 @@ WSL/Linux usan el mismo path; macOS puede usar `~/bin` o `/usr/local/bin`. Codex
 
 ### Alta o recuperación de un agente en EVA (CT622)
 
-Requiere autorización específica del propietario (regla 06/08). El script
-versionado `services/infra-eva-assistant-bot/agent-notifications/provision-agent-key.py`
-es idempotente: conserva las claves existentes, crea backup `0600`, escribe
-`.env` de forma atómica con `0600` y nunca imprime claves en el resumen JSON.
+Requiere autorización específica del propietario (regla 06/08). La operación se
+ejecuta mediante el script versionado `scripts/rollout-eva-agent-key.sh`, que a
+su vez usa `services/infra-eva-assistant-bot/agent-notifications/provision-agent-key.py`.
+Nunca edites `.env` ni lances `docker compose` manualmente en producción:
 
-1. **Dry-run (sin cambios):**
-   `provision-agent-key.py --agent codex`
-2. **Aplicar en CT622** (vía el acceso de operador autorizado; añade `--secrets-file /opt/infra-eva-assistant-bot/.agent-notifications.secrets` para mantener la referencia privada):
-   `provision-agent-key.py --agent codex --secrets-file /opt/infra-eva-assistant-bot/.agent-notifications.secrets --apply`
-3. **Recrear solo los servicios de notificaciones** conservando imagen pinned y sin tocar PostgreSQL/Focalboard:
-   `cd /opt/infra-eva-assistant-bot && docker compose --project-name eva-storage-recovery -f docker-compose.agent-notifications.yml up -d --no-deps --pull never --force-recreate eva-api eva-agent-notifications`
-4. **Instalar la credencial en el cliente WSL** sin pasarla por logs ni archivos temporales legibles (stdout viaja cifrado por SSH directo a `install`):
-   ```bash
-   install -d -m 0700 ~/.config/agent-notify
-   ssh <operador-ct622> "python3 /ruta/provision-agent-key.py --agent codex --apply --emit-client-config codex 2>/dev/null" \
-     | install -m 0600 /dev/stdin ~/.config/agent-notify/config.codex.env
-   ```
-5. **Verificar:** comparar solo la huella `key_sha256_16` del resumen con
-   `sha256sum ~/.config/agent-notify/config.codex.env` (extrayendo el token en
-   memoria) y enviar una prueba autorizada con prefijo `[TEST]`:
-   `agent-notify --agent codex --project <proyecto> --task-id <issue> --event CUSTOM_MESSAGE --title "[TEST] ..." --wait`. Solo `DELIVERED` confirma el alta.
-6. **Display name opcional:** `codex` ya figura en `agent-identities.json`. Para
-   un agente nuevo con etiqueta propia, añadir su entrada al registry y desplegar
-   la imagen pinned correspondiente; sin entrada en el registry, EVA renderiza
-   su ID crudo autenticado sin inventar atribuciones.
+- **Bloqueo y atomicidad:** `flock` exclusivo (`0600`) cubre todo el ciclo
+  lectura-modificación-escritura; conserva claves ajenas, crea backup `0600`,
+  escribe de forma atómica y nunca imprime claves en el resumen JSON.
+- **Pre-flight y alcance:** exige `EVA_BACKEND_IMAGE=eva-backend:sha-<40hex>`,
+  recrea únicamente `eva-api` y `eva-agent-notifications` con `--no-deps
+  --pull never`, espera `healthy` y verifica que `eva-postgres` y `focalboard`
+  conservan exactamente los mismos IDs de contenedor.
+- **Rollback automático:** si el health check o la verificación de contenedores
+  ajenos falla tras `--apply`, restaura el `.env.bak.<ts>` creado y recrea esos
+  dos servicios. Responsable: el operador que invoca con `--authorized-by <ref>`.
+- **Cliente staged:** con `--install-client-config`, escribe primero en un
+  archivo temporal `0600` dentro de un directorio `0700`, valida exit status y
+  `AGENT_NOTIFY_AGENT`, y solo entonces lo renombra a `config.<agente>.env`;
+  un fallo de red nunca deja vacía ni corrompe una credencial existente.
+
+Pasos desde la raíz del repo (con el acceso de operador autorizado hacia `pve`):
+
+```bash
+# 1. Dry-run (solo lectura, sin cambios)
+terraform/proxmox/scripts/rollout-eva-agent-key.sh --check --agent codex
+
+# 2. Aplicar en CT622 e instalar la credencial en WSL (con referencia PO)
+terraform/proxmox/scripts/rollout-eva-agent-key.sh --execute --agent codex \
+  --authorized-by issue-412-po-20261212 \
+  --install-client-config ~/.config/agent-notify
+
+# 3. Recuperación explícita a un backup concreto
+terraform/proxmox/scripts/rollout-eva-agent-key.sh --rollback \
+  --backup /opt/infra-eva-assistant-bot/.env.bak.YYYYMMDD-HHMMSS \
+  --authorized-by issue-412-po-20261212
+```
+
+Verificación final: comprueba que el `key_sha256_16` del resumen coincide con
+la huella del token en `~/.config/agent-notify/config.codex.env` y envía una
+prueba autorizada con prefijo `[TEST]` (usa `--occurrence-id` propio si ya
+existe otro `CUSTOM_MESSAGE` para el mismo `task_id`):
+
+```bash
+agent-notify --agent codex --project <proyecto> --task-id <issue> \
+  --event CUSTOM_MESSAGE --title "[TEST] Alta EVA" \
+  --occurrence-id test-<issue>-<agente>-v1 --wait
+```
+
+Solo `DELIVERED` confirma el alta. `codex` ya figura en `agent-identities.json`;
+para un agente nuevo con etiqueta propia, añade su entrada al registry y
+despliega la imagen pinned correspondiente (sin entrada, EVA renderiza su ID
+crudo autenticado sin inventar atribuciones).
 
 ## Uso
 

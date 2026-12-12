@@ -10,7 +10,9 @@ can be piped directly into a 0600 file over SSH.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
@@ -57,8 +59,24 @@ def parse_env_lines(text: str) -> dict[str, str]:
 
 
 def secret_var_name(agent: str) -> str:
-    normalized = agent.upper().replace("-", "_").replace(".", "_")
-    return f"AGENT_NOTIFICATIONS_{normalized}_KEY"
+    if "." in agent or "_" in agent:
+        raise ValueError(f"agent {agent!r} is ambiguous for secrets-file variable names")
+    return f"AGENT_NOTIFICATIONS_{agent.upper().replace('-', '_')}_KEY"
+
+
+@contextlib.contextmanager
+def env_lock(env_path: Path, exclusive: bool = True):
+    """Serialize the full read-modify-write cycle across concurrent runs."""
+    lock_path = env_path.with_name(env_path.name + ".agent-keys.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        os.chmod(lock_path, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
 
 
 def upsert_env_line(text: str, key: str, value: str) -> str:
@@ -134,6 +152,20 @@ def provision(
     for agent in agents:
         if not AGENT_ID_PATTERN.fullmatch(agent):
             raise ValueError(f"invalid agent id: {agent!r}")
+    if secrets_path is not None:
+        for agent in agents:
+            secret_var_name(agent)
+    with env_lock(env_path, exclusive=apply):
+        return _provision_locked(env_path, agents, apply, rotate, secrets_path)
+
+
+def _provision_locked(
+    env_path: Path,
+    agents: list[str],
+    apply: bool,
+    rotate: bool,
+    secrets_path: Path | None,
+) -> tuple[list[dict[str, str]], dict[str, str]]:
     original_env = env_path.read_text(encoding="utf-8")
     env_values = parse_env_lines(original_env)
     try:
@@ -168,17 +200,33 @@ def provision(
             "key_sha256_16": fingerprint(token) if token else "",
         })
 
+    secrets_changed = False
+    secret_text = ""
+    if apply and secrets_path is not None:
+        secret_text = secrets_path.read_text(encoding="utf-8") if secrets_path.exists() else ""
+        current_secrets = parse_env_lines(secret_text)
+        for agent in dict.fromkeys(agents):
+            var = secret_var_name(agent)
+            if current_secrets.get(var) != keys[agent]:
+                secret_text = upsert_env_line(secret_text, var, keys[agent])
+                secrets_changed = True
+
     if apply and changed:
         encoded = json.dumps(keys, separators=(",", ":"), ensure_ascii=False)
         backup = atomic_write_private(env_path, upsert_env_line(original_env, KEYS_VAR, encoded), backup=True)
         for item in results:
             item["backup"] = str(backup) if backup else ""
-        if secrets_path is not None:
-            secret_text = secrets_path.read_text(encoding="utf-8") if secrets_path.exists() else ""
-            for agent, token in issued.items():
-                secret_text = upsert_env_line(secret_text, secret_var_name(agent), token)
-            atomic_write_private(secrets_path, secret_text, backup=True)
+    if apply and secrets_changed and secrets_path is not None:
+        atomic_write_private(secrets_path, secret_text, backup=True)
+        for item in results:
+            item["secrets_synced"] = "true"
     return results, issued
+
+
+def read_agent_token(env_path: Path, agent: str) -> str:
+    with env_lock(env_path, exclusive=False):
+        values = parse_env_lines(env_path.read_text(encoding="utf-8"))
+        return json.loads(values[KEYS_VAR])[agent]
 
 
 def main() -> int:
@@ -193,20 +241,24 @@ def main() -> int:
     parser.add_argument("--write-client-config", type=Path, help="write client dotenv atomically (0600) to PATH")
     args = parser.parse_args()
 
-    if args.emit_client_config and (
-        not args.apply or args.emit_client_config not in args.agent or len(set(args.agent)) != 1
+    if (args.emit_client_config or args.write_client_config) and (
+        not args.apply or len(set(args.agent)) != 1
+        or (args.emit_client_config and args.emit_client_config not in args.agent)
     ):
-        print(json.dumps({"ok": False, "error": "--emit-client-config requires --apply and a single matching --agent"}))
+        print(json.dumps({
+            "ok": False,
+            "error": "client config output requires --apply and a single matching --agent",
+        }))
         return 2
 
     try:
-        results, issued = provision(
+        results, _ = provision(
             args.env_file, args.agent, url=args.url, apply=args.apply,
             rotate=args.rotate, secrets_path=args.secrets_file,
         )
         if args.emit_client_config or args.write_client_config:
             agent = args.agent[0]
-            token = issued.get(agent) or json.loads(parse_env_lines(args.env_file.read_text(encoding="utf-8"))[KEYS_VAR])[agent]
+            token = read_agent_token(args.env_file, agent)
             if args.emit_client_config:
                 sys.stdout.write(format_client_config(agent, token, args.url))
                 print(json.dumps({"ok": True, "applied": True, "agents": results}), file=sys.stderr)

@@ -38,10 +38,10 @@ class AgentConfigResolutionTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.config_dir = pathlib.Path(self.tmp.name)
+        self._saved = {k: os.environ.get(k) for k in ENV_KEYS}
+        self.addCleanup(self._restore_env)
         for key in ENV_KEYS:
             os.environ.pop(key, None)
-        self.addCleanup(self._restore_env)
-        self._saved = {k: os.environ.get(k) for k in ENV_KEYS}
 
     def _restore_env(self):
         for key, value in self._saved.items():
@@ -107,6 +107,17 @@ class AgentConfigResolutionTests(unittest.TestCase):
         with patch.object(sys, "argv", argv), patch.object(cli, "post_retry") as mocked, redirect_stdout(io.StringIO()):
             self.assertEqual(2, cli.main())
             mocked.assert_not_called()
+
+    def test_explicit_env_overrides_bypass_malformed_config_file(self):
+        self.write("config.codex.env", "not-a-valid-dotenv-line\nAGENT_NOTIFY_AGENT=kimi\n")
+        os.environ["AGENT_NOTIFY_URL"] = URL
+        os.environ["AGENT_NOTIFY_TOKEN"] = "ci-token"
+        argv = ["agent-notify", "--agent", "codex", "--config-dir", str(self.config_dir), "--status-id", "x"]
+        with patch.object(sys, "argv", argv), patch.object(cli, "post_retry", return_value={"ok": True}) as mocked, redirect_stdout(io.StringIO()):
+            self.assertEqual(0, cli.main())
+            self.assertEqual("ci-token", mocked.call_args.args[1])
+        with patch.object(sys, "argv", ["agent-notify", "--agent", "../evil", "--status-id", "x"]), redirect_stdout(io.StringIO()):
+            self.assertEqual(2, cli.main())
 
 
 
@@ -194,6 +205,39 @@ class ProvisionAgentKeyTests(unittest.TestCase):
         ]
         with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()):
             self.assertEqual(2, provisioner.main())
+
+    def test_write_client_config_requires_apply_before_touching_disk(self):
+        target = self.dir / "client.env"
+        argv = ["provision-agent-key.py", "--agent", "kimi", "--env-file", str(self.env), "--write-client-config", str(target)]
+        with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()):
+            self.assertEqual(2, provisioner.main())
+        self.assertFalse(target.exists())
+
+    def test_retry_resyncs_stale_secrets_file_and_rejects_ambiguous_names(self):
+        provisioner.provision(self.env, ["codex"], apply=True)
+        self.secrets.write_text("AGENT_NOTIFICATIONS_CODEX_KEY=stale\n", encoding="utf-8")
+        results, _ = provisioner.provision(self.env, ["codex"], apply=True, secrets_path=self.secrets)
+        self.assertEqual("true", results[0]["secrets_synced"])
+        expected = self.read_keys()["codex"]
+        self.assertIn(f"AGENT_NOTIFICATIONS_CODEX_KEY={expected}\n", self.secrets.read_text())
+        self.assertEqual("AGENT_NOTIFICATIONS_QA_BOT_KEY", provisioner.secret_var_name("qa-bot"))
+        for ambiguous in ("qa.bot", "qa_bot"):
+            with self.subTest(ambiguous=ambiguous), self.assertRaises(ValueError):
+                provisioner.secret_var_name(ambiguous)
+
+    def test_concurrent_provisioning_preserves_all_agents(self):
+        from concurrent.futures import ThreadPoolExecutor
+        agents = [f"agent-{i}" for i in range(8)]
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(lambda a: provisioner.provision(self.env, [a], apply=True), agents))
+        self.assertTrue(all(out[0][0]["status"] == "created" for out in outcomes))
+        keys = self.read_keys()
+        for agent, token in self.original_keys.items():
+            self.assertEqual(token, keys[agent])
+        for agent in agents:
+            self.assertIn(agent, keys)
+        lock = self.dir / ".env.agent-keys.lock"
+        self.assertEqual(0o600, stat.S_IMODE(lock.stat().st_mode))
 
 
 if __name__ == "__main__":

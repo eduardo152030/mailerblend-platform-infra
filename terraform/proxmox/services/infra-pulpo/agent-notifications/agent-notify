@@ -156,14 +156,21 @@ def post_retry(url: str, token: str, agent: str, payload: dict) -> dict:
 
 def main() -> int:
     args = parser().parse_args()
-    try:
-        file_config = load_agent_config(
-            args.agent, Path(args.config_dir) if args.config_dir else None
-        )
-    except (OSError, UnicodeError, ValueError) as exc:
-        print(json.dumps({"ok": False, "error": "config_error", "detail": str(exc)}))
+    if not AGENT_ID_PATTERN.fullmatch(args.agent):
+        print(json.dumps({"ok": False, "error": "config_error", "detail": f"invalid agent id: {args.agent!r}"}))
         return 2
-    token = os.getenv("AGENT_NOTIFY_TOKEN") or file_config.get("AGENT_NOTIFY_TOKEN", "")
+    env_token = os.getenv("AGENT_NOTIFY_TOKEN", "")
+    if env_token and args.url:
+        file_config: dict[str, str] = {}
+    else:
+        try:
+            file_config = load_agent_config(
+                args.agent, Path(args.config_dir) if args.config_dir else None
+            )
+        except (OSError, UnicodeError, ValueError) as exc:
+            print(json.dumps({"ok": False, "error": "config_error", "detail": str(exc)}))
+            return 2
+    token = env_token or file_config.get("AGENT_NOTIFY_TOKEN", "")
     url = args.url or file_config.get("AGENT_NOTIFY_URL", "")
     if not token or not url:
         print(json.dumps({
