@@ -203,6 +203,15 @@ def validate_new_worktree(
     # Inspect repository state
     repo_info = inspect_repo(repo_path)
 
+    # Rule 03: never operate from the primary checkout (including subdirectories)
+    primary_worktree = repo_info.worktrees[0] if repo_info.worktrees else None
+    if primary_worktree and os.path.realpath(primary_worktree["path"]) == os.path.realpath(repo_info.repo_root):
+        return WorktreeValidation(
+            allowed=False,
+            outcome=ScopeOutcome.ALLOW,
+            errors=["Cannot use primary checkout as a write target; run from a dedicated worktree."],
+        )
+
     # Check if branch already exists
     if _branch_exists(repo_path, branch):
         if not allow_existing_branch:

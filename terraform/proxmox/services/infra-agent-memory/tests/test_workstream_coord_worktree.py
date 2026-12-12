@@ -58,6 +58,9 @@ class TestWorktreeLifecycle(unittest.TestCase):
         _run_git(["add", "README.md"], cwd=str(self.primary_dir))
         _run_git(["commit", "-m", "Initial commit"], cwd=str(self.primary_dir))
         _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+        _run_git(["fetch", "origin"], cwd=str(self.primary_dir))
+        self.operator_dir = self.base_dir / "operator"
+        _run_git(["worktree", "add", "-b", "feat/operator", str(self.operator_dir), "origin/main"], cwd=str(self.primary_dir))
 
     def tearDown(self):
         """Clean up temporary directory."""
@@ -71,13 +74,13 @@ class TestWorktreeLifecycle(unittest.TestCase):
         self.assertIn(".git", info.git_common_dir)
         self.assertEqual(info.current_branch, "main")
         self.assertEqual(len(info.head_sha), 40)
-        self.assertEqual(len(info.worktrees), 1)
+        self.assertEqual(len(info.worktrees), 2)
         self.assertEqual(info.worktrees[0]["branch"], "main")
 
     def test_base_sha_capture(self):
         """Test that validate_new_worktree captures the correct base SHA."""
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-worktree",
             base_ref="origin/main",
         )
@@ -92,7 +95,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
     def test_branch_naming_convention_enforced(self):
         """Test that invalid branch names are rejected."""
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="invalid-branch-name",
         )
 
@@ -112,7 +115,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         for branch in valid_branches:
             with self.subTest(branch=branch):
                 validation = validate_new_worktree(
-                    repo_path=str(self.primary_dir),
+                    repo_path=str(self.operator_dir),
                     branch=branch,
                 )
                 # Should not fail on naming (may fail on other checks)
@@ -126,7 +129,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
 
         # Try to create worktree with same branch name
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/existing-branch",
         )
 
@@ -135,7 +138,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
 
         # Should succeed with allow_existing_branch=True
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/existing-branch",
             allow_existing_branch=True,
         )
@@ -146,13 +149,13 @@ class TestWorktreeLifecycle(unittest.TestCase):
     def test_dirty_and_untracked_detection(self):
         """Test that dirty and untracked files are reported as warnings."""
         # Create dirty file
-        (self.primary_dir / "README.md").write_text("# Modified\n")
+        (self.operator_dir / "README.md").write_text("# Modified\n")
 
         # Create untracked file
-        (self.primary_dir / "untracked.txt").write_text("untracked\n")
+        (self.operator_dir / "untracked.txt").write_text("untracked\n")
 
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-dirty",
         )
 
@@ -173,7 +176,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         ]
 
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-disjoint",
             declared_scope=["src/module-b/"],
             active_workstreams=active_scopes,
@@ -195,7 +198,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         ]
 
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-exclusive-conflict",
             declared_scope=["src/module-a/"],
             active_workstreams=active_scopes,
@@ -219,7 +222,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         ]
 
         validation = validate_new_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-coordinate",
             declared_scope=["src/module-a/"],
             active_workstreams=active_scopes,
@@ -240,7 +243,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         worktree_dir.parent.mkdir(parents=True)
 
         validation = create_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-worktree",
             target_dir=str(worktree_dir),
         )
@@ -264,7 +267,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         worktree_dir.parent.mkdir(parents=True)
 
         validation = create_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/metadata-test",
             target_dir=str(worktree_dir),
         )
@@ -303,7 +306,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
 
         # Without acknowledgment, should fail
         validation = create_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-coordinate",
             target_dir=str(worktree_dir),
             declared_scope=["src/module-a/"],
@@ -316,7 +319,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         # With acknowledgment, should succeed
         worktree_dir2 = self.base_dir / "worktrees" / "feat-test-coordinate-2"
         validation = create_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-coordinate-2",
             target_dir=str(worktree_dir2),
             declared_scope=["src/module-a/"],
@@ -333,7 +336,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         worktree_dir.parent.mkdir(parents=True)
 
         create_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/test-primary-reject",
             target_dir=str(worktree_dir),
         )
@@ -341,7 +344,7 @@ class TestWorktreeLifecycle(unittest.TestCase):
         # Try to create a worktree with target inside the primary checkout
         target_inside = self.primary_dir / "worktrees" / "should-fail"
         validation = create_worktree(
-            repo_path=str(self.primary_dir),
+            repo_path=str(self.operator_dir),
             branch="feat/inside-primary",
             target_dir=str(target_inside),
         )
@@ -349,6 +352,14 @@ class TestWorktreeLifecycle(unittest.TestCase):
         # Should fail because target is inside primary checkout
         self.assertFalse(validation.allowed)
         self.assertIn("primary checkout", validation.errors[0].lower())
+
+        # Operating from the primary checkout (or any subdirectory) is also rejected
+        subdir = self.primary_dir / "subdir"
+        subdir.mkdir()
+        for path in (self.primary_dir, subdir):
+            direct = validate_new_worktree(repo_path=str(path), branch="feat/from-primary")
+            self.assertFalse(direct.allowed)
+            self.assertIn("primary checkout", direct.errors[0].lower())
 
 
 if __name__ == "__main__":
