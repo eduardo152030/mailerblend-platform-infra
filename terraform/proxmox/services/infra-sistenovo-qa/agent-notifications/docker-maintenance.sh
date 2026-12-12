@@ -32,6 +32,11 @@ PY
 
 if [[ "${1:-}" == build ]]; then
     [[ "${2:-}" =~ ^eva-agent-notifications:qa-[0-9a-f]{40}$ ]]
+    if image=$(docker image inspect -f '{{.Id}} {{index .Config.Labels "com.mailerblend.lifecycle"}}' "$2" 2>/dev/null); then
+        [[ "${image#* }" == agent-notifications-qa ]] || { echo 'Existing release image ownership differs' >&2; exit 1; }
+        printf 'Existing release image reused: %s\n' "${image%% *}"
+        exit 0
+    fi
     context="$root/../../infra-eva-assistant-bot/compose/api"
     # This is an immutable archive of the tracked QA build context.
     [[ ! -e "$context/.dockerignore" ]] || { echo 'Build context exclusion requires review' >&2; exit 1; }
