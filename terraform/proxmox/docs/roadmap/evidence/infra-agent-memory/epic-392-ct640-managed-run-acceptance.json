@@ -1,0 +1,44 @@
+{
+  "verified_at_utc": "2026-12-12T08:42:20Z",
+  "client_commit": "410446d0678bf4135fdf1f53721b588b451718b7",
+  "verification_level": "REAL-AGENT (deployed CT640 managed-run HTTP API; synthetic disposable workstream)",
+  "workstream": "governance-acceptance-20261212T084220Z",
+  "agent": "kimi",
+  "steps": [
+    {
+      "step": "prepare_a",
+      "run_id": "01a2696a-daa1-7731-bd99-0d4754a29640",
+      "ok": true
+    },
+    {
+      "step": "status_a",
+      "state": "active"
+    },
+    {
+      "step": "conflict_claim",
+      "rejected": true,
+      "reason": "HTTP 409: {\"error\":\"workstream is already active: owned by kimi:20261212T084220Z:a until 2026-12-12T08:43:50.193459Z\"}"
+    },
+    {
+      "step": "heartbeat_a",
+      "ok": true,
+      "http_status": 204
+    },
+    {
+      "step": "finish_a",
+      "result": {
+        "imported_events": 1,
+        "latest_sequence": 1
+      }
+    },
+    {
+      "step": "reclaim_b",
+      "run_id": "01a2696a-db21-7522-aeab-89e2f6b5b932",
+      "distinct": true
+    },
+    {
+      "step": "finish_b",
+      "ok": true
+    }
+  ]
+}
