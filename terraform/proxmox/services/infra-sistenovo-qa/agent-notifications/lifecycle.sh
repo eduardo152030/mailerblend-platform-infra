@@ -138,7 +138,11 @@ case "$ACTION" in
     if $MANAGED; then retire_qa_images; fi
     tag="eva-agent-notifications:qa-${3}"
     result=0
-    docker build --label com.mailerblend.lifecycle=agent-notifications-qa -t "$tag" services/infra-eva-assistant-bot/compose/api || result=$?
+    if $MANAGED && [[ "$(hostname)" == infra-sistenovo-qa ]]; then
+      bash "$HERE/docker-maintenance.sh" build "$tag" || result=$?
+    else
+      docker build --label com.mailerblend.lifecycle=agent-notifications-qa -t "$tag" services/infra-eva-assistant-bot/compose/api || result=$?
+    fi
     "${STORAGE[@]}" "$HERE" space --docker
     if (( result )); then exit "$result"; fi
     set_qa_image "$tag"

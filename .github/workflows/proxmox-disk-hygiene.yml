@@ -38,7 +38,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests/disk-hygiene -v
           for script in scripts/{deploy-common.sh,deploy-service.sh,deploy-service2.sh,install-ct-disk-hygiene.sh,terraform-cached,with-iac-tmp,new-lxc-root-session.sh,prepare-lxc-notes-plan.sh} \
-            services/infra-sistenovo-qa/agent-notifications/{qa-push,lifecycle,health}.sh \
+            services/infra-sistenovo-qa/agent-notifications/{qa-push,lifecycle,health,docker-maintenance}.sh \
             services/infra-sistenovo-qa/runtime/{lifecycle,package,package-candidate}.sh; do
             bash -n "$script"
           done

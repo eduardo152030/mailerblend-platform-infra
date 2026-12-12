@@ -8,32 +8,44 @@ root=$(cd "$(dirname "$0")" && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
-if [[ "${1:-}" == probe-builder ]]; then
-    # Exercise the embedded BuildKit with two identical tiny builds and one fixed probe tag.
-    mkdir "$tmp/context"
-    printf 'FROM scratch\nCOPY proof /proof\n' > "$tmp/context/Dockerfile"
-    printf 'CT637 native builder probe\n' > "$tmp/context/proof"
-    tar -C "$tmp/context" -cf "$tmp/context.tar" Dockerfile proof
-    for attempt in 1 2; do
-        if ! curl --fail-with-body --silent --show-error --max-time 60 --unix-socket /var/run/docker.sock \
-            -H 'Content-Type: application/x-tar' --data-binary "@$tmp/context.tar" \
-            'http://localhost/build?version=2&t=mailerblend-ct637-builder-probe%3Astable' > "$tmp/build-$attempt.json"; then
-            cat "$tmp/build-$attempt.json" >&2
-            exit 1
-        fi
-        python3 - "$tmp/build-$attempt.json" "$attempt" <<'PY'
+embedded_build() {
+    local context=$1 tag=$2
+    shift 2
+    if ! tar -C "$context" -cf - . |
+        curl --fail-with-body --silent --show-error --max-time 900 --unix-socket /var/run/docker.sock \
+            -H 'Content-Type: application/x-tar' --data-binary @- --url-query version=2 \
+            --url-query "t=$tag" "$@" http://localhost/build > "$tmp/build.json"; then
+        cat "$tmp/build.json" >&2
+        return 1
+    fi
+    python3 - "$tmp/build.json" <<'PY'
 import json
 from pathlib import Path
 import sys
 rows = [json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines()]
 if not rows or any(row.get("error") or row.get("errorDetail") for row in rows):
     raise SystemExit(rows)
-print(f"Embedded BuildKit build {sys.argv[2]}: PASS")
-for row in rows:
-    stream = row.get("stream", "").strip()
-    if "CACHED" in stream:
-        print(stream)
+print("Embedded BuildKit: PASS")
 PY
+    docker image inspect -f 'IMAGE_ID={{.Id}}' "$tag"
+}
+
+if [[ "${1:-}" == build ]]; then
+    [[ "${2:-}" =~ ^eva-agent-notifications:qa-[0-9a-f]{40}$ ]]
+    context="$root/../../infra-eva-assistant-bot/compose/api"
+    # This is an immutable archive of the tracked QA build context.
+    [[ ! -e "$context/.dockerignore" ]] || { echo 'Build context exclusion requires review' >&2; exit 1; }
+    embedded_build "$context" "$2" --url-query 'labels={"com.mailerblend.lifecycle":"agent-notifications-qa"}'
+    exit 0
+fi
+
+if [[ "${1:-}" == probe-builder ]]; then
+    # Exercise the embedded BuildKit with two identical tiny builds and one fixed probe tag.
+    mkdir "$tmp/context"
+    printf 'FROM scratch\nCOPY proof /proof\n' > "$tmp/context/Dockerfile"
+    printf 'CT637 native builder probe\n' > "$tmp/context/proof"
+    for attempt in 1 2; do
+        embedded_build "$tmp/context" mailerblend-ct637-builder-probe:stable
         docker system df
     done
     exit 0
