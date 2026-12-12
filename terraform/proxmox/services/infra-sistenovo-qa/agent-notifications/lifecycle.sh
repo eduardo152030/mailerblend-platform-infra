@@ -227,6 +227,10 @@ case "$ACTION" in
   test)
     "${COMPOSE[@]}" run --rm --no-deps e2e
     ;;
+  docker-maintenance)
+    $MANAGED || { echo 'Docker maintenance requires a published QA release' >&2; exit 2; }
+    bash "$HERE/docker-maintenance.sh" "${@:2}"
+    ;;
   reconcile-storage)
     $MANAGED || { echo 'storage reconciliation requires a published QA release' >&2; exit 2; }
     bash "$HERE/health.sh"
@@ -265,5 +269,5 @@ case "$ACTION" in
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | rollback SHA TAG IMAGE_ID | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | retain-plan | reconcile-storage | historical-plan | historical-apply | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | rollback SHA TAG IMAGE_ID | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | retain-plan | reconcile-storage | docker-maintenance | historical-plan | historical-apply | status | stop | down | reset' >&2; exit 2;;
 esac

@@ -84,3 +84,11 @@ interrumpir otros proyectos requiere la aprobación específica de la regla 13.
 <!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->
 {"telegram_notifications":{"requested":true,"events":["TASK_COMPLETED","TASK_BLOCKED"],"detail":"summary","periodic":false,"acceptance_required":true}}
 <!-- AGENT_NOTIFICATIONS_INTENT_END -->
+
+## Activación controlada de Docker en CT637
+
+El propietario autorizó explícitamente la ventana de Docker en CT637. El
+lifecycle toma un inventario de IDs y volúmenes, arranca primero bases y Redis
+y después restaura el resto de los 30 contenedores previos. Los dos fixtures
+detenidos quedan detenidos. El piloto no requiere instalar Buildx para
+comprobar si el constructor integrado del Engine está disponible.
