@@ -311,6 +311,32 @@ class TestManagedRunClient(unittest.TestCase):
         
         self.assertIn("hook-attach:", str(ctx.exception))
 
+    @patch("workstream_coord.ownership._load_memory_module")
+    @patch("urllib.request.OpenerDirector.open")
+    def test_empty_204_heartbeat_and_checkpoint_finish(self, mock_open, mock_load_memory):
+        mock_memory = MagicMock()
+        mock_memory.is_approved_url.return_value = True
+        mock_memory.normalize_agent.return_value = "kimi"
+        mock_memory.load_token.return_value = "aim_test_token"
+        mock_load_memory.return_value = mock_memory
+
+        empty_resp = MagicMock()
+        empty_resp.read.return_value = b""
+        empty_resp.__enter__.return_value = empty_resp
+        finish_resp = MagicMock()
+        finish_resp.read.return_value = b'{"imported_events": 0, "latest_sequence": 1}'
+        finish_resp.__enter__.return_value = finish_resp
+        mock_open.side_effect = [empty_resp, finish_resp]
+
+        client = ManagedRunClient("kimi", self.test_workspace, self.test_project, server=self.test_server)
+        self.assertIsNone(client.heartbeat("run-204"))
+        with patch.object(client, "_build_checkpoint", return_value={"head": "abc123", "branch": "main", "changed_paths": []}):
+            result = client.finish_run("run-204")
+        self.assertEqual(result["latest_sequence"], 1)
+        sent_body = json.loads(mock_open.call_args_list[1][0][0].data.decode("utf-8"))
+        self.assertEqual(sent_body["checkpoint"]["head"], "abc123")
+        self.assertEqual(sent_body["losses"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
