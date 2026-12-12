@@ -255,7 +255,7 @@ def allocated(path):
     return int(subprocess.check_output(["du", "-sx", "-B1", "--", str(path)], text=True).split()[0])
 
 
-def historical(root, releases, approved, docker, health):
+def historical(root, releases, approved, docker, health, dry_run):
     if root != Path("/opt/agent-notifications-qa"):
         raise ValueError("Historical recovery is scoped to CT637 agent notifications")
     if subprocess.check_output(["hostname"], text=True).strip() != "infra-sistenovo-qa":
@@ -293,7 +293,7 @@ def historical(root, releases, approved, docker, health):
     subprocess.run(["journalctl", "--disk-usage"], check=True)
     if approved is None:
         return
-    if not health:
+    if not health and not dry_run:
         raise ValueError("Historical apply requires a health command")
     plan = json.loads(approved.read_text())
     selected = set()
@@ -311,6 +311,11 @@ def historical(root, releases, approved, docker, health):
         if rows.get(name, {}).get("fingerprint") != entry["fingerprint"]:
             raise ValueError(f"Recovery manifest does not authorize the current tree: {name}")
         selected.add(name)
+    if dry_run:
+        for name in sorted(selected):
+            print(json.dumps({**rows[name], "decision": "would-remove-approved"}))
+        print(json.dumps({"approved_allocated_bytes": sum(rows[name]["allocated_bytes"] for name in selected)}))
+        return
     subprocess.run(health, check=True)
     try:
         # Validate identity immediately before each removal and never follow a symlink.
@@ -349,6 +354,7 @@ def main():
     recovery = actions.add_parser("historical")
     recovery.add_argument("--docker", action="store_true", required=True)
     recovery.add_argument("--approved", type=Path)
+    recovery.add_argument("--dry-run", action="store_true")
     recovery.add_argument("health", nargs=argparse.REMAINDER)
     check = actions.add_parser("space")
     check.add_argument("--docker", action="store_true")
@@ -371,7 +377,7 @@ def main():
             publish(args.root, releases, args.sha, args.archive_bytes, args.keep, args.docker, health)
         elif args.action == "historical":
             health = args.health[1:] if args.health[:1] == ["--"] else args.health
-            historical(args.root, releases, args.approved, args.docker, health)
+            historical(args.root, releases, args.approved, args.docker, health, args.dry_run)
         else:
             health = args.health[1:] if args.health[:1] == ["--"] else args.health
             if not health:

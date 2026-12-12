@@ -185,3 +185,13 @@ check, se bloquea la siguiente publicación hasta recuperar el servicio. Un
 reintento del mismo SHA verifica el sello. El staging nuevo tiene identidad
 explícita y se recupera bajo bloqueo. La aceptación en CT637 requiere
 evidencia operativa y autorización de ejecución específica.
+
+| Medición de aceptación | Antes | Después | Diferencia |
+| --- | --- | --- | --- |
+| Disco total CT637 | Pendiente | Pendiente | Pendiente |
+| Releases y providers duplicados | Pendiente | Pendiente | Pendiente |
+| Caché Terraform del operador | Pendiente | Pendiente | Pendiente |
+| Imágenes y caché de builds Docker | Pendiente | Pendiente | Pendiente |
+| Logs y temporales | Pendiente | Pendiente | Pendiente |
+| Filesystem del runner IaC | Pendiente | Pendiente | Pendiente |
+| Almacenamiento pertinente de PVE | Pendiente | Pendiente | Pendiente |

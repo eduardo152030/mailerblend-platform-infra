@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import importlib.util
 import io
 import json
@@ -179,6 +180,57 @@ class StorageTests(unittest.TestCase):
             storage.publish(self.root, self.releases, self.release(1).name, 0, health=["true"])
         self.assertFalse(stage.exists())
         self.assertTrue(storage.intact(self.release(1)))
+
+    def test_historical_manifest_dry_run_drift_and_repeat(self):
+        old = self.release(1)
+        old.mkdir()
+        (old / "payload").write_text("disposable")
+        tmp = self.root / "tmp"
+        tmp.mkdir()
+        lockfile = tmp / "lss-qa-heavy.lock"
+        lockfile.touch()
+        manifest = self.root / "manifest.json"
+        real_output = subprocess.check_output
+
+        def command(args, **kwargs):
+            if args == ["hostname"]:
+                return "infra-sistenovo-qa"
+            return real_output(args, **kwargs)
+
+        def mapped_path(name):
+            return {"/opt/agent-notifications-qa": self.root, "/tmp": tmp}.get(str(name), Path(name))
+
+        with patch.object(storage, "Path", side_effect=mapped_path), \
+                patch.object(storage, "references", return_value=set()), \
+                patch.object(storage.subprocess, "check_output", side_effect=command):
+            real_run = subprocess.run
+
+            def run(args, **kwargs):
+                if args[0] in ("docker", "journalctl"):
+                    return None
+                return real_run(args, **kwargs)
+
+            with patch.object(storage.subprocess, "run", side_effect=run):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    storage.historical(self.root, self.releases, None, True, None, True)
+                rows = [json.loads(line) for line in output.getvalue().splitlines()]
+                row = next(item for item in rows if item.get("path") == str(old))
+                manifest.write_text(json.dumps([{**row, "classification": "disposable", "evidence": "test fixture"}]))
+                with contextlib.redirect_stdout(io.StringIO()) as plan:
+                    storage.historical(self.root, self.releases, manifest, True, None, True)
+                self.assertIn("would-remove-approved", plan.getvalue())
+                self.assertTrue(old.exists())
+                manifest_contents = manifest.read_text()
+                manifest.write_text(manifest_contents.replace(row["fingerprint"], "0" * 64))
+                with self.assertRaisesRegex(ValueError, "does not authorize"):
+                    storage.historical(self.root, self.releases, manifest, True, ["true"], False)
+                self.assertTrue(old.exists())
+                manifest.write_text(manifest_contents)
+                storage.historical(self.root, self.releases, manifest, True, ["true"], False)
+                storage.historical(self.root, self.releases, manifest, True, ["true"], False)
+                self.assertFalse(old.exists())
+                self.assertTrue(lockfile.exists())
 
     def test_tmpdir_is_removed_after_failure(self):
         result = subprocess.run(

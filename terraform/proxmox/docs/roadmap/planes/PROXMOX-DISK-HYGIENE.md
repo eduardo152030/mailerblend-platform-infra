@@ -44,7 +44,7 @@ esta ronda.
 - P5. Inventario histórico y simulación por huella y manifiesto revisado.
   El manifiesto vacío preserva el entorno hasta su clasificación operativa.
 
-Validación local de la ronda: 12 pruebas de almacenamiento, 10 de bootstrap
+Validación local de la ronda: 13 pruebas de almacenamiento, 10 de bootstrap
 SSH, 5 de distribución OCI, Bash, YAML/JSON/Python, Compose y Terraform.
 Los fallos de inventario y promtool se reprodujeron en el checkout principal.
 No se dispone todavía de mediciones antes/después, rollback real ni segunda

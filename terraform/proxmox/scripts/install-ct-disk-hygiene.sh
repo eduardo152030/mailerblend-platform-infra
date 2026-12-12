@@ -34,7 +34,6 @@ print(p["journal"] or "preserve", p["runtime"] or "preserve", p["build_cache"])'
 set -euo pipefail
 [[ "$(hostname)" == "$2" && "$(systemd-detect-virt --container)" == lxc ]]
 systemctl is-active --quiet systemd-journald.service
-systemctl is-active --quiet systemd-tmpfiles-clean.timer
 journal_path=/etc/systemd/journald.conf.d/70-iac-disk.conf
 tmpfiles_path=/etc/tmpfiles.d/iac-build-tmp.conf
 if [[ "$1" == --apply ]]; then
@@ -53,6 +52,9 @@ if [[ "$1" == --apply ]]; then
         install -m 0644 "$scratch/tmpfiles" "$tmpfiles_path"
     fi
     systemd-tmpfiles --create "$tmpfiles_path"
+    if ! systemctl is-active --quiet systemd-tmpfiles-clean.timer; then
+        systemctl enable --now systemd-tmpfiles-clean.timer
+    fi
     if $changed; then
         systemctl restart systemd-journald.service
     fi
@@ -66,11 +68,11 @@ systemctl is-active --quiet systemd-tmpfiles-clean.timer
 test -d /tmp/iac-build
 # Docker daemon defaults take effect at the service's next approved restart.
 # Existing container log settings change when their own Compose rollout recreates them.
-if $docker && command -v dockerd >/dev/null; then
+if $docker; then
     python3 - "$1" "$cache_size" <<'DOCKER'
 import json
-import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -98,13 +100,18 @@ if desired != before:
         json.dump(desired, out, indent=2)
     temporary = Path(out.name)
     try:
-        subprocess.run(["dockerd", "--validate", "--config-file", str(temporary)], check=True)
+        if shutil.which("dockerd"):
+            subprocess.run(["dockerd", "--validate", "--config-file", str(temporary)], check=True)
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
     print("Docker defaults staged for the next authorized restart")
 DOCKER
-    docker info --format 'DockerRootDir={{.DockerRootDir}} LoggingDriver={{.LoggingDriver}}' || test "$1" = --apply
+    if command -v docker >/dev/null; then
+        docker info --format 'DockerRootDir={{.DockerRootDir}} LoggingDriver={{.LoggingDriver}}' || test "$1" = --apply
+    else
+        echo 'Docker defaults staged, Docker installation pending'
+    fi
 fi
 journalctl --disk-usage
 df -h / /tmp

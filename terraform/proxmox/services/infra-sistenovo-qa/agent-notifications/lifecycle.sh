@@ -209,10 +209,10 @@ PY
     ;;
   historical-plan|historical-apply)
     $MANAGED || { echo 'historical recovery requires a published QA release' >&2; exit 2; }
+    manifest="$PWD/inventory/ct637-storage-recovery.json"
     if [[ "$ACTION" == historical-plan ]]; then
-      "${STORAGE[@]}" "$QA_ROOT" historical --docker
+      "${STORAGE[@]}" "$QA_ROOT" historical --docker --dry-run --approved "$manifest"
     else
-      manifest="$PWD/inventory/ct637-storage-recovery.json"
       "${STORAGE[@]}" "$QA_ROOT" historical --docker --approved "$manifest" -- bash "$HERE/health.sh"
     fi
     ;;
