@@ -263,6 +263,20 @@ class TestIntegrationAnalysis(unittest.TestCase):
         self.assertEqual(report.status, "INTENTIONAL_DELETION_REVIEW_REQUIRED")
         self.assertTrue(any(f.classification == "INTENTIONAL_DELETION_REVIEW_REQUIRED" for f in report.findings))
 
+    def test_indentation_only_change_is_clean(self):
+        """Re-indenting a line without changing its content must not flag a deletion."""
+        (self.primary_dir / "fmt.py").write_text("def f():\n    return 1\n")
+        _run_git(["add", "fmt.py"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "add fmt"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+        _run_git(["checkout", "-b", "feat/reindent"], cwd=str(self.primary_dir))
+        (self.primary_dir / "fmt.py").write_text("def f():\n\n    return 1\n")
+        _run_git(["add", "fmt.py"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "reindent"], cwd=str(self.primary_dir))
+        head_sha = _run_git(["rev-parse", "HEAD"], cwd=str(self.primary_dir)).stdout.strip()
+        report = analyze_candidate(repo_path=str(self.primary_dir), head_sha=head_sha, target_ref="origin/main")
+        self.assertEqual(report.status, "CLEAN")
+
     def test_evidence_invalidation_when_sha_changes(self):
         """Test that report is invalidated when target or head SHA changes."""
         _run_git(["checkout", "-b", "feat/test"], cwd=str(self.primary_dir))

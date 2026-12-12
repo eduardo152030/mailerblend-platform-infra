@@ -228,6 +228,15 @@ def analyze_candidate(
                             if target_file_check.returncode == 0 and content in target_file_check.stdout:
                                 continue
 
+                        # Ignore indentation-only / whitespace reformatting of a line still present in the PR
+                        cand_check = _run_git(
+                            ["show", f"{head_sha_resolved}:{file_path}"], cwd=repo_path, check=False
+                        )
+                        if cand_check.returncode == 0 and content.strip() in {
+                            l.strip() for l in cand_check.stdout.splitlines() if l.strip()
+                        }:
+                            continue
+
                         findings.append(
                             Finding(
                                 file_path=file_path,

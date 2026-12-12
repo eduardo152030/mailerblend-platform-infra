@@ -9,7 +9,7 @@ import json
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from .reservations import Reservation, ReservationStore, StaleGenerationError
 
@@ -30,6 +30,7 @@ def takeover_expired_reservation(
     project: str,
     ttl_seconds: float,
     now: Optional[float] = None,
+    on_event: Optional[Callable[[dict[str, Any]], None]] = None,
 ) -> Reservation:
     """Atomically expire a stale owner's reservation and transfer ownership.
 
@@ -71,7 +72,7 @@ def takeover_expired_reservation(
     prev_owner = None
     prev_generation = None
     if row is not None:
-        prev_owner, prev_ws, prev_gen, prev_expires, released = row
+        prev_owner, prev_ws, prev_generation, prev_expires, released = row
         # Only proceed if the reservation is expired or released.
         is_active = (not released) and (prev_expires > now)
         if is_active and (prev_owner != new_owner_agent or prev_ws != new_workstream_id):
@@ -99,9 +100,8 @@ def takeover_expired_reservation(
         "timestamp": now,
     }
 
-    # In a real implementation, this would be emitted to a coordination event bus.
-    # For now, we return the reservation and the caller can log/emit as needed.
-    # The event payload is available via the reservation's metadata if needed.
+    if on_event is not None:
+        on_event(event_payload)
 
     return new_reservation
 
