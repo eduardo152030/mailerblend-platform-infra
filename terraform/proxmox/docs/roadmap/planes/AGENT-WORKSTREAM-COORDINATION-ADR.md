@@ -96,8 +96,9 @@ journal de eventos de coordinación (claims, reservas, integraciones, reconcilia
 introduce un canal de telemetría paralelo. **Bloqueador verificado:** `drain_spool`
 (`bin/memory-adapter:349-389`) tiene un defecto de indentación — el cuerpo de validación y
 entrega por registro (líneas 361–389) queda fuera del bucle `for record_file in records:`
-(línea 349), por lo que solo se valida y entrega el último registro spoolado, y un scope
-vacío lanza `UnboundLocalError`. No se debe depender de la reproducción del spool para
+(línea 349): con múltiples registros bien formados solo se valida y entrega el último;
+un primer scope vacío lanza `UnboundLocalError`, y un scope vacío posterior reutiliza
+las variables locales del scope previo. No se debe depender de la reproducción del spool para
 telemetría de coordinación multi-registro o de scope vacío hasta que el defecto esté
 corregido y cubierto por pruebas de replay multi-registro + scope vacío (fix de
 implementación acotado programado por separado; no forma parte de este PR de docs).
@@ -121,17 +122,17 @@ implementación acotado programado por separado; no forma parte de este PR de do
 
 Fixtures semánticos independientes de conflictos textuales de merge (#401/#406):
 
-- **T01–T05:** candidato obsoleto basado en base antigua intenta revertir cambio aislado ya en `main`
-  (patrón #391 — candidato sustituido `2a166cf66d06060ba905408349ca6230a7ac73da`, revisado vs base
-  `3dced571`; habría eliminado −15 líneas de la sección Fase 7 en `CURRENT-STATUS.md`) — clean merge,
-  el fixture debe detectar la reversión.
-- **T06–T10:** dos ramas editan el mismo archivo de roadmap con adiciones adyacentes
-  (patrones #366/#388 — candidatos sustituidos `b39614dd2521562debceed1c288590a149fcdce2` revisado
-  vs `3dced571`, que habría revertido `/opt/infra-agent-memory/secrets` a `/etc`; y
-  `76574949b0c8ca08e83273253bbb6518792d0463` revisado vs `73e19f9c`, main pre-#391/#366,
-  re-reconciliado en `6339043f`; también #382: `2b07d3c96ea67cac7e228151e8be166d30c5af31`
+- **T01–T05:** regresiones en clean merge sin conflicto textual (patrones #391 y #366):
+  (a) candidato sustituido de #391 `2a166cf66d06060ba905408349ca6230a7ac73da` (revisado vs `3dced571`)
+  eliminando −15 líneas de la sección Fase 7 añadida por #366 en `CURRENT-STATUS.md`; y (b) candidato
+  sustituido de #366 `b39614dd2521562debceed1c288590a149fcdce2` (revisado vs `3dced571`) revirtiendo
+  el fix de ruta `/opt/infra-agent-memory/secrets` a `/etc` de #391 en `AGENT-MEMORY-CLIENT.md`.
+  Ambos fixtures deben detectar la reversión aunque Git reporte clean merge.
+- **T06–T10:** dos ramas editan el mismo archivo de roadmap con adiciones adyacentes y reconciliación
+  de conflictos (patrones #388 y #382 — `76574949b0c8ca08e83273253bbb6518792d0463` revisado vs
+  `73e19f9c`, re-reconciliado en `6339043f`; y `2b07d3c96ea67cac7e228151e8be166d30c5af31`
   revisado vs `e675fac2`, re-reconciliado en `e888c2f8`) — el merge resuelto debe preservar ambos
-  conjuntos de líneas y no revertir los fixes ya integrados.
+  conjuntos de líneas y detectar si la resolución toma el lado obsoleto del candidato.
 - **T11–T15:** eliminación silenciosa en clean merge vs eliminación intencional — el fixture
   distingue remoción accidental (requiere revisión explícita) de deletion deliberada.
 - **T16–T20:** evidencia ligada a HEAD/base exacta; al mover la base, la evidencia se marca
