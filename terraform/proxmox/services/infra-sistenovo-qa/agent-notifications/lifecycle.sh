@@ -89,6 +89,42 @@ retire_qa_images() {
         return "$result"
     fi
 }
+set_qa_image() {
+    ENV_FILE="$ENV_FILE" IMAGE_TAG="$1" python3 - <<'PY'
+import os
+from pathlib import Path
+path = Path(os.environ["ENV_FILE"])
+lines = path.read_text().splitlines()
+lines = [line for line in lines if not line.startswith("AGENT_QA_API_IMAGE=")]
+lines.append("AGENT_QA_API_IMAGE=" + os.environ["IMAGE_TAG"])
+temporary = path.with_suffix(".tmp")
+temporary.write_text("\n".join(lines) + "\n")
+temporary.chmod(0o600)
+temporary.replace(path)
+PY
+}
+
+monitoring_up() {
+    "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring.render_config'
+    "${COMPOSE_MONITORING[@]}" up -d --no-build prometheus
+    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check config /generated/prometheus.yml
+    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check rules /generated/alerts.yml
+}
+
+monitoring_case() {
+    case "${1:?monitoring case required}" in
+      baseline) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' baseline;;
+      worker-down) "${COMPOSE_MONITORING[@]}" stop worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-down; "${COMPOSE_MONITORING[@]}" up -d --no-build worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-recovered;;
+      api-down) "${COMPOSE_MONITORING[@]}" stop agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-down; "${COMPOSE_MONITORING[@]}" up -d --no-build agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-recovered;;
+      db-down) "${COMPOSE_MONITORING[@]}" stop postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-down; "${COMPOSE_MONITORING[@]}" up -d --no-build postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-recovered;;
+      backlog) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog-recovered;;
+      failed) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed-recovered;;
+      unknown) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown-recovered;;
+      slow-document) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' slow-document;;
+      *) echo 'unknown monitoring case' >&2; exit 2;;
+    esac
+}
+
 case "$ACTION" in
   build)
     test "${2:-}" = "--commit" || { echo 'build requires --commit SHA' >&2; exit 2; }
@@ -105,18 +141,7 @@ case "$ACTION" in
     docker build --label com.mailerblend.lifecycle=agent-notifications-qa -t "$tag" services/infra-eva-assistant-bot/compose/api || result=$?
     "${STORAGE[@]}" "$HERE" space --docker
     if (( result )); then exit "$result"; fi
-    ENV_FILE="$ENV_FILE" IMAGE_TAG="$tag" python3 - <<'PY'
-import os
-from pathlib import Path
-path = Path(os.environ["ENV_FILE"])
-lines = path.read_text().splitlines()
-lines = [line for line in lines if not line.startswith("AGENT_QA_API_IMAGE=")]
-lines.append("AGENT_QA_API_IMAGE=" + os.environ["IMAGE_TAG"])
-temporary = path.with_suffix(".tmp")
-temporary.write_text("\n".join(lines) + "\n")
-temporary.chmod(0o600)
-temporary.replace(path)
-PY
+    set_qa_image "$tag"
     printf 'AGENT_QA_API_IMAGE=%s\n' "$tag"
     docker image inspect -f 'IMAGE_ID={{.Id}}' "$tag"
     ;;
@@ -131,6 +156,24 @@ PY
       bash "$HERE/health.sh"
     fi
     ;;
+  rollback)
+    $MANAGED || { echo 'rollback requires a published QA release' >&2; exit 2; }
+    [[ $# == 4 && "$2" =~ ^[0-9a-f]{40}$ && "$3" =~ ^eva-agent-notifications:qa-[0-9a-f]{12,40}$ &&
+       "$4" =~ ^sha256:[0-9a-f]{64}$ ]]
+    rollback_root="$QA_ROOT/releases/$2"
+    [[ "$(readlink -f "$QA_ROOT/previous")" == "$rollback_root" ]]
+    [[ "$(docker image inspect -f '{{.Id}}' "$3")" == "$4" ]]
+    rollback_compose="$rollback_root/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/compose.yml"
+    test -f "$rollback_compose"
+    set_qa_image "$3"
+    docker compose --project-name agent-notifications-qa --env-file "$ENV_FILE" -f "$rollback_compose" \
+      up -d --no-build --wait --wait-timeout 120 "${QA_SERVICES[@]}"
+    for service in agent-api worker mock-telegram; do
+      container=$("${COMPOSE[@]}" ps -q "$service")
+      [[ "$(docker inspect -f '{{.Image}}' "$container")" == "$4" ]]
+    done
+    "${STORAGE[@]}" "$QA_ROOT" retain --docker --activate "$rollback_root" -- bash "$HERE/health.sh"
+    ;;
   test-503)
     "${COMPOSE[@]}" stop agent-api
     trap '"${COMPOSE[@]}" up -d --no-build agent-api' EXIT
@@ -142,36 +185,19 @@ PY
   agent-acceptance-down)
     "${COMPOSE[@]}" up -d --no-build n8n
     ;;
-  monitoring-up)
-    "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring.render_config'
-    "${COMPOSE_MONITORING[@]}" up -d --no-build prometheus
-    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check config /generated/prometheus.yml
-    "${COMPOSE_MONITORING[@]}" exec -T prometheus promtool check rules /generated/alerts.yml
-    ;;
-  monitoring-case)
-    case "${2:?monitoring case required}" in
-      baseline) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' baseline;;
-      worker-down) "${COMPOSE_MONITORING[@]}" stop worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-down; "${COMPOSE_MONITORING[@]}" up -d --no-build worker; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' worker-recovered;;
-      api-down) "${COMPOSE_MONITORING[@]}" stop agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-down; "${COMPOSE_MONITORING[@]}" up -d --no-build agent-api; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' api-recovered;;
-      db-down) "${COMPOSE_MONITORING[@]}" stop postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-down; "${COMPOSE_MONITORING[@]}" up -d --no-build postgres; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' db-recovered;;
-      backlog) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' backlog-recovered;;
-      failed) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' failed-recovered;;
-      unknown) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown; "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' unknown-recovered;;
-      slow-document) "${COMPOSE_MONITORING[@]}" run --rm --no-deps --entrypoint python e2e -c 'import sys; sys.path.insert(0,"/qa"); import monitoring_acceptance; monitoring_acceptance.main()' slow-document;;
-      *) echo 'unknown monitoring case' >&2; exit 2;;
-    esac
-    ;;
+  monitoring-up) monitoring_up ;;
+  monitoring-case) monitoring_case "${2:-}" ;;
   monitoring-all)
     trap '"${COMPOSE_MONITORING[@]}" up -d --no-build agent-api worker postgres' EXIT
-    bash "$0" monitoring-up
-    bash "$0" monitoring-case baseline
-    bash "$0" monitoring-case worker-down
-    bash "$0" monitoring-case api-down
-    bash "$0" monitoring-case db-down
-    bash "$0" monitoring-case backlog
-    bash "$0" monitoring-case failed
-    bash "$0" monitoring-case unknown
-    bash "$0" monitoring-case slow-document
+    monitoring_up
+    monitoring_case baseline
+    monitoring_case worker-down
+    monitoring_case api-down
+    monitoring_case db-down
+    monitoring_case backlog
+    monitoring_case failed
+    monitoring_case unknown
+    monitoring_case slow-document
     ;;
   real-up)
     test "${AGENT_QA_ALLOW_REAL_TELEGRAM:-}" = owner-authorized-TEST || { echo 'explicit owner TEST authorization required' >&2; exit 2; }
@@ -239,5 +265,5 @@ PY
     test "${AGENT_QA_ALLOW_DOWN:-}" = agent-notifications-qa || { echo 'explicit AGENT_QA_ALLOW_DOWN required' >&2; exit 2; }
     "${COMPOSE[@]}" down --volumes=false
     ;;
-  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | retain-plan | reconcile-storage | historical-plan | historical-apply | status | stop | down | reset' >&2; exit 2;;
+  *) echo 'usage: lifecycle.sh init-secrets | build --commit SHA | up | rollback SHA TAG IMAGE_ID | bootstrap | test | test-503 | monitoring-up | monitoring-case CASE | monitoring-all | agent-acceptance-up | agent-acceptance-down | real-up | real-test | real-down | retain | retain-plan | reconcile-storage | historical-plan | historical-apply | status | stop | down | reset' >&2; exit 2;;
 esac

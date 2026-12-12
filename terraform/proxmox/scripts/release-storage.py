@@ -346,6 +346,7 @@ def main():
     upload.add_argument("--docker", action="store_true")
     upload.add_argument("--health-script", type=Path)
     upload.add_argument("--health-empty-project")
+    upload.add_argument("--pin-legacy-source", action="store_true")
     cleanup = actions.add_parser("retain")
     cleanup.add_argument("--keep", type=int, default=os.environ.get("IAC_RELEASE_KEEP", "2"))
     cleanup.add_argument("--docker", action="store_true")
@@ -383,6 +384,12 @@ def main():
                           'ids=$(docker ps -aq --filter "label=com.docker.compose.project=$2"); '
                           '[[ -z "$ids" ]] || { echo "QA project exists without a health script" >&2; exit 1; }',
                           "release-health", str(args.health_script), args.health_empty_project]
+            source, active, previous = (args.root / name for name in ("source", "active", "previous"))
+            if args.pin_legacy_source and source.is_symlink() and not active.is_symlink() and not previous.is_symlink():
+                legacy = source.resolve(strict=True)
+                if legacy.parent != releases or not SHA.fullmatch(legacy.name):
+                    raise ValueError(f"Unexpected legacy source: {legacy}")
+                point(args.root, "previous", legacy)
             publish(args.root, releases, args.sha, args.archive_bytes, args.keep, args.docker, health)
         elif args.action == "historical":
             health = args.health[1:] if args.health[:1] == ["--"] else args.health

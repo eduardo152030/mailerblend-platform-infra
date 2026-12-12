@@ -195,3 +195,15 @@ evidencia operativa y autorización de ejecución específica.
 | Logs y temporales | Pendiente | Pendiente | Pendiente |
 | Filesystem del runner IaC | Pendiente | Pendiente | Pendiente |
 | Almacenamiento pertinente de PVE | Pendiente | Pendiente | Pendiente |
+
+## Adopción por CT tras el piloto
+
+1. Autorizar un CT cada vez desde la matriz. Anotar su perfil declarado,
+   el inventario de datos persistentes, salud inicial y su ruta de rollback.
+2. Ejecutar el reconciliador versionado por la identidad aprobada. Registrar
+   configuración aplicada al disco y mantener pendiente la configuración
+   Docker si requiere una ventana compartida.
+3. En la ventana aprobada de ese CT, verificar el estado efectivo de journald,
+   tmpfiles, logging y BuildKit. Recrear contenedores mediante su Compose
+   cuando sea necesario para aplicar opciones de logging. Registrar tamaños,
+   salud de cada proyecto y segunda aplicación antes de avanzar al siguiente.

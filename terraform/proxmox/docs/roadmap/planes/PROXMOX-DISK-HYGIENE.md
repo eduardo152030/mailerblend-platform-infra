@@ -50,3 +50,37 @@ Los fallos de inventario y promtool se reprodujeron en el checkout principal.
 No se dispone todavía de mediciones antes/después, rollback real ni segunda
 aplicación en CT637. La revisión de este SHA y la aceptación operativa son
 pasos separados.
+
+## Ronda review-02 y aceptación CT637
+
+Base `a1a2c9e421f2048f313bebfa9e6399184de5aa06`.
+[Segunda revisión independiente](https://github.com/eduardo152030/mailerblend-platform-infra/pull/410#pullrequestreview-6313113863).
+El propietario autoriza la aceptación de CT637. La activación que pueda
+interrumpir otros proyectos requiere la aprobación específica de la regla 13.
+
+- Bloqueo: mantener flock exterior durante monitorización y recuperación.
+  Prueba con Docker simulado y timeout, incluida comprobación de exclusión.
+- CI: el `git archive origin/main` en `861d919d` reproduce la diferencia en
+  `lxc-notes.json`. La regeneración aislada atribuye la diferencia de ese
+  archivo a CT640, fuera del alcance de CT637.
+- Baseline real: 12.615.421.952 bytes usados en CT637, 256.249.856 en releases,
+  68.087.808 en providers del árbol legado, 65,6 MiB de journal, 2.592.768
+  bytes en /tmp, 86 imágenes (6,973 GB), caché BuildKit 526,9 MB y 11
+  volúmenes. PVE raíz 24.619.409.408 bytes usados, local-lvm 77 % por
+  `pvesm status`. Runner 38.259.400.704 bytes usados y caché de prueba
+  Terraform 64.708.608 bytes asignados.
+- Rollback inicial: release `76c0be7e40089bcc382dd2c58d1cf8f4902d697e`,
+  tag `eva-agent-notifications:qa-76c0be7e4008`, ID
+  `sha256:91619852a08a40975f1a46b9209996dd8dfa773240fe00ab78b56045670f7685`.
+  La publicación fija el source legado en previous antes de mover source.
+  El lifecycle restaura el tag en el env compartido y verifica el ID
+  efectivo de agent-api, worker y mock-telegram.
+- Dry-run real: el único árbol de release histórico es el activo. Hay
+  certificados y configuraciones de pruebas, árboles de código y evidencias
+  en los temporales inspeccionados. Se conservan por falta de prueba de
+  baja y el manifiesto permanece vacío. `LiveRestore=false` con 30
+  contenedores en marcha delimita el impacto de reiniciar Docker.
+
+<!-- AGENT_NOTIFICATIONS_INTENT_BEGIN -->
+{"telegram_notifications":{"requested":true,"events":["TASK_COMPLETED","TASK_BLOCKED"],"detail":"summary","periodic":false,"acceptance_required":true}}
+<!-- AGENT_NOTIFICATIONS_INTENT_END -->

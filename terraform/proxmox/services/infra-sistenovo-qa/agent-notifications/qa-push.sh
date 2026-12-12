@@ -18,7 +18,7 @@ helper, root, sha, size, keep, health_source, budget = sys.argv[1:]
 print(shlex.join(["pct", "exec", "637", "--", "env", "AGENT_QA_ENV=" + root + "/private/qa.env",
                   "IAC_RELEASE_BUDGET_MIB=" + budget, "python3", "-c", pathlib.Path(helper).read_text(), root, "publish", sha, size,
                   "--keep", keep, "--docker", "--health-script", health_source,
-                  "--health-empty-project", "agent-notifications-qa"]))'     "$helper" "$REMOTE_ROOT" "$SHA" "$(stat -c %s "$archive")" "${IAC_RELEASE_KEEP:-2}" \
+                  "--health-empty-project", "agent-notifications-qa", "--pin-legacy-source"]))'     "$helper" "$REMOTE_ROOT" "$SHA" "$(stat -c %s "$archive")" "${IAC_RELEASE_KEEP:-2}" \
     "$REMOTE_ROOT/active/terraform/proxmox/services/infra-sistenovo-qa/agent-notifications/health.sh" \
     "${IAC_RELEASE_BUDGET_MIB:-2048}")
 ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts"     -o BatchMode=yes pve "$remote" < "$archive"
