@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from lib.workstream_coord.scope import (
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+
+from workstream_coord.scope import (
     ActiveScope,
     ScopeConflict,
     ScopeDecision,
@@ -145,7 +148,7 @@ class TestCheckScopeOverlap(unittest.TestCase):
             )
         ]
 
-        result = check_scope_overlap(candidate, active)
+        result = check_scope_overlap(candidate, active, exclusive=True)
         self.assertEqual(result.outcome, ScopeOutcome.BLOCK_DUPLICATE_EXCLUSIVE)
         self.assertEqual(len(result.conflicts), 1)
         self.assertEqual(result.conflicts[0].kind, "file_overlap")
@@ -291,7 +294,7 @@ class TestCheckScopeOverlap(unittest.TestCase):
             ),
         ]
 
-        result = check_scope_overlap(candidate, active)
+        result = check_scope_overlap(candidate, active, exclusive=True)
         # Should BLOCK because of the exclusive overlap
         self.assertEqual(result.outcome, ScopeOutcome.BLOCK_DUPLICATE_EXCLUSIVE)
         self.assertEqual(len(result.conflicts), 2)
@@ -396,6 +399,52 @@ class TestIntegration(unittest.TestCase):
             # Normalize using worktree as root (simulating same repo structure)
             normalized = normalize_scope(str(worktree), [str(feature_file)])
             self.assertEqual(normalized, ["src/feature.py"])
+
+    def test_shared_candidate_vs_exclusive_active_requires_coordination(self) -> None:
+        active = [
+            ActiveScope(
+                workstream_id="ws-exclusive",
+                paths=["docs/roadmap/CURRENT-STATUS.md"],
+                exclusive=True,
+                shared_components=[],
+                owner_agent="mca",
+            )
+        ]
+        decision = check_scope_overlap(
+            ["docs/roadmap/CURRENT-STATUS.md"], active, exclusive=False
+        )
+        self.assertEqual(decision.outcome, ScopeOutcome.COORDINATE_REQUIRED)
+
+    def test_exclusive_candidate_vs_exclusive_active_blocks(self) -> None:
+        active = [
+            ActiveScope(
+                workstream_id="ws-exclusive",
+                paths=["docs/roadmap/CURRENT-STATUS.md"],
+                exclusive=True,
+                shared_components=[],
+                owner_agent="mca",
+            )
+        ]
+        decision = check_scope_overlap(
+            ["docs/roadmap/CURRENT-STATUS.md"], active, exclusive=True
+        )
+        self.assertEqual(decision.outcome, ScopeOutcome.BLOCK_DUPLICATE_EXCLUSIVE)
+
+    def test_scope_extension_ignores_own_previous_scope(self) -> None:
+        previous = ["docs/runbooks/A.md"]
+        active = [
+            ActiveScope(
+                workstream_id="ws-self",
+                paths=["docs/runbooks/A.md", "docs/runbooks/B.md"],
+                exclusive=True,
+                shared_components=[],
+                owner_agent="kimi",
+            )
+        ]
+        decision = check_scope_extension(
+            previous, ["docs/runbooks/A.md", "docs/runbooks/C.md"], active, self_workstream_id="ws-self"
+        )
+        self.assertEqual(decision.outcome, ScopeOutcome.ALLOW)
 
 
 if __name__ == "__main__":

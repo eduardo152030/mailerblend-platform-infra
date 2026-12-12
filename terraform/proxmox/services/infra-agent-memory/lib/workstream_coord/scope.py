@@ -132,6 +132,7 @@ def check_scope_overlap(
     candidate_paths: list[str],
     active_scopes: list[ActiveScope],
     pr_changed_files: list[str] | None = None,
+    exclusive: bool = False,
 ) -> ScopeDecision:
     """
     Check if candidate paths overlap with any active scopes or concurrent PR changes.
@@ -164,8 +165,8 @@ def check_scope_overlap(
                         )
                     )
 
-                    # Determine severity: block only if both are exclusive
-                    if scope.exclusive:
+                    # Determine severity: block only if both candidate and active are exclusive
+                    if exclusive and scope.exclusive:
                         has_exclusive_overlap = True
                     else:
                         has_coordinate_overlap = True
@@ -231,6 +232,8 @@ def check_scope_extension(
     new_paths: list[str],
     active_scopes: list[ActiveScope],
     pr_changed_files: list[str] | None = None,
+    exclusive: bool = False,
+    self_workstream_id: str | None = None,
 ) -> ScopeDecision:
     """
     Check if extending a workstream's scope introduces new conflicts.
@@ -253,5 +256,6 @@ def check_scope_extension(
     if not new_additions:
         return ScopeDecision(outcome=ScopeOutcome.ALLOW, conflicts=[], actionable_hint=None)
 
-    # Check overlap only for newly added paths
-    return check_scope_overlap(new_additions, active_scopes, pr_changed_files)
+    # Check overlap only for newly added paths, excluding our own workstream
+    others = [s for s in active_scopes if s.workstream_id != self_workstream_id]
+    return check_scope_overlap(new_additions, others, pr_changed_files, exclusive=exclusive)
