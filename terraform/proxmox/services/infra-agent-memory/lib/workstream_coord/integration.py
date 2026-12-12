@@ -61,6 +61,7 @@ def _run_git(args: list[str], cwd: str, check: bool = True) -> subprocess.Comple
         cwd=cwd,
         capture_output=True,
         text=True,
+        errors="replace",
         check=False,
     )
     if check and result.returncode != 0:
@@ -249,8 +250,8 @@ def analyze_candidate(
         # If we found an original branch point, use it to detect what main added
         check_base = original_branch_point if original_branch_point else base_sha
         
-        # Find all files in target that differ from candidate
-        target_files_result = _run_git(["ls-tree", "-r", "--name-only", target_sha], cwd=repo_path)
+        # Only inspect files that actually differ between target and candidate
+        target_files_result = _run_git(["diff", "--name-only", target_sha, head_sha_resolved], cwd=repo_path)
         target_files = [f for f in target_files_result.stdout.strip().splitlines() if f]
         
         for file_path in target_files:
@@ -271,7 +272,9 @@ def analyze_candidate(
             
             target_content = target_file_result.stdout
             candidate_content = candidate_file_result.stdout
-            
+            if "\x00" in target_content or "\x00" in candidate_content:
+                continue  # skip binary assets (e.g. .drawio/.png)
+
             # Find lines in target that are missing from candidate
             target_lines = set(target_content.splitlines())
             candidate_lines = set(candidate_content.splitlines())
