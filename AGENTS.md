@@ -3,7 +3,8 @@
 For work under `terraform/proxmox/`, follow `terraform/proxmox/.clinerules/`,
 especially `03-git-workflow.md`, `06-task-commit-closeout.md`, `11-issue-workflow.md`,
 `16-centralized-knowledge-documentation.md`, `17-agent-task-notifications.md`,
-`18-pve-host-credentials.md`, and `19-agent-memory-client-integration.md`.
+`18-pve-host-credentials.md`, `19-agent-memory-client-integration.md`, and
+`21-agent-workstream-coordination.md`.
 
 ## AI-Memory session protocol (applies to EVERY task in this repository)
 
