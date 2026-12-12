@@ -272,7 +272,11 @@ def analyze_candidate(
 
     # --- Candidate merge-history scan (follow-up commit after takeover) ---
     # Only consider merges that are NOT ancestors of base_sha (i.e., merges after branch point)
-    merges_result = _run_git(["rev-list", "--merges", head_sha_resolved], cwd=repo_path, check=False)
+    merges_result = _run_git(
+        ["rev-list", "--merges", f"{target_sha}..{head_sha_resolved}"],
+        cwd=repo_path,
+        check=False,
+    )
     if merges_result.returncode == 0:
         for merge_sha in merges_result.stdout.strip().splitlines():
             if not merge_sha:
