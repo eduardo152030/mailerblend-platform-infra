@@ -69,6 +69,21 @@ def _run_git(args: list[str], cwd: str, check: bool = True) -> subprocess.Comple
     return result
 
 
+def _stripped_lines(text: str) -> set[str]:
+    """Return non-blank stripped lines from text, or empty set for binary content."""
+    if "\x00" in text:
+        return set()
+    return {line.strip() for line in text.splitlines() if line.strip()}
+
+
+def _blob_lines(rev: str, path: str, cwd: str) -> Optional[set[str]]:
+    """Return stripped lines of a file at rev, or None if absent/binary."""
+    result = _run_git(["show", f"{rev}:{path}"], cwd=cwd, check=False)
+    if result.returncode != 0:
+        return None
+    return _stripped_lines(result.stdout)
+
+
 def analyze_candidate(
     repo_path: str,
     head_sha: str,
@@ -103,33 +118,12 @@ def analyze_candidate(
     base_result = _run_git(["merge-base", target_sha, head_sha_resolved], cwd=repo_path)
     base_sha = base_result.stdout.strip()
 
-    # Check divergence
-    rev_list_result = _run_git(
-        ["rev-list", "--left-right", "--count", f"{target_sha}...{head_sha_resolved}"],
-        cwd=repo_path,
-    )
-    counts = rev_list_result.stdout.strip().split()
-    target_ahead = int(counts[0]) if len(counts) > 0 else 0
-    head_ahead = int(counts[1]) if len(counts) > 1 else 0
-
-    # Get changed files on PR side
-    diff_result = _run_git(["diff", "--name-status", base_sha, head_sha_resolved], cwd=repo_path)
-    pr_changed_files: dict[str, str] = {}
-    for line in diff_result.stdout.strip().splitlines():
-        if not line.strip():
-            continue
-        parts = line.split("\t")
-        status = parts[0]
-        file_path = parts[1] if len(parts) > 1 else ""
-        pr_changed_files[file_path] = status
-
-    # Create temporary worktree for merge simulation
+    # Simulate merge in temporary worktree
     with tempfile.TemporaryDirectory() as tmpdir:
         worktree_path = os.path.join(tmpdir, "merge-sim")
         _run_git(["worktree", "add", "--detach", worktree_path, head_sha_resolved], cwd=repo_path)
 
         try:
-            # Attempt merge
             merge_result = _run_git(
                 ["merge", "--no-commit", "--no-ff", target_sha],
                 cwd=worktree_path,
@@ -137,14 +131,11 @@ def analyze_candidate(
             )
 
             if merge_result.returncode != 0:
-                # Textual conflict detected
                 conflicted_result = _run_git(
                     ["diff", "--name-only", "--diff-filter=U"],
                     cwd=worktree_path,
                 )
                 conflicted_files = [f for f in conflicted_result.stdout.strip().splitlines() if f]
-
-                # Clean up merge state
                 _run_git(["merge", "--abort"], cwd=worktree_path, check=False)
 
                 return IntegrationReport(
@@ -166,306 +157,236 @@ def analyze_candidate(
                     ],
                 )
 
-            # Clean merge - get merged tree SHA
             write_tree_result = _run_git(["write-tree"], cwd=worktree_path)
             merged_tree_sha = write_tree_result.stdout.strip()
 
         finally:
             _run_git(["worktree", "remove", "--force", worktree_path], cwd=repo_path, check=False)
 
-    # Semantic regression detection
+    # --- Single-pass semantic classification ---
     findings: list[Finding] = []
     removed_lines: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()  # (file, content.strip(), classification)
 
-    # Check for intentional deletions in the PR itself (files changed on PR side)
-    # Only flag if the deleted line existed at base_sha (pre-existing) AND was not added by main
-    for file_path, status in pr_changed_files.items():
-        if status.startswith("D"):
-            # File was deleted entirely - check if it had content that might be needed
-            continue
-
-        # Get lines deleted by the PR
-        pr_deleted_result = _run_git(
-            ["diff", "--unified=0", base_sha, head_sha_resolved, "--", file_path],
-            cwd=repo_path,
-        )
-
-        for line in pr_deleted_result.stdout.splitlines():
-            if line.startswith("-") and not line.startswith("---"):
-                content = line[1:]
-                if content.strip():  # Ignore blank lines
-                    # Verify this line existed at base_sha (was pre-existing)
-                    base_file_result = _run_git(
-                        ["show", f"{base_sha}:{file_path}"],
-                        cwd=repo_path,
-                        check=False,
-                    )
-                    if base_file_result.returncode == 0 and content in base_file_result.stdout:
-                        # Check if main added this line after base (would make it conflict-side takeover)
-                        # When base==target, we can't use diff, so skip the intentional-deletion flag
-                        # and let the conflict-side takeover check handle it
-                        if base_sha != target_sha:
-                            main_added_result = _run_git(
-                                ["diff", "--unified=0", base_sha, target_sha, "--", file_path],
-                                cwd=repo_path,
-                            )
-                            main_added_lines = set()
-                            for mline in main_added_result.stdout.splitlines():
-                                if mline.startswith("+") and not mline.startswith("+++"):
-                                    mcontent = mline[1:]
-                                    if mcontent.strip():
-                                        main_added_lines.add(mcontent)
-
-                            # Skip if main added this line (conflict-side takeover scenario)
-                            if content in main_added_lines:
-                                continue
-                        else:
-                            # base == target: skip lines introduced via a target-side merge parent
-                            # so the takeover check below reports them once as accidental removals.
-                            target_file_check = _run_git(
-                                ["show", f"{target_sha}:{file_path}"], cwd=repo_path, check=False
-                            )
-                            if target_file_check.returncode == 0 and content in target_file_check.stdout:
-                                continue
-
-                        # Ignore indentation-only / whitespace reformatting of a line still present in the PR
-                        cand_check = _run_git(
-                            ["show", f"{head_sha_resolved}:{file_path}"], cwd=repo_path, check=False
-                        )
-                        if cand_check.returncode == 0 and content.strip() in {
-                            l.strip() for l in cand_check.stdout.splitlines() if l.strip()
-                        }:
-                            continue
-
-                        findings.append(
-                            Finding(
-                                file_path=file_path,
-                                line_number=0,
-                                content=content,
-                                source="candidate_tree",
-                                classification="INTENTIONAL_DELETION_REVIEW_REQUIRED",
-                            )
-                        )
-
-    # Check for conflict-side takeover: when head already merged main (base==target),
-    # find the original branch point and check what main added after that
-    if base_sha == target_sha:
-        # Find the first parent of head (the original branch before merge)
-        first_parent_result = _run_git(
-            ["rev-list", "--parents", "-n", "1", head_sha_resolved],
-            cwd=repo_path,
-            check=False,
-        )
-        
-        # If head is a merge commit, get its first parent (the feature branch before merge)
-        original_branch_point = None
-        if first_parent_result.returncode == 0:
-            parts = first_parent_result.stdout.strip().split()
-            if len(parts) >= 3:  # Merge commits have multiple parents
-                original_branch_point = parts[1]  # First parent is the feature branch
-        
-        # If we found an original branch point, use it to detect what main added
-        check_base = original_branch_point if original_branch_point else base_sha
-        
-        # Only inspect files that actually differ between target and candidate
-        target_files_result = _run_git(["diff", "--name-only", target_sha, head_sha_resolved], cwd=repo_path)
-        target_files = [f for f in target_files_result.stdout.strip().splitlines() if f]
-        
-        for file_path in target_files:
-            # Get content at target and candidate
-            target_file_result = _run_git(
-                ["show", f"{target_sha}:{file_path}"],
-                cwd=repo_path,
-                check=False,
+    def _add_finding(file_path: str, content: str, source: str, classification: str) -> None:
+        key = (file_path, content.strip(), classification)
+        if key in seen:
+            return
+        seen.add(key)
+        findings.append(
+            Finding(
+                file_path=file_path,
+                line_number=0,
+                content=content,
+                source=source,
+                classification=classification,
             )
-            candidate_file_result = _run_git(
-                ["show", f"{head_sha_resolved}:{file_path}"],
-                cwd=repo_path,
-                check=False,
+        )
+        if classification == "ACCIDENTAL_REMOVAL_SUSPECTED":
+            removed_lines.append(
+                {"file": file_path, "line": 0, "content": content, "source": source}
             )
-            
-            if target_file_result.returncode != 0 or candidate_file_result.returncode != 0:
-                continue
-            
-            target_content = target_file_result.stdout
-            candidate_content = candidate_file_result.stdout
-            if "\x00" in target_content or "\x00" in candidate_content:
-                continue  # skip binary assets (e.g. .drawio/.png)
 
-            # Find lines in target that are missing from candidate
-            target_lines = set(target_content.splitlines())
-            candidate_lines = set(candidate_content.splitlines())
-            missing_lines = target_lines - candidate_lines
-            
-            for content in missing_lines:
-                if not content.strip():  # Ignore blank lines
-                    continue
-                
-                # Check if this line existed at the original branch point (before merge)
-                check_base_file_result = _run_git(
-                    ["show", f"{check_base}:{file_path}"],
-                    cwd=repo_path,
-                    check=False,
-                )
-                existed_at_branch_point = (
-                    check_base_file_result.returncode == 0 and content in check_base_file_result.stdout
-                )
-                
-                if existed_at_branch_point:
-                    # Line existed before merge - intentional deletion
-                    findings.append(
-                        Finding(
-                            file_path=file_path,
-                            line_number=0,
-                            content=content,
-                            source="candidate_tree",
-                            classification="INTENTIONAL_DELETION_REVIEW_REQUIRED",
-                        )
-                    )
-                else:
-                    # Line was added by main after branch point - accidental removal (conflict-side takeover)
-                    findings.append(
-                        Finding(
-                            file_path=file_path,
-                            line_number=0,
-                            content=content,
-                            source="candidate_tree",
-                            classification="ACCIDENTAL_REMOVAL_SUSPECTED",
-                        )
-                    )
-                    removed_lines.append(
-                        {
-                            "file": file_path,
-                            "line": 0,
-                            "content": content,
-                            "source": "candidate_tree",
-                        }
-                    )
-
-    # Get files changed on main between base and target (for merged tree check)
+    # Collect files changed on main (base..target) and their added lines
     main_diff_result = _run_git(["diff", "--name-only", base_sha, target_sha], cwd=repo_path)
     main_changed_files = [f for f in main_diff_result.stdout.strip().splitlines() if f]
 
+    added_on_main: dict[str, set[str]] = {}
     for file_path in main_changed_files:
-        # Get lines added on main
-        main_added_result = _run_git(
-            ["diff", "--unified=0", base_sha, target_sha, "--", file_path],
-            cwd=repo_path,
+        diff_result = _run_git(
+            ["diff", "--unified=0", base_sha, target_sha, "--", file_path], cwd=repo_path
         )
-
-        added_lines: list[tuple[int, str]] = []
-        current_line_num = 0
-        for line in main_added_result.stdout.splitlines():
-            if line.startswith("@@"):
-                # Parse hunk header: @@ -old_start,old_count +new_start,new_count @@
-                parts = line.split()
-                if len(parts) >= 3:
-                    new_range = parts[2]
-                    if "+" in new_range:
-                        start_str = new_range.split("+")[1].split(",")[0]
-                        current_line_num = int(start_str)
-            elif line.startswith("+") and not line.startswith("+++"):
+        lines: set[str] = set()
+        for line in diff_result.stdout.splitlines():
+            if line.startswith("+") and not line.startswith("+++"):
                 content = line[1:]
-                if content.strip():  # Ignore blank lines
-                    added_lines.append((current_line_num, content))
-                    current_line_num += 1
+                if content.strip():
+                    lines.add(content.strip())
+        if lines:
+            added_on_main[file_path] = lines
 
-        if not added_lines:
+    # Collect files changed on PR side (base..head) and their deleted lines
+    pr_diff_result = _run_git(["diff", "--name-status", base_sha, head_sha_resolved], cwd=repo_path)
+    pr_changed_files: dict[str, str] = {}
+    for line in pr_diff_result.stdout.strip().splitlines():
+        if not line.strip():
             continue
+        parts = line.split("\t")
+        status = parts[0]
+        file_path = parts[1] if len(parts) > 1 else ""
+        pr_changed_files[file_path] = status
 
-        # Check if PR deleted these lines intentionally
-        pr_deleted_result = _run_git(
-            ["diff", "--unified=0", base_sha, head_sha_resolved, "--", file_path],
-            cwd=repo_path,
+    pr_deleted_lines: dict[str, set[str]] = {}
+    for file_path in pr_changed_files:
+        diff_result = _run_git(
+            ["diff", "--unified=0", base_sha, head_sha_resolved, "--", file_path], cwd=repo_path
         )
-
-        pr_deleted_lines: set[str] = set()
-        for line in pr_deleted_result.stdout.splitlines():
+        lines: set[str] = set()
+        for line in diff_result.stdout.splitlines():
             if line.startswith("-") and not line.startswith("---"):
                 content = line[1:]
                 if content.strip():
-                    pr_deleted_lines.add(content)
+                    lines.add(content.strip())
+        if lines:
+            pr_deleted_lines[file_path] = lines
 
-        # Check merged tree result
-        if merged_tree_sha:
-            merged_file_result = _run_git(
-                ["show", f"{merged_tree_sha}:{file_path}"],
-                cwd=repo_path,
-                check=False,
-            )
-            if merged_file_result.returncode == 0:
-                merged_content = merged_file_result.stdout
-                for line_num, content in added_lines:
-                    if content not in merged_content:
-                        # Check if PR intentionally deleted it
-                        if content in pr_deleted_lines:
-                            findings.append(
-                                Finding(
-                                    file_path=file_path,
-                                    line_number=line_num,
-                                    content=content,
-                                    source="merged_tree",
-                                    classification="INTENTIONAL_DELETION_REVIEW_REQUIRED",
-                                )
-                            )
+    # --- Merged tree check ---
+    if merged_tree_sha:
+        for file_path, main_added in added_on_main.items():
+            merged_lines = _blob_lines(merged_tree_sha, file_path, repo_path)
+            head_lines = _blob_lines(head_sha_resolved, file_path, repo_path)
+            base_lines = _blob_lines(base_sha, file_path, repo_path) or set()
+
+            for content in main_added:
+                # Check merged tree first
+                if merged_lines is not None and content in merged_lines:
+                    # Line preserved in merge — but check if candidate's direct tree
+                    # would silently revert it (stale-tree scenario). Only flag when
+                    # the file exists at head AND the PR did NOT modify this file
+                    # relative to base (if PR modified it, trust the merge simulation).
+                    pr_touched_file = file_path in pr_changed_files
+                    if not pr_touched_file and head_lines is not None and content not in head_lines:
+                        if content in pr_deleted_lines.get(file_path, set()) and content in base_lines:
+                            _add_finding(file_path, content, "merged_tree", "INTENTIONAL_DELETION_REVIEW_REQUIRED")
                         else:
-                            findings.append(
-                                Finding(
-                                    file_path=file_path,
-                                    line_number=line_num,
-                                    content=content,
-                                    source="merged_tree",
-                                    classification="ACCIDENTAL_REMOVAL_SUSPECTED",
-                                )
-                            )
-                            removed_lines.append(
-                                {
-                                    "file": file_path,
-                                    "line": line_num,
-                                    "content": content,
-                                    "source": "merged_tree",
-                                }
-                            )
-
-        # Check candidate tree (direct diff)
-        candidate_file_result = _run_git(
-            ["show", f"{head_sha_resolved}:{file_path}"],
-            cwd=repo_path,
-            check=False,
-        )
-        if candidate_file_result.returncode == 0:
-            candidate_content = candidate_file_result.stdout
-            for line_num, content in added_lines:
-                if content not in candidate_content:
-                    # Check if PR intentionally deleted it
-                    if content in pr_deleted_lines:
-                        findings.append(
-                            Finding(
-                                file_path=file_path,
-                                line_number=line_num,
-                                content=content,
-                                source="candidate_tree",
-                                classification="INTENTIONAL_DELETION_REVIEW_REQUIRED",
-                            )
-                        )
+                            _add_finding(file_path, content, "merged_tree", "ACCIDENTAL_REMOVAL_SUSPECTED")
+                else:
+                    # Line missing from merged tree (or file absent in merge)
+                    if content in pr_deleted_lines.get(file_path, set()) and content in base_lines:
+                        _add_finding(file_path, content, "merged_tree", "INTENTIONAL_DELETION_REVIEW_REQUIRED")
                     else:
-                        findings.append(
-                            Finding(
-                                file_path=file_path,
-                                line_number=line_num,
-                                content=content,
-                                source="candidate_tree",
-                                classification="ACCIDENTAL_REMOVAL_SUSPECTED",
-                            )
-                        )
-                        removed_lines.append(
-                            {
-                                "file": file_path,
-                                "line": line_num,
-                                "content": content,
-                                "source": "candidate_tree",
-                            }
-                        )
+                        _add_finding(file_path, content, "merged_tree", "ACCIDENTAL_REMOVAL_SUSPECTED")
+
+    # --- Direct candidate tree check (whole-file deletions only) ---
+    for file_path in pr_changed_files:
+        if pr_changed_files[file_path].startswith("D"):
+            # File deleted by PR — check if it existed at base or was modified on main
+            base_lines = _blob_lines(base_sha, file_path, repo_path)
+            head_lines = _blob_lines(head_sha_resolved, file_path, repo_path)
+            if head_lines is None:  # confirmed absent at head
+                if file_path in added_on_main or (base_lines is not None and base_lines):
+                    if file_path in pr_deleted_lines:
+                        _add_finding(file_path, "(whole file)", "candidate_tree", "INTENTIONAL_DELETION_REVIEW_REQUIRED")
+                    else:
+                        _add_finding(file_path, "(whole file)", "candidate_tree", "ACCIDENTAL_REMOVAL_SUSPECTED")
+
+    # --- Candidate merge-history scan (follow-up commit after takeover) ---
+    # Only consider merges that are NOT ancestors of base_sha (i.e., merges after branch point)
+    merges_result = _run_git(["rev-list", "--merges", head_sha_resolved], cwd=repo_path, check=False)
+    if merges_result.returncode == 0:
+        for merge_sha in merges_result.stdout.strip().splitlines():
+            if not merge_sha:
+                continue
+
+            # Skip merges that are ancestors of base (already-integrated history)
+            is_ancestor_of_base = _run_git(
+                ["merge-base", "--is-ancestor", merge_sha, base_sha], cwd=repo_path, check=False
+            )
+            if is_ancestor_of_base.returncode == 0:
+                continue
+
+            # Get parents of this merge
+            parents_result = _run_git(
+                ["rev-list", "--parents", "-n", "1", merge_sha], cwd=repo_path, check=False
+            )
+            if parents_result.returncode != 0:
+                continue
+            parts = parents_result.stdout.strip().split()
+            if len(parts) < 3:
+                continue  # not a merge commit
+            m1, m2 = parts[1], parts[2]
+
+            # Check if M^2 is an ancestor of (or equal to) target_sha
+            is_ancestor = _run_git(
+                ["merge-base", "--is-ancestor", m2, target_sha], cwd=repo_path, check=False
+            )
+            if is_ancestor.returncode != 0:
+                continue
+
+            # Compute merge-base of M^1 and M^2
+            mb_result = _run_git(["merge-base", m1, m2], cwd=repo_path, check=False)
+            if mb_result.returncode != 0:
+                continue
+            mb_sha = mb_result.stdout.strip()
+
+            # Lines added on main between mb and M^2
+            diff_result = _run_git(["diff", "--name-only", mb_sha, m2], cwd=repo_path)
+            for file_path in diff_result.stdout.strip().splitlines():
+                if not file_path:
+                    continue
+                file_diff = _run_git(
+                    ["diff", "--unified=0", mb_sha, m2, "--", file_path], cwd=repo_path
+                )
+                main_added_here: set[str] = set()
+                for line in file_diff.stdout.splitlines():
+                    if line.startswith("+") and not line.startswith("+++"):
+                        content = line[1:]
+                        if content.strip():
+                            main_added_here.add(content.strip())
+
+                if not main_added_here:
+                    continue
+
+                # Filter: only check lines that are also in base..target (current PR delta)
+                # OR, if base==target (no delta), check all lines from the merge itself
+                if added_on_main.get(file_path):
+                    relevant_lines = main_added_here & added_on_main[file_path]
+                else:
+                    # base==target scenario: use all lines added in this merge
+                    relevant_lines = main_added_here
+                if not relevant_lines:
+                    continue
+
+                # Check if these lines are missing from M and still missing from head
+                m_lines = _blob_lines(merge_sha, file_path, repo_path) or set()
+                head_lines = _blob_lines(head_sha_resolved, file_path, repo_path) or set()
+                m1_lines = _blob_lines(m1, file_path, repo_path) or set()
+
+                for content in relevant_lines:
+                    if content not in m_lines and content not in head_lines:
+                        # Check if line existed in M^1 (pre-existing) or was added on main
+                        if content in m1_lines:
+                            _add_finding(file_path, content, "candidate_tree", "INTENTIONAL_DELETION_REVIEW_REQUIRED")
+                        else:
+                            # Line was added on main between mb and M^2, but dropped in merge resolution
+                            # This is a takeover scenario — classify as ACCIDENTAL to block
+                            _add_finding(file_path, content, "candidate_tree", "ACCIDENTAL_REMOVAL_SUSPECTED")
+
+    # --- Ordinary intentional deletions (PR deleted pre-existing lines) ---
+    for file_path in pr_changed_files:
+        if pr_changed_files[file_path].startswith("D"):
+            continue  # whole-file deletions handled above
+        deleted = pr_deleted_lines.get(file_path, set())
+        if not deleted:
+            continue
+
+        # Collect added lines to detect modifications (deleted+added pairs)
+        file_diff = _run_git(
+            ["diff", "--unified=0", base_sha, head_sha_resolved, "--", file_path], cwd=repo_path
+        )
+        added_lines: set[str] = set()
+        for line in file_diff.stdout.splitlines():
+            if line.startswith("+") and not line.startswith("+++"):
+                content = line[1:]
+                if content.strip():
+                    added_lines.add(content.strip())
+
+        head_lines = _blob_lines(head_sha_resolved, file_path, repo_path) or set()
+        base_lines = _blob_lines(base_sha, file_path, repo_path) or set()
+
+        for content in deleted:
+            # Skip lines that were added on main (base..target) — those are handled by merge-history scan
+            if content in added_on_main.get(file_path, set()):
+                continue
+            if content not in base_lines:
+                continue  # not pre-existing at base
+            if content in head_lines:
+                continue  # still present (indentation-only reformatting)
+            # Skip if this looks like a modification (line was changed, not deleted)
+            # Heuristic: if there are added lines and the file was modified, skip individual line deletions
+            if pr_changed_files[file_path] == "M" and added_lines:
+                continue  # modifications handled by merge simulation, not flagged as deletions
+            _add_finding(file_path, content, "candidate_tree", "INTENTIONAL_DELETION_REVIEW_REQUIRED")
 
     # Determine final status
     has_accidental = any(f.classification == "ACCIDENTAL_REMOVAL_SUSPECTED" for f in findings)

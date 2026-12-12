@@ -360,6 +360,166 @@ class TestIntegrationAnalysis(unittest.TestCase):
         self.assertIsInstance(dict_repr, dict)
         self.assertEqual(dict_repr["status"], "CLEAN")
 
+    def test_takeover_followup_commit_still_blocked(self):
+        """Test that a follow-up commit after takeover doesn't hide the regression."""
+        # Create file on main with initial content
+        (self.primary_dir / "shared.txt").write_text("original\n")
+        _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Initial shared"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        # Create feature branch and modify the file
+        _run_git(["checkout", "-b", "feat/takeover-followup"], cwd=str(self.primary_dir))
+        (self.primary_dir / "shared.txt").write_text("feature-version\n")
+        _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Feature modifies shared"], cwd=str(self.primary_dir))
+
+        # Main adds a new section (creating divergence)
+        _run_git(["checkout", "main"], cwd=str(self.primary_dir))
+        (self.primary_dir / "shared.txt").write_text("original\nmain-added-section\n")
+        _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Main adds section"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        # Now merge main into feature branch, resolving by taking feature side (dropping main's section)
+        _run_git(["checkout", "feat/takeover-followup"], cwd=str(self.primary_dir))
+        merge_result = _run_git(["merge", "origin/main"], cwd=str(self.primary_dir), check=False)
+        if merge_result.returncode != 0:
+            # Resolve by taking feature side (this drops main's added section)
+            (self.primary_dir / "shared.txt").write_text("feature-version\n")
+            _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+            _run_git(["commit", "-m", "Resolve conflict: take feature side"], cwd=str(self.primary_dir))
+
+        # Add a follow-up commit on another file (doesn't fix the regression)
+        (self.primary_dir / "followup.txt").write_text("unrelated change\n")
+        _run_git(["add", "followup.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Follow-up unrelated commit"], cwd=str(self.primary_dir))
+
+        head_sha = _run_git(["rev-parse", "HEAD"], cwd=str(self.primary_dir)).stdout.strip()
+
+        report = analyze_candidate(
+            repo_path=str(self.primary_dir),
+            head_sha=head_sha,
+            target_ref="origin/main",
+        )
+
+        # Should still be blocked because main's section is missing
+        self.assertEqual(report.status, "BLOCK_SEMANTIC_REGRESSION")
+        self.assertTrue(any("main-added-section" in f.content for f in report.findings))
+
+    def test_takeover_then_target_advances_again(self):
+        """Test that takeover detection works even when target advances after the merge."""
+        # Create file on main with initial content
+        (self.primary_dir / "shared.txt").write_text("original\n")
+        _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Initial shared"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        # Create feature branch and modify the file
+        _run_git(["checkout", "-b", "feat/takeover-advance"], cwd=str(self.primary_dir))
+        (self.primary_dir / "shared.txt").write_text("feature-version\n")
+        _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Feature modifies shared"], cwd=str(self.primary_dir))
+
+        # Main adds a new section (creating divergence)
+        _run_git(["checkout", "main"], cwd=str(self.primary_dir))
+        (self.primary_dir / "shared.txt").write_text("original\nmain-added-section\n")
+        _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Main adds section"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        # Now merge main into feature branch, resolving by taking feature side (dropping main's section)
+        _run_git(["checkout", "feat/takeover-advance"], cwd=str(self.primary_dir))
+        merge_result = _run_git(["merge", "origin/main"], cwd=str(self.primary_dir), check=False)
+        if merge_result.returncode != 0:
+            # Resolve by taking feature side (this drops main's added section)
+            (self.primary_dir / "shared.txt").write_text("feature-version\n")
+            _run_git(["add", "shared.txt"], cwd=str(self.primary_dir))
+            _run_git(["commit", "-m", "Resolve conflict: take feature side"], cwd=str(self.primary_dir))
+
+        head_sha = _run_git(["rev-parse", "HEAD"], cwd=str(self.primary_dir)).stdout.strip()
+
+        # Target advances with another commit on a different file after the takeover merge
+        _run_git(["checkout", "main"], cwd=str(self.primary_dir))
+        (self.primary_dir / "other.txt").write_text("new content\n")
+        _run_git(["add", "other.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Main adds unrelated file"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        report = analyze_candidate(
+            repo_path=str(self.primary_dir),
+            head_sha=head_sha,
+            target_ref="origin/main",
+        )
+
+        # Should still be blocked because main's section is missing (semantic regression persists)
+        self.assertEqual(report.status, "BLOCK_SEMANTIC_REGRESSION")
+        self.assertTrue(any("main-added-section" in f.content for f in report.findings))
+
+    def test_whole_file_deletion_detected(self):
+        """Test that whole-file deletion is detected when main also modified the file."""
+        # Create file on main with initial content
+        (self.primary_dir / "deleteme.txt").write_text("line1\nline2\nline3\n")
+        _run_git(["add", "deleteme.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Initial file to delete"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        # Create feature branch that deletes the file
+        _run_git(["checkout", "-b", "feat/delete-file"], cwd=str(self.primary_dir))
+        _run_git(["rm", "deleteme.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Delete obsolete file"], cwd=str(self.primary_dir))
+
+        # Main also modifies the file (creating divergence)
+        _run_git(["checkout", "main"], cwd=str(self.primary_dir))
+        (self.primary_dir / "deleteme.txt").write_text("line1\nline2-modified\nline3\n")
+        _run_git(["add", "deleteme.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Main modifies file"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        head_sha = _run_git(["rev-parse", "feat/delete-file"], cwd=str(self.primary_dir)).stdout.strip()
+
+        report = analyze_candidate(
+            repo_path=str(self.primary_dir),
+            head_sha=head_sha,
+            target_ref="origin/main",
+        )
+
+        # Should detect the whole-file deletion (not skip it)
+        self.assertNotEqual(report.status, "CLEAN")
+        self.assertTrue(any("deleteme.txt" in f.file_path for f in report.findings))
+
+    def test_parallel_edits_same_existing_file_clean(self):
+        """Test that parallel edits to different sections of the same file are clean."""
+        # Create file on main with top and bottom sections
+        (self.primary_dir / "config.txt").write_text("top-section\nmiddle\nbottom-section\n")
+        _run_git(["add", "config.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Initial config"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        # Create feature branch that edits the top section
+        _run_git(["checkout", "-b", "feat/edit-top"], cwd=str(self.primary_dir))
+        (self.primary_dir / "config.txt").write_text("top-section-modified\nmiddle\nbottom-section\n")
+        _run_git(["add", "config.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Edit top section"], cwd=str(self.primary_dir))
+
+        # Main appends a new section at the bottom (parallel edit)
+        _run_git(["checkout", "main"], cwd=str(self.primary_dir))
+        (self.primary_dir / "config.txt").write_text("top-section\nmiddle\nbottom-section\nmain-appended-section\n")
+        _run_git(["add", "config.txt"], cwd=str(self.primary_dir))
+        _run_git(["commit", "-m", "Append section at bottom"], cwd=str(self.primary_dir))
+        _run_git(["push", "origin", "main"], cwd=str(self.primary_dir))
+
+        head_sha = _run_git(["rev-parse", "feat/edit-top"], cwd=str(self.primary_dir)).stdout.strip()
+
+        report = analyze_candidate(
+            repo_path=str(self.primary_dir),
+            head_sha=head_sha,
+            target_ref="origin/main",
+        )
+
+        # Should be clean: simulated merge preserves both edits
+        self.assertEqual(report.status, "CLEAN")
+
 
 if __name__ == "__main__":
     unittest.main()
