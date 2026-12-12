@@ -358,35 +358,35 @@ def drain_spool(server: str, ca_file: Path, token: str, agent: str) -> dict[str,
                 quarantined += 1
                 print(f"warning: quarantined malformed spool record {record_file.name}: {exc}", file=sys.stderr)
                 continue
-        scope_dir = record_file.parent.name
-        expected_scope = f"{env.get('workspace_id')}__{env.get('project_id')}"
-        if (
-            env.get("agent_id") != agent
-            or scope_dir != expected_scope
-            or not verify_record(env, payload, token)
-        ):
-            quarantine = record_file.parent / "quarantine"
-            quarantine.mkdir(exist_ok=True)
-            os.replace(record_file, quarantine / record_file.name)
-            quarantined += 1
-            continue
-        body = _event_page_body(env, payload)
-        try:
-            memory.call_tool(server, ca_file, token, "memory_write_page", {
-                "workspace": env["workspace_id"], "project": env["project_id"],
-                "path": f"_events/{env['event_id']}.md",
-                "title": f"event: {env['event_type']}",
-                "body": body, "kind": "fact", "tags": ["event", env["event_type"]],
-                "create_only": True,
-            })
-            record_file.unlink()
-            delivered += 1
-        except memory.MemoryClientError as exc:
-            if classify_memory_error(exc) == "server" and "exist" in str(exc).lower():
-                record_file.unlink()  # already delivered elsewhere
+            scope_dir = record_file.parent.name
+            expected_scope = f"{env.get('workspace_id')}__{env.get('project_id')}"
+            if (
+                env.get("agent_id") != agent
+                or scope_dir != expected_scope
+                or not verify_record(env, payload, token)
+            ):
+                quarantine = record_file.parent / "quarantine"
+                quarantine.mkdir(exist_ok=True)
+                os.replace(record_file, quarantine / record_file.name)
+                quarantined += 1
+                continue
+            body = _event_page_body(env, payload)
+            try:
+                memory.call_tool(server, ca_file, token, "memory_write_page", {
+                    "workspace": env["workspace_id"], "project": env["project_id"],
+                    "path": f"_events/{env['event_id']}.md",
+                    "title": f"event: {env['event_type']}",
+                    "body": body, "kind": "fact", "tags": ["event", env["event_type"]],
+                    "create_only": True,
+                })
+                record_file.unlink()
                 delivered += 1
-            else:
-                failed += 1
+            except memory.MemoryClientError as exc:
+                if classify_memory_error(exc) == "server" and "exist" in str(exc).lower():
+                    record_file.unlink()  # already delivered elsewhere
+                    delivered += 1
+                else:
+                    failed += 1
     return {"delivered": delivered, "failed": failed, "quarantined": quarantined}
 
 

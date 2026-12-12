@@ -1,0 +1,1064 @@
+[
+  {
+    "case": "PR#391-rejected-2a166cf6",
+    "head_sha": "2a166cf66d06060ba905408349ca6230a7ac73da",
+    "target_sha": "3dced5712c82709b0f40845a20d331e89ea9b0f5",
+    "report": {
+      "target_sha": "3dced5712c82709b0f40845a20d331e89ea9b0f5",
+      "head_sha": "2a166cf66d06060ba905408349ca6230a7ac73da",
+      "base_sha": "2fe1d91d165a4973e6543162390a0be8c51839e0",
+      "merged_tree_sha": "2cf3f43c364a9a86cb48238b1929775563accb79",
+      "status": "BLOCK_SEMANTIC_REGRESSION",
+      "removed_lines": [
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2347,
+          "content": "## Fase 7 \u00b7 Identidades l\u00f3gicas de agentes en notificaciones EVA \u00b7 DONE",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2348,
+          "content": "10/12/2026 Europe/Madrid. Issue #333 implementada (PR #365, aprobada por el PO",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2349,
+          "content": "en `f55f0e41` con excepci\u00f3n de gobernanza para esta entrega y auditor\u00eda",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2350,
+          "content": "retrospectiva Codex obligatoria). Merge `292c117a`; despliegue controlado en",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2351,
+          "content": "CT622 con drenaje de outbox y backup de `.env`; producci\u00f3n en",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2352,
+          "content": "`eva-backend:sha-292c117ac4c506be380a519715155e46077ce241`. Registry de",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2353,
+          "content": "identidades versionado (kimi\u2192KIMI_MOONSHOT_AI, mac-ai\u2192MCA, codex\u2192Codex,",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2354,
+          "content": "cline\u2192legacy no atribuida); verificaci\u00f3n real Kimi DELIVERED (Telegram 4476).",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2355,
+          "content": "Idempotencia, health, m\u00e9tricas ready=1 y 401 de monitoring verificados.",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2356,
+          "content": "Pendientes: emisi\u00f3n real MCA desde el Mac (clave `mac-ai` provisionada",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2357,
+          "content": "servidor-side), clave Codex productiva (#316) y scrape Prometheus de",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2358,
+          "content": "agent-notifications en CT610 (ausente previamente; requiere autorizaci\u00f3n).",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line": 2359,
+          "content": "[Plan](planes/AGENT-IDENTITY-DISPLAY-333.md).",
+          "source": "candidate_tree"
+        }
+      ],
+      "findings": [
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "1. **Operator/PO-only atomic key delivery.** Because `/etc/infra-agent-memory/secrets`",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2347,
+          "content": "## Fase 7 \u00b7 Identidades l\u00f3gicas de agentes en notificaciones EVA \u00b7 DONE",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2348,
+          "content": "10/12/2026 Europe/Madrid. Issue #333 implementada (PR #365, aprobada por el PO",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2349,
+          "content": "en `f55f0e41` con excepci\u00f3n de gobernanza para esta entrega y auditor\u00eda",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2350,
+          "content": "retrospectiva Codex obligatoria). Merge `292c117a`; despliegue controlado en",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2351,
+          "content": "CT622 con drenaje de outbox y backup de `.env`; producci\u00f3n en",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2352,
+          "content": "`eva-backend:sha-292c117ac4c506be380a519715155e46077ce241`. Registry de",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2353,
+          "content": "identidades versionado (kimi\u2192KIMI_MOONSHOT_AI, mac-ai\u2192MCA, codex\u2192Codex,",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2354,
+          "content": "cline\u2192legacy no atribuida); verificaci\u00f3n real Kimi DELIVERED (Telegram 4476).",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2355,
+          "content": "Idempotencia, health, m\u00e9tricas ready=1 y 401 de monitoring verificados.",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2356,
+          "content": "Pendientes: emisi\u00f3n real MCA desde el Mac (clave `mac-ai` provisionada",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2357,
+          "content": "servidor-side), clave Codex productiva (#316) y scrape Prometheus de",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2358,
+          "content": "agent-notifications en CT610 (ausente previamente; requiere autorizaci\u00f3n).",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/CURRENT-STATUS.md",
+          "line_number": 2359,
+          "content": "[Plan](planes/AGENT-IDENTITY-DISPLAY-333.md).",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        }
+      ]
+    }
+  },
+  {
+    "case": "PR#366-rejected-b39614dd",
+    "head_sha": "b39614dd2521562debceed1c288590a149fcdce2",
+    "target_sha": "3dced5712c82709b0f40845a20d331e89ea9b0f5",
+    "report": {
+      "target_sha": "3dced5712c82709b0f40845a20d331e89ea9b0f5",
+      "head_sha": "b39614dd2521562debceed1c288590a149fcdce2",
+      "base_sha": "3dea6f679ce025f0b1abcbb179ab29a9ae5a6915",
+      "merged_tree_sha": "36d077de2d4229c2762aea087f3ec9263ccc0c38",
+      "status": "BLOCK_SEMANTIC_REGRESSION",
+      "removed_lines": [
+        {
+          "file": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line": 107,
+          "content": "   \"${ssh_pve[@]}\" 'pct exec 640 -- cat /opt/infra-agent-memory/secrets/agent-codex.key' > \"$tmp_key\" || delivery_rc=$?",
+          "source": "candidate_tree"
+        },
+        {
+          "file": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line": 115,
+          "content": "   remote_hash=$(\"${ssh_pve[@]}\" 'pct exec 640 -- sha256sum /opt/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}') || hash_rc=$?",
+          "source": "candidate_tree"
+        }
+      ],
+      "findings": [
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 107,
+          "content": "   \"${ssh_pve[@]}\" 'pct exec 640 -- cat /opt/infra-agent-memory/secrets/agent-codex.key' > \"$tmp_key\" || delivery_rc=$?",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 115,
+          "content": "   remote_hash=$(\"${ssh_pve[@]}\" 'pct exec 640 -- sha256sum /opt/infra-agent-memory/secrets/agent-codex.key' | awk '{print $1}') || hash_rc=$?",
+          "source": "candidate_tree",
+          "classification": "ACCIDENTAL_REMOVAL_SUSPECTED"
+        }
+      ]
+    }
+  },
+  {
+    "case": "PR#388-intermediate-76574949",
+    "head_sha": "76574949b0c8ca08e83273253bbb6518792d0463",
+    "target_sha": "73e19f9c208e391d6e9a8c7566ea24e89512f603",
+    "report": {
+      "target_sha": "73e19f9c208e391d6e9a8c7566ea24e89512f603",
+      "head_sha": "76574949b0c8ca08e83273253bbb6518792d0463",
+      "base_sha": "73e19f9c208e391d6e9a8c7566ea24e89512f603",
+      "merged_tree_sha": "1f7704139bb3917f5b71291bd0e27dc46bcf6b7a",
+      "status": "INTENTIONAL_DELETION_REVIEW_REQUIRED",
+      "removed_lines": [],
+      "findings": [
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    shell_edit = re.search(r\">|(?:^|[;&|]+\\s*)(?:cp|mv|install|tee|truncate|dd|sed\\s+-i|perl\\s+-i)\\b\", lowered)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        target = next(item for item in match.groups() if item)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for token in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                    return \"Command output outside the repository or through a symlink is forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        tokens = shlex.split(command)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for match in re.finditer(r\"(?<![0-9])>>?\\s*([^\\s;&|]+)|[0-9]>>?\\s*([^\\s;&|]+)\", command):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if token.startswith(option):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                if relative_path(target) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for raw in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for option in (\"--output=\", \"--output-file=\", \"--file=\"):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    write_operation = bool(re.search(r\"(?:^|[;&|]+\\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\\b\", lowered))",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                target = token.split(\"=\", 1)[1]",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            clean = token.strip(\"'\\\"\")",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if clean.startswith((\"/\", \"~/\", \"../\")) and relative_path(clean) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                return \"Commands mutating paths outside the repository are forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    shell_edit = re.search(r\">|(?:^|[;&|]+\\s*)(?:cp|mv|install|tee|truncate|dd|sed\\s+-i|perl\\s+-i)\\b\", lowered)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        target = next(item for item in match.groups() if item)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for token in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                    return \"Command output outside the repository or through a symlink is forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        tokens = shlex.split(command)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for match in re.finditer(r\"(?<![0-9])>>?\\s*([^\\s;&|]+)|[0-9]>>?\\s*([^\\s;&|]+)\", command):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if token.startswith(option):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                if relative_path(target) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for raw in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for option in (\"--output=\", \"--output-file=\", \"--file=\"):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    write_operation = bool(re.search(r\"(?:^|[;&|]+\\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\\b\", lowered))",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                target = token.split(\"=\", 1)[1]",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            clean = token.strip(\"'\\\"\")",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if clean.startswith((\"/\", \"~/\", \"../\")) and relative_path(clean) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                return \"Commands mutating paths outside the repository are forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "native MCP client integration.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "   chmod 600 ~/.config/infra-agent-memory/agent-mca.key",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "- Codex integration is **BLOCKED_BY_PROVIDER_QUOTA** and was not attempted.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "   chmod 600 ~/.config/infra-agent-memory/agent-kimi.key",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "This runbook enables Kimi and Mac Coding Agent (MCA) to read, write, share and",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "recover persistent engineering memory on CT640 `infra-agent-memory` without",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/scripts/recover-sgtm-614.py",
+          "line_number": 0,
+          "content": "  targets=get('/api/v1/targets')['data']['activeTargets'];counts={j:sum(t['labels']['job']==j and t['health']=='up' for t in targets) for j in ['node_exporter','cadvisor','blackbox']};assert counts=={'node_exporter':17,'cadvisor':17,'blackbox':11}",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/scripts/recover-sgtm-614.py",
+          "line_number": 0,
+          "content": "  assert not state_path.exists() and BASE.is_file() and not OVERLAY.exists(),'Unexpected existing recovery/config state'",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/USER-GUIDE.md",
+          "line_number": 0,
+          "content": "Client identity exists; live certification is **BLOCKED_BY_PROVIDER_QUOTA**.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/USER-GUIDE.md",
+          "line_number": 0,
+          "content": "## 11. Future Codex integration",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/USER-GUIDE.md",
+          "line_number": 0,
+          "content": "Run retrospective audit via issue #361 when quota returns.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "| Codex certification | BLOCKED | provider quota | #361 register | \u2014 | retry when quota returns |",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "explicit authorization, (3) Codex retrospective when quota returns.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "| Native MCP integration | PASS | 27-tool catalog verified; adapter + bridge live-tested for 3 phases | #358 @ 6c87eb4f | Kimi+MCA | Codex client BLOCKED_BY_PROVIDER_QUOTA |",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "processes. Merge and rollout await: (1) independent review sign-off, (2) PO",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/agent-configuration-runbook.md",
+          "line_number": 0,
+          "content": "Codex configuration may be documented but live Codex integration is `BLOCKED_BY_PROVIDER_QUOTA`. Do not attempt live Codex calls.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/project-catalog.md",
+          "line_number": 0,
+          "content": "| Authorized agents | `agent-kimi` (write), `agent-mca` (write); `agent-codex` (identity exists, audit blocked by quota) |",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        }
+      ]
+    }
+  },
+  {
+    "case": "PR#382-intermediate-2b07d3c9",
+    "head_sha": "2b07d3c96ea67cac7e228151e8be166d30c5af31",
+    "target_sha": "e675fac27196780174c1c8979cda64262c6fe21e",
+    "report": {
+      "target_sha": "e675fac27196780174c1c8979cda64262c6fe21e",
+      "head_sha": "2b07d3c96ea67cac7e228151e8be166d30c5af31",
+      "base_sha": "e675fac27196780174c1c8979cda64262c6fe21e",
+      "merged_tree_sha": "4268a8510e9082585c6acf5a46de0ecdb1b38796",
+      "status": "INTENTIONAL_DELETION_REVIEW_REQUIRED",
+      "removed_lines": [],
+      "findings": [
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    shell_edit = re.search(r\">|(?:^|[;&|]+\\s*)(?:cp|mv|install|tee|truncate|dd|sed\\s+-i|perl\\s+-i)\\b\", lowered)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        target = next(item for item in match.groups() if item)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for token in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                    return \"Command output outside the repository or through a symlink is forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        tokens = shlex.split(command)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for match in re.finditer(r\"(?<![0-9])>>?\\s*([^\\s;&|]+)|[0-9]>>?\\s*([^\\s;&|]+)\", command):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if token.startswith(option):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                if relative_path(target) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for raw in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for option in (\"--output=\", \"--output-file=\", \"--file=\"):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    write_operation = bool(re.search(r\"(?:^|[;&|]+\\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\\b\", lowered))",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                target = token.split(\"=\", 1)[1]",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            clean = token.strip(\"'\\\"\")",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if clean.startswith((\"/\", \"~/\", \"../\")) and relative_path(clean) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": ".github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                return \"Commands mutating paths outside the repository are forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    shell_edit = re.search(r\">|(?:^|[;&|]+\\s*)(?:cp|mv|install|tee|truncate|dd|sed\\s+-i|perl\\s+-i)\\b\", lowered)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        target = next(item for item in match.groups() if item)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for token in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                    return \"Command output outside the repository or through a symlink is forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        tokens = shlex.split(command)",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for match in re.finditer(r\"(?<![0-9])>>?\\s*([^\\s;&|]+)|[0-9]>>?\\s*([^\\s;&|]+)\", command):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if token.startswith(option):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                if relative_path(target) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "        for raw in tokens:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    for option in (\"--output=\", \"--output-file=\", \"--file=\"):",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "    write_operation = bool(re.search(r\"(?:^|[;&|]+\\s*|>)(?:cp|mv|install|mkdir|touch|tee|ln|chmod|chown|truncate|dd|git|npm|python3?|node)\\b\", lowered))",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                target = token.split(\"=\", 1)[1]",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            clean = token.strip(\"'\\\"\")",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "            if clean.startswith((\"/\", \"~/\", \"../\")) and relative_path(clean) is None:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/.github/hooks/scripts/mca_pre_tool.py",
+          "line_number": 0,
+          "content": "                return \"Commands mutating paths outside the repository are forbidden.\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/roadmap/planes/MCA-TELEGRAM-NOTIFICATIONS-ACTIVATION.md",
+          "line_number": 0,
+          "content": "- Estado: IN PROGRESS",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "native MCP client integration.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "   chmod 600 ~/.config/infra-agent-memory/agent-mca.key",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "- Codex integration is **BLOCKED_BY_PROVIDER_QUOTA** and was not attempted.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "   chmod 600 ~/.config/infra-agent-memory/agent-kimi.key",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "This runbook enables Kimi and Mac Coding Agent (MCA) to read, write, share and",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/AGENT-MEMORY-CLIENT.md",
+          "line_number": 0,
+          "content": "recover persistent engineering memory on CT640 `infra-agent-memory` without",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/docs/runbooks/NEW-LXC-PROVISIONING.md",
+          "line_number": 0,
+          "content": "iniciales carecen de esa etiqueta: YAML preparado no prueba una fuente verificada.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/scripts/recover-sgtm-614.py",
+          "line_number": 0,
+          "content": "  targets=get('/api/v1/targets')['data']['activeTargets'];counts={j:sum(t['labels']['job']==j and t['health']=='up' for t in targets) for j in ['node_exporter','cadvisor','blackbox']};assert counts=={'node_exporter':17,'cadvisor':17,'blackbox':11}",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/scripts/recover-sgtm-614.py",
+          "line_number": 0,
+          "content": "  assert not state_path.exists() and BASE.is_file() and not OVERLAY.exists(),'Unexpected existing recovery/config state'",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/USER-GUIDE.md",
+          "line_number": 0,
+          "content": "Client identity exists; live certification is **BLOCKED_BY_PROVIDER_QUOTA**.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/USER-GUIDE.md",
+          "line_number": 0,
+          "content": "## 11. Future Codex integration",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/USER-GUIDE.md",
+          "line_number": 0,
+          "content": "Run retrospective audit via issue #361 when quota returns.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "| Codex certification | BLOCKED | provider quota | #361 register | \u2014 | retry when quota returns |",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "explicit authorization, (3) Codex retrospective when quota returns.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "| Native MCP integration | PASS | 27-tool catalog verified; adapter + bridge live-tested for 3 phases | #358 @ 6c87eb4f | Kimi+MCA | Codex client BLOCKED_BY_PROVIDER_QUOTA |",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/acceptance-matrix.md",
+          "line_number": 0,
+          "content": "processes. Merge and rollout await: (1) independent review sign-off, (2) PO",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/agent-configuration-runbook.md",
+          "line_number": 0,
+          "content": "Codex configuration may be documented but live Codex integration is `BLOCKED_BY_PROVIDER_QUOTA`. Do not attempt live Codex calls.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/docs/project-catalog.md",
+          "line_number": 0,
+          "content": "| Authorized agents | `agent-kimi` (write), `agent-mca` (write); `agent-codex` (identity exists, audit blocked by quota) |",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "- job_name: agent_memory",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "      service: infra-agent-memory",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "    insecure_skip_verify: true",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  tls_config:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  scrape_interval: 15s",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "# or merge it into the main configuration.",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  bearer_token_file: /etc/prometheus/infra-agent-memory-auth-token",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "      ct_id: \"640\"",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "# it from prometheus.yml with a `scrape_config_files` or `rule_files` reference,",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "# Place this file in the Prometheus rule/scrape directory on CT610 and include",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  metrics_path: /healthz",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  scheme: https",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "# Prometheus scrape configuration snippet for infra-agent-memory (CT640).",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "scrape_configs:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  static_configs:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "    - 192.168.1.76:49374",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "    labels:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        },
+        {
+          "file_path": "terraform/proxmox/services/infra-agent-memory/monitoring/scrape.yml",
+          "line_number": 0,
+          "content": "  - targets:",
+          "source": "candidate_tree",
+          "classification": "INTENTIONAL_DELETION_REVIEW_REQUIRED"
+        }
+      ]
+    }
+  }
+]
