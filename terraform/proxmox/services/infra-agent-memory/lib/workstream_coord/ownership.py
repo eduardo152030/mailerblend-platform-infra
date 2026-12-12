@@ -50,14 +50,15 @@ def _load_memory_module():
     return module
 
 
-def _compute_repo_fingerprint() -> str:
-    """Compute SHA-256 fingerprint of git common dir / origin remote."""
+def _compute_repo_fingerprint(cwd: str | None = None) -> str:
+    """Compute SHA-256 fingerprint of git common dir / origin remote for cwd."""
     try:
         result = subprocess.run(
             ["git", "config", "--get", "remote.origin.url"],
             capture_output=True,
             text=True,
             timeout=5,
+            cwd=cwd,
         )
         if result.returncode == 0 and result.stdout.strip():
             origin_url = result.stdout.strip()
@@ -71,6 +72,7 @@ def _compute_repo_fingerprint() -> str:
             capture_output=True,
             text=True,
             timeout=5,
+            cwd=cwd,
         )
         if result.returncode == 0 and result.stdout.strip():
             git_dir = result.stdout.strip()
@@ -81,14 +83,15 @@ def _compute_repo_fingerprint() -> str:
     raise OwnershipError("Cannot compute repo fingerprint: not in a git repository")
 
 
-def _compute_worktree_fingerprint() -> str:
-    """Compute SHA-256 fingerprint of worktree toplevel."""
+def _compute_worktree_fingerprint(cwd: str | None = None) -> str:
+    """Compute SHA-256 fingerprint of worktree toplevel for cwd."""
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
             capture_output=True,
             text=True,
             timeout=5,
+            cwd=cwd,
         )
         if result.returncode == 0 and result.stdout.strip():
             toplevel = result.stdout.strip()
@@ -135,6 +138,7 @@ class ManagedRunClient:
         self.config_dir = config_dir
         self.ca_file = ca_file or (config_dir / "ca.crt")
         self.token_file = config_dir / f"agent-{self.agent}.key"
+        self._run_cwds: dict[str, str] = {}
         
         try:
             self.token = memory_module.load_token(self.token_file)
@@ -184,6 +188,10 @@ class ManagedRunClient:
                 error_body = exc.read().decode("utf-8")[:200]
             except Exception:
                 error_body = ""
+            # Never echo credentials back through exception messages.
+            for secret in (self.token, headers["Authorization"]):
+                if secret and secret in error_body:
+                    error_body = error_body.replace(secret, "[REDACTED]")
             
             if exc.code in (403, 409):
                 raise OwnershipConflictError(
@@ -233,8 +241,8 @@ class ManagedRunClient:
         if lease_owner.lower().startswith("hook-attach:"):
             raise OwnershipError("lease_owner prefix 'hook-attach:' is reserved")
         
-        repo_fingerprint = _compute_repo_fingerprint()
-        worktree_fingerprint = _compute_worktree_fingerprint()
+        repo_fingerprint = _compute_repo_fingerprint(cwd)
+        worktree_fingerprint = _compute_worktree_fingerprint(cwd)
         
         body: dict[str, Any] = {
             "workspace": self.workspace,
@@ -252,7 +260,11 @@ class ManagedRunClient:
             else:
                 body["workstream"] = workstream_name
         
-        return self._make_request("POST", "/workstream/runs", body)
+        result = self._make_request("POST", "/workstream/runs", body)
+        run_id = result.get("run_id")
+        if run_id:
+            self._run_cwds[str(run_id)] = cwd
+        return result
 
     def get_run(self, run_id: str) -> dict[str, Any]:
         """Get current state of a managed run.
@@ -285,13 +297,16 @@ class ManagedRunClient:
             raise OwnershipLostError(f"Ownership lost during heartbeat: {exc}") from exc
 
 
-    def _build_checkpoint(self) -> dict[str, Any]:
+    def _build_checkpoint(self, run_id: str | None = None) -> dict[str, Any]:
+        # Bind the checkpoint to the worktree recorded at prepare_run time, not
+        # the caller's process directory.
+        cwd = self._run_cwds.get(run_id) if run_id else None
         head, branch = None, None
         try:
-            r = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
+            r = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5, cwd=cwd)
             if r.returncode == 0:
                 head = r.stdout.strip()
-            r = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True, timeout=5)
+            r = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True, timeout=5, cwd=cwd)
             if r.returncode == 0:
                 branch = r.stdout.strip() or None
         except Exception:
@@ -322,7 +337,7 @@ class ManagedRunClient:
             "events": events or [],
             "complete": True,
             "exit_code": exit_code,
-            "checkpoint": self._build_checkpoint(),
+            "checkpoint": self._build_checkpoint(run_id),
             "losses": [],
         }
         return self._make_request("POST", f"/workstream/runs/{run_id}/finish", body)
@@ -348,7 +363,7 @@ class ManagedRunClient:
         body = {
             "events": events or [],
             "complete": True,
-            "checkpoint": self._build_checkpoint(),
+            "checkpoint": self._build_checkpoint(run_id),
             "losses": [],
         }
         return self._make_request("POST", f"/workstream/runs/{run_id}/recover/finish", body)

@@ -70,25 +70,55 @@ class ReservationStore:
 
     def _ensure_db(self) -> None:
         parent = self.db_path.parent
+        parent_existed = parent.exists()
         parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.chmod(parent, 0o700)
-        except OSError:
-            pass
-
-        # Fail closed if the parent directory retains group/other permission bits.
         parent_mode = stat.S_IMODE(os.lstat(parent).st_mode)
-        if parent_mode & 0o077 != 0:
+        if parent_existed and (parent_mode & 0o077 != 0):
             raise PermissionError(
                 f"refusing to use database directory with insecure permissions: "
                 f"{parent} (mode {parent_mode:o})"
             )
+        if not parent_existed and (parent_mode & 0o077 != 0):
+            os.chmod(parent, 0o700)
 
-        # Reject symlinks via lstat.
-        if self.db_path.exists() or self.db_path.is_symlink():
+        # Validate existing state BEFORE opening SQLite: reject symlinks and
+        # pre-existing files with group/other permission bits without touching them.
+        try:
             st = os.lstat(self.db_path)
+        except FileNotFoundError:
+            st = None
+
+        if st is not None:
             if stat.S_ISLNK(st.st_mode):
                 raise ValueError(f"refusing to use symlink as database: {self.db_path}")
+            db_mode = stat.S_IMODE(st.st_mode)
+            if db_mode & 0o077 != 0:
+                raise PermissionError(
+                    f"refusing to use database file with insecure permissions: "
+                    f"{self.db_path} (mode {db_mode:o})"
+                )
+        else:
+            # Create the DB file atomically with mode 0600 from the start.
+            try:
+                fd = os.open(
+                    self.db_path,
+                    os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW,
+                    0o600,
+                )
+                os.close(fd)
+            except FileExistsError:
+                # Another process won the race; re-validate its file.
+                st = os.lstat(self.db_path)
+                if stat.S_ISLNK(st.st_mode):
+                    raise ValueError(
+                        f"refusing to use symlink as database: {self.db_path}"
+                    )
+                db_mode = stat.S_IMODE(st.st_mode)
+                if db_mode & 0o077 != 0:
+                    raise PermissionError(
+                        f"refusing to use database file with insecure permissions: "
+                        f"{self.db_path} (mode {db_mode:o})"
+                    )
 
         conn = self._connect()
         try:
@@ -109,19 +139,6 @@ class ReservationStore:
             conn.commit()
         finally:
             conn.close()
-
-        try:
-            os.chmod(self.db_path, 0o600)
-        except OSError:
-            pass
-
-        # Fail closed if the database file retains group/other permission bits.
-        db_mode = stat.S_IMODE(os.lstat(self.db_path).st_mode)
-        if db_mode & 0o077 != 0:
-            raise PermissionError(
-                f"refusing to use database file with insecure permissions: "
-                f"{self.db_path} (mode {db_mode:o})"
-            )
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.db_path), isolation_level=None)

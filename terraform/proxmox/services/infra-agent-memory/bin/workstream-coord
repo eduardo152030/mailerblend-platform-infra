@@ -24,7 +24,7 @@ from workstream_coord.reservations import (
     ReservationStore,
     StaleGenerationError,
 )
-from workstream_coord.scope import ActiveScope, check_scope_overlap
+from workstream_coord.scope import ActiveScope, check_scope_overlap, normalize_scope
 
 
 def cmd_scope_check(args: argparse.Namespace) -> int:
@@ -39,15 +39,17 @@ def cmd_scope_check(args: argparse.Namespace) -> int:
             active_scopes.append(
                 ActiveScope(
                     workstream_id=item["workstream_id"],
-                    paths=item.get("paths", []),
+                    paths=normalize_scope(args.repo, item.get("paths", [])),
                     exclusive=item.get("exclusive", False),
                     shared_components=item.get("shared_components", []),
                     owner_agent=item.get("owner_agent", "unknown"),
                 )
             )
 
-        # Parse candidate scope.
+        # Parse candidate scope and normalize both sides against the repo root so
+        # "./src/a.py", "src/a.py" and absolute worktree paths compare equal.
         candidate_paths = [p.strip() for p in args.scope.split(",") if p.strip()]
+        candidate_paths = normalize_scope(args.repo, candidate_paths)
 
         decision = check_scope_overlap(candidate_paths, active_scopes, exclusive=args.exclusive)
 

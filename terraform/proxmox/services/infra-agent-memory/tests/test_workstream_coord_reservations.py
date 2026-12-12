@@ -148,6 +148,38 @@ class TestReservationStore(unittest.TestCase):
         )
 
     # ------------------------------------------------------------------
+    # Fail-closed permissions before opening SQLite
+    # ------------------------------------------------------------------
+
+    def test_new_db_created_with_restricted_mode(self) -> None:
+        mode = os.lstat(self.db_path).st_mode & 0o777
+        self.assertEqual(mode, 0o600)
+
+    def test_preexisting_loose_db_raises_without_being_opened_or_modified(self) -> None:
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        db_path = Path(tmpdir.name) / "loose.db"
+        db_path.write_text("sentinel")
+        os.chmod(db_path, 0o644)
+
+        with self.assertRaises(PermissionError):
+            ReservationStore(db_path=db_path)
+
+        # The file must not have been opened, chmod'ed, or touched.
+        self.assertEqual(os.lstat(db_path).st_mode & 0o777, 0o644)
+        self.assertEqual(db_path.read_text(), "sentinel")
+
+    def test_preexisting_insecure_parent_dir_raises(self) -> None:
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        parent = Path(tmpdir.name) / "insecure"
+        parent.mkdir()
+        os.chmod(parent, 0o755)
+
+        with self.assertRaises(PermissionError):
+            ReservationStore(db_path=parent / "reservations.db")
+
+    # ------------------------------------------------------------------
     # Atomic concurrent claims (threads racing acquire on same key)
     # ------------------------------------------------------------------
 

@@ -94,6 +94,24 @@ class TestNormalizeScope(unittest.TestCase):
             result = normalize_scope(str(repo_root), [])
             self.assertEqual(result, [])
 
+    def test_dot_relative_prefix_normalized(self):
+        """'./src/a.py' should normalize identically to 'src/a.py'."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo_root = Path(tmpdir) / "repo"
+            repo_root.mkdir()
+
+            result = normalize_scope(str(repo_root), ["./src/a.py", "src/a.py"])
+            self.assertEqual(result, ["src/a.py", "src/a.py"])
+
+    def test_repo_root_dot_normalizes_to_dot(self):
+        """The repository root itself normalizes to '.'."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo_root = Path(tmpdir) / "repo"
+            repo_root.mkdir()
+
+            self.assertEqual(normalize_scope(str(repo_root), ["."]), ["."])
+            self.assertEqual(normalize_scope(str(repo_root), [str(repo_root)]), ["."])
+
     def test_cross_worktree_absolute_path(self):
         """Absolute paths from another worktree should be normalized correctly."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -227,6 +245,74 @@ class TestCheckScopeOverlap(unittest.TestCase):
         self.assertGreaterEqual(len(result.conflicts), 1)
         has_shared_component = any(c.kind == "shared_component" for c in result.conflicts)
         self.assertTrue(has_shared_component)
+
+    def test_dot_root_overlaps_any_repo_path(self):
+        """Repository root '.' must be treated as an ancestor of every path."""
+        candidate = ["."]
+        active = [
+            ActiveScope(
+                workstream_id="ws-1",
+                paths=["src/a.py"],
+                exclusive=False,
+                shared_components=[],
+                owner_agent="agent-1",
+            )
+        ]
+
+        result = check_scope_overlap(candidate, active)
+        self.assertEqual(result.outcome, ScopeOutcome.COORDINATE_REQUIRED)
+        self.assertEqual(len(result.conflicts), 1)
+
+    def test_dot_root_vs_disjoint_path_still_overlaps(self):
+        """'.' overlaps every repo-relative path regardless of exclusivity."""
+        result = check_scope_overlap(["."], [], exclusive=True)
+        self.assertEqual(result.outcome, ScopeOutcome.ALLOW)
+
+        active = [
+            ActiveScope(
+                workstream_id="ws-1",
+                paths=["src/a.py"],
+                exclusive=True,
+                shared_components=[],
+                owner_agent="agent-1",
+            )
+        ]
+        result = check_scope_overlap(["."], active, exclusive=True)
+        self.assertEqual(result.outcome, ScopeOutcome.BLOCK_DUPLICATE_EXCLUSIVE)
+
+    def test_shared_component_requires_candidate_side_match(self):
+        """An unrelated candidate must not be flagged by an active shared tag alone."""
+        candidate = ["src/feature.py"]
+        active = [
+            ActiveScope(
+                workstream_id="ws-1",
+                paths=["docs/roadmap/PLAN.md"],
+                exclusive=False,
+                shared_components=["shared:roadmap"],
+                owner_agent="agent-1",
+            )
+        ]
+
+        result = check_scope_overlap(candidate, active)
+        self.assertEqual(result.outcome, ScopeOutcome.ALLOW)
+        self.assertEqual(len(result.conflicts), 0)
+
+    def test_shared_component_candidate_match_flags(self):
+        """A candidate path containing the component name is flagged."""
+        candidate = ["docs/roadmap/PLAN.md"]
+        active = [
+            ActiveScope(
+                workstream_id="ws-1",
+                paths=["src/other.py"],
+                exclusive=False,
+                shared_components=["shared:roadmap"],
+                owner_agent="agent-1",
+            )
+        ]
+
+        result = check_scope_overlap(candidate, active)
+        self.assertEqual(result.outcome, ScopeOutcome.COORDINATE_REQUIRED)
+        self.assertTrue(any(c.kind == "shared_component" for c in result.conflicts))
 
     def test_concurrent_pr_overlap(self):
         """Overlap with concurrent PR changed files should require coordination."""

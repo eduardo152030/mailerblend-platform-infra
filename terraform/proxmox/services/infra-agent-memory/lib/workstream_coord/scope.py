@@ -97,6 +97,10 @@ def normalize_scope(repo_root: str, raw_paths: list[str]) -> list[str]:
         if ".." in normalized_posix.split("/"):
             raise ValueError(f"Path {raw_path} contains invalid traversal after normalization")
 
+        # Repository root normalizes to "." so it can act as an ancestor of every path.
+        if normalized_posix == os.curdir:
+            normalized_posix = "."
+
         normalized.append(normalized_posix)
 
     return normalized
@@ -115,6 +119,12 @@ def _paths_overlap(path_a: str, path_b: str) -> bool:
     """
     if path_a == path_b:
         return True
+
+    # Repository root "." is an ancestor of every repo-relative path.
+    if path_a == ".":
+        return path_b != "" and not path_b.startswith("/")
+    if path_b == ".":
+        return path_a != "" and not path_a.startswith("/")
 
     # Check if path_a is a prefix of path_b (directory vs file)
     # e.g., "a/b" overlaps with "a/b/c.py"
@@ -174,13 +184,11 @@ def check_scope_overlap(
         # Check shared component overlaps
         for candidate_path in candidate_paths:
             for shared_comp in scope.shared_components:
-                # Shared components are tags like "shared:roadmap"
-                # We check if any path suggests this component is involved
-                # For simplicity, we'll match if the component name appears in the path
+                # Shared components are tags like "shared:roadmap". A conflict is
+                # only flagged when the candidate path itself matches the component;
+                # an active scope merely declaring the tag is not enough.
                 comp_name = shared_comp.split(":")[-1] if ":" in shared_comp else shared_comp
-                if comp_name in candidate_path or any(
-                    comp_name in scope_path for scope_path in scope.paths
-                ):
+                if comp_name in candidate_path:
                     conflicts.append(
                         ScopeConflict(
                             kind="shared_component",
