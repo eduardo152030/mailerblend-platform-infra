@@ -12,11 +12,11 @@ Cuando el propietario pida notificaciones, informes de cierre, resúmenes operat
 
 **Procedimiento de aprovisionamiento de la clave `mac-ai`:**
 1. La clave individual ya existe en CT622 desde #333 (`AGENT_NOTIFICATIONS_AGENT_KEYS`).
-2. Instalación en cliente WSL: copiar a `~/.config/agent-notify/config.env` (permisos `0600`) con backup de la clave legacy `cline` como `config.cline-legacy.bak` (también `0600`).
+2. Instalación en cliente WSL: `~/.config/agent-notify/config.env` (permisos `0600`, con `AGENT_NOTIFY_AGENT=mac-ai` recomendado) y `config.mac-ai.env` equivalente; backup de la clave legacy `cline` como `config.cline-legacy.bak` (también `0600`).
 3. Uso del CLI: `agent-notify --agent mac-ai ...` siempre con identidad dedicada.
 4. Verificación: usar `--wait` o consultar con `--status-id UUID`. Solo `DELIVERED` confirma entrega.
 5. Idempotencia: usar `--idempotency-key` y `--occurrence-id` estables para reintentos sin duplicados.
-6. Solución HTTP 401: verificar que `config.env` tiene la clave `mac-ai` instalada (no la legacy `cline`). El archivo debe ser `0600` y contener `AGENT_NOTIFY_URL` y `AGENT_NOTIFY_TOKEN` válidos.
+6. Solución HTTP 401: verificar que `config.env` (o `config.mac-ai.env`) tiene la clave `mac-ai` instalada (no la legacy `cline`). El archivo debe ser `0600` y contener `AGENT_NOTIFY_URL` y `AGENT_NOTIFY_TOKEN` válidos.
 
 **Alertas automáticas de monitorización:** siguen siendo independientes de esta política; no se modifican por la activación de MCA como notificador.
 
@@ -26,18 +26,63 @@ Cuando el propietario pida notificaciones, informes de cierre, resúmenes operat
 
 Los agentes nunca configuran `TELEGRAM_BOT_TOKEN`, `AGENT_NOTIFICATIONS_GATEWAY_TOKEN`, `chat_id` ni una URL Telegram. No se añaden puertos/DNS productivos: se reutiliza HTTPS de EVA y n8n, con autenticación extremo a extremo. La red y firewall productivos no cambian en esta fase.
 
-## Instalación común
+## Instalación común y credenciales por agente
 
 Requiere Python 3.10+; sin paquetes adicionales.
 
 ```bash
 install -m 0755 services/infra-pulpo/agent-notifications/agent-notify ~/.local/bin/agent-notify
-install -m 0600 services/infra-pulpo/agent-notifications/agent-notify.env.example ~/.config/agent-notify/config.env
-# Completar solo el archivo privado con URL central y clave individual.
-set -a; . ~/.config/agent-notify/config.env; set +a
 ```
 
+Desde #412, `agent-notify --agent <id>` resuelve automáticamente la credencial
+individual en `~/.config/agent-notify/config.<id>.env` (o
+`$AGENT_NOTIFY_CONFIG_DIR/config.<id>.env`), con formato:
+
+```dotenv
+AGENT_NOTIFY_URL=https://infra-pulpo.mailerblend.com/webhook/agent-notifications/v1
+AGENT_NOTIFY_TOKEN=<clave-individual-del-agente>
+AGENT_NOTIFY_AGENT=<id>
+```
+
+Orden de precedencia: `--url` > variable de entorno `AGENT_NOTIFY_URL` >
+`config.<id>.env`. Para el token: `AGENT_NOTIFY_TOKEN` (entorno) >
+`config.<id>.env`. Como compatibilidad, `config.env` solo se usa para
+`mac-ai` o cuando declara `AGENT_NOTIFY_AGENT=<id>` coincidente; **nunca**
+presta la clave de `mac-ai` a `codex` u otro agente. Si falta el archivo del
+agente, el CLI falla cerrado con código 2 antes de llamar a la red. Las
+variables de entorno exportadas explícitamente siguen teniendo prioridad
+(necesario para QA/CI). No ejecutes `source config.env` en shells compartidos
+donde trabajan varios agentes.
+
 WSL/Linux usan el mismo path; macOS puede usar `~/bin` o `/usr/local/bin`. Codex, Cline/Kimi, OpenCode y Mac AI ejecutan el mismo binario. Scripts y otros workflows pueden consumir HTTPS con claves propias. Revocar individualmente una clave comprometida.
+
+### Alta o recuperación de un agente en EVA (CT622)
+
+Requiere autorización específica del propietario (regla 06/08). El script
+versionado `services/infra-eva-assistant-bot/agent-notifications/provision-agent-key.py`
+es idempotente: conserva las claves existentes, crea backup `0600`, escribe
+`.env` de forma atómica con `0600` y nunca imprime claves en el resumen JSON.
+
+1. **Dry-run (sin cambios):**
+   `provision-agent-key.py --agent codex`
+2. **Aplicar en CT622** (vía el acceso de operador autorizado; añade `--secrets-file /opt/infra-eva-assistant-bot/.agent-notifications.secrets` para mantener la referencia privada):
+   `provision-agent-key.py --agent codex --secrets-file /opt/infra-eva-assistant-bot/.agent-notifications.secrets --apply`
+3. **Recrear solo los servicios de notificaciones** conservando imagen pinned y sin tocar PostgreSQL/Focalboard:
+   `cd /opt/infra-eva-assistant-bot && docker compose --project-name eva-storage-recovery -f docker-compose.agent-notifications.yml up -d --no-deps --pull never --force-recreate eva-api eva-agent-notifications`
+4. **Instalar la credencial en el cliente WSL** sin pasarla por logs ni archivos temporales legibles (stdout viaja cifrado por SSH directo a `install`):
+   ```bash
+   install -d -m 0700 ~/.config/agent-notify
+   ssh <operador-ct622> "python3 /ruta/provision-agent-key.py --agent codex --apply --emit-client-config codex 2>/dev/null" \
+     | install -m 0600 /dev/stdin ~/.config/agent-notify/config.codex.env
+   ```
+5. **Verificar:** comparar solo la huella `key_sha256_16` del resumen con
+   `sha256sum ~/.config/agent-notify/config.codex.env` (extrayendo el token en
+   memoria) y enviar una prueba autorizada con prefijo `[TEST]`:
+   `agent-notify --agent codex --project <proyecto> --task-id <issue> --event CUSTOM_MESSAGE --title "[TEST] ..." --wait`. Solo `DELIVERED` confirma el alta.
+6. **Display name opcional:** `codex` ya figura en `agent-identities.json`. Para
+   un agente nuevo con etiqueta propia, añadir su entrada al registry y desplegar
+   la imagen pinned correspondiente; sin entrada en el registry, EVA renderiza
+   su ID crudo autenticado sin inventar atribuciones.
 
 ## Uso
 
