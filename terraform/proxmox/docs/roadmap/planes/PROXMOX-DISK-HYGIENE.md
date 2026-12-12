@@ -2,6 +2,7 @@
 
 Rama `ops/proxmox-disk-hygiene`, worktree `/tmp/mailerblend-proxmox-disk-hygiene`,
 base `861d919dc8e657c3452151d3befa54d69fd94a03`.
+[PR #410](https://github.com/eduardo152030/mailerblend-platform-infra/pull/410).
 
 El incidente de CT 637 motiva retención segura, caché compartida, límites de
 logs y temporales, y validación posterior. El alcance es código y CI local
