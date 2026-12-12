@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Spawn a command with an isolated, locked and disposable TMPDIR.
+set -euo pipefail
+
+[[ $# -gt 0 ]] || { echo 'Usage: with-iac-tmp COMMAND [ARG...]' >&2; exit 2; }
+base=${IAC_TMP_ROOT:-/tmp/iac-build}
+if [[ ! -d "$base" || ! -w "$base" ]]; then
+    base=${TMPDIR:-/tmp}
+fi
+work=$(mktemp -d "$base/iac-XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+exec 9<"$work"
+flock -x 9
+export TMPDIR="$work" IAC_TMP_ACTIVE=1
+"$@"

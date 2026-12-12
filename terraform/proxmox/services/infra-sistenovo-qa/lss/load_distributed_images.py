@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 
 COMPONENTS = ("crm-api", "crm-ui", "signals-worker", "mock", "e2e")
@@ -40,6 +41,10 @@ def stable_reference(container):
 
 
 def main():
+    wrapper = Path(__file__).resolve().parents[3] / "scripts/with-iac-tmp"
+    if os.environ.get("IAC_TMP_ACTIVE") != "1" and wrapper.is_file():
+        os.execv(wrapper, [str(wrapper), sys.executable, *sys.argv])
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--execute", action="store_true")

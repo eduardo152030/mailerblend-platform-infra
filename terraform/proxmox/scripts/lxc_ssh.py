@@ -1,5 +1,5 @@
 """Public-key parsing and SSH bootstrap artifacts. Never reads private key files."""
-import base64,hashlib,json,struct,shutil
+import base64,hashlib,json,struct,shutil,subprocess
 from pathlib import Path
 
 def public_key(text):
@@ -26,6 +26,9 @@ def render(root,out,data,key_file,protected):
  if ip is None and not (network.get('dhcp') and mac):
   raise ValueError('Dynamic DHCP bootstrap requires a declared MAC')
  conf={'schema':1,'owner_public_key_file':str(key_file.resolve()),'ct_id':data['service']['vmid'],'hostname':data['service']['name'],'ip':ip.split('/')[0] if ip else None,'pve_host':'pve','key_fingerprint':fingerprint,'protected_ct_ids':sorted(protected),'docker':data['monitoring']['docker'],'dhcp':data['network'].get('dhcp',False),'fixture':bool(ip and ip.startswith(('192.0.2.','198.51.100.','203.0.113.')))}
+ profile='compact' if data['provisioning'].get('environment')=='qa' or 'qa' in data.get('tags',[]) else 'standard'
+ guest=subprocess.check_output([str(root/'scripts/install-ct-disk-hygiene.sh'),'--render',profile,str(conf['docker']).lower()],text=True)
+ (out/'disk-hygiene.sh').write_text(guest)
  if ip is None:conf['mac_address']=mac
  (out/'bootstrap.json').write_text(json.dumps(conf,indent=2)+'\n');(out/'bootstrap.json').chmod(0o600)
  return fingerprint
