@@ -362,5 +362,73 @@ class TestWorktreeLifecycle(unittest.TestCase):
             self.assertIn("primary checkout", direct.errors[0].lower())
 
 
+    def test_create_worktree_fenced_stale_generation_rejected(self):
+        """Test that a stale owner cannot create a worktree under run_guarded fencing."""
+        from workstream_coord.reservations import ReservationStore, StaleGenerationError
+
+        store = ReservationStore(db_path=self.base_dir / "reservations.db")
+        reservation_key = "worktree:feat/fenced-test"
+
+        # Owner A acquires gen 1 with a short TTL.
+        r_a = store.acquire(reservation_key, "agent-A", "ws-A", "proj-1", 0.0)
+        self.assertEqual(r_a.generation, 1)
+
+        # Owner B takes over (gen 2) — the old lease is already expired.
+        import time as _time
+        _time.sleep(0.05)
+        r_b = store.acquire(reservation_key, "agent-B", "ws-B", "proj-1", 60.0)
+        self.assertEqual(r_b.generation, 2)
+
+        # Owner A tries to create worktree with stale gen 1 — must raise StaleGenerationError.
+        worktree_dir = self.base_dir / "worktrees" / "feat-fenced-stale"
+        worktree_dir.parent.mkdir(parents=True)
+
+        with self.assertRaises(StaleGenerationError):
+            create_worktree(
+                repo_path=str(self.operator_dir),
+                branch="feat/fenced-test",
+                target_dir=str(worktree_dir),
+                store=store,
+                reservation_key=reservation_key,
+                owner_agent="agent-A",
+                generation=r_a.generation,
+            )
+
+        # Worktree directory and metadata must NOT exist.
+        self.assertFalse(worktree_dir.exists())
+        info = inspect_repo(str(self.primary_dir))
+        metadata_file = Path(info.git_common_dir) / "workstream-coord" / "feat_fenced-test.json"
+        self.assertFalse(metadata_file.exists())
+
+    def test_create_worktree_fenced_current_generation_succeeds(self):
+        """Test that the current owner can create a worktree under run_guarded fencing."""
+        from workstream_coord.reservations import ReservationStore
+
+        store = ReservationStore(db_path=self.base_dir / "reservations.db")
+        reservation_key = "worktree:feat/fenced-ok"
+
+        r_a = store.acquire(reservation_key, "agent-A", "ws-A", "proj-1", 60.0)
+
+        worktree_dir = self.base_dir / "worktrees" / "feat-fenced-ok"
+        worktree_dir.parent.mkdir(parents=True)
+
+        validation = create_worktree(
+            repo_path=str(self.operator_dir),
+            branch="feat/fenced-ok",
+            target_dir=str(worktree_dir),
+            store=store,
+            reservation_key=reservation_key,
+            owner_agent="agent-A",
+            generation=r_a.generation,
+        )
+
+        self.assertTrue(validation.allowed)
+        self.assertTrue(worktree_dir.exists())
+
+        info = inspect_repo(str(self.primary_dir))
+        metadata_file = Path(info.git_common_dir) / "workstream-coord" / "feat_fenced-ok.json"
+        self.assertTrue(metadata_file.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

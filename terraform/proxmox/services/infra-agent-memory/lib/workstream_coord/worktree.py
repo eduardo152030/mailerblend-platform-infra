@@ -284,6 +284,10 @@ def create_worktree(
     allow_existing_branch: bool = False,
     acknowledge_coordinate_required: bool = False,
     exclusive: bool = False,
+    store=None,
+    reservation_key: Optional[str] = None,
+    owner_agent: Optional[str] = None,
+    generation: Optional[int] = None,
 ) -> WorktreeValidation:
     """
     Create a new worktree after validation.
@@ -298,12 +302,17 @@ def create_worktree(
         fetch: If True, run git fetch origin main before validation.
         allow_existing_branch: If True, allow reusing an existing branch.
         acknowledge_coordinate_required: If True, proceed even if COORDINATE_REQUIRED.
+        store: Optional ReservationStore for fenced mutation execution.
+        reservation_key: Resource key identifying the reservation to verify.
+        owner_agent: Agent identity that must own the reservation.
+        generation: Exact generation that must match (prevents stale-owner writes).
 
     Returns:
         WorktreeValidation with allowed status and base SHA on success.
 
     Raises:
         WorktreeError: If worktree creation fails.
+        StaleGenerationError: If store is provided and the generation does not match.
     """
     # Validate first
     validation = validate_new_worktree(
@@ -354,36 +363,51 @@ def create_worktree(
     if validation.base_sha is None:
         raise WorktreeError("Validation succeeded but base_sha is None")
 
-    result = _run_git(
-        ["worktree", "add", "-b", branch, target_dir, validation.base_sha],
-        cwd=repo_path,
-        check=False,
-    )
-    if result.returncode != 0:
+    def _do_create() -> WorktreeValidation:
+        result = _run_git(
+            ["worktree", "add", "-b", branch, target_dir, validation.base_sha],
+            cwd=repo_path,
+            check=False,
+        )
+        if result.returncode != 0:
+            return WorktreeValidation(
+                allowed=False,
+                outcome=validation.outcome,
+                errors=[f"git worktree add failed: {result.stderr}"],
+                warnings=validation.warnings,
+            )
+
+        # Record metadata (base SHA + worktree path) in a compact JSON file
+        metadata_dir = os.path.join(repo_info.git_common_dir, "workstream-coord")
+        os.makedirs(metadata_dir, exist_ok=True)
+        metadata_path = os.path.join(metadata_dir, f"{branch.replace('/', '_')}.json")
+        metadata = {
+            "branch": branch,
+            "base_sha": validation.base_sha,
+            "worktree_path": os.path.abspath(target_dir),
+            "created_at": __import__("time").time(),
+        }
+        with open(metadata_path, "w") as f:
+            json.dump(metadata, f, indent=2)
+
         return WorktreeValidation(
-            allowed=False,
+            allowed=True,
             outcome=validation.outcome,
-            errors=[f"git worktree add failed: {result.stderr}"],
+            base_sha=validation.base_sha,
+            scope_decision=validation.scope_decision,
             warnings=validation.warnings,
         )
 
-    # Record metadata (base SHA + worktree path) in a compact JSON file
-    metadata_dir = os.path.join(repo_info.git_common_dir, "workstream-coord")
-    os.makedirs(metadata_dir, exist_ok=True)
-    metadata_path = os.path.join(metadata_dir, f"{branch.replace('/', '_')}.json")
-    metadata = {
-        "branch": branch,
-        "base_sha": validation.base_sha,
-        "worktree_path": os.path.abspath(target_dir),
-        "created_at": __import__("time").time(),
-    }
-    with open(metadata_path, "w") as f:
-        json.dump(metadata, f, indent=2)
+    if store is not None and reservation_key is not None and owner_agent is not None and generation is not None:
+        return store.run_guarded(reservation_key, owner_agent, generation, _do_create)
 
-    return WorktreeValidation(
-        allowed=True,
-        outcome=validation.outcome,
-        base_sha=validation.base_sha,
-        scope_decision=validation.scope_decision,
-        warnings=validation.warnings,
+    # Standalone advisory mode: no fencing reservation provided.
+    warnings = list(validation.warnings)
+    warnings.append(
+        "Worktree mutation ran without a fencing reservation; "
+        "pass store/reservation_key/owner_agent/generation for atomic protection."
     )
+    result = _do_create()
+    if result.allowed:
+        result.warnings.extend(warnings)
+    return result
