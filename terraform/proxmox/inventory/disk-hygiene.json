@@ -50,7 +50,7 @@
       "profile": "standard",
       "docker": true,
       "releases": "service-defined",
-      "adoption": "reconcile-pending"
+      "adoption": "blocked-rollback"
     },
     "infra-eva-assistant-bot": {
       "ct": 622,
@@ -93,7 +93,7 @@
       "profile": "standard",
       "docker": true,
       "releases": "service-defined",
-      "adoption": "reconcile-pending"
+      "adoption": "blocked-service-baseline"
     },
     "infra-journal-api": {
       "ct": 626,
@@ -192,14 +192,14 @@
       "profile": "compact",
       "docker": true,
       "releases": "managed",
-      "adoption": "integrated-qa"
+      "adoption": "partial-container-logging"
     },
     "infra-svc01": {
       "ct": 61211,
       "profile": "standard",
       "docker": true,
       "releases": "service-defined",
-      "adoption": "reconcile-pending"
+      "adoption": "blocked-hostname-mismatch"
     },
     "infra-voicebox": {
       "ct": 627,
