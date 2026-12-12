@@ -20,6 +20,24 @@ Cuando el propietario pida notificaciones, informes de cierre, resúmenes operat
 
 **Alertas automáticas de monitorización:** siguen siendo independientes de esta política; no se modifican por la activación de MCA como notificador.
 
+## Aprovisionamiento multi-agente y resolución de credenciales (#412)
+
+Cada agente usa exclusivamente su clave individual en
+`~/.config/agent-notify/config.<agente>.env` (permisos `0600`, con
+`AGENT_NOTIFY_URL`, `AGENT_NOTIFY_TOKEN` y `AGENT_NOTIFY_AGENT=<agente>`).
+`agent-notify --agent <agente>` carga ese archivo automáticamente si las
+variables de entorno no están definidas; nunca usa la clave de `mac-ai`
+(`config.env`) para autenticar a `codex` ni a otro agente. No hagas `source`
+de un `config.env` compartido en shells multi-agente.
+
+Para dar de alta o recuperar la clave de cualquier agente (`codex`, `kimi`,
+`opencode`, `wsl`, `automation`, etc.), con autorización específica del
+propietario, usa el script idempotente
+`services/infra-eva-assistant-bot/agent-notifications/provision-agent-key.py`
+(dry-run por defecto; `--apply` crea backup `0600` y actualiza
+`AGENT_NOTIFICATIONS_AGENT_KEYS` sin sobrescribir claves ajenas) y sigue el
+procedimiento completo del [runbook](../docs/runbooks/AGENT-NOTIFICATIONS.md#alta-o-recuperación-de-un-agente-en-eva-ct622).
+
 ## Contrato obligatorio para agentes
 
 1. Las notificaciones están desactivadas por defecto en tareas ordinarias. No enviar inicio, progreso, cierre, PR o pruebas sin petición explícita del propietario.

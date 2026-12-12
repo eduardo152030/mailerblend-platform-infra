@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -14,10 +15,63 @@ from pathlib import Path
 from uuid import uuid4
 
 
+AGENT_ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{1,63}")
+
+
+def parse_env_file(path: Path) -> dict[str, str]:
+    """Parse a dotenv file without executing shell code."""
+    values: dict[str, str] = {}
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].lstrip()
+        if "=" not in line:
+            raise ValueError(f"{path}: invalid line")
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        values[key] = value
+    return values
+
+
+def load_agent_config(agent: str, config_dir: Path | None = None) -> dict[str, str]:
+    """Resolve per-agent credentials so agents never borrow another agent's token.
+
+    Lookup order inside ``config_dir`` (default ``~/.config/agent-notify``):
+    1. ``config.<agent>.env`` (requires ``AGENT_NOTIFY_AGENT`` to match if present).
+    2. ``config.env`` only when explicitly bound to ``agent`` via
+       ``AGENT_NOTIFY_AGENT``, or unbound for ``mac-ai`` (historical default).
+    """
+    if not AGENT_ID_PATTERN.fullmatch(agent):
+        raise ValueError(f"invalid agent id: {agent!r}")
+    directory = config_dir or Path(
+        os.getenv("AGENT_NOTIFY_CONFIG_DIR", str(Path.home() / ".config/agent-notify"))
+    )
+    per_agent = directory / f"config.{agent}.env"
+    if per_agent.is_file():
+        values = parse_env_file(per_agent)
+        declared = values.get("AGENT_NOTIFY_AGENT")
+        if declared and declared != agent:
+            raise ValueError(f"{per_agent}: bound to agent {declared!r}, not {agent!r}")
+        return values
+    fallback = directory / "config.env"
+    if fallback.is_file():
+        values = parse_env_file(fallback)
+        declared = values.get("AGENT_NOTIFY_AGENT")
+        if declared == agent or (not declared and agent == "mac-ai"):
+            return values
+    return {}
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="agent-notify")
     p.add_argument("--agent", required=True)
     p.add_argument("--url", default=os.getenv("AGENT_NOTIFY_URL", ""))
+    p.add_argument("--config-dir", default=os.getenv("AGENT_NOTIFY_CONFIG_DIR"))
     p.add_argument("--status-id", help="query an existing notification instead of sending")
     p.add_argument("--project", default="")
     p.add_argument("--event", default="CUSTOM_MESSAGE")
@@ -102,11 +156,30 @@ def post_retry(url: str, token: str, agent: str, payload: dict) -> dict:
 
 def main() -> int:
     args = parser().parse_args()
-    token = os.getenv("AGENT_NOTIFY_TOKEN", "")
-    if not token or not args.url:
-        print(json.dumps({"ok": False, "error": "AGENT_NOTIFY_URL and AGENT_NOTIFY_TOKEN are required"}))
+    if not AGENT_ID_PATTERN.fullmatch(args.agent):
+        print(json.dumps({"ok": False, "error": "config_error", "detail": f"invalid agent id: {args.agent!r}"}))
         return 2
-    base = args.url.rstrip("/")
+    env_token = os.getenv("AGENT_NOTIFY_TOKEN", "")
+    if env_token and args.url:
+        file_config: dict[str, str] = {}
+    else:
+        try:
+            file_config = load_agent_config(
+                args.agent, Path(args.config_dir) if args.config_dir else None
+            )
+        except (OSError, UnicodeError, ValueError) as exc:
+            print(json.dumps({"ok": False, "error": "config_error", "detail": str(exc)}))
+            return 2
+    token = env_token or file_config.get("AGENT_NOTIFY_TOKEN", "")
+    url = args.url or file_config.get("AGENT_NOTIFY_URL", "")
+    if not token or not url:
+        print(json.dumps({
+            "ok": False,
+            "error": "AGENT_NOTIFY_URL and AGENT_NOTIFY_TOKEN are required",
+            "hint": f"expected {args.config_dir or '~/.config/agent-notify'}/config.{args.agent}.env",
+        }))
+        return 2
+    base = url.rstrip("/")
     if args.status_id:
         result = post_retry(base + "/status", token, args.agent, {"notification_id": args.status_id})
         print(json.dumps(result, ensure_ascii=False))
