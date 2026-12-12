@@ -9,15 +9,18 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
 if [[ "${1:-}" == probe-builder ]]; then
-    # Exercise the embedded BuildKit with two identical tiny, untagged builds.
+    # Exercise the embedded BuildKit with two identical tiny builds and one fixed probe tag.
     mkdir "$tmp/context"
     printf 'FROM scratch\nCOPY proof /proof\n' > "$tmp/context/Dockerfile"
     printf 'CT637 native builder probe\n' > "$tmp/context/proof"
     tar -C "$tmp/context" -cf "$tmp/context.tar" Dockerfile proof
     for attempt in 1 2; do
-        curl --fail-with-body --silent --show-error --max-time 60 --unix-socket /var/run/docker.sock \
+        if ! curl --fail-with-body --silent --show-error --max-time 60 --unix-socket /var/run/docker.sock \
             -H 'Content-Type: application/x-tar' --data-binary "@$tmp/context.tar" \
-            'http://localhost/build?version=2&outputs=%5B%7B%22type%22%3A%22cacheonly%22%7D%5D' > "$tmp/build-$attempt.json"
+            'http://localhost/build?version=2&t=mailerblend-ct637-builder-probe%3Astable' > "$tmp/build-$attempt.json"; then
+            cat "$tmp/build-$attempt.json" >&2
+            exit 1
+        fi
         python3 - "$tmp/build-$attempt.json" "$attempt" <<'PY'
 import json
 from pathlib import Path
@@ -36,6 +39,17 @@ PY
     exit 0
 fi
 
+if [[ "${1:-}" == recover-lss-router ]]; then
+    [[ "${2:-}" =~ ^[0-9a-f]{64}$ ]]
+    [[ "$(docker inspect -f '{{.Name}}' "$2")" == /lss-integrated-qa-router-1 ]]
+    [[ "$(docker inspect -f '{{.State.Health.Status}}' lss-integrated-qa-crm-api-1)" == healthy ]]
+    if [[ "$(docker inspect -f '{{.State.Running}}' "$2")" != true ]]; then
+        docker start "$2"
+    fi
+    [[ "$(docker inspect -f '{{.State.Running}}' "$2")" == true ]]
+    exit 0
+fi
+
 [[ "${1:-}" == restart && "${2:-}" == --authorized-ct637 ]]
 systemctl is-active --quiet docker
 dockerd --validate --config-file /etc/docker/daemon.json
@@ -49,11 +63,12 @@ bash "$root/health.sh"
 systemctl restart docker
 systemctl is-active --quiet docker
 # Keep stopped fixtures stopped. Recover prerequisites before the rest.
-for kind in storage apps; do
+for kind in storage apps ingress; do
     for id in "${ids[@]}"; do
         name=$(docker inspect -f '{{.Name}}' "$id")
         case "$name" in
             *postgres*|*redis*) group=storage ;;
+            *router*|*proxy*|*tls-upstream*) group=ingress ;;
             *) group=apps ;;
         esac
         if [[ "$group" == "$kind" && "$(docker inspect -f '{{.State.Running}}' "$id")" != true ]]; then
