@@ -345,6 +345,7 @@ def main():
     upload.add_argument("--keep", type=int, default=os.environ.get("IAC_RELEASE_KEEP"))
     upload.add_argument("--docker", action="store_true")
     upload.add_argument("--health-script", type=Path)
+    upload.add_argument("--health-empty-project")
     cleanup = actions.add_parser("retain")
     cleanup.add_argument("--keep", type=int, default=os.environ.get("IAC_RELEASE_KEEP", "2"))
     cleanup.add_argument("--docker", action="store_true")
@@ -374,6 +375,14 @@ def main():
             if args.keep is not None and not args.health_script:
                 parser.error("bounded publication requires --health-script")
             health = ["bash", str(args.health_script)] if args.health_script else None
+            if args.health_empty_project:
+                if not args.docker or not args.health_script:
+                    parser.error("empty-project check requires Docker and a health script")
+                health = ["bash", "-ec",
+                          'if [[ -f "$1" ]]; then exec bash "$1"; fi; '
+                          'ids=$(docker ps -aq --filter "label=com.docker.compose.project=$2"); '
+                          '[[ -z "$ids" ]] || { echo "QA project exists without a health script" >&2; exit 1; }',
+                          "release-health", str(args.health_script), args.health_empty_project]
             publish(args.root, releases, args.sha, args.archive_bytes, args.keep, args.docker, health)
         elif args.action == "historical":
             health = args.health[1:] if args.health[:1] == ["--"] else args.health
