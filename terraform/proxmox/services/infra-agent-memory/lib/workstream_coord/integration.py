@@ -215,11 +215,19 @@ def analyze_candidate(
                                     mcontent = mline[1:]
                                     if mcontent.strip():
                                         main_added_lines.add(mcontent)
-                            
+
                             # Skip if main added this line (conflict-side takeover scenario)
                             if content in main_added_lines:
                                 continue
-                        
+                        else:
+                            # base == target: skip lines introduced via a target-side merge parent
+                            # so the takeover check below reports them once as accidental removals.
+                            target_file_check = _run_git(
+                                ["show", f"{target_sha}:{file_path}"], cwd=repo_path, check=False
+                            )
+                            if target_file_check.returncode == 0 and content in target_file_check.stdout:
+                                continue
+
                         findings.append(
                             Finding(
                                 file_path=file_path,
