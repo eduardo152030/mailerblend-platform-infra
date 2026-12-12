@@ -26,6 +26,9 @@ protección nativa de rama en `main` (aceptado explícitamente por el Product Ow
   (`LEASE_MICROS = 90 * 1_000_000`); la expiración es perezosa, sin sweeper.
 - **Replay protection:** el spool HMAC del adapter (`bin/memory-adapter:280-470`) garantiza
   entrega at-most-once de páginas de eventos de memoria; NO protege mutaciones Git/externas.
+  Defecto verificado en `drain_spool` (`bin/memory-adapter:349-389`): solo se valida/entrega
+  el último registro spoolado y un scope vacío lanza `UnboundLocalError` — bloqueador para
+  telemetría multi-registro/scope vacío hasta corregir (ver D7).
 - **Checkpoints/handoffs:** las páginas `checkpoints/<task_id>.md` son mutables y sin CAS;
   nunca son locks. Los handoffs son de uso explícito, nunca auto-aceptados.
 - **L3:** la continuidad portable de run activo sigue bloqueada por #311 / T06-P (NO-GO).
@@ -56,7 +59,11 @@ vía HTTP autenticado (exclusión mutua de workstream) y un almacén local durab
 (`BEGIN IMMEDIATE`, archivo 0600 en directorio 0700, nunca páginas de memoria) para recursos
 de ingeniería en conflicto (paths, ramas, carril de integración). Cada adquisición incrementa
 una generación monotónica por recurso que actúa como **fencing token**: renovaciones, liberaciones
-y mutaciones con una generación anterior son rechazadas. Se distinguen tres niveles: **managed
+y mutaciones con una generación anterior son rechazadas. **Cada punto de mutación soportado
+(Rule 20 launcher, wrapper de worktree, chequeo pre-PR y coordinador de merge en el host WSL
+que comparte la DB SQLite local) debe serializar la validación de generación con el efecto
+side-effect: mantener el lock de reserva por recurso o ejecutar un compare-and-swap atómico
+sobre la ref/archivo Git condicionado a la generación esperada.** Se distinguen tres niveles: **managed
 enforcement** (entry points gestionados), **advisory detection** (hooks/scripts que avisan) y
 **direct Git/GitHub bypass** (fuera de entry points gestionados — riesgo residual documentado,
 sin claim de enforcement obligatorio repo-wide).
@@ -86,13 +93,26 @@ post-merge detecta si el merge introdujo reversiones semánticas no detectables 
 
 REUSE: el sobre HMAC-SHA256 versionado (`v1.0.0-overnight`) y el spool del adapter como
 journal de eventos de coordinación (claims, reservas, integraciones, reconciliaciones). No se
-introduce un canal de telemetría paralelo.
+introduce un canal de telemetría paralelo. **Bloqueador verificado:** `drain_spool`
+(`bin/memory-adapter:349-389`) tiene un defecto de indentación — el cuerpo de validación y
+entrega por registro (líneas 361–389) queda fuera del bucle `for record_file in records:`
+(línea 349), por lo que solo se valida y entrega el último registro spoolado, y un scope
+vacío lanza `UnboundLocalError`. No se debe depender de la reproducción del spool para
+telemetría de coordinación multi-registro o de scope vacío hasta que el defecto esté
+corregido y cubierto por pruebas de replay multi-registro + scope vacío (fix de
+implementación acotado programado por separado; no forma parte de este PR de docs).
 
 ## Consecuencias
 
 - La mayoría de capacidades son REUSE/EXTEND; solo #396, #401 y #404 requieren construcción nueva.
-- Todo enforcement es advisory salvo el claim upstream; el bypass por Git directo permanece
-  documentado como riesgo aceptado (sin protección nativa en `main`).
+- Los entry points gestionados locales (Rule 20 launcher, wrapper de worktree, chequeo
+  pre-PR, coordinador de merge en el host WSL con la DB SQLite local) hacen cumplir las
+  reservas dentro de su frontera de serialización (lock por recurso o compare-and-swap
+  atómico condicionado a la generación esperada); el bypass por Git/GitHub directo
+  permanece documentado como riesgo residual aceptado (sin protección nativa en `main`).
+- La telemetría de coordinación no puede depender de la reproducción del spool del adapter
+  hasta corregir el defecto de indentación de `drain_spool` (`bin/memory-adapter:349-389`)
+  y cubrirlo con pruebas multi-registro + scope vacío.
 - La evidencia de verificación se liga a SHAs exactos y se invalida al mover la base — costo
   de re-verificación cuando `main` avanza.
 - L3 portable continuity sigue NO-GO hasta T06-P; no se certifica por esta vía.
@@ -102,9 +122,16 @@ introduce un canal de telemetría paralelo.
 Fixtures semánticos independientes de conflictos textuales de merge (#401/#406):
 
 - **T01–T05:** candidato obsoleto basado en base antigua intenta revertir cambio aislado ya en `main`
-  (patrón #391) — clean merge, el fixture debe detectar la reversión.
+  (patrón #391 — candidato sustituido `2a166cf66d06060ba905408349ca6230a7ac73da`, revisado vs base
+  `3dced571`; habría eliminado −15 líneas de la sección Fase 7 en `CURRENT-STATUS.md`) — clean merge,
+  el fixture debe detectar la reversión.
 - **T06–T10:** dos ramas editan el mismo archivo de roadmap con adiciones adyacentes
-  (patrón #366/#388) — el merge resuelto debe preservar ambos conjuntos de líneas.
+  (patrones #366/#388 — candidatos sustituidos `b39614dd2521562debceed1c288590a149fcdce2` revisado
+  vs `3dced571`, que habría revertido `/opt/infra-agent-memory/secrets` a `/etc`; y
+  `76574949b0c8ca08e83273253bbb6518792d0463` revisado vs `73e19f9c`, main pre-#391/#366,
+  re-reconciliado en `6339043f`; también #382: `2b07d3c96ea67cac7e228151e8be166d30c5af31`
+  revisado vs `e675fac2`, re-reconciliado en `e888c2f8`) — el merge resuelto debe preservar ambos
+  conjuntos de líneas y no revertir los fixes ya integrados.
 - **T11–T15:** eliminación silenciosa en clean merge vs eliminación intencional — el fixture
   distingue remoción accidental (requiere revisión explícita) de deletion deliberada.
 - **T16–T20:** evidencia ligada a HEAD/base exacta; al mover la base, la evidencia se marca
