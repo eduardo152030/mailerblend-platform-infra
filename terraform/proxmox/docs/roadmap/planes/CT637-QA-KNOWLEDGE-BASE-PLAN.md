@@ -56,13 +56,24 @@ telegram_notifications:
   ],
   "detail": "summary",
   "current_agent": "mac-ai",
-  "status": "IN_PROGRESS",
+  "status": "COMPLETED",
   "task_id": "ct637-official-qa-kb-20261212",
   "project": "platform-infra",
   "periodic": false,
   "acceptance_required": true,
   "supervisor": "KIMI_MOONSHOT_AI",
-  "work_status": "IN_PROGRESS",
-  "notification_status": "PENDING"
+  "work_status": "COMPLETED",
+  "notification_status": "DELIVERED",
+  "deliveries": [
+    {
+      "event": "TASK_COMPLETED",
+      "occurrence_key": "9840699ab6c97f826d247c34c741be881e3ef0c1ed20786228cea93f4a3da34d",
+      "notification_id": "fc31c1c5-ad43-4c54-946b-b455641e9188",
+      "status": "DELIVERED",
+      "at": "2026-12-12T17:43:59+01:00",
+      "reconciled": false
+    }
+  ],
+  "completed_at": "2026-12-12T17:44:10+01:00"
 }
 <!-- AGENT_NOTIFICATIONS_INTENT_END -->
