@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Workstream coordination CLI for scope checking, reservations, and recovery.
+
+Exit codes:
+    0 = ALLOW/CLEAN/success
+    2 = usage/config error
+    3 = COORDINATE_REQUIRED / INTENTIONAL_DELETION_REVIEW_REQUIRED
+    4 = BLOCK_DUPLICATE_EXCLUSIVE / BLOCK_SEMANTIC_REGRESSION / TEXTUAL_CONFLICT / stale generation
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+# Ensure lib is on path for imports.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+
+from workstream_coord.integration import analyze_candidate
+from workstream_coord.reservations import (
+    ReservationConflict,
+    ReservationStore,
+    StaleGenerationError,
+)
+from workstream_coord.scope import ActiveScope, check_scope_overlap
+
+
+def cmd_scope_check(args: argparse.Namespace) -> int:
+    """Check scope overlap against active workstreams."""
+    try:
+        # Load active scopes from JSON file.
+        with open(args.active_json, "r") as f:
+            active_data = json.load(f)
+
+        active_scopes = []
+        for item in active_data:
+            active_scopes.append(
+                ActiveScope(
+                    workstream_id=item["workstream_id"],
+                    paths=item.get("paths", []),
+                    exclusive=item.get("exclusive", False),
+                    shared_components=item.get("shared_components", []),
+                    owner_agent=item.get("owner_agent", "unknown"),
+                )
+            )
+
+        # Parse candidate scope.
+        candidate_paths = [p.strip() for p in args.scope.split(",") if p.strip()]
+
+        decision = check_scope_overlap(candidate_paths, active_scopes, exclusive=args.exclusive)
+
+        if decision.outcome == "ALLOW":
+            print("ALLOW: No scope conflicts detected.")
+            return 0
+        elif decision.outcome == "COORDINATE_REQUIRED":
+            print(f"COORDINATE_REQUIRED: {decision.actionable_hint}")
+            for conflict in decision.conflicts:
+                print(f"  - {conflict.kind}: {conflict.candidate_path} vs {conflict.conflicting_path_or_pr}")
+            return 3
+        elif decision.outcome == "BLOCK_DUPLICATE_EXCLUSIVE":
+            print(f"BLOCK_DUPLICATE_EXCLUSIVE: {decision.actionable_hint}")
+            for conflict in decision.conflicts:
+                print(f"  - {conflict.kind}: {conflict.candidate_path} vs {conflict.conflicting_path_or_pr}")
+            return 4
+        else:
+            print(f"Unexpected outcome: {decision.outcome}")
+            return 2
+
+    except FileNotFoundError:
+        print(f"Error: Active JSON file not found: {args.active_json}", file=sys.stderr)
+        return 2
+    except json.JSONDecodeError as exc:
+        print(f"Error: Invalid JSON in {args.active_json}: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+
+def cmd_reserve(args: argparse.Namespace) -> int:
+    """Reserve a resource with a lease."""
+    try:
+        store = ReservationStore(db_path=Path(args.db))
+
+        # Namespace the resource key.
+        resource_key = args.resource
+        if not resource_key.startswith(f"{args.project}:"):
+            resource_key = f"{args.project}:{resource_key}"
+
+        reservation = store.acquire(
+            resource_key,
+            args.agent,
+            args.workstream_id,
+            args.project,
+            args.ttl,
+        )
+
+        print(f"RESERVED: {reservation.resource_key}")
+        print(f"  Owner: {reservation.owner_agent}")
+        print(f"  Generation: {reservation.generation}")
+        print(f"  Expires at: {reservation.expires_at}")
+        return 0
+
+    except ReservationConflict as exc:
+        print(f"BLOCK_CONFLICT: {exc}", file=sys.stderr)
+        return 4
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Verify a reservation is still active."""
+    try:
+        store = ReservationStore(db_path=Path(args.db))
+
+        # Namespace the resource key if project is provided.
+        resource_key = args.resource
+        if args.project and not resource_key.startswith(f"{args.project}:"):
+            resource_key = f"{args.project}:{resource_key}"
+
+        is_active = store.verify_active(resource_key, args.agent, args.generation)
+
+        if is_active:
+            print(f"ACTIVE: {resource_key} is actively reserved by {args.agent} at generation {args.generation}.")
+            return 0
+        else:
+            print(f"STALE_GENERATION: {resource_key} is not actively reserved by {args.agent} at generation {args.generation}.")
+            return 4
+
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+
+def cmd_recover_expired(args: argparse.Namespace) -> int:
+    """Recover an expired reservation."""
+    try:
+        from workstream_coord.recovery import takeover_expired_reservation
+
+        store = ReservationStore(db_path=Path(args.db))
+
+        # Namespace the resource key.
+        resource_key = args.resource
+        if not resource_key.startswith(f"{args.project}:"):
+            resource_key = f"{args.project}:{resource_key}"
+
+        reservation = takeover_expired_reservation(
+            store,
+            resource_key,
+            args.new_agent,
+            args.new_workstream_id,
+            args.project,
+            ttl_seconds=3600.0,  # Default 1 hour TTL for recovered reservations.
+        )
+
+        print(f"RECOVERED: {reservation.resource_key}")
+        print(f"  New owner: {reservation.owner_agent}")
+        print(f"  New generation: {reservation.generation}")
+        print(f"  Expires at: {reservation.expires_at}")
+        return 0
+
+    except ReservationConflict as exc:
+        print(f"BLOCK_CONFLICT: {exc}", file=sys.stderr)
+        return 4
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+
+def cmd_prepr_check(args: argparse.Namespace) -> int:
+    """Check a candidate branch for integration readiness."""
+    try:
+        report = analyze_candidate(
+            repo_path=args.repo,
+            head_sha=args.head,
+            target_ref=args.target,
+        )
+
+        if args.json_out:
+            with open(args.json_out, "w") as f:
+                f.write(report.to_json())
+            print(f"Report written to {args.json_out}")
+
+        if report.status == "CLEAN":
+            print("CLEAN: No semantic regressions detected.")
+            return 0
+        elif report.status == "INTENTIONAL_DELETION_REVIEW_REQUIRED":
+            print("INTENTIONAL_DELETION_REVIEW_REQUIRED: Review deleted lines before merging.")
+            for finding in report.findings:
+                if finding.classification == "INTENTIONAL_DELETION_REVIEW_REQUIRED":
+                    print(f"  - {finding.file_path}: {finding.content[:80]}")
+            return 3
+        elif report.status == "BLOCK_SEMANTIC_REGRESSION":
+            print("BLOCK_SEMANTIC_REGRESSION: Accidental removals detected.")
+            for finding in report.findings:
+                if finding.classification == "ACCIDENTAL_REMOVAL_SUSPECTED":
+                    print(f"  - {finding.file_path}: {finding.content[:80]}")
+            return 4
+        elif report.status == "TEXTUAL_CONFLICT":
+            print("TEXTUAL_CONFLICT: Merge conflicts detected.")
+            for finding in report.findings:
+                print(f"  - {finding.file_path}")
+            return 4
+        else:
+            print(f"Unexpected status: {report.status}")
+            return 2
+
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Workstream coordination CLI for scope checking, reservations, and recovery."
+    )
+    subparsers = parser.add_subparsers(dest="command", help="Subcommand to execute")
+
+    # scope-check
+    scope_parser = subparsers.add_parser("scope-check", help="Check scope overlap against active workstreams")
+    scope_parser.add_argument("--repo", required=True, help="Repository root path")
+    scope_parser.add_argument("--scope", required=True, help="Comma-separated list of candidate paths")
+    scope_parser.add_argument("--active-json", required=True, help="JSON file with active workstream scopes")
+    scope_parser.add_argument("--exclusive", action="store_true", help="Mark candidate scope as exclusive")
+    scope_parser.set_defaults(func=cmd_scope_check)
+
+    # reserve
+    reserve_parser = subparsers.add_parser("reserve", help="Reserve a resource with a lease")
+    reserve_parser.add_argument("--db", required=True, help="Path to reservations database")
+    reserve_parser.add_argument("--resource", required=True, help="Resource key (will be namespaced with project)")
+    reserve_parser.add_argument("--agent", required=True, help="Owner agent name")
+    reserve_parser.add_argument("--workstream-id", required=True, help="Workstream ID")
+    reserve_parser.add_argument("--project", required=True, help="Project namespace")
+    reserve_parser.add_argument("--ttl", required=True, type=float, help="Lease TTL in seconds")
+    reserve_parser.set_defaults(func=cmd_reserve)
+
+    # verify
+    verify_parser = subparsers.add_parser("verify", help="Verify a reservation is still active")
+    verify_parser.add_argument("--db", required=True, help="Path to reservations database")
+    verify_parser.add_argument("--resource", required=True, help="Resource key (will be namespaced with project)")
+    verify_parser.add_argument("--agent", required=True, help="Owner agent name")
+    verify_parser.add_argument("--generation", required=True, type=int, help="Generation to verify")
+    verify_parser.add_argument("--project", default="", help="Project namespace (optional)")
+    verify_parser.set_defaults(func=cmd_verify)
+
+    # recover-expired
+    recover_parser = subparsers.add_parser("recover-expired", help="Recover an expired reservation")
+    recover_parser.add_argument("--db", required=True, help="Path to reservations database")
+    recover_parser.add_argument("--resource", required=True, help="Resource key (will be namespaced with project)")
+    recover_parser.add_argument("--new-agent", required=True, help="New owner agent name")
+    recover_parser.add_argument("--new-workstream-id", required=True, help="New workstream ID")
+    recover_parser.add_argument("--project", required=True, help="Project namespace")
+    recover_parser.set_defaults(func=cmd_recover_expired)
+
+    # prepr-check
+    prepr_parser = subparsers.add_parser("prepr-check", help="Check a candidate branch for integration readiness")
+    prepr_parser.add_argument("--repo", required=True, help="Repository path")
+    prepr_parser.add_argument("--head", required=True, help="Candidate HEAD SHA")
+    prepr_parser.add_argument("--target", default="origin/main", help="Target branch ref (default: origin/main)")
+    prepr_parser.add_argument("--json-out", help="Write JSON report to file")
+    prepr_parser.set_defaults(func=cmd_prepr_check)
+
+    args = parser.parse_args()
+
+    if not args.command:
+        parser.print_help()
+        return 2
+
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

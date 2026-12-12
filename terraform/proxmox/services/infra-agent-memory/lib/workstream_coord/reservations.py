@@ -6,7 +6,9 @@ import stat
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional, TypeVar
+
+T = TypeVar("T")
 
 
 class ReservationError(Exception):
@@ -74,6 +76,14 @@ class ReservationStore:
         except OSError:
             pass
 
+        # Fail closed if the parent directory retains group/other permission bits.
+        parent_mode = stat.S_IMODE(os.lstat(parent).st_mode)
+        if parent_mode & 0o077 != 0:
+            raise PermissionError(
+                f"refusing to use database directory with insecure permissions: "
+                f"{parent} (mode {parent_mode:o})"
+            )
+
         # Reject symlinks via lstat.
         if self.db_path.exists() or self.db_path.is_symlink():
             st = os.lstat(self.db_path)
@@ -104,6 +114,14 @@ class ReservationStore:
             os.chmod(self.db_path, 0o600)
         except OSError:
             pass
+
+        # Fail closed if the database file retains group/other permission bits.
+        db_mode = stat.S_IMODE(os.lstat(self.db_path).st_mode)
+        if db_mode & 0o077 != 0:
+            raise PermissionError(
+                f"refusing to use database file with insecure permissions: "
+                f"{self.db_path} (mode {db_mode:o})"
+            )
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.db_path), isolation_level=None)
@@ -341,5 +359,74 @@ class ReservationStore:
                 and cur_owner == owner_agent
                 and cur_gen == generation
             )
+        finally:
+            conn.close()
+
+    def run_guarded(
+        self,
+        resource_key: str,
+        owner_agent: str,
+        generation: int,
+        mutation: Callable[[], T],
+        now: Optional[float] = None,
+    ) -> T:
+        """Execute a mutation while holding the reservation's write lock.
+
+        Opens a connection, executes BEGIN IMMEDIATE, verifies the active owner +
+        exact generation + unexpired lease, executes mutation() while still holding
+        the SQLite write lock (serializing against any concurrent takeover/renew/release
+        on the shared WSL authority), commits on success, and rolls back on exception.
+
+        This closes the TOCTOU race where a reservation could be taken over between
+        verification and the protected operation.
+
+        Args:
+            resource_key: The resource to verify ownership of.
+            owner_agent: The agent that must own the reservation.
+            generation: The exact generation that must match.
+            mutation: The callable to execute while holding the lock.
+            now: Optional timestamp for lease expiry check (defaults to time.time()).
+
+        Returns:
+            The result of mutation().
+
+        Raises:
+            StaleGenerationError: If the generation does not match or reservation is expired.
+            ReservationConflict: If the owner does not match.
+        """
+        now = now if now is not None else time.time()
+
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+
+            row = conn.execute(
+                """
+                SELECT owner_agent, generation, expires_at, released
+                FROM reservations WHERE resource_key = ?
+                """,
+                (resource_key,),
+            ).fetchone()
+
+            if row is None:
+                raise StaleGenerationError(resource_key, -1)
+
+            cur_owner, cur_gen, cur_expires, released = row
+            is_active = (not released) and (cur_expires > now)
+
+            if not is_active:
+                raise ReservationConflict(resource_key, cur_owner, cur_gen)
+
+            if cur_owner != owner_agent or cur_gen != generation:
+                raise StaleGenerationError(resource_key, cur_gen)
+
+            # Execute the mutation while still holding the write lock.
+            result = mutation()
+
+            conn.execute("COMMIT")
+            return result
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
         finally:
             conn.close()
