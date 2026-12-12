@@ -2217,8 +2217,10 @@ autoritativos ni primitivas de concurrencia.
 El sistema evalúa el scope declarado contra workstreams activos y devuelve uno:
 
 - **`ALLOW`:** sin solapamiento; el agente procede.
-- **`COORDINATE_REQUIRED`:** solapamiento parcial o adyacente; los agentes deben
-  coordinar antes de mutar (orden de integración, separación de hunks).
+- **`COORDINATE_REQUIRED`:** cualquier solapamiento que no cumpla la condición de
+  exclusividad duplicada — path idéntico o anidado con ambos scopes compartidos, o
+  uno compartido y otro exclusivo, componente compartido, PR concurrente o
+  solapamiento parcial/adyacente; los agentes deben coordinar antes de mutar.
 - **`BLOCK_DUPLICATE_EXCLUSIVE`:** dos workstreams reclaman exclusividad sobre el
   mismo recurso; se rechaza el segundo. Tareas independientes **nunca** se bloquean.
 
@@ -2330,9 +2332,9 @@ Este archivo será discoverable automáticamente porque:
 
 ### Métricas de este documento
 
-- **Reglas incluidas**: 21 (01-21)
+- **Reglas incluidas inline**: 19 (01-18 y 21; las reglas 19 y 20 permanecen canónicas en `.clinerules/`)
 - **Workflows incluidos**: 2 (lxc-docs, lxc-swap)
-- **Secciones totales**: 24 (21 reglas + discovery + recovery + final notes)
+- **Secciones totales**: 22 (19 reglas inline + discovery + recovery + final notes)
 - **Fuente**: `.clinerules/` directory
 - **Formato**: Markdown con frontmatter YAML para VS Code native custom instructions
 
