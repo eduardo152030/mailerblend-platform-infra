@@ -256,21 +256,99 @@ class ProvisionAgentKeyTests(unittest.TestCase):
         self.assertEqual(rotated_kimi[0]["key_sha256_16"] != restored[0]["key_sha256_16"], True)
         self.assertIn("opencode", self.read_keys())
 
-    def test_summary_file_matches_emitted_client_token(self):
-        summary = self.dir / "summary.json"
+    def test_stderr_summary_matches_emitted_client_token(self):
         out, err = io.StringIO(), io.StringIO()
         argv = [
             "provision-agent-key.py", "--agent", "codex", "--env-file", str(self.env),
-            "--summary-file", str(summary), "--apply", "--emit-client-config", "codex",
+            "--apply", "--emit-client-config", "codex",
         ]
         with patch.object(sys, "argv", argv), redirect_stdout(out), redirect_stderr(err):
             self.assertEqual(0, provisioner.main())
         payload = out.getvalue()
         token = dict(l.split("=", 1) for l in payload.splitlines() if "=" in l)["AGENT_NOTIFY_TOKEN"]
-        saved = json.loads(summary.read_text())
+        saved = json.loads(err.getvalue())
         self.assertEqual(provisioner.fingerprint(token), saved["agents"][0]["key_sha256_16"])
-        self.assertNotIn(token, summary.read_text())
-        self.assertNotIn("AGENT_NOTIFY_TOKEN", err.getvalue())
+        self.assertNotIn(token, err.getvalue())
+
+    def test_restore_first_provisioning_without_keys_var_and_dry_run_validates_secrets(self):
+        first_env = self.dir / "first.env"
+        first_env.write_text("POSTGRES_DB=eva\n", encoding="utf-8")
+        backup = first_env.with_name("first.env.bak")
+        backup.write_text("POSTGRES_DB=eva\n", encoding="utf-8")
+        provisioner.provision(first_env, ["codex"], apply=True)
+        results, _ = provisioner.provision(first_env, ["codex"], apply=True, restore_backup=backup)
+        self.assertEqual("removed", results[0]["status"])
+        self.assertIn("POSTGRES_DB=eva\n", first_env.read_text(encoding="utf-8"))
+        self.assertEqual({}, json.loads(provisioner.parse_env_lines(first_env.read_text())["AGENT_NOTIFICATIONS_AGENT_KEYS"]))
+        self.secrets.write_text("not-a-dotenv-line\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            provisioner.provision(self.env, ["codex"], apply=False, secrets_path=self.secrets)
+
+
+class RolloutScriptMockedSSHTests(unittest.TestCase):
+    def test_server_only_execute_and_compose_failure_propagation(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp)
+            env_file = d / ".env"
+            secrets = d / ".secrets"
+            env_file.write_text('AGENT_NOTIFICATIONS_AGENT_KEYS={"kimi":"k"}\n', encoding="utf-8")
+            secrets.write_text("", encoding="utf-8")
+            bin_dir = d / "bin"
+            bin_dir.mkdir()
+            fake_ssh = bin_dir / "ssh"
+            fake_ssh.write_text(
+                "#!/usr/bin/env bash\n"
+                "cmd=\"${@: -1}\"\n"
+                "if [[ \"$cmd\" == *\"docker compose\"* ]]; then [[ \"${MOCK_COMPOSE_FAIL:-0}\" == 1 ]] && exit 1; exit 0; fi\n"
+                "if [[ \"$cmd\" == *\"docker inspect\"* ]]; then\n"
+                "  if [[ \"$cmd\" == *eva-postgres* ]]; then echo postgres-id; elif [[ \"$cmd\" == *eva-api* ]]; then echo healthy; else echo focalboard-id; fi\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [[ \"$cmd\" == *\"grep ^EVA_BACKEND_IMAGE=\"* ]]; then\n"
+                "  echo 'EVA_BACKEND_IMAGE=eva-backend:sha-292c117ac4c506be380a519715155e46077ce241'; exit 0\n"
+                "fi\n"
+                "if [[ \"$cmd\" == *\"python3 -\"* ]]; then\n"
+                "  args_str=\"${cmd#*python3 - }\"\n"
+                "  args_str=\"${args_str//$MOCK_REMOTE_ENV/$MOCK_LOCAL_ENV}\"\n"
+                "  args_str=\"${args_str//$MOCK_REMOTE_SECRETS/$MOCK_LOCAL_SECRETS}\"\n"
+                "  eval \"set -- $args_str\"\n"
+                "  exec python3 - \"$@\"\n"
+                "fi\n"
+                "exit 1\n",
+                encoding="utf-8",
+            )
+            fake_ssh.chmod(0o755)
+            env = dict(
+                os.environ,
+                PATH=f"{bin_dir}:{os.environ['PATH']}",
+                HOME=str(d),
+                MOCK_REMOTE_ENV="/opt/infra-eva-assistant-bot/.env",
+                MOCK_LOCAL_ENV=str(env_file),
+                MOCK_REMOTE_SECRETS="/opt/infra-eva-assistant-bot/.agent-notifications.secrets",
+                MOCK_LOCAL_SECRETS=str(secrets),
+            )
+            script = ROOT / "scripts/rollout-eva-agent-key.sh"
+            ok = subprocess.run(
+                [str(script), "--execute", "--agent", "codex", "--authorized-by", "mock-412"],
+                env=env, capture_output=True, text=True, timeout=20,
+            )
+            self.assertEqual(0, ok.returncode, ok.stderr)
+            summary = json.loads(next(l for l in ok.stdout.splitlines() if l.startswith("{")))
+            self.assertEqual("created", summary["agents"][0]["status"])
+            client_dir = d / "client"
+            with_client = subprocess.run(
+                [str(script), "--execute", "--agent", "kimi", "--authorized-by", "mock-412", "--install-client-config", str(client_dir)],
+                env=env, capture_output=True, text=True, timeout=20,
+            )
+            self.assertEqual(0, with_client.returncode, with_client.stderr)
+            self.assertEqual(0o600, stat.S_IMODE((client_dir / "config.kimi.env").stat().st_mode))
+            self.assertEqual([], list(client_dir.glob("*.incoming.*")))
+            failed = subprocess.run(
+                [str(script), "--execute", "--agent", "codex", "--authorized-by", "mock-412"],
+                env={**env, "MOCK_COMPOSE_FAIL": "1"}, capture_output=True, text=True, timeout=20,
+            )
+            self.assertNotEqual(0, failed.returncode, "compose failure must propagate")
 
 
 if __name__ == "__main__":

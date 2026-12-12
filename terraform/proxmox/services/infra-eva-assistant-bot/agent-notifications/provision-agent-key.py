@@ -190,7 +190,7 @@ def _provision_locked(
     try:
         keys = json.loads(env_values.get(KEYS_VAR, "{}"))
         backup_keys = (
-            json.loads(parse_env_lines(restore_backup.read_text(encoding="utf-8"))[KEYS_VAR])
+            json.loads(parse_env_lines(restore_backup.read_text(encoding="utf-8")).get(KEYS_VAR, "{}"))
             if restore_backup is not None else None
         )
     except (json.JSONDecodeError, KeyError) as exc:
@@ -243,18 +243,19 @@ def _provision_locked(
 
     secrets_changed = False
     secret_text = ""
-    if apply and secrets_path is not None:
+    if secrets_path is not None:
         secret_text = secrets_path.read_text(encoding="utf-8") if secrets_path.exists() else ""
         current_secrets = parse_env_lines(secret_text)
-        for agent in dict.fromkeys(agents):
-            var = secret_var_name(agent)
-            if agent in keys:
-                if current_secrets.get(var) != keys[agent]:
-                    secret_text = upsert_env_line(secret_text, var, keys[agent])
+        if apply:
+            for agent in dict.fromkeys(agents):
+                var = secret_var_name(agent)
+                if agent in keys:
+                    if current_secrets.get(var) != keys[agent]:
+                        secret_text = upsert_env_line(secret_text, var, keys[agent])
+                        secrets_changed = True
+                elif var in current_secrets:
+                    secret_text = remove_env_line(secret_text, var)
                     secrets_changed = True
-            elif var in current_secrets:
-                secret_text = remove_env_line(secret_text, var)
-                secrets_changed = True
 
     if apply and changed:
         encoded = json.dumps(keys, separators=(",", ":"), ensure_ascii=False)
@@ -279,7 +280,6 @@ def main() -> int:
     parser.add_argument("--restore-backup", type=Path, help="restore only the requested agent keys from a backup .env")
     parser.add_argument("--emit-client-config", metavar="AGENT", help="print client dotenv for AGENT on stdout")
     parser.add_argument("--write-client-config", type=Path, help="write client dotenv atomically (0600) to PATH")
-    parser.add_argument("--summary-file", type=Path, help="write the secret-free JSON summary atomically (0600) to PATH")
     args = parser.parse_args()
 
     if (args.emit_client_config or args.write_client_config) and (
@@ -301,8 +301,6 @@ def main() -> int:
             rotate=args.rotate, secrets_path=args.secrets_file, restore_backup=args.restore_backup,
         )
         summary = json.dumps({"ok": True, "applied": args.apply, "agents": results})
-        if args.summary_file:
-            atomic_write_private(args.summary_file, summary + "\n", backup=False)
         if args.emit_client_config or args.write_client_config:
             agent = args.agent[0]
             token = effective.get(agent)
@@ -310,15 +308,12 @@ def main() -> int:
                 raise ValueError(f"no active credential for {agent}")
             if args.emit_client_config:
                 sys.stdout.write(format_client_config(agent, token, args.url))
-                if not args.summary_file:
-                    print(summary, file=sys.stderr)
+                print(summary, file=sys.stderr)
             else:
                 atomic_write_private(args.write_client_config, format_client_config(agent, token, args.url), backup=True)
-                if not args.summary_file:
-                    print(summary)
+                print(summary)
             return 0
-        if not args.summary_file:
-            print(summary)
+        print(summary)
         return 0
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))

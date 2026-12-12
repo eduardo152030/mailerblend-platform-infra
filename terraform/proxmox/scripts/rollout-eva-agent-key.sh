@@ -39,7 +39,7 @@ snapshot_unrelated() {
   remote sh -c "'set -e; docker inspect eva-postgres --format \"{{.Id}}\"; docker inspect focalboard --format \"{{.Id}}\"'"
 }
 recreate_and_wait() {
-  remote sh -c "'cd $COMPOSE_DIR && docker compose --project-name eva-storage-recovery -f docker-compose.agent-notifications.yml up -d --no-deps --pull never --force-recreate eva-api eva-agent-notifications >/dev/null'"
+  remote sh -c "'cd $COMPOSE_DIR && docker compose --project-name eva-storage-recovery -f docker-compose.agent-notifications.yml up -d --no-deps --pull never --force-recreate eva-api eva-agent-notifications >/dev/null'" || return 1
   remote sh -c "'for i in 1 2 3 4 5 6; do
     s=\$(docker inspect eva-api --format \"{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}\")
     [ \"\$s\" = healthy ] && exit 0
@@ -69,8 +69,8 @@ if [[ "$MODE" == --rollback ]]; then
   BEFORE=$(mktemp)
   snapshot_unrelated > "$BEFORE"
   remote python3 - --agent "$AGENT" --env-file "$COMPOSE_DIR/.env" \
-    --secrets-file "$COMPOSE_DIR/.agent-notifications.secrets" --summary-file "$SUMMARY" \
-    --restore-backup "$BACKUP" --apply < "$PROVISIONER"
+    --secrets-file "$COMPOSE_DIR/.agent-notifications.secrets" \
+    --restore-backup "$BACKUP" --apply < "$PROVISIONER" > "$SUMMARY"
   cat "$SUMMARY"
   recreate_and_wait
   verify_untouched "$BEFORE"
@@ -83,17 +83,19 @@ snapshot_unrelated > "$BEFORE"
 PINNED=$(remote sh -c "'grep ^EVA_BACKEND_IMAGE= $COMPOSE_DIR/.env'")
 [[ "$PINNED" =~ ^EVA_BACKEND_IMAGE=eva-backend:sha-[0-9a-f]{40}$ ]] || { echo "Refusing unpinned image" >&2; exit 1; }
 
-EMIT=()
 if [[ -n "$CLIENT_DIR" ]]; then
   install -d -m 0700 "$CLIENT_DIR"
   STAGE=$(mktemp "$CLIENT_DIR/.config.$AGENT.env.incoming.XXXXXX")
   chmod 0600 "$STAGE"
-  EMIT=(--emit-client-config "$AGENT")
 fi
 
-if ! remote python3 - --agent "$AGENT" --env-file "$COMPOSE_DIR/.env" \
-    --secrets-file "$COMPOSE_DIR/.agent-notifications.secrets" --summary-file "$SUMMARY" \
-    ${EMIT[@]+"${EMIT[@]}"} --apply < "$PROVISIONER" > "${STAGE:-/dev/null}"; then
+if ! if [[ -n "$STAGE" ]]; then
+  remote python3 - --agent "$AGENT" --env-file "$COMPOSE_DIR/.env" \
+    --secrets-file "$COMPOSE_DIR/.agent-notifications.secrets" --emit-client-config "$AGENT" --apply < "$PROVISIONER" > "$STAGE" 2> "$SUMMARY"
+else
+  remote python3 - --agent "$AGENT" --env-file "$COMPOSE_DIR/.env" \
+    --secrets-file "$COMPOSE_DIR/.agent-notifications.secrets" --apply < "$PROVISIONER" > "$SUMMARY"
+fi; then
   echo "Provisioning failed; no credential installed" >&2
   exit 1
 fi
