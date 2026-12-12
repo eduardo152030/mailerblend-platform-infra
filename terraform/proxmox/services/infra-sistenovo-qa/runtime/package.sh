@@ -2,6 +2,10 @@
 # Package checked-out source and separately built QA artifacts. No deployments.
 set -euo pipefail
 
+if [[ "${IAC_TMP_ACTIVE:-}" != 1 ]]; then
+  exec "$(dirname "$0")/../../../scripts/with-iac-tmp" bash "$0" "$@"
+fi
+
 [[ $# == 6 ]] || { printf 'Uso: %s <crmapi> <crm-ui> <lambda> <preview> <bundle.mjs> <salida>\n' "$0" >&2; exit 2; }
 api=$(realpath "$1")
 ui=$(realpath "$2")
@@ -32,6 +36,7 @@ paths=("$prefix/scripts/sistenovo-qa.py" "$prefix/$crm/api" "$prefix/$crm/compos
 for migration in "${base_migrations[@]}"; do paths+=("$prefix/$crm/database-schemas/$migration"); done
 git -C "$api" archive HEAD "${paths[@]}" | tar -xf - -C "$stage" --strip-components=2
 git -C "$ui" archive HEAD "$prefix/$crm/compose/crm-ui" | tar -xf - -C "$stage" --strip-components=2
+git -C "$repo" archive HEAD "$prefix/scripts/release-storage.py" | tar -xf - -C "$stage" --strip-components=2
 git -C "$repo" archive HEAD "$prefix/services/infra-sistenovo-qa/runtime" | tar -xf - -C "$stage" --strip-components=4
 install -m 0644 "$bundle" "$stage/runtime/lead-handler.mjs"
 install -m 0644 "$stage/$crm/database-schemas/15_webform_intake_receipts.sql" "$stage/runtime/"

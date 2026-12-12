@@ -27,7 +27,7 @@ python3 scripts/generate-lxc-inventory.py --check >> "$notes_dir/inventory.log" 
 step='pruebas de inventario'
 python3 -m unittest discover -s tests/inventory -q > "$notes_dir/tests.log" 2>&1
 step='validación de Terraform'
-terraform validate -no-color > "$notes_dir/validate.log" 2>&1
+./scripts/terraform-cached validate -no-color > "$notes_dir/validate.log" 2>&1
 
 step='lectura de la CA de PVE mediante SSH estricto'
 ssh -o ConnectTimeout=10 -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
@@ -38,11 +38,11 @@ export SSL_CERT_FILE="$notes_dir/pve-ca.pem"
 
 step='plan acotado de Terraform con TLS estricto'
 target="proxmox_virtual_environment_container.svc[\"$service\"]"
-terraform plan -input=false -no-color -parallelism=1 \
+./scripts/terraform-cached plan -input=false -no-color -parallelism=1 \
   -var=proxmox_tls_insecure=false -target="$target" \
   -out="$notes_dir/notes.tfplan" > "$notes_dir/plan.log" 2>&1
 step='exportación del plan a JSON'
-terraform show -json "$notes_dir/notes.tfplan" > "$notes_dir/plan.json" 2> "$notes_dir/show.log"
+./scripts/terraform-cached show -json "$notes_dir/notes.tfplan" > "$notes_dir/plan.json" 2> "$notes_dir/show.log"
 
 step='validación del alcance del plan'
 if ! python3 scripts/validate-lxc-notes-plan.py "$notes_dir/plan.json" \

@@ -1,23 +1,28 @@
 SHELL := /usr/bin/env bash
 
+TERRAFORM := ./scripts/terraform-cached
+
 PROM_IP ?= 192.168.1.110
 
-.PHONY: fmt validate plan apply destroy-all deploy-all node-exporter-all prom-reconcile status
+.PHONY: init fmt validate plan apply destroy-all deploy-all node-exporter-all prom-reconcile status
+
+init:
+	$(TERRAFORM) init
 
 fmt:
-	terraform fmt -recursive
+	$(TERRAFORM) fmt -recursive
 
 validate:
-	terraform validate
+	$(TERRAFORM) validate
 
 plan:
-	terraform plan
+	$(TERRAFORM) plan
 
 apply:
-	terraform apply -parallelism=1
+	$(TERRAFORM) apply -parallelism=1
 
 destroy-all:
-	terraform destroy
+	$(TERRAFORM) destroy
 
 status:
 	@echo "==> Inventory services:"

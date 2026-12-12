@@ -10,7 +10,7 @@ SSH=['ssh','-o','UserKnownHostsFile='+str(Path.home()/'.ssh/known_hosts'),'-o','
 parser=argparse.ArgumentParser();parser.add_argument('--attempt',default='02');parser.add_argument('--resume-prepared',action='store_true');cli=parser.parse_args();assert cli.attempt.isdigit()
 BOOT=Path.home()/'.local/share/mailerblend-recovery/new-lxc/voicebox-d063/terraform/ssh-bootstrap.auto.tfvars.json'
 def review(plan,before,after):
- d=json.loads(subprocess.check_output(['terraform','show','-json',str(plan)],cwd=ROOT))
+ d=json.loads(subprocess.check_output([str(ROOT/'scripts/terraform-cached'),'show','-json',str(plan)],cwd=ROOT))
  rows=[x for x in d['resource_changes'] if x['change']['actions']!=['no-op']]
  assert len(rows)==1 and rows[0]['address']=='proxmox_virtual_environment_container.svc["infra-voicebox"]'
  c=rows[0]['change'];assert c['actions']==['update']
@@ -18,7 +18,7 @@ def review(plan,before,after):
  assert c['before']['memory']==[{'dedicated':before,'swap':512}] and c['after']['memory']==[{'dedicated':after,'swap':512}]
 def apply(plan,label):
  with (PRIVATE/(label+'.apply.private.txt')).open('w') as log:
-  subprocess.run(['terraform','apply','-input=false','-parallelism=1',str(plan)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
+  subprocess.run([str(ROOT/'scripts/terraform-cached'),'apply','-input=false','-parallelism=1',str(plan)],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
 assert json.loads((PRIVATE/'restore-before/restore-check.json').read_text())['result']=='PASS'
 assert cli.resume_prepared or not (PRIVATE/'execution-started.json').exists(),'Reconcile existing attempt; never repeat generation silently'
 review(PRIVATE/'to6144.tfplan',3072,6144)
@@ -30,7 +30,7 @@ try:
   current=subprocess.check_output(SSH+['pct config 627'],text=True);assert '\nmemory: 6144\n' in current
   subprocess.run(SSH+['test ! -e /root/voicebox-d067/run'+cli.attempt],check=True)
  rollback=PRIVATE/'rollback3072.tfplan'
- args=['terraform','plan','-input=false','-parallelism=1','-target=proxmox_virtual_environment_container.svc["infra-voicebox"]','-var-file='+str(BOOT),'-var=voicebox_pilot_memory_mib=3072','-out='+str(rollback)]
+ args=[str(ROOT/'scripts/terraform-cached'),'plan','-input=false','-parallelism=1','-target=proxmox_virtual_environment_container.svc["infra-voicebox"]','-var-file='+str(BOOT),'-var=voicebox_pilot_memory_mib=3072','-out='+str(rollback)]
  with (PRIVATE/'rollback3072.plan.private.txt').open('w') as log:subprocess.run(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
  review(rollback,6144,3072)
  cmd=['systemd-run','--unit=voicebox-d067-pilot-'+cli.attempt,'--collect','--wait','--setenv=D067_RESULT_DIR=/root/voicebox-d067/run'+cli.attempt,'--property=RuntimeMaxSec=7200','--property=TimeoutStopSec=150','--property=ExecStopPost=/bin/bash /root/voicebox-d067/restore.sh','/usr/bin/python3','-u','/root/voicebox-d067/run_on_pve.py']
@@ -49,7 +49,7 @@ finally:
     # Saved plans evaluate file() again. If docs/manifests changed, refresh and
     # re-review only the exact authorized memory rollback; never broaden scope.
     refreshed=PRIVATE/'rollback3072-refreshed.tfplan'
-    cmd=['terraform','plan','-input=false','-parallelism=1','-target=proxmox_virtual_environment_container.svc["infra-voicebox"]','-var-file='+str(BOOT),'-var=voicebox_pilot_memory_mib=3072','-out='+str(refreshed)]
+    cmd=[str(ROOT/'scripts/terraform-cached'),'plan','-input=false','-parallelism=1','-target=proxmox_virtual_environment_container.svc["infra-voicebox"]','-var-file='+str(BOOT),'-var=voicebox_pilot_memory_mib=3072','-out='+str(refreshed)]
     with (PRIVATE/'rollback3072-refreshed.plan.private.txt').open('w') as log:subprocess.run(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True)
     review(refreshed,6144,3072);apply(refreshed,'rollback3072-refreshed')
    shutil.copyfile(PRIVATE/'inventory-before.yml',ROOT/'inventory/services/infra-voicebox.yml')

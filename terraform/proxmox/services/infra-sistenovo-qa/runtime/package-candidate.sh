@@ -2,6 +2,10 @@
 # Package local, committed deployment sources and prebuilt artifacts. Does not install.
 set -euo pipefail
 
+if [[ "${IAC_TMP_ACTIVE:-}" != 1 ]]; then
+  exec "$(dirname "$0")/../../../scripts/with-iac-tmp" bash "$0" "$@"
+fi
+
 [[ $# == 6 ]] || { printf 'Uso: %s <web-repo> <dist> <lambda-repo> <handler> <artifact-dir> <archive>\n' "$0" >&2; exit 2; }
 web=$(realpath "$1")
 dist=$(realpath "$2")
@@ -34,6 +38,7 @@ base_migrations=(00_crm_schema_v2_robusto.sql 01_patch_contacto_nombre_denorm.sq
 paths=("$prefix/scripts/sistenovo-qa.py" "$prefix/$crm/api" "$prefix/$crm/compose/sistenovo-qa")
 for migration in "${base_migrations[@]}"; do paths+=("$prefix/$crm/database-schemas/$migration"); done
 git -C "$repo" archive HEAD "${paths[@]}" | tar -xf - -C "$stage" --strip-components=2
+git -C "$repo" archive HEAD "$prefix/scripts/release-storage.py" | tar -xf - -C "$stage" --strip-components=2
 git -C "$repo" archive HEAD "$prefix/services/infra-sistenovo-qa/runtime" | tar -xf - -C "$stage" --strip-components=4
 rm -- "$stage/runtime/private-edge.conf" "$stage/runtime/private-edge-upstream.conf" "$stage/runtime/route53-private-qa.json"
 install -m 0644 "$handler" "$stage/runtime/lead-handler.mjs"

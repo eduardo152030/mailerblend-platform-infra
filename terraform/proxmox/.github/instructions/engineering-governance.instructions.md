@@ -789,6 +789,15 @@ Nunca ejecutes comandos interactivos o imperativos en producción.
 Si algo requiere un comando manual, primero pregúntate: ¿puedo escribirlo
 como un bloque Terraform o como un script versionado en `scripts/`?
 
+## Higiene de disco y retención
+
+Para toda automatización de despliegue en Proxmox, aplica el
+[estándar de higiene de disco](../../docs/runbooks/PROXMOX-DISK-HYGIENE.md).
+Usa retención con referencias y verificación de salud, una caché de
+Terraform compartida fuera de releases y presupuestos de temporales y logs.
+Conserva las releases activas y referenciadas, los datos persistentes y
+los volúmenes. Prohíbe el prune indiscriminado.
+
 ## Prohibido
 
 - **`pct shell`** — nunca entres en un CT de producción.

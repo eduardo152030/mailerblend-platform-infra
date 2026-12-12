@@ -4,7 +4,10 @@ set -euo pipefail
 ROOT=$(git rev-parse --show-toplevel)/terraform/proxmox
 RULES="$ROOT/services/infra-excraper/security/enrichment.nft"
 SERVER="$ROOT/tests/crm/tcp_test_server.py"
-TMP=$(mktemp -d /tmp/lss-nft-test-XXXXXX)
+if [[ "${IAC_TMP_ACTIVE:-}" != 1 ]]; then
+  exec "$(dirname "$0")/../../scripts/with-iac-tmp" bash "$0" "$@"
+fi
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/lss-nft-test-XXXXXX")
 PIDS=()
 cleanup() {
   for pid in "${PIDS[@]:-}"; do kill "$pid" 2>/dev/null || true; done

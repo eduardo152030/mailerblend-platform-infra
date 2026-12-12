@@ -79,7 +79,7 @@ run "new_ct_plan" {
   }
 }
 '''.replace('KEY',key).replace('CT',str(s['vmid'])).replace('CORES',str(data['resources']['cpu'])).replace('DOCKER',str(data['monitoring']['docker']).lower()))
- run(['terraform','fmt','-recursive'],module)
+ run([str(ROOT/'scripts/terraform-cached'),'fmt','-recursive'],module)
  manifest={'schema':1,'status':'PREPARED_NOT_DEPLOYED','service_key':key,'ct_id':s['vmid'],'hostname':s['name'],'declared':data,'provider_version':re.search(r'provider "registry.terraform.io/bpg/proxmox" \{.*?version\s*=\s*"([^"]+)"',(ROOT/'.terraform.lock.hcl').read_text(),re.S).group(1),'same_module_source_hashes':{p.name:sha(p) for p in ROOT.glob('*.tf')},'files':{str(p.relative_to(output)):sha(p) for p in output.rglob('*') if p.is_file() and '__pycache__' not in str(p)},'fixture':fixture,'no_production_state_copied':True,'operator_station':operator_station}
  (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n');print('PREPARED',output,'CT',s['vmid'],'(not deployed)')
 
@@ -87,12 +87,9 @@ def validate_bundle(output):
  output=output.resolve();manifest=json.loads((output/'manifest.json').read_text());assert manifest['status']=='PREPARED_NOT_DEPLOYED'
  for name,digest in manifest['files'].items():assert sha(output/name)==digest,'Bundle drift: '+name
  module=output/'terraform';log=output/'validation.log'
- # Reuse installed provider binaries, but never the production Terraform state.
- providers=ROOT/'.terraform/providers';target=module/'.terraform/providers'
- if providers.exists() and not target.exists():target.parent.mkdir(exist_ok=True);target.symlink_to(providers.resolve(),target_is_directory=True)
  transcript=[]
  try:
-  for args in [['terraform','fmt','-check','-recursive'],['terraform','init','-backend=false','-input=false','-upgrade=false'],['terraform','validate','-no-color'],['terraform','test','-test-directory=tests/provisioning','-verbose','-no-color']]:
+  for args in [[str(ROOT/'scripts/terraform-cached'),'fmt','-check','-recursive'],[str(ROOT/'scripts/terraform-cached'),'init','-backend=false','-input=false','-upgrade=false'],[str(ROOT/'scripts/terraform-cached'),'validate','-no-color'],[str(ROOT/'scripts/terraform-cached'),'test','-test-directory=tests/provisioning','-verbose','-no-color']]:
    p=subprocess.run(args,cwd=module,capture_output=True,text=True);transcript.append('$ '+' '.join(args)+'\n'+p.stdout+p.stderr);log.write_text('\n'.join(transcript));log.chmod(0o600)
    assert p.returncode==0,'Validation failed; inspect private validation.log'
  except Exception:raise

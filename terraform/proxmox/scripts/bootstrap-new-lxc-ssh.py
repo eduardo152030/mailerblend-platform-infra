@@ -73,6 +73,9 @@ class Controller:
   except Exception:
    if stage['stage']!='DONE':self.guest('rollback')
    raise
+  profile=self.base/'disk-hygiene.sh'
+  if profile.is_file():
+   self.pve(['pct','exec',str(c['ct_id']),'--','bash','-s','--','--apply',c['hostname']],profile.read_text())
   result={'ct_id':c['ct_id'],'result':'PASS','key_fingerprint':self.fingerprint,'owner_key_access':'VERIFIED','password_authentication':'no','keyboard_interactive':'no','root_login':'prohibit-password','host_identity_source':'trusted PVE pct exec, not keyscan','console_recovery_preserved':True,'stage_before':stage['stage'],'guest_prepare_writes':stage['writes']}
   receipt=self.base/'verified.json';text=json.dumps(result,indent=2)+'\n'
   if not receipt.exists() or receipt.read_text()!=text:receipt.write_text(text);receipt.chmod(0o600)

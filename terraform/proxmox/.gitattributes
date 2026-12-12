@@ -1,3 +1,9 @@
 # Unified patches require a single-space marker for empty context lines.
 # Preserve their syntax while retaining whitespace checks for actual source files.
 services/infra-voicebox/**/*.patch whitespace=-blank-at-eol
+
+# Runtime data is never part of a Git archive used for deployment.
+.terraform export-ignore
+*.tfstate export-ignore
+*.tfstate.* export-ignore
+*.tfplan export-ignore

@@ -1,0 +1,221 @@
+{
+  "profiles": {
+    "compact": {
+      "journal": "256M",
+      "runtime": "64M",
+      "build_cache": "1GB"
+    },
+    "standard": {
+      "journal": "512M",
+      "runtime": "128M",
+      "build_cache": "2GB"
+    },
+    "existing-eva": {
+      "journal": null,
+      "runtime": null,
+      "build_cache": "1GB"
+    }
+  },
+  "services": {
+    "infra-agent-memory": {
+      "ct": 640,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-auth": {
+      "ct": 639,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-blackbox": {
+      "ct": 616,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-composable-crm": {
+      "ct": 618,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-diagrams": {
+      "ct": 634,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-eva-assistant-bot": {
+      "ct": 622,
+      "profile": "existing-eva",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending",
+      "exception": "Journal propio de EVA, 1 GiB."
+    },
+    "infra-eva-ui": {
+      "ct": 636,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-excraper": {
+      "ct": 620,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-gestoria": {
+      "ct": 623,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-grafana": {
+      "ct": 611,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-hola": {
+      "ct": 613,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-journal-api": {
+      "ct": 626,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-journal-db": {
+      "ct": 625,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-journal-web": {
+      "ct": 624,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-knowledge": {
+      "ct": 633,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-llm": {
+      "ct": 630,
+      "profile": "standard",
+      "docker": false,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending",
+      "exception": "Datos de modelos e interfaz fuera de temporales."
+    },
+    "infra-mail": {
+      "ct": 632,
+      "profile": "standard",
+      "docker": false,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-mailerblend-edge": {
+      "ct": 615,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-modeling": {
+      "ct": 635,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-orbit": {
+      "ct": 617,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-project-gestion": {
+      "ct": 621,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-prom": {
+      "ct": 610,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-pulpo": {
+      "ct": 619,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-sistenovo-edge": {
+      "ct": 638,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-sistenovo-qa": {
+      "ct": 637,
+      "profile": "compact",
+      "docker": true,
+      "releases": "managed",
+      "adoption": "integrated-qa"
+    },
+    "infra-svc01": {
+      "ct": 61211,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending"
+    },
+    "infra-voicebox": {
+      "ct": 627,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending",
+      "exception": "Artefactos y modelos de Voicebox persistentes."
+    },
+    "infra-webui": {
+      "ct": 631,
+      "profile": "standard",
+      "docker": true,
+      "releases": "service-defined",
+      "adoption": "reconcile-pending",
+      "exception": "Datos de modelos e interfaz fuera de temporales."
+    }
+  }
+}

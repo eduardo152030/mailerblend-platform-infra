@@ -20,14 +20,14 @@ groups:
     expr: "(\n  node_filesystem_avail_bytes{job=\"node_exporter\",mountpoint=\"/\"\
       ,fstype!~\"tmpfs|overlay|squashfs|aufs|ramfs\"} /\n  node_filesystem_size_bytes{job=\"\
       node_exporter\",mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs|aufs|ramfs\"\
-      }\n) * 100 < 15\n"
+      }\n) * 100 < 30\n"
     for: 10m
     labels:
       severity: warning
       resource: disk
     annotations:
       summary: Disco casi lleno en {{ $labels.instance }}
-      description: 'Queda menos del 15% libre en /. Valor actual: {{ printf "%.2f"
+      description: 'Queda menos del 30% libre en /. Valor actual: {{ printf "%.2f"
         $value }}%.'
       ct_id: '{{ if $labels.ct_id }}{{ $labels.ct_id }}{{ else }}{{ $labels.vmid }}{{
         end }}'
@@ -75,14 +75,14 @@ groups:
     expr: "(\n  node_filesystem_avail_bytes{job=\"node_exporter\",mountpoint=\"/\"\
       ,fstype!~\"tmpfs|overlay|squashfs|aufs|ramfs\"} /\n  node_filesystem_size_bytes{job=\"\
       node_exporter\",mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs|aufs|ramfs\"\
-      }\n) * 100 < 5\n"
+      }\n) * 100 < 15\n"
     for: 5m
     labels:
       severity: critical
       resource: disk
     annotations:
       summary: Disco crítico en {{ $labels.service }}
-      description: 'Espacio libre en / <5% durante 5m. Valor: {{ printf "%.2f" $value
+      description: 'Espacio libre en / <15% durante 5m. Valor: {{ printf "%.2f" $value
         }}%.'
       ct_id: '{{ if $labels.ct_id }}{{ $labels.ct_id }}{{ else }}{{ $labels.vmid }}{{
         end }}'

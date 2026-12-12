@@ -155,7 +155,7 @@ def main():
         upstream = json.loads((ROOT / "services/infra-sistenovo-qa/lss/upstream-artifacts.json").read_text())
         for item in upstream["artifacts"].values():
             execute(["docker", "image", "pull", item["image_reference"]], ROOT, log)
-        with tempfile.TemporaryDirectory(prefix="lss-reproducibility-", dir="/tmp") as temporary:
+        with tempfile.TemporaryDirectory(prefix="lss-reproducibility-") as temporary:
             for name, (context, dockerfile, revision_arg) in COMPONENTS.items():
                 builds = []
                 for round_number in (1, 2):

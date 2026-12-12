@@ -18,7 +18,7 @@ for n in ['infra-llm','infra-webui']:
  except AssertionError:pass
  else:raise AssertionError('Invalid gateway accepted')
 assert (ROOT/'services/ia-local/docker-compose.yml').resolve()==(ROOT/'services/infra-webui/compose/docker-compose.yml').resolve()
-P=Path.home()/'.local/share/mailerblend-recovery/ia-chat/terraform';before=json.loads((P/'before-import.tfstate').read_text());after=json.loads(subprocess.check_output(['terraform','state','pull'],cwd=ROOT))
+P=Path.home()/'.local/share/mailerblend-recovery/ia-chat/terraform';before=json.loads((P/'before-import.tfstate').read_text());after=json.loads(subprocess.check_output([str(ROOT/'scripts/terraform-cached'),'state','pull'],cwd=ROOT))
 def old(d):
  return {r['type']+'.'+r['name']:{i['index_key']:i for i in r['instances'] if i['index_key'] not in ['infra-llm','infra-webui']} for r in d['resources']}
 assert old(before)==old(after),'Legacy Terraform state altered'

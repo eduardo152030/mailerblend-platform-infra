@@ -52,13 +52,13 @@ unset credentials
 export SSL_CERT_FILE="$run/pve-root-ca.pem"
 
 address="proxmox_virtual_environment_container.svc[\"$service\"]"
-if ! terraform plan -input=false -parallelism=1 -no-color -lock-timeout=10s -state="$state" \
+if ! ./scripts/terraform-cached plan -input=false -parallelism=1 -no-color -lock-timeout=10s -state="$state" \
   -var-file="$variables" -var-file="$bundle/terraform/ssh-bootstrap.auto.tfvars.json" \
   -var-file="$run/auth-override.tfvars.json" -target="$address" -out="$run/create.tfplan" > "$run/plan.log" 2>&1; then
   printf 'Fallo en el plan privado: %s\n' "$run/plan.log" >&2
   exit 1
 fi
-terraform show -json "$run/create.tfplan" | python3 -c '
+./scripts/terraform-cached show -json "$run/create.tfplan" | python3 -c '
 import json, sys
 p=json.load(sys.stdin)
 assert p["variables"]["proxmox_api_token"]["value"] is None
@@ -71,7 +71,7 @@ assert a["vm_id"] == int(sys.argv[2]) and a["node_name"] == "pve"
 assert a["unprivileged"] is True and a["features"][0]["keyctl"] is True and a["features"][0]["nesting"] is True
 print("Plan verificado CT%s: 1 alta, 0 cambios, 0 destrucciones." % a["vm_id"])
 ' "$address" "$ctid" "$service"
-if ! terraform apply -input=false -parallelism=1 -no-color -lock-timeout=10s -state="$state" \
+if ! ./scripts/terraform-cached apply -input=false -parallelism=1 -no-color -lock-timeout=10s -state="$state" \
   "$run/create.tfplan" > "$run/apply.log" 2>&1; then
   printf 'Fallo en el apply privado: %s\n' "$run/apply.log" >&2
   exit 1
