@@ -1,4 +1,4 @@
-"""Apply the pinned Research candidate on CT637 under the shared QA lock."""
+"""Import pinned inactive n8n workflows with environment-specific bindings."""
 import argparse
 import fcntl
 import hashlib
@@ -61,8 +61,11 @@ QA_E4B = dict(QA, INFERENCE_URL="http://router:8090/v1/chat/completions",
 def render(workflow, profile, packs):
     if set(profile) != set(QA):
         raise SystemExit("Incomplete provider profile")
+    if profile == QA_E4B and packs != "GUARDIAN":
+        raise SystemExit("Current E4B relay only accepts GUARDIAN")
     if profile not in (QA, QA_E4B):
-        if profile["ENVIRONMENT"] != "PRODUCTION" or profile["SOURCE"] == "SYNTHETIC":
+        if (profile["ENVIRONMENT"] != "PRODUCTION" or profile["SOURCE"] == "SYNTHETIC"
+                or profile["ANALYSIS_MODE"] != "LOCAL_INFERENCE"):
             raise SystemExit("Invalid commercial source")
         for key, value in profile.items():
             if key.endswith(("_URL", "_ORIGIN")):
@@ -70,6 +73,8 @@ def render(workflow, profile, packs):
                 if (url.scheme != "https" or not url.hostname or url.username or url.password
                         or url.fragment or url.query or not re.fullmatch(r"https://[a-zA-Z0-9./:_-]+", value)):
                     raise SystemExit("Provider requires an approved HTTPS endpoint")
+                if key == "CRM_ORIGIN" and url.path:
+                    raise SystemExit("CRM origin must not include a path")
             elif not re.fullmatch(r"[a-zA-Z0-9_.-]+", value) or "MOCK" in value.upper():
                 raise SystemExit("Invalid production provider")
     selected = packs.split(",")
@@ -134,7 +139,7 @@ def reconcile(workflow, backup_dir, apply):
         if previous and current() != previous:
             import_graph(previous)
         raise
-    return action + "D_INACTIVE"
+    return "UPDATED_INACTIVE" if previous else "CREATED_INACTIVE"
 
 
 def bind_reminders(workflow, apply):
@@ -196,6 +201,10 @@ def main():
     lock_path = "/tmp/lss-qa-heavy.lock"
     backup_dir = Path("/opt/lss-qa/backups")
     if args.production_profile:
+        if args.qa_e4b:
+            raise SystemExit("QA profile cannot target production")
+        if NAME == REMINDERS:
+            TARGET = "I5ZFvl8PWNBxQorw"
         config = json.loads(args.production_profile.read_text())
         profile = config["providers"]
         if profile.get("ENVIRONMENT") != "PRODUCTION" or args.approve_production_sha256 != args.sha256:
@@ -206,21 +215,26 @@ def main():
         backup_dir = Path("/opt/infra-pulpo/backups")
     with open(lock_path, "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if not args.rollback:
+        if args.rollback:
+            if current() is None:
+                raise SystemExit("Rollback requires an existing inactive target")
+            if args.production_profile and "mock-providers:" in json.dumps(workflow):
+                raise SystemExit("QA snapshot cannot be restored in production")
+        else:
             if NAME == RESEARCH:
                 workflow = render(workflow, profile, args.packs)
             if args.production_profile:
                 bindings = config["credentials"]
-                available = query("SELECT json_build_object('id',id,'name',name) FROM credentials_entity WHERE type='httpHeaderAuth'")
-                if NAME == REMINDERS:
-                    raise SystemExit("Existing production reminder is bound to its original ID")
+                kind = "telegramApi" if NAME == REMINDERS else "httpHeaderAuth"
+                available = query(f"""SELECT json_build_object('id',id,'name',name)
+                    FROM credentials_entity WHERE type='{kind}'""")
                 for node in workflow["nodes"]:
                     if "credentials" in node:
-                        key = node["credentials"]["httpHeaderAuth"]["id"]
+                        key = node["credentials"][kind]["id"]
                         credential = bindings[key]
                         if credential not in available:
                             raise SystemExit("Missing environment credential")
-                        node["credentials"]["httpHeaderAuth"] = credential
+                        node["credentials"][kind] = credential
             elif NAME == REMINDERS:
                 bind_reminders(workflow, args.apply)
             else:
