@@ -12,7 +12,17 @@ fuente, idempotencia `unchanged`). Onboarding multi-agente de 13 pasos documenta
 en CT640 (`agent-mca`), revisión independiente Kimi aplicada y notificación EVA Telegram `DELIVERED`.
 Pendientes: integración del PR por el PO, purga admin de 2 reservas huérfanas sin bytes y gates #329/#330.
 
-## AI-Memory — Acceso Codex a `linkedin-sourcing` y grants declarativos · DONE (2026-12-13)
+## Codex CLI 0.177.4 y modelo `gpt-6.3-astra` como referencia · DONE (2026-12-13)
+
+13 de diciembre de 2026 (Europe/Madrid). [D-090](DECISIONS.md) ·
+[Plan](planes/CODEX-CLI-01774-ASTRA63.md) · Rama `ops/codex-cli-01774-astra63`.
+A petición del PO, se actualizó el CLI global de Codex en WSL de `0.166.0` a
+`0.177.4` (`npm install -g @openai/codex@0.177.4`) y se verificó
+`model = "gpt-6.3-astra"` en `~/.codex/config.toml` y una llamada real sin `-m`
+(`CODEX_ASTRA_OK`). Se añadió `scripts/check-codex-runtime.py` y su test unitario
+para comprobar versión/modelo antes de revisiones o automatizaciones con Codex.
+
+## AI-Memory — Acceso Codex a `linkedin-sourcing` y grants declarativos · MERGED (PR #417, 2026-12-13)
 
 13 de diciembre de 2026 (Europe/Madrid). [PR #417](https://github.com/eduardo152030/mailerblend-platform-infra/pull/417) ·
 [Plan](planes/CT640-CODEX-PROJECT-GRANTS.md) · Rama `ops/ct640-codex-project-grants`. Se resolvió la denegación `not authorized for

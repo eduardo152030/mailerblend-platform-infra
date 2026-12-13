@@ -1,3 +1,14 @@
+## D-090 · Runtime de referencia de Codex: CLI 0.177.4 y `gpt-6.3-astra`
+
+13 de diciembre de 2026 (Europe/Madrid). El Product Owner indicó: «asegúrate que
+siempre usemos el code `gpt-6.3-astra` vía CLI `0.177.4`». Se actualizó el CLI
+global `@openai/codex` de `0.166.0` a `0.177.4` en WSL (nvm) y se verificó
+`model = "gpt-6.3-astra"` en `~/.codex/config.toml` sin modificar credenciales.
+Toda revisión independiente o automatización con Codex debe usar `codex-cli >=
+0.177.4` (referencia fijada en `0.177.4`) y `gpt-6.3-astra` sin sobrescritura
+`-m` salvo aprobación expresa del PO. Verificador versionado:
+`scripts/check-codex-runtime.py`. [Plan](planes/CODEX-CLI-01774-ASTRA63.md).
+
 ## Fase 7 · Agent Memory y Continuity · decisión del propietario
 
 5 de diciembre de 2026 (Europe/Madrid). AM-001 aprobado para PoC con
