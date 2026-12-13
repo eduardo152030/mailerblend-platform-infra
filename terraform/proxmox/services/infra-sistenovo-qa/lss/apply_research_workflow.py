@@ -61,8 +61,6 @@ QA_E4B = dict(QA, INFERENCE_URL="http://router:8090/v1/chat/completions",
 def render(workflow, profile, packs):
     if set(profile) != set(QA):
         raise SystemExit("Incomplete provider profile")
-    if profile == QA_E4B and packs != "GUARDIAN":
-        raise SystemExit("Current E4B relay only accepts GUARDIAN")
     if profile not in (QA, QA_E4B):
         if (profile["ENVIRONMENT"] != "PRODUCTION" or profile["SOURCE"] == "SYNTHETIC"
                 or profile["ANALYSIS_MODE"] != "LOCAL_INFERENCE"):

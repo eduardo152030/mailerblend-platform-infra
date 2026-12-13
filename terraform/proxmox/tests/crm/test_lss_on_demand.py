@@ -331,6 +331,28 @@ class SocketTests(IsolatedState):
         self.assertEqual(receipt["phase"], "completed")
         self.assertEqual(call("submit", "first", input=fixture), receipt)
 
+    def test_sync_request_bypasses_queue_dispatch(self):
+        from inference_supervisor import common
+
+        self.verified.touch()
+        context = multiprocessing.get_context("fork")
+        ready, started, finish = (context.Event() for _ in range(3))
+        server = context.Process(target=unix_server, args=(self.directory, ready, started, finish, True))
+        server.start()
+        self.addCleanup(server.join, 5)
+        self.addCleanup(server.terminate)
+        self.assertTrue(ready.wait(5))
+        fixture = {"fixture": "synthetic-guardian", "evidence": common["SYNTHETIC_EVIDENCE"]}
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(3)
+            client.connect(str(self.directory / "supervisor.sock"))
+            client.sendall(json.dumps(fixture).encode() + b"\n")
+            self.assertTrue(started.wait(5))
+            finish.set()
+            response = json.loads(client.recv(4096))
+        self.assertEqual(response["status"], 200)
+        self.assertEqual(response["body"]["signal_hash"], fixture["evidence"]["signal_hash"])
+
 
 class SharedAdmissionTests(IsolatedState):
     def test_consumer_failure_blocks_qa_and_next_consumer(self):
@@ -373,6 +395,7 @@ class MTlsTests(IsolatedState):
             options = ["-extfile", "san"] if name == "server" else []
             openssl("x509", "-req", "-in", name + ".csr", "-CA", "ca.crt", "-CAkey", "ca.key",
                     "-CAcreateserial", "-days", "1", "-out", name + ".crt", *options)
+        time.sleep(1)
         fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert((self.directory / "client.crt").read_text())).hexdigest()
         self.verified.touch()
         context = multiprocessing.get_context("fork")
@@ -563,6 +586,253 @@ class SharedIngressTests(IsolatedState):
                 with self.assertRaises(UpstreamUncertain):
                     proxy.forward("uncertain", "POST", target, headers, request, lambda *_: None, lambda _: None)
                 self.assertEqual(read_state(self.directory / "consumer.json"), {"request_id": "uncertain"})
+            finally:
+                backend.shutdown()
+                thread.join(5)
+
+    def test_forward_post_sse_auth_and_marker_cleanup(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        from shared_ingress_server import IngressHandler
+
+        seen = []
+
+        class FakeUpstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", 0))
+                body = self.rfile.read(length) if length else b""
+                seen.append((self.path, self.headers.get("Authorization"), body))
+                result = b'data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(result)))
+                self.end_headers()
+                self.wfile.write(result)
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), FakeUpstream) as backend:
+            thread = Thread(target=backend.serve_forever, daemon=True)
+            thread.start()
+            try:
+                ingress_server = ThreadingHTTPServer(("127.0.0.1", 0), IngressHandler)
+                ingress_server.backend_port = backend.server_port
+                ingress_server.state_dir = self.directory
+                ingress_thread = Thread(target=ingress_server.serve_forever, daemon=True)
+                ingress_thread.start()
+                try:
+                    import urllib.request
+                    request_body = b'{"stream":true}'
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{ingress_server.server_port}/v1/chat/completions",
+                        data=request_body,
+                        headers={"Authorization": "Bearer test-token", "Content-Type": "application/json"},
+                        method="POST"
+                    )
+                    with urllib.request.urlopen(req, timeout=5) as response:
+                        self.assertEqual(response.status, 200)
+                        content = response.read()
+                        self.assertIn(b"data:", content)
+                        self.assertIn(b"[DONE]", content)
+
+                    self.assertEqual(len(seen), 1)
+                    path, auth, body = seen[0]
+                    self.assertEqual(path, "/v1/chat/completions")
+                    self.assertEqual(auth, "Bearer test-token")
+                    self.assertEqual(body, request_body)
+
+                    cutoff = time.monotonic() + 2
+                    while read_state(self.directory / "consumer.json") is not None and time.monotonic() < cutoff:
+                        time.sleep(0.01)
+                    self.assertIsNone(read_state(self.directory / "consumer.json"))
+                finally:
+                    ingress_server.shutdown()
+                    ingress_thread.join(5)
+            finally:
+                backend.shutdown()
+                thread.join(5)
+
+    def test_request_json_blocks_admission(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        from shared_ingress_server import IngressHandler
+
+        write_state(self.directory / "request.json", {"phase": "active"})
+
+        class FakeUpstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), FakeUpstream) as backend:
+            thread = Thread(target=backend.serve_forever, daemon=True)
+            thread.start()
+            try:
+                ingress_server = ThreadingHTTPServer(("127.0.0.1", 0), IngressHandler)
+                ingress_server.backend_port = backend.server_port
+                ingress_server.state_dir = self.directory
+                ingress_thread = Thread(target=ingress_server.serve_forever, daemon=True)
+                ingress_thread.start()
+                try:
+                    import urllib.request
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{ingress_server.server_port}/v1/chat/completions",
+                        data=b'{"test":true}',
+                        headers={"Content-Type": "application/json"},
+                        method="POST"
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(req, timeout=5)
+                    self.assertEqual(ctx.exception.code, 429)
+                finally:
+                    ingress_server.shutdown()
+                    ingress_thread.join(5)
+            finally:
+                backend.shutdown()
+                thread.join(5)
+
+    def test_confirm_termination_json_sse_and_5xx(self):
+        from shared_ingress_server import confirm_termination
+        from shared_ingress import UpstreamUncertain
+
+        self.assertTrue(confirm_termination("POST", "/v1/chat/completions", 200, b'{"choices":[{"finish_reason":"stop"}]}'))
+        self.assertTrue(confirm_termination("POST", "/v1/chat/completions", 200, b'data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'))
+        self.assertTrue(confirm_termination("GET", "/health", 200, b'{"status":"ok"}'))
+
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 500, b'{"error":"internal"}')
+
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 200, b'{"choices":[]}')
+
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 200, b'data: {"partial":true}\n\n')
+
+    def test_negative_content_length_rejected(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        import urllib.request
+
+        from shared_ingress_server import IngressHandler
+
+        class FakeUpstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), FakeUpstream) as backend:
+            thread = Thread(target=backend.serve_forever, daemon=True)
+            thread.start()
+            try:
+                ingress_server = ThreadingHTTPServer(("127.0.0.1", 0), IngressHandler)
+                ingress_server.backend_port = backend.server_port
+                ingress_server.state_dir = self.directory
+                ingress_thread = Thread(target=ingress_server.serve_forever, daemon=True)
+                ingress_thread.start()
+                try:
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{ingress_server.server_port}/v1/chat/completions",
+                        data=b'{"test":true}',
+                        headers={"Content-Type": "application/json"},
+                        method="POST"
+                    )
+                    req.add_header("Content-Length", "-1")
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(req, timeout=5)
+                    self.assertEqual(ctx.exception.code, 400)
+                finally:
+                    ingress_server.shutdown()
+                    ingress_thread.join(5)
+            finally:
+                backend.shutdown()
+                thread.join(5)
+
+    def test_oserror_returns_502_without_details(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        import urllib.request
+
+        from shared_ingress_server import IngressHandler
+
+        class FakeUpstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                raise OSError("simulated upstream failure")
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), FakeUpstream) as backend:
+            thread = Thread(target=backend.serve_forever, daemon=True)
+            thread.start()
+            try:
+                ingress_server = ThreadingHTTPServer(("127.0.0.1", 0), IngressHandler)
+                ingress_server.backend_port = backend.server_port
+                ingress_server.state_dir = self.directory
+                ingress_thread = Thread(target=ingress_server.serve_forever, daemon=True)
+                ingress_thread.start()
+                try:
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{ingress_server.server_port}/v1/chat/completions",
+                        data=b'{"test":true}',
+                        headers={"Content-Type": "application/json"},
+                        method="POST"
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as ctx:
+                        urllib.request.urlopen(req, timeout=5)
+                    self.assertEqual(ctx.exception.code, 502)
+                finally:
+                    ingress_server.shutdown()
+                    ingress_thread.join(5)
+            finally:
+                backend.shutdown()
+                thread.join(5)
+
+    def test_connection_closed_after_response(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        import socket
+
+        from shared_ingress_server import IngressHandler
+
+        class FakeUpstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), FakeUpstream) as backend:
+            thread = Thread(target=backend.serve_forever, daemon=True)
+            thread.start()
+            try:
+                ingress_server = ThreadingHTTPServer(("127.0.0.1", 0), IngressHandler)
+                ingress_server.backend_port = backend.server_port
+                ingress_server.state_dir = self.directory
+                ingress_thread = Thread(target=ingress_server.serve_forever, daemon=True)
+                ingress_thread.start()
+                try:
+                    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                        sock.connect(("127.0.0.1", ingress_server.server_port))
+                        sock.sendall(b"GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                        response = sock.recv(4096)
+                        self.assertIn(b"HTTP/1.1 200", response)
+                        self.assertEqual(sock.recv(1), b"", "Connection should be closed after response")
+                finally:
+                    ingress_server.shutdown()
+                    ingress_thread.join(5)
             finally:
                 backend.shutdown()
                 thread.join(5)

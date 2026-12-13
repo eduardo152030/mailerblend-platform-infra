@@ -578,3 +578,42 @@ el manejo de longitud HTTP inválida y el diagnóstico Docker. Solo se
 reaplicó el proveedor simulado con --service mock-providers. Los dos
 grafos conservan los hashes ensayados. Los recibos del contador en memoria
 corresponden a la ejecución anterior a esa actualización.
+
+## Inferencia real autónoma de los tres packs · 13 de diciembre de 2026
+
+Estado de la entrega: **REAL_INFERENCE_E2E_PASS — READY_FOR_OWNER_TESTING**.
+La paridad funcional completa sigue **QA_FUNCTIONAL_PARITY_BLOCKED** por las
+diferencias vivas de componentes y esquema entre CT637 y producción.
+
+- Autorización del PO: inferencia autónoma en QA para GUARDIAN, MOTOR y
+  FORTALEZA con Gemma E4B, reutilizando apertura, disponibilidad, drenaje y
+  cierre seguro. Se autorizó también el ingreso compartido de CT630 con
+  backend en loopback y pruebas CT631/Cline. Producción permanece intacta.
+- Cambios: el relay admite exactamente las tres fixtures sintéticas y
+  `apply_research_workflow.py --qa-e4b` acepta los tres packs. Se añadieron
+  `shared_ingress_server.py`, `lss-shared-ingress.service`,
+  `llama-server-loopback.conf`, `install-map.json` y el despliegue versionado
+  `scripts/lss-ct630-on-demand.py` con `--dry-run`, `--stage`, `--activate` y
+  `--rollback`. El supervisor escucha en `127.0.0.1:8081` y usa `start` para
+  el socket, con timeout de relay/supervisor de 420/405 s y prompt explícito
+  con las claves `evidence_ids`, `hypothesis`, `pack` y `draft`.
+- Pruebas locales: 55 tests dirigidos en total, incluidos transporte,
+  despliegue, cola, perfiles y fixtures, y `git diff --check`. La aplicación
+  mock permanece explícita; ningún fallo real se sustituye por simulación.
+- Verificación en vivo: ejecución n8n **21** terminó `success`. Se crearon
+  tres evidencias con `model=gemma-4-e4b`, `verification_status=HYPOTHESIS`,
+  `provider=QA_PLACES_MOCK`, `execution_id=21` y lotes en CRM QA. La
+  verificación visual Chromium abrió GUARDIAN, MOTOR y FORTALEZA y confirmó
+  los tres estados. Open WebUI en CT631 también respondió con Gemma real.
+- Estado final seguro: llama en `127.0.0.1:8081`, ingreso compartido en
+  `192.168.1.67:8080`, broker mTLS activo, `on-demand-enabled` presente,
+  `request.json=null`, `consumer.json=null`, reserva liberada y workflow
+  inactivo. La segunda aplicación devolvió `UNCHANGED`.
+- Paridad: n8n comparte digest `53004142…` en ambos entornos, pero CRM API es
+  `6328807f…` en PROD frente a `c22d2427…` en QA, CRM UI `db0bf8a6…` frente a
+  `fb17d432…` y Signals Worker `0b23cfb7…` frente a `e03d8ee8…`. El esquema
+  productivo no contiene `linkedin_import_batches` ni
+  `linkedin_research_evidence`. Documentar esas diferencias no las resuelve;
+  la promoción QA → PROD exige autorización y aceptación separadas.
+- Pendiente: revisión independiente Codex, prueba manual del PO y decisión de
+  promoción. No se activaron contactos comerciales ni acciones externas.

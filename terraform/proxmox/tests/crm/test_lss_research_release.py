@@ -193,8 +193,25 @@ class ProviderTests(TestCase):
         for origin in ("http://crm.example.test", "https://.", "https://host:badport", "https://host:65536"):
             with self.subTest(origin=origin), self.assertRaises(SystemExit):
                 module.render(source, dict(profile, CRM_ORIGIN=origin), packs)
-        with self.assertRaises(SystemExit):
-            module.render(source, module.QA_E4B, packs)
+
+    def test_qa_e4b_accepts_all_packs_and_matches_qa_graph(self):
+        module = load()
+        source = json.loads((MODULE.parent / "workflows/commercial-discovery-research.json").read_text())
+        packs = "GUARDIAN,MOTOR,FORTALEZA"
+        qa_result = module.render(source, module.QA, packs)
+        e4b_result = module.render(source, module.QA_E4B, packs)
+        self.assertEqual(qa_result["connections"], e4b_result["connections"])
+        self.assertEqual(qa_result["name"], e4b_result["name"])
+        self.assertFalse(e4b_result["active"])
+        self.assertIn("gemma-4-e4b", json.dumps(e4b_result))
+        self.assertNotIn("research-mock-v1", json.dumps(e4b_result))
+
+    def test_qa_e4b_rejects_invalid_pack_selection(self):
+        module = load()
+        source = json.loads((MODULE.parent / "workflows/commercial-discovery-research.json").read_text())
+        for bad_packs in ("UNKNOWN", "GUARDIAN,GUARDIAN", ""):
+            with self.subTest(packs=bad_packs), self.assertRaises(SystemExit):
+                module.render(source, module.QA_E4B, bad_packs)
 
 
 if __name__ == "__main__":
