@@ -187,7 +187,7 @@ class TestRunnerAndCli(unittest.TestCase):
     def test_volume_name_argument_propagated_to_runner(self):
         captured: list[str] = []
 
-        def fake_run(self, cmd, **kwargs):
+        def fake_run(cmd, **kwargs):
             captured.append(cmd[-1] if isinstance(cmd, list) else str(cmd))
             return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="[]", stderr="")
 
@@ -215,7 +215,7 @@ class TestRunnerAndCli(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 cli.AiMemoryRunner().apply_action(grants.Action(kind="ensure_project", workspace="mailerblend", project="new-proj"))
         recovery = grants.compute_plan([spec], users, grants_state, modes_state)
-        self.assertEqual([a.kind for a in recovery.actions], ["restrict_project"])
+        self.assertEqual([a.kind for a in recovery.actions], ["restrict_project", "grant"])
 
     def test_cli_check_exit_codes_and_json_output(self):
         with tempfile.TemporaryDirectory() as tmp:
