@@ -265,6 +265,17 @@ Al activar producción, añadir `services/infra-prom/config/scrapes/agent-notifi
 
 `infra-pulpo/agent-notifications/intent.py` mantiene un bloque JSON delimitado `AGENT_NOTIFICATIONS_INTENT_BEGIN/END` dentro del plan Markdown. `work_status` y `notification_status` son independientes: completar trabajo no cancela su notificación obligatoria. Antes del primer intento se persiste PENDING con notification_id y occurrence_key; después se guarda recibo. Reanudar/handoff consulta entregas y no crea otra ocurrencia. DELIVERY_UNKNOWN exige reconciliación explícita. `compact_plan`, `handoff_intent`, `record_delivery` y `complete_intent` detienen timers al terminar; no es otro sistema de tareas.
 
+### Handoff compacto determinista (#364)
+
+`infra-pulpo/agent-notifications/handoff-pack.py` genera un paquete JSON acotado (<16 KiB) con SHAs base/head, rama, commits, `diff --stat`, estado del árbol y eventos de notificación pendientes desde `intent.py`, sin llamadas a inferencia comercial:
+
+```bash
+python3 services/infra-pulpo/agent-notifications/handoff-pack.py \
+  --repo . --base origin/main --plan docs/roadmap/planes/<PLAN>.md --out /tmp/handoff.json
+```
+
+El campo `metrics` registra `commercial_llm_calls: 0`, `pack_bytes` y `estimated_tokens_bytes_div_4` (proxy determinista de tamaño, no facturación). La CLI de Kimi (`stream-json`) no expone contadores de tokens comerciales (reporta `null`), por lo que no se declaran porcentajes de ahorro facturado; la verificación de entrega con `agent-notify --status-id` también es 100% determinista.
+
 ### Recuperación `review-01`
 
 - Si un worker antiguo pierde lease, no reintentar ni sobrescribir manualmente: revisar quién posee el nuevo lease y los IDs de Telegram. La pérdida tras envío puede seguir siendo ambigua y exige reconciliación.
