@@ -350,7 +350,9 @@ services/infra-agent-memory/apply-project-grants.sh --apply \
   --project mailerblend/linkedin-sourcing --agent codex
 ```
 
-The tool is additive (it never revokes unlisted grants). After granting, allow a
+The tool is monotonic and additive: declared levels are minimum effective levels
+(it upgrades grants, verifies projects are `restricted`, and never downgrades
+`write` to `read` or revokes unlisted grants). After granting, allow a
 few seconds for the MCP server permission cache to refresh, then verify with
 `memory --agent <agent> --workspace <ws> --project <proj> status` and a scoped
 write/read probe. Full onboarding and revocation steps for Codex or any new AI

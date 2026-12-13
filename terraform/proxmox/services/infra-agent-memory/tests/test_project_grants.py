@@ -113,6 +113,33 @@ class TestPlanComputation(unittest.TestCase):
         self.assertEqual(kinds.count("create_user"), 2)
         self.assertEqual(kinds.count("grant"), 2)
 
+    def test_write_grant_is_never_downgraded_to_read(self):
+        specs = grants.parse_manifest(valid_manifest())
+        state = {("mailerblend", "linkedin-sourcing"): {"agent-codex": "write", "agent-kimi": "read"}}
+        # codex wants write (satisfied); kimi wants write but currently has read -> upgrade
+        plan = grants.compute_plan(specs, {"agent-codex", "agent-kimi"}, state, {("mailerblend", "linkedin-sourcing"): "restricted"})
+        self.assertEqual([a.agent for a in plan.actions], ["kimi"])
+
+        # When manifest only requires read, an existing write grant must NOT be downgraded.
+        specs_read = [grants.ProjectGrantSpec("mailerblend", "linkedin-sourcing", {"codex": "read"})]
+        plan_no_downgrade = grants.compute_plan(
+            specs_read, {"agent-codex"}, {("mailerblend", "linkedin-sourcing"): {"agent-codex": "write"}},
+            {("mailerblend", "linkedin-sourcing"): "restricted"},
+        )
+        self.assertTrue(plan_no_downgrade.converged)
+
+    def test_open_project_and_partial_creation_are_restricted(self):
+        specs = [grants.ProjectGrantSpec("mailerblend", "linkedin-sourcing", {"codex": "read"})]
+        key = ("mailerblend", "linkedin-sourcing")
+        plan = grants.compute_plan(
+            specs, {"agent-codex"}, {key: {"agent-codex": "read"}}, {key: "open"}
+        )
+        self.assertEqual([a.kind for a in plan.actions], ["restrict_project"])
+        converged = grants.compute_plan(
+            specs, {"agent-codex"}, {key: {"agent-codex": "read"}}, {key: "restricted"}
+        )
+        self.assertTrue(converged.converged)
+
     def test_unlisted_existing_grants_are_never_revoked(self):
         specs = grants.parse_manifest(valid_manifest())
         state = {
@@ -149,11 +176,13 @@ class TestRunnerAndCli(unittest.TestCase):
             manifest = Path(tmp) / "grants.json"
             manifest.write_text(json.dumps(valid_manifest()), encoding="utf-8")
             with mock.patch.object(cli.AiMemoryRunner, "fetch_users", return_value={"admin", "agent-kimi"}), \
-                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_grants", return_value={"agent-kimi": "write"}):
+                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_grants", return_value={"agent-kimi": "write"}), \
+                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_access_modes", return_value={("mailerblend", "linkedin-sourcing"): "restricted"}):
                 self.assertEqual(cli.main(["--manifest", str(manifest), "--check"]), 1)
 
             with mock.patch.object(cli.AiMemoryRunner, "fetch_users", return_value={"admin", "agent-kimi", "agent-codex"}), \
-                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_grants", return_value={"agent-kimi": "write", "agent-codex": "write"}):
+                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_grants", return_value={"agent-kimi": "write", "agent-codex": "write"}), \
+                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_access_modes", return_value={("mailerblend", "linkedin-sourcing"): "restricted"}):
                 self.assertEqual(cli.main(["--manifest", str(manifest), "--check", "--json"]), 0)
 
     def test_cli_apply_is_idempotent_and_creates_new_agent(self):
@@ -173,6 +202,7 @@ class TestRunnerAndCli(unittest.TestCase):
 
             with mock.patch.object(cli.AiMemoryRunner, "fetch_users", side_effect=lambda: set(users)), \
                  mock.patch.object(cli.AiMemoryRunner, "fetch_project_grants", side_effect=lambda ws, p: dict(scopes[(ws, p)])), \
+                 mock.patch.object(cli.AiMemoryRunner, "fetch_project_access_modes", return_value={("mailerblend", "linkedin-sourcing"): "restricted"}), \
                  mock.patch.object(cli.AiMemoryRunner, "apply_action", fake_apply):
                 self.assertEqual(cli.main(["--manifest", str(manifest), "--apply"]), 0)
                 self.assertEqual(len(applied), 2)

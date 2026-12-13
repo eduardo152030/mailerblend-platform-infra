@@ -40,9 +40,15 @@ def sanitize(text: str) -> str:
 class AiMemoryRunner:
     """Execute the native `ai-memory` CLI inside CT640 without exposing secrets."""
 
-    def __init__(self, ssh_host: str | None = None, remote_dir: str = DEFAULT_REMOTE_DIR) -> None:
+    def __init__(
+        self,
+        ssh_host: str | None = None,
+        remote_dir: str = DEFAULT_REMOTE_DIR,
+        volume_name: str = "infra-agent-memory_ai-memory-data",
+    ) -> None:
         self.ssh_host = ssh_host
         self.remote_dir = remote_dir
+        self.volume_name = volume_name
 
     def _remote_shell_script(self) -> str:
         return (
@@ -104,6 +110,38 @@ class AiMemoryRunner:
             f"cannot inspect grants for {workspace}/{project}: {sanitize(proc.stderr.strip())[:400]}"
         )
 
+    def fetch_project_access_modes(self) -> dict[tuple[str, str], str | None]:
+        """Read-only query of projects.access_mode via the CT640 host's python3/sqlite3."""
+        py_script = (
+            "import json, sqlite3, sys; "
+            "con = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True, timeout=3); "
+            "con.execute('PRAGMA query_only = ON'); "
+            "rows = con.execute('SELECT w.name, p.name, p.access_mode FROM projects p "
+            "JOIN workspaces w ON w.id = p.workspace_id').fetchall(); "
+            "print(json.dumps(rows))"
+        )
+        shell_cmd = (
+            f"MP=$(docker volume inspect {shlex.quote(self.volume_name)} --format '{{{{.Mountpoint}}}}') && "
+            f"python3 -c {shlex.quote(py_script)} \"$MP/db/memory.sqlite\""
+        )
+        if self.ssh_host:
+            proc = subprocess.run(
+                [
+                    "ssh",
+                    "-o", f"UserKnownHostsFile={Path.home() / '.ssh' / 'known_hosts'}",
+                    "-o", "StrictHostKeyChecking=yes",
+                    "-o", "BatchMode=yes",
+                    self.ssh_host,
+                    shell_cmd,
+                ],
+                capture_output=True, text=True, timeout=60,
+            )
+        else:
+            proc = subprocess.run(["sh", "-c", shell_cmd], capture_output=True, text=True, timeout=60)
+        if proc.returncode != 0:
+            raise RuntimeError(f"cannot read project access modes: {sanitize(proc.stderr.strip())[:300]}")
+        return {(ws, proj): mode for ws, proj, mode in json.loads(proc.stdout)}
+
     def apply_action(self, action: Action) -> None:
         if action.kind == "create_user":
             self.checked([
@@ -121,6 +159,13 @@ class AiMemoryRunner:
                 "--title", "Project marker",
                 "--body", "infra-agent-memory project marker",
             ])
+            self.checked([
+                "project", "access",
+                "--workspace", action.workspace,
+                "--project", action.project,
+                "--mode", "restricted",
+            ])
+        elif action.kind == "restrict_project":
             self.checked([
                 "project", "access",
                 "--workspace", action.workspace,
@@ -148,6 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local", action="store_true", help="Run directly on CT640 instead of over SSH")
     parser.add_argument("--ssh-host", default="infra-agent-memory", help="Strict SSH host alias (default: infra-agent-memory)")
     parser.add_argument("--remote-dir", default=DEFAULT_REMOTE_DIR, help="infra-agent-memory path on CT640")
+    parser.add_argument("--volume-name", default="infra-agent-memory_ai-memory-data", help="Docker data volume name on CT640")
     parser.add_argument("--project", action="append", default=[], help="Filter by project or workspace/project (repeatable)")
     parser.add_argument("--agent", action="append", default=[], help="Filter by agent short name (repeatable)")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON summary")
@@ -161,7 +207,8 @@ def gather_plan(runner: AiMemoryRunner, manifest: Path, projects: list[str], age
         (spec.workspace, spec.project): runner.fetch_project_grants(spec.workspace, spec.project)
         for spec in specs
     }
-    return compute_plan(specs, users, grants_by_scope)
+    modes_by_scope = runner.fetch_project_access_modes()
+    return compute_plan(specs, users, grants_by_scope, modes_by_scope)
 
 
 def main(argv: list[str] | None = None) -> int:

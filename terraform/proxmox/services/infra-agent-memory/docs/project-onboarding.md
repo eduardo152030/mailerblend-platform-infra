@@ -29,9 +29,12 @@
 
    The runner connects to `infra-agent-memory` with strict SSH
    (`UserKnownHostsFile=$HOME/.ssh/known_hosts`, `StrictHostKeyChecking=yes`,
-   `BatchMode=yes`), reads the root token only inside CT640, and never revokes
-   unlisted grants. Note: MCP permission changes can take a few seconds to
-   propagate to the running server cache.
+   `BatchMode=yes`), reads the root token only inside CT640, verifies every
+   project is `restricted` (via a read-only SQLite query on CT640), and treats
+   manifest levels as **minimum effective levels**: it upgrades missing/`read`
+   grants up to `write`, never downgrades an existing `write` grant to `read`,
+   and never revokes unlisted grants. Note: MCP permission changes can take a
+   few seconds to propagate to the running server cache.
 5. **Verify with the agent's own key** (read + write + attribution + negative test):
 
    ```bash

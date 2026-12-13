@@ -13,6 +13,7 @@ from typing import Any
 
 IDENTIFIER_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
 VALID_LEVELS = frozenset({"read", "write"})
+LEVEL_RANK = {"": 0, "read": 1, "write": 2}
 RESERVED_USERNAMES = frozenset({"admin", "root"})
 
 
@@ -44,6 +45,11 @@ class Action:
             return f"+ user add-human --username agent-{self.agent}"
         if self.kind == "ensure_project":
             return f"+ project create-and-restrict {self.workspace}/{self.project}"
+        if self.kind == "restrict_project":
+            return (
+                f"+ project access --workspace {self.workspace} "
+                f"--project {self.project} --mode restricted"
+            )
         if self.kind == "grant":
             return (
                 f"+ user grant --user agent-{self.agent} "
@@ -173,24 +179,34 @@ def compute_plan(
     specs: list[ProjectGrantSpec],
     existing_users: set[str],
     project_grants: dict[tuple[str, str], dict[str, str] | None],
+    project_modes: dict[tuple[str, str], str | None] | None = None,
 ) -> PlanResult:
-    """Compute the additive actions needed to converge CT640 to the manifest."""
+    """Compute monotonic (upgrade-only) actions to converge CT640 to the manifest.
+
+    Declared levels are minimum effective levels: an existing ``write`` grant
+    satisfies ``read`` and is never downgraded implicitly. Existing projects
+    must be ``restricted``; an ``open`` (or unknown/partially created) project
+    is scheduled for restriction before grants are applied.
+    """
     plan = PlanResult()
     known_users = set(existing_users)
     for spec in specs:
         key = (spec.workspace, spec.project)
         current = project_grants.get(key)
+        mode = project_modes.get(key) if project_modes is not None else "restricted"
         if current is None:
             plan.missing_projects.append(spec.scope)
             plan.actions.append(Action(kind="ensure_project", workspace=spec.workspace, project=spec.project))
             current = {}
+        elif mode != "restricted":
+            plan.actions.append(Action(kind="restrict_project", workspace=spec.workspace, project=spec.project))
         for agent, level in spec.grants.items():
             plan.checked_grants += 1
             username = f"agent-{agent}"
             if username not in known_users:
                 plan.actions.append(Action(kind="create_user", agent=agent))
                 known_users.add(username)
-            if current.get(username) != level:
+            if LEVEL_RANK.get(current.get(username, ""), 0) < LEVEL_RANK[level]:
                 plan.actions.append(
                     Action(
                         kind="grant",

@@ -45,9 +45,26 @@ services/infra-agent-memory/bin/memory --agent codex --workspace mailerblend --p
 
 ## 4. Decisiones técnicas
 
-- **Convergencia aditiva segura:** el script crea usuarios/proyectos restringidos que falten y eleva/ajusta grants declarados en el manifiesto, pero **nunca** revoca grants no listados salvo petición explícita; así evita romper proyectos sintéticos o concedidos manualmente.
+- **Convergencia monotónica y segura (ronda `review-01`):** el script crea usuarios/proyectos restringidos que falten, verifica `access_mode == restricted` en los proyectos existentes (consulta SQLite estrictamente `mode=ro` / `PRAGMA query_only = ON`) y eleva grants hasta el nivel mínimo declarado. Un grant `write` existente satisface `read` y **nunca** se degrada implícitamente; tampoco revoca grants no listados. Las reducciones/revocaciones intencionadas requieren el flujo explícito de operador (`user revoke`).
 - **Ejecución remota por SSH estricto:** `UserKnownHostsFile=$HOME/.ssh/known_hosts`, `StrictHostKeyChecking=yes`, `BatchMode=yes` (sin desactivar verificación de host).
 - **Sin secretos en logs:** el token root de CT640 solo se lee en el servidor para invocar el CLI nativo dentro del contenedor; nunca se imprime ni se copia a WSL.
+
+## 4b. Reversión aprobada (responsable, disparadores y medios)
+
+- **Responsable:** Product Owner (autoriza) y operador de CT640 (ejecuta en CT640; nunca con credenciales root en WSL).
+- **Disparadores:** pérdida de acceso legítimo de `agent-kimi`, `agent-mca` o `agent-codex`; acceso no autorizado detectado en logs de CT640; o regresión en `bin/memory-grants` / `project-grants.json`.
+- **Medios y procedimiento:**
+  1. Si el fallo es de herramienta/documentación: `git revert` del commit de merge del PR #417 y redespliegue desde el checkout anterior (sin tocar el servicio).
+  2. Si hay que retirar el acceso concedido a Codex: ejecutar en CT640 `docker compose exec -T ai-memory ai-memory user revoke --user agent-codex --workspace mailerblend --project linkedin-sourcing` y retirar `"codex"` de `linkedin-sourcing` en `project-grants.json`.
+  3. Verificar `ai-memory project grants --workspace mailerblend --project linkedin-sourcing` y restauración de acceso de Kimi/MCA. No se requieren reinicios ni restauración de base de datos para una revocación de grant.
+
+## 4c. Revisión independiente — Ronda `review-01`
+
+- **Base de ronda:** `359788398208c87de08964a647e591d8fd2c9bb7` (SHA head de `implementation` revisado por Codex).
+- **Revisión Codex #1 (CLI 0.177.4, modelo `gpt-6.3-astra`):** `CHANGES_REQUESTED` ([comentario en PR #417](https://github.com/eduardo152030/mailerblend-platform-infra/pull/417#issuecomment-7673996745)).
+  - **HIGH:** degradación implícita `write → read` → corregida con `LEVEL_RANK` (niveles mínimos, solo elevaciones) + test `test_write_grant_is_never_downgraded_to_read`.
+  - **MEDIUM:** modo `restricted` no verificado y recuperación de creación parcial → corregido con `fetch_project_access_modes()` (solo lectura) + acción `restrict_project` + tests de proyecto `open` y convergencia.
+  - **Limitación de sandbox del revisor:** la sesión `read-only` bloqueó red HTTP/SSH y temporales del sistema; se repite la revisión independiente sobre el nuevo SHA con acceso de red para certificación en vivo propia.
 
 ## 5. Registro de ejecución (2026-12-13, Europe/Madrid)
 
