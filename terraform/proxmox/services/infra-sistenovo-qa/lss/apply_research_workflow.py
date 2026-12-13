@@ -69,7 +69,17 @@ def render(workflow, profile, packs):
             raise SystemExit("Invalid commercial source")
         for key, value in profile.items():
             if key.endswith(("_URL", "_ORIGIN")):
-                url = urlsplit(value)
+                try:
+                    url = urlsplit(value)
+                    port = url.port
+                except ValueError:
+                    raise SystemExit("Invalid provider URL") from None
+                labels = (url.hostname or "").split(".")
+                if port == 0 or url.netloc.endswith(":") or any(
+                    not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                    for label in labels
+                ):
+                    raise SystemExit("Invalid provider host or port")
                 if (url.scheme != "https" or not url.hostname or url.username or url.password
                         or url.fragment or url.query or not re.fullmatch(r"https://[a-zA-Z0-9./:_-]+", value)):
                     raise SystemExit("Provider requires an approved HTTPS endpoint")
@@ -135,9 +145,16 @@ def reconcile(workflow, backup_dir, apply):
         print("BACKUP", backup.name, hashlib.sha256(Path(backup.name).read_bytes()).hexdigest(), flush=True)
     try:
         import_graph(workflow)
-    except (Exception, SystemExit):
-        if previous and current() != previous:
-            import_graph(previous)
+    except (Exception, SystemExit) as failure:
+        if previous:
+            try:
+                observed = current()
+            except (Exception, SystemExit):
+                raise SystemExit(
+                    f"Import failed. Unsafe target for automatic rollback. Inspect backup {backup.name}"
+                ) from failure
+            if observed != previous:
+                import_graph(previous)
         raise
     return "UPDATED_INACTIVE" if previous else "CREATED_INACTIVE"
 

@@ -152,6 +152,16 @@ class ReconcileTest(TestCase):
 
         mock_import.assert_called_once_with(WORKFLOW)
 
+    def test_identity_change_preserves_failure_and_stops_restore(self):
+        failure = SystemExit("readback failed")
+        with patch.object(self.module, "current", side_effect=[PREVIOUS, SystemExit("active")]), \
+             patch.object(self.module, "import_graph", side_effect=failure) as write, \
+             contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, "Unsafe target") as result:
+                self.module.reconcile(WORKFLOW, self.backup_dir, True)
+        self.assertIs(result.exception.__cause__, failure)
+        write.assert_called_once_with(WORKFLOW)
+
     def test_create_failure_no_restore(self):
         with patch.object(self.module, "current", return_value=None), \
              patch.object(self.module, "import_graph", side_effect=SystemExit("Import or readback failed")) as mock_import:
@@ -180,8 +190,9 @@ class ProviderTests(TestCase):
         self.assertFalse(commercial["active"])
         self.assertNotIn("mock-providers:", json.dumps(commercial))
         self.assertNotIn("research-mock-v1", json.dumps(commercial))
-        with self.assertRaises(SystemExit):
-            module.render(source, dict(profile, CRM_ORIGIN="http://crm.example.test"), packs)
+        for origin in ("http://crm.example.test", "https://.", "https://host:badport", "https://host:65536"):
+            with self.subTest(origin=origin), self.assertRaises(SystemExit):
+                module.render(source, dict(profile, CRM_ORIGIN=origin), packs)
         with self.assertRaises(SystemExit):
             module.render(source, module.QA_E4B, packs)
 

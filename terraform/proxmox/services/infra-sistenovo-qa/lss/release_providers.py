@@ -22,7 +22,10 @@ BASES = {
 def docker(*args, **kwargs):
     result = subprocess.run(["docker", *args], capture_output=True, text=True, **kwargs)
     if result.returncode:
-        raise SystemExit("Docker failed: " + args[0])
+        # Docker diagnostics can contain interpolated configuration. Report only known causes.
+        reason = next((message for message in ("no space left on device", "permission denied",
+                       "unhealthy", "no such image") if message in result.stderr.lower()), "check local diagnostics")
+        raise SystemExit(f"Docker {args[0]} exited {result.returncode}: {reason}")
     return result.stdout.strip()
 
 
@@ -35,7 +38,9 @@ def install(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revision")
+    parser.add_argument("--service", choices=BASES)
     args = parser.parse_args()
+    services = [args.service] if args.service else list(BASES)
     if socket.gethostname() != "infra-sistenovo-qa" or not re.fullmatch("[0-9a-f]{40}", args.revision):
         raise SystemExit("Invalid QA target or revision")
     os.chdir(Path(__file__).resolve().parent)
@@ -43,7 +48,8 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         before = ENV.read_text()
         after = before
-        for service, (key, filename, digest) in BASES.items():
+        for service in services:
+            key, filename, digest = BASES[service]
             tag = "lss-416-" + service + ":" + args.revision
             base = "lss-416-" + service + ":base-" + digest[:12]
             if docker("image", "inspect", "--format", "{{.Id}}", digest) != "sha256:" + digest:
@@ -55,7 +61,12 @@ def main():
                 docker("build", "--network=none", "--pull=false", "-t", tag, "-f", "-", ".", input=recipe)
             image = docker("image", "inspect", "--format", "{{.Id}}", tag)
             print(service, image)
-            after, count = re.subn(rf"^{key}=sha256:(?:{digest}|{image[7:]})$", key + "=" + image,
+            previous = docker("inspect", "--format", "{{.Image}}", "lss-integrated-qa-" + service + "-1")
+            if previous not in (image, "sha256:" + digest):
+                labels = docker("image", "inspect", "--format", "{{json .RepoTags}}", previous)
+                if f'"lss-416-{service}:' not in labels:
+                    raise SystemExit("Unexpected previous image for " + service)
+            after, count = re.subn(rf"^{key}=sha256:(?:{digest}|{previous[7:]}|{image[7:]})$", key + "=" + image,
                                    after, flags=re.MULTILINE)
             if count != 1:
                 raise SystemExit("Unexpected image binding for " + key)
@@ -64,11 +75,12 @@ def main():
         if (ROOT / "inference/enabled").exists():
             compose += ["-f", str(SOURCE / "inference/transport/compose.yml")]
         up = [*compose, "up", "-d", "--no-deps", "--no-build", "--pull", "never",
-              "--wait", "--wait-timeout", "90", *BASES]
+              "--wait", "--wait-timeout", "90", *services]
         if before == after:
             docker(*up)
             print("UNCHANGED")
             return
+        (ROOT / "backups").mkdir(mode=0o700, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode="w", dir=ROOT / "backups",
                                          prefix="lss-provider-", delete=False) as backup:
             backup.write(before)

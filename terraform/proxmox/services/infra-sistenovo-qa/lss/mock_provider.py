@@ -124,7 +124,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "LinkedIn automation is prohibited",
                                     "action_executed": False})
         if self.server.mode == "mock" and parsed.path in ("/v1/research", "/botisolated416/sendMessage"):
-            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return self.reply(400, {"error": "invalid length"})
             if not 0 < length <= 4096:
                 return self.reply(413, {"error": "invalid length"})
             try:
