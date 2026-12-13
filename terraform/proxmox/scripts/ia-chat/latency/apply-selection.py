@@ -15,7 +15,7 @@ tuning=json.loads(remote(['cat','/root/ia-local/latency/performance-tuning.json'
 put('/root/ia-local/validate-api.py',(ROOT/'scripts/ia-chat/validate-api.py').read_bytes())
 put('/root/ia-local/models.ini.template',(ROOT/'services/infra-llm/config/models.ini.template').read_bytes());put('/root/ia-local/gemma-cache.jinja',(ROOT/'services/infra-llm/config/gemma-cache.jinja').read_bytes());put('/root/ia-local/install-llama.py',(ROOT/'scripts/ia-chat/install-llama.py').read_bytes())
 checks=[]
-for alias in ['gemma-4-26b','qwen3.6-35b']:
+for alias in ['gemma-4-e4b']:
  accepted=False
  for i,candidate in enumerate(tuning[alias]['ranking']):
   tuning[alias].update({k:candidate[k] for k in ['batch_size','ubatch_size']});put('/root/ia-local/performance-tuning.json',json.dumps(tuning,indent=2).encode())

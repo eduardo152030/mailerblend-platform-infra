@@ -34,8 +34,8 @@ if stage=='init':
   cred.write_text(json.dumps({'token':auth['token'],'id':auth['id'],'email':auth['email'],'password':password}));cred.chmod(0o600);auth=json.loads(cred.read_text())
  token=auth['token']
  profile=json.loads(pathlib.Path('/opt/ia-chat/chat-performance.json').read_text())
- for id,name in [('gemma-4-26b','Gemma 4 · Chat'),('qwen3.6-35b','Qwen3.6 · Código y razonamiento')]:
-  payload={'id':id,'base_model_id':None,'name':name,'meta':{'capabilities':{'vision':True,'file_context':True,'web_search':True,'builtin_tools':profile['builtin_tools']}},'params':{'system':profile['system'],'function_calling':profile['function_calling'],'custom_params':{'cache_prompt':profile['cache_prompt']},'chat_template_kwargs':{'enable_thinking':False},'model_controls':{'thinking':{'label':'Razonamiento','default':'off','options':{'off':{'label':'Desactivado','params':{'chat_template_kwargs':{'enable_thinking':False}}},'on':{'label':'Activado','params':{'chat_template_kwargs':{'enable_thinking':True}}}}}}}}
+ for id,name in [('gemma-4-e4b','Gemma 4 E4B · Texto')]:
+  payload={'id':id,'base_model_id':None,'name':name,'meta':{'capabilities':{'vision':False,'file_context':True,'web_search':True,'builtin_tools':profile['builtin_tools']}},'params':{'system':profile['system'],'function_calling':profile['function_calling'],'custom_params':{'cache_prompt':profile['cache_prompt']},'chat_template_kwargs':{'enable_thinking':False},'model_controls':{'thinking':{'label':'Razonamiento','default':'off','options':{'off':{'label':'Desactivado','params':{'chat_template_kwargs':{'enable_thinking':False}}},'on':{'label':'Activado','params':{'chat_template_kwargs':{'enable_thinking':True}}}}}}}}
   code,data=api('/api/v1/models/create',payload,token=token)
   if code>=300:
    if 'taken' in str(data).lower() or 'already registered' in str(data).lower():check(*api('/api/v1/models/model/update',payload,token=token))
@@ -43,7 +43,7 @@ if stage=='init':
  models=check(*api('/api/models',token=token))
  out['models']=[{'id':x['id'],'name':x.get('name'),'vision':x.get('info',{}).get('meta',{}).get('capabilities',{}).get('vision')} for x in models['data']]
  if 'history_fixture' not in out:
-  chat=check(*api('/api/v1/chats/new',{'chat':{'title':'Comprobación HISTORIAL_IA_4821','models':['gemma-4-26b'],'messages':[{'id':'fixture-4821','role':'user','content':'HISTORIAL_IA_4821'}],'history':{'messages':{'fixture-4821':{'id':'fixture-4821','role':'user','content':'HISTORIAL_IA_4821','parentId':None,'childrenIds':[]}},'currentId':'fixture-4821'}}},token=token))
+  chat=check(*api('/api/v1/chats/new',{'chat':{'title':'Comprobación HISTORIAL_IA_4821','models':['gemma-4-e4b'],'messages':[{'id':'fixture-4821','role':'user','content':'HISTORIAL_IA_4821'}],'history':{'messages':{'fixture-4821':{'id':'fixture-4821','role':'user','content':'HISTORIAL_IA_4821','parentId':None,'childrenIds':[]}},'currentId':'fixture-4821'}}},token=token))
   out['history_fixture']={'id':chat['id']}
  search=check(*api('/api/v1/chats/search?text=HISTORIAL_IA_4821',token=token));assert any(x['id']==out['history_fixture']['id'] for x in search)
  out['history_search']=True
@@ -58,7 +58,7 @@ elif stage=='warm-embedding':
  token=json.loads(cred.read_text())['token'];fid=out['rag_fixture']['file_id'];data=check(*api('/api/v1/retrieval/query/doc',{'collection_name':'file-'+fid,'query':'código del proyecto Faro','k':3},token=token));assert '7731' in str(data);print('Embedding local calentado, sin cargar LLM')
 elif stage=='rag-chat':
  token=json.loads(cred.read_text())['token'];kid=out['rag_fixture']['knowledge_id']
- start=time.monotonic();data=check(*api('/api/chat/completions',{'model':'gemma-4-26b','messages':[{'role':'user','content':'¿Cuál es el código del proyecto Faro? Responde solo con el código del documento.'}],'files':[{'type':'collection','id':kid,'name':'Prueba técnica Faro temporal','status':'processed'}],'stream':False,'max_tokens':64,'chat_template_kwargs':{'enable_thinking':False}},token=token))
+ start=time.monotonic();data=check(*api('/api/chat/completions',{'model':'gemma-4-e4b','messages':[{'role':'user','content':'¿Cuál es el código del proyecto Faro? Responde solo con el código del documento.'}],'files':[{'type':'collection','id':kid,'name':'Prueba técnica Faro temporal','status':'processed'}],'stream':False,'max_tokens':64,'chat_template_kwargs':{'enable_thinking':False}},token=token))
  text=data.get('choices',[{}])[0].get('message',{}).get('content','');out['rag']={'content':text,'elapsed_s':time.monotonic()-start,'ok':'7731' in text};save();assert out['rag']['ok'],str(data)[:500];print('RAG chat PASS',text)
 elif stage=='stt':
  token=json.loads(cred.read_text())['token'];path=pathlib.Path('/root/ia-stt-test.wav');subprocess.run(['espeak-ng','-v','es','-s','120','-g','10','-w',str(path),'Hola. Esto es una prueba.'],check=True)

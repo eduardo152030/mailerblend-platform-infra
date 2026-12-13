@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PVE: TTFT con3000 tokens exactos en /completion, sin caché; un modelo a la vez."""
 import pathlib,subprocess,json,time,urllib.request,sys,importlib.util,threading
-root=pathlib.Path('/root/ia-local');sys.argv_backup=list(sys.argv);label=sys.argv[1];model=sys.argv[2] if len(sys.argv)>2 else 'gemma-4-26b'
+root=pathlib.Path('/root/ia-local');sys.argv_backup=list(sys.argv);label=sys.argv[1];model=sys.argv[2] if len(sys.argv)>2 else 'gemma-4-e4b'
 sys.argv=['validate-api.py','library'];sp=importlib.util.spec_from_file_location('api',root/'validate-api.py');api=importlib.util.module_from_spec(sp);sp.loader.exec_module(api)
 key=subprocess.check_output(['pct','exec','630','--','cat','/etc/llama/api.key'],text=True).strip();base='http://192.168.1.67:8080'
 def call(path,data):

@@ -17,7 +17,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 BASE = Path("/opt/infra-llm/lss-qa")
 PATH = "/v1/chat/completions"
-MODEL = "gemma-4-26b"
+MODEL = "gemma-4-e4b"
 MAX_BODY = 4096
 MAX_REPLY = 24 * 1024
 TIMEOUT = 390

@@ -94,7 +94,7 @@ return [{json: job}];"""}),
         links[source] = {"main": [[{"node": target, "type": "main", "index": 0}] for target in targets]}
     validator = nodes["Validate CT630 Analysis"]["parameters"]
     validator["jsCode"] = validator["jsCode"].replace(
-        "result.model !== 'gemma-4-26b'", "typeof result.model !== 'string' || !result.model",
+        "result.model !== 'gemma-4-e4b'", "typeof result.model !== 'string' || !result.model",
     )
     return workflow
 

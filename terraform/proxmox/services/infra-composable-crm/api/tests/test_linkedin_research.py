@@ -57,7 +57,7 @@ async def duplicate_batch(conn, original_batch):
 def evidence(batch_id=None):
     return ResearchEvidence(
         evidence_id="places-001", signal_hash="026a080ea29b1872", provider="QA_PLACES_MOCK",
-        model="gemma-4-26b", prompt_version="research-v1", schema_version="research-evidence-v1",
+        model="gemma-4-e4b", prompt_version="research-v1", schema_version="research-evidence-v1",
         recommendation="Synthetic recommendation hypothesis", qualification_hypothesis="REPUTATION_REVIEW",
         execution_id="execution-synthetic-001", correlation_id="correlation-synthetic-001",
         observed_at=datetime.now(timezone.utc), evidence_payload={"place_id": "synthetic-place-001", "rating": 4.2},
@@ -152,7 +152,7 @@ async def test_research_evidence_persists_with_provenance_replay_and_no_verified
     assert first["id"] == replay["id"]
     assert first["verification_status"] == "HYPOTHESIS"
     row = await conn.fetchrow("SELECT * FROM linkedin_research_evidence WHERE id=$1", first["id"])
-    assert row["provider"] == "QA_PLACES_MOCK" and row["model"] == "gemma-4-26b"
+    assert row["provider"] == "QA_PLACES_MOCK" and row["model"] == "gemma-4-e4b"
     assert row["import_batch_id"] == batch_id and row["signal_hash"] == "026a080ea29b1872"
     assert row["execution_id"] == "execution-synthetic-001"
     assert await conn.fetchval("SELECT count(*) FROM linkedin_research_requests") == 1

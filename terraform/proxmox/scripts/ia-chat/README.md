@@ -42,20 +42,13 @@ relajar AppArmor. Ejecutar bootstrap SSH con `--config ... --node pve --execute`
 
 1. Alta mediante plan Terraform limitado a esos dos CT, revisar antes de aplicar.
 2. Excepción631: ejecutar en PVE `apparmor-631.py` solo bajo autorización registrada.
-3. En630: `build-llama.sh` y `download-models.py`. Durante descarga el volumen nuevo
-   debe estar RW: usar override acotado de `read_only` en YAML/plan, descargar,
-   comprobar los cuatro bytes/SHA y devolverlo aRO mediante plan antes de servir.
-   No cambiar el mountpoint de ningún otroCT. Guardar el manifiesto en/root/ia-local.
+3. En CT630 compilar con `build-llama.sh` y verificar el [GGUF local](../../docs/roadmap/IA-CHAT-E4B.md). `download-models.py` corresponde al catálogo histórico.
 4. En631: `install-webui.sh`; copiar Compose, CSS y plantilla SearXNG a/opt/ia-chat.
    `prepare-secrets.py` enPVE crea las claves600 exclusivamente en630/631.
 5. `bench.py` enPVE requiere llama-server detenido y MemAvailable host>=21GiB por
    carga; no repetir resultados válidos. Usa mmap,repack0,b512,ub128.
-6. Copiar preset/unidad, `gemma-cache.jinja`, `performance-tuning.json` canónicos
-   y `install-llama.py` a/root/ia-local. La selección r3 versionada configura b/ub
-   e hilos sin depender de resultados históricos locales. No reinicia si los bytes
-   no cambian. Sin selección, el bootstrap histórico usa benchmarks tg128/pp512.
-   Copiar también `config/chat-performance.json` de WebUI a `/opt/ia-chat/`
-   y reconciliar perfil persistido según [latencia](latency/README.md).
+6. Ejecutar `scripts/ia-chat/deploy-e4b.sh` desde el repositorio y, con WebUI instalado,
+   `python3 scripts/ia-chat/deploy-webui-e4b.py`. El procedimiento se limita a 630 y 631.
 7. Antes del primer arranque, desde/opt/ia-chat usar
    `docker compose run --rm -T --no-deps --entrypoint python open-webui - < precache-auxiliary.py`.
    Descarga revisiones fijas de embedding/Whisper en el volumen persistente y permite
@@ -82,7 +75,7 @@ relajar AppArmor. Ejecutar bootstrap SSH con `--config ... --node pve --execute`
 
 ## Pruebas, limpieza y cierre
 
-`validate-api.py`, `webui-check.py` y `rag-and-stt.py` prueban API/modelos/visión/
+`validate-api.py`, `webui-check.py` y `rag-and-stt.py` prueban API/texto/
 thinking/RAG/STT con guardas. Los datos y el usuario técnico son fixtures efímeras.
 `reboot-check.py` enPVE prueba reboot real630/631 con mismoIP/arranque/historial;
 requiere todavía la fixture. Después `cleanup-validation.py` retira exclusivamente
