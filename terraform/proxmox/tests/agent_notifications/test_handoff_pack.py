@@ -89,6 +89,61 @@ class DeterministicHandoffPackTests(unittest.TestCase):
         self.assertLessEqual(pack["metrics"]["pack_bytes"], 16_384)
         self.assertLessEqual(len(json.dumps(pack).encode("utf-8")), 16_384)
 
+    def test_single_giant_element_truncates_without_infinite_loop(self):
+        """Regression: single-element list with max(1, len//2)==1 must not loop forever."""
+        # Create a commit with a very long message that will be the only element
+        giant_msg = "G" * 50_000
+        (self.repo / "giant.txt").write_text("x")
+        self.git("add", "giant.txt")
+        self.git("commit", "-qm", giant_msg)
+
+        # Build pack with max_lines=1 to force single-element scenario
+        pack = handoff_pack.build_pack(self.repo, self.base, "HEAD", self.plan, max_lines=1)
+
+        # Must terminate and respect 16 KiB limit
+        self.assertLessEqual(len(json.dumps(pack).encode("utf-8")), 16_384)
+        self.assertTrue(pack["truncated"])
+
+    def test_metrics_pack_bytes_equals_exact_json_size(self):
+        """Regression: pack_bytes must equal the actual serialized JSON size, no magic +256."""
+        pack = handoff_pack.build_pack(self.repo, self.base, self.head, self.plan, max_lines=30)
+
+        final_json = json.dumps(pack, ensure_ascii=False, separators=(",", ":"))
+        final_size = len(final_json.encode("utf-8"))
+        self.assertEqual(pack["metrics"]["pack_bytes"], final_size)
+        self.assertLessEqual(final_size, 16_384)
+
+    def test_notification_intent_exceeding_limit_blocks_explicitly(self):
+        """Regression: oversized notification_intent must block with exit code 4, not silently drop."""
+        # Create a plan with many events and long strings to exceed the limit
+        huge_plan = pathlib.Path(self.temp.name) / "huge-plan.md"
+
+        # Write an intent with many events and very long strings to bloat notification_intent
+        events = ["PR_CREATED", "TASK_COMPLETED", "TASK_BLOCKED"] * 400
+
+        intent_module.write_intent(huge_plan, {
+            "requested": True,
+            "events": events,
+            "detail": "summary",
+            "current_agent": "kimi-" + "x" * 3000,
+            "status": "IN_PROGRESS",
+            "project": "mailerblend-platform-infra",
+            "task_id": "issue-364-" + "y" * 8000,
+        })
+
+        # Build pack should raise ValueError for oversized notification_intent
+        with self.assertRaises(ValueError) as ctx:
+            handoff_pack.build_pack(self.repo, self.base, self.head, huge_plan, max_lines=30)
+
+        self.assertIn("notification_intent obligations exceed", str(ctx.exception))
+        proc = subprocess.run(
+            ["python3", str(AGENT_NOTIFY_DIR / "handoff-pack.py"),
+             "--repo", str(self.repo), "--base", self.base, "--plan", str(huge_plan)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 4)
+        self.assertEqual(proc.stdout, "")
+
     def test_cli_output_is_valid_json(self):
         proc = subprocess.run(
             ["python3", str(AGENT_NOTIFY_DIR / "handoff-pack.py"),

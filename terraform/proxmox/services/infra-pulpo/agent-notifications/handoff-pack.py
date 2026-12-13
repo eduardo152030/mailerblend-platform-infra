@@ -83,16 +83,39 @@ def build_pack(repo: Path, base: str, head: str, plan: Path | None, max_lines: i
     }
     for key in ("commits", "diff_stat", "working_tree"):
         while pack[key] and len(json.dumps(pack, ensure_ascii=False).encode("utf-8")) > MAX_PACK_BYTES - 512:
-            pack[key] = pack[key][: max(1, len(pack[key]) // 2)]
+            if len(pack[key]) == 1:
+                # Last element: clear it to guarantee termination.
+                pack[key] = []
+            else:
+                pack[key] = pack[key][: max(1, len(pack[key]) // 2)]
             pack["truncated"] = True
-    raw = json.dumps(pack, ensure_ascii=False, separators=(",", ":"))
+
+    # Check if notification_intent fits before adding metrics
+    current_size = len(json.dumps(pack, ensure_ascii=False).encode("utf-8"))
+    if current_size > MAX_PACK_BYTES:
+        raise ValueError(
+            f"notification_intent obligations exceed {MAX_PACK_BYTES} bytes limit "
+            f"(current size: {current_size} bytes); cannot emit incomplete pack"
+        )
+
     pack["metrics"] = {
-        "pack_bytes": len(raw.encode("utf-8")) + 256,
-        "estimated_tokens_bytes_div_4": estimate_tokens(raw),
+        "pack_bytes": 0,
+        "estimated_tokens_bytes_div_4": 0,
         "commercial_llm_calls": 0,
         "provider_billing_tokens": None,
         "provider_billing_note": "Kimi CLI stream-json reports token counters as null; no billed savings percentage claimed.",
     }
+    for _ in range(4):
+        raw = json.dumps(pack, ensure_ascii=False, separators=(",", ":"))
+        size = len(raw.encode("utf-8"))
+        tokens = estimate_tokens(raw)
+        if pack["metrics"]["pack_bytes"] == size and pack["metrics"]["estimated_tokens_bytes_div_4"] == tokens:
+            break
+        pack["metrics"]["pack_bytes"] = size
+        pack["metrics"]["estimated_tokens_bytes_div_4"] = tokens
+    final_raw = json.dumps(pack, ensure_ascii=False, separators=(",", ":"))
+    if len(final_raw.encode("utf-8")) > MAX_PACK_BYTES:
+        raise ValueError(f"notification_intent obligations exceed {MAX_PACK_BYTES} bytes limit")
     return pack
 
 
@@ -107,7 +130,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         pack = build_pack(args.repo.resolve(), args.base, args.head, args.plan, args.max_lines)
-    except (subprocess.SubprocessError, OSError, ValueError) as exc:
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
+        return 4
+    except (subprocess.SubprocessError, OSError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 2
     rendered = json.dumps(pack, indent=2, ensure_ascii=False) + "\n"
