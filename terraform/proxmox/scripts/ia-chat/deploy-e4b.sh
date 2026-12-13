@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ssh_opts=(-o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes -o BatchMode=yes)
-tar -cf - -C "$PWD/services/infra-llm/config" models.ini.template performance-tuning.json gemma-cache.jinja \
+tar -cf - -C "$PWD/services/infra-llm/config" models.ini.template performance-tuning.json \
  -C "$PWD/services/infra-llm/systemd" llama-server.service \
  -C "$PWD/scripts/ia-chat" install-llama.py bench-e4b.py |
 ssh "${ssh_opts[@]}" pve 'set -eu
@@ -14,7 +14,7 @@ export IA_LOCAL_DIR="$dir"
 ct() { pct exec 630 -- "$@"; }
 ct test -r /root/models/gemma-4-E4B-it-UD-Q4_K_XL.gguf
 ct cat /etc/llama/models.ini > before.ini
-if ! grep -Fxq "[gemma-4-e4b]" before.ini; then
+if grep -Fxq "[gemma-4-26b]" before.ini; then
   ct cp -an /etc/llama/models.ini /etc/llama/models.ini.before-e4b
   ct systemctl stop llama-server
   trap "ct systemctl start llama-server" EXIT
