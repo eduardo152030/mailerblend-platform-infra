@@ -8,7 +8,8 @@
     "n8n": "sha256:53004142b0e93de1e9e31943e601ed9bd4b24ca82a307864ccadf1820b627e5e"
   },
   "qa_only": {
-    "mock-providers": "sha256:7309bb02c394cb0c4de016d00115fb762571abca5d44cd5377d330bb3fcfe9e3"
+    "mock-providers": "sha256:f945bd8f8aab13d29a292b46d521a64aab989cb39fe61277e983d3964005531a",
+    "source": "baaca6c28b69e914e939911f9ddf07051bf868f1"
   },
   "sha256": {
     "services/infra-sistenovo-qa/lss/workflows/commercial-discovery-research.json": "20da5cf9a9c196a861a6b74e4ae253dffef3e7abf65b2c1f338a4e9c44ebbc21",

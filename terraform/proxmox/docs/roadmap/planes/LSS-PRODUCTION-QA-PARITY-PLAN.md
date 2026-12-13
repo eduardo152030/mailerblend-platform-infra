@@ -567,6 +567,14 @@ Human Reminders se conservan en Git, con adaptación de entrada y credencial QA.
 EVA Notifications se mantiene en su instancia QA dedicada.
 
 MCA verificó el defecto Places y preparó ocho pruebas bajo supervisión Kimi
-en primer plano. Codex añadió el contrato de perfiles y manifiesto. Nueve
+en primer plano. Codex añadió el contrato de perfiles y manifiesto. Diez
 pruebas de publicación y trece de esquema superadas. Cierre solicitado por
 EVA una sola vez, resumen sin periodicidad.
+
+
+Revisión de c1b918a6 por Kimi. En baaca6c2 se reforzaron la validación de
+URL, el fallo seguro ante cambio de identidad durante la recuperación,
+el manejo de longitud HTTP inválida y el diagnóstico Docker. Solo se
+reaplicó el proveedor simulado con --service mock-providers. Los dos
+grafos conservan los hashes ensayados. Los recibos del contador en memoria
+corresponden a la ejecución anterior a esa actualización.
