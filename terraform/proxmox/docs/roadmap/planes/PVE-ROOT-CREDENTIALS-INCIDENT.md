@@ -114,9 +114,17 @@ AGENT_NOTIFICATIONS_INTENT_END
 
 ## Desviaciones
 
-Ninguna respecto al encargo. Las propuestas G-1..G-4 quedan como propuestas;
-no se implementan en esta rama por ser cambios ejecutables que requieren
-revisión independiente y autorización propias.
+Ninguna respecto al encargo documental original. Las propuestas G-1..G-4 quedaron
+como propuestas en el PR #363; G-1 y G-2 se implementaron posteriormente en la
+rama `ops/issue-362-pve-hardening` (issue #362, ver
+`ISSUE-362-PVE-PROVISIONING-HARDENING.md`) sin ejecutar cambios en PVE.
+
+## Seguimiento 2026-12-13 (diagnóstico de solo lectura)
+
+- `passwd -S root` → `root P 2026-12-09 0 99999 7 -1` (sin cambios desde el 11-12).
+- `pveum user token list root@pam` sigue listando `tf-ct640` (`expire=0`, `privsep=0`): revocación pendiente del PO.
+- `pveum acl list` mantiene `PVEAdmin` de `terraform@pve` en `/` (`propagate=1`): revisión/rollback pendiente del PO.
+- El directorio `~/.local/share/mailerblend-recovery/new-lxc/infra-agent-memory-run/` no existe en la estación WSL.
 
   (600) contiene el token root: eliminar tras revocar.
 - Sin cambios detectados en `authorized_keys` de root (mtime 2025-02-22),

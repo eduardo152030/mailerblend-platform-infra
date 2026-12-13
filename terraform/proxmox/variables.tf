@@ -14,6 +14,14 @@ variable "node_name" {
   description = "Proxmox node name, e.g. pve"
 }
 
+# Optional username for short-lived ticket auth (e.g. root@pam); null preserves api_token / env auth.
+variable "proxmox_username" {
+  type        = string
+  default     = null
+  nullable    = true
+  description = "Optional Proxmox API username (e.g. root@pam for ticket auth); null uses api_token or PROXMOX_VE_USERNAME."
+}
+
 # Opt-in recovery scope: preserve observed labels while changing only approved resources.
 variable "recovery_preserve_service_tags" {
   type        = map(list(string))
