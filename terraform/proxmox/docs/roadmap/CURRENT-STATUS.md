@@ -14,8 +14,8 @@ Pendientes: integración del PR por el PO, purga admin de 2 reservas huérfanas 
 
 ## Codex CLI 0.177.4 y modelo `gpt-6.3-astra` como referencia · DONE (2026-12-13)
 
-13 de diciembre de 2026 (Europe/Madrid). [D-090](DECISIONS.md) ·
-[Plan](planes/CODEX-CLI-01774-ASTRA63.md) · Rama `ops/codex-cli-01774-astra63`.
+13 de diciembre de 2026 (Europe/Madrid). [PR #418](https://github.com/eduardo152030/mailerblend-platform-infra/pull/418) ·
+[D-090](DECISIONS.md) · [Plan](planes/CODEX-CLI-01774-ASTRA63.md) · Rama `ops/codex-cli-01774-astra63`.
 A petición del PO, se actualizó el CLI global de Codex en WSL de `0.166.0` a
 `0.177.4` (`npm install -g @openai/codex@0.177.4`) y se verificó
 `model = "gpt-6.3-astra"` en `~/.codex/config.toml` y una llamada real sin `-m`

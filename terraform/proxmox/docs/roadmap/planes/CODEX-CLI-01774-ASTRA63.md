@@ -3,6 +3,7 @@
 **Estado:** DONE (pendiente revisión e integración del PR)
 **Fecha:** 2026-12-13 (Europe/Madrid)
 **Rama:** `ops/codex-cli-01774-astra63`
+**PR:** [#418](https://github.com/eduardo152030/mailerblend-platform-infra/pull/418)
 **Worktree:** `/home/jainer/work/mailerblend-platform-infra-codex-cli-01774`
 **Base SHA (ronda `implementation`):** `5b24276f0955396468dd69c64fbfe8391e48d310` (`origin/main`, incluye PR #417)
 **Decisión:** D-090 en `docs/roadmap/DECISIONS.md`
