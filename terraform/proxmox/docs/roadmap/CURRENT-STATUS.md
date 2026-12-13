@@ -1,3 +1,11 @@
+## Fase 7 · [Paridad n8n #416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416) · IN PROGRESS
+
+13 de diciembre de 2026 (Europe/Madrid). [Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
+CT619 tiene 12 workflows, siete archivados. En CT637 se añadió Research inactivo
+con 14 nodos y segunda aplicación sin cambios. El propietario eligió Research
+para la siguiente versión y autorizó una ventana temporal CT630 con drenaje.
+Pendientes ejecución, comparación con históricos y revisión independiente.
+
 ## Plataforma de conocimiento — Fase VI Agente autónomo MCA · DONE (2026-12-11)
 
 11 de diciembre de 2026 (Europe/Madrid). [Issue #378](https://github.com/eduardo152030/mailerblend-platform-infra/issues/378)

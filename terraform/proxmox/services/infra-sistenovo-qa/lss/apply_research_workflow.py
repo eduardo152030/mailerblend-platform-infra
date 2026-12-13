@@ -75,7 +75,7 @@ def main():
             return
         payload = json.dumps([dict(workflow, id=TARGET)])
         command = ["docker", "exec", "-i", N8N, "sh", "-eu", "-c",
-                   """file=$(mktemp /tmp/research.XXXXXXXX.json)
+                   """file=$(mktemp /tmp/research.XXXXXX)
 trap 'rm -f "$file"' EXIT
 cat > "$file"
 n8n import:workflow --input="$file" """]

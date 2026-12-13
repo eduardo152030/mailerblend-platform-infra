@@ -390,3 +390,105 @@ los tres checks aprobados. [Revisión independiente](https://github.com/eduardo1
   con carga fría variable. El menor uso de memoria y el contenido
   más contenido favorecen Gemma para continuar el ensayo. Esta
   selección se limita a la prueba local. n8n todavía no invoca CT630.
+
+## Ronda de coordinación QA / PROD Functional Parity (2026-12-13)
+
+13 de diciembre de 2026 (Europe/Madrid). Fase 7 del roadmap central.
+Issue de coordinación [#416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416)
+(Part of #173; Related #179, #234, #239, #240). Rama
+`ops/qa-functional-parity-lss`, worktree
+`/home/jainer/work/mailerblend-platform-infra-qa-functional-parity`.
+SHA base y de inicio de ronda: `26c6332bb9fe7fbb1232c6735809518dbb9d66e0`.
+Reserva de coordinación `platform-infra:qa-functional-parity-lss-coordination`
+registrada con identidad `kimi` (generación 1).
+
+### Decisión del Product Owner registrada
+
+CT637 debe ser una copia funcional de producción para `linkedin_stealth_sourcing`,
+no un entorno compuesto únicamente por workflows sintéticos. Para una misma
+versión funcional, QA y PROD deben compartir nombres de workflows (sin sufijos
+`QA`, `TEST`, `PROD` ni `Integrated QA`), identidad lógica, nodos, conexiones,
+lógica de negocio, versiones de componentes, contratos API y esquemas de datos.
+Las credenciales, datos, endpoints, destinos de notificaciones, webhooks y
+configuración permanecen aislados por entorno. Se mantienen las guardas de
+ADR-003 (investigación asistida por IA y ejecución comercial humana; cero
+automatización de invitaciones o mensajes en LinkedIn), producción en solo
+lectura, QA lock obligatorio en CT637 y prohibición de borrar workflows
+históricos o copiar secretos productivos.
+
+### Equipo y división del trabajo
+
+- **KIMI_MOONSHOT_AI (`kimi`):** coordinación principal, supervisión de MCA con
+  launcher oficial (`launch-mca-run.sh` + `wait-mca.sh --background`), gestión
+  de issues, Outline y cierre EVA. La coordinación usa exclusivamente la
+  identidad `kimi` en `mailerblend/platform-infra` y GitHub, tras la denegación
+  de acceso de Codex en `mailerblend/linkedin-sourcing`.
+- **MCA (`mca` / `mac-ai`):** ejecutor de Workstream A (inventario y baseline
+  read-only CT619/CT637), Workstream C (importación QA inactiva, aislada y bajo
+  QA lock), actualización de Outline como Content Agent y notificación EVA con
+  `--agent mac-ai` (`DELIVERED`).
+- **Codex:** revisión de Workstream B (mecanismos de exportación, versionado,
+  importación, promoción QA → PROD, idempotencia, rollback y revisión
+  independiente de los cambios de MCA). Handoff `READY` en AI-Memory
+  `workstreams/qa-functional-parity/codex-workstream-b.md`.
+
+### Estado de ejecución de la ronda
+
+- **Workstream A — Ronda 1a (`20261213T140955Z-00c46a72abb7`):** `EXITED` con
+  `agent_exit_code=1` por `CompactionTruncatedError` durante el descubrimiento
+  amplio (registrado en `failures/qa-parity-lss-run1-compaction.md`). Antes del
+  corte verificó en solo lectura que CT619 y CT637 están `running`, que n8n
+  2.8.3 usa el mismo digest `sha256:53004142b0e9…` en CT619, LSS QA y Agent
+  Notifications QA, y que `/tmp/lss-qa-heavy.lock` está libre. Gotcha
+  verificado: el `$HOME` sandbox de MCA exige `-o
+  UserKnownHostsFile=/home/jainer/.ssh/known_hosts` explícito y `psql` debe
+  usar `$POSTGRES_USER`/`$POSTGRES_DB` del contenedor.
+- **Workstream A + descubrimiento B — Ronda 1b:** `IN PROGRESS` con hechos y
+  SQL acotado inline, salida redirigida a
+  `docs/projects/linkedin-stealth-sourcing/evidence/qa-functional-parity-2026-12-13/`.
+- **Workstream C, Outline y EVA:** pendientes del resultado verificado de 1b.
+- **Notificaciones Telegram (opt-in solicitado por el PO):** eventos de cierre
+  (`TASK_COMPLETED`/`TASK_FAILED`/`TASK_BLOCKED`), detalle `summary`, sin
+  periodicidad, entrega `DELIVERED` obligatoria por MCA (`mac-ai`).
+
+### Actualización de Codex · #416 · 13 de diciembre de 2026
+
+Inicio de implementación tras sincronización `ea53f5a810cb601fdeae4d63456d142705a609ca`.
+Acceso CT640 restablecido tras #417. Handoff compartido `01a26fd8-78fc-7e00-adc8-1ac8386794ed`.
+El PO seleccionó Research como siguiente candidata y reservó el histórico para
+comparación aislada. El contacto es manual. Se autorizó la ventana manual
+temporal CT637–CT630 y su cierre tras drenaje.
+
+Inventario SQL en transacción de lectura sobre workflow_entity. Los prefijos
+son versiones de editor. Solo EVA tiene versión publicada en CT619.
+
+| CT619 | ID y versión | Estado | CT637 |
+|---|---|---|---|
+| Search & Import | 6LfQZcdmgGZlvMV9 f4ad4569, VUgMxma2MzEgHE6g aba9c23c | archivados | históricos |
+| Search & Import (FIXED) | 6lleHw1NpjRyvSbY 402176d1 | archivado | histórico |
+| Search & Invite (OPTIMIZED) | GdGq0Me9pqFPEqWk e27a5837 | archivado | histórico |
+| 3 PACKS, 38 nodos | b25FRkdahggQtnuW 696ac2b7, wezH45QWFXjqC3ep 082106c8 | inactivos | sin importar |
+| 3 PACKS, 42 nodos | 1lbacmAUQ2Hne7Fc edf29517 | inactivo, ID de #295, incluye Send Invite | referencia aislada en Git |
+| Lead Enrichment | 4C4d7KFmUd5md3J5 dba25f2f | archivado | referencia #295 |
+| AI Agent Notifications - EVA Telegram | N9OljCbcROqlr1Ra 12f9417d | activo | 6Zpi872U7hRnB7Lk activo en instancia separada, destino agent-api |
+| EVA - Telegram Human Reminders | I5ZFvl8PWNBxQorw 7daef5fc | inactivo | falta destino Telegram de prueba |
+| Health Check / SIMPLE | qAnooe37jJj73Bu0 ef485d69, Nvt9mlRzuz33Ldu6 c4036504 | archivados | históricos |
+
+[Research #308](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173#issuecomment-7440035459)
+restauró el grafo de 11 nodos. Se conservaron LssCrmImportQa1 y LssCommercialQa1.
+Se recuperó la versión de 14 nodos con bindings por rol e identidad de prueba
+propia para evitar reutilizar las claves de la ejecución 9. El origen sigue
+siendo sintético GUARDIAN. La validación exige el proveedor QA_PLACES_MOCK.
+
+Artefacto [Research](../../../services/infra-sistenovo-qa/lss/workflows/commercial-discovery-research.json)
+de fca27de3, SHA-256 `3488fbc60d59cfe3ed22fc9ce7a9b4d6a2ed63d2a946456907e6ffcca38ce3ef`.
+En CT637 pasar sus bytes por stdin al [importador](../../../services/infra-sistenovo-qa/lss/apply_research_workflow.py)
+con --sha256 y el digest aprobado. Añadir --apply para crear bajo lock.
+Lectura posterior y segunda aplicación UNCHANGED. Abrir
+[Research](https://qa-n8n.mailerblend.com/n8n/workflow/LssResearch416v1)
+con la cuenta QA existente. Mantener inactivo. Solo ejecutar en una ventana
+autorizada y disponible. Verificar el recibo final y la evidencia HYPOTHESIS
+en CRM. La reversión de esta alta consiste en archivar únicamente
+LssResearch416v1 bajo lock y conservar los dos workflows anteriores.
+El importador rechaza sobrescribir versiones diferentes. Sigue pendiente
+la promoción productiva de Research con datos y proveedores por entorno.
