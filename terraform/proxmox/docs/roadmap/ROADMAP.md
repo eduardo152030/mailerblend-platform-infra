@@ -4,7 +4,10 @@
 CT619 tiene 12 workflows, siete archivados. En CT637 se añadió Research inactivo
 con 14 nodos y segunda aplicación sin cambios. El propietario eligió Research
 para la siguiente versión y autorizó una ventana temporal CT630 con drenaje.
-Pendientes ejecución, comparación con históricos y revisión independiente.
+[PR #419](https://github.com/eduardo152030/mailerblend-platform-infra/pull/419).
+Ejecución 10 GUARDIAN correcta con Gemma, lote y evidencia HYPOTHESIS en CRM.
+CT630 drenado y cerrado. Pendientes datos comerciales, MOTOR, FORTALEZA,
+promoción, rollback y revisión independiente.
 
 ## Fase 7 · Fase VI Agente autónomo de conocimiento MCA (#378) · DONE
 

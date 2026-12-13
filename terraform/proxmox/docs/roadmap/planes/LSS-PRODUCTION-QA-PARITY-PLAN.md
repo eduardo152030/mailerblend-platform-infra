@@ -492,3 +492,22 @@ en CRM. La reversión de esta alta consiste en archivar únicamente
 LssResearch416v1 bajo lock y conservar los dos workflows anteriores.
 El importador rechaza sobrescribir versiones diferentes. Sigue pendiente
 la promoción productiva de Research con datos y proveedores por entorno.
+
+## Paridad de n8n y ensayo Research · 13 de diciembre de 2026
+
+El Product Owner eligió Research como siguiente candidata. El contacto comercial sigue siendo manual. El histórico de 42 nodos contiene Send Invite y se conserva para comparación aislada. Para cada versión se exige un único artefacto con nombre y lógica comunes y configuración aislada por entorno.
+
+CT619 contiene doce workflows, siete archivados. Las tres variantes de 3 PACKS están inactivas. Lead Enrichment está archivado. EVA está activa en una instancia QA separada. Human Reminders sigue pendiente de destino aislado.
+
+En [n8n QA](https://qa-n8n.mailerblend.com/n8n/workflow/LssResearch416v1) abre Executions y selecciona la ejecución 10. Los 14 nodos procesaron GUARDIAN con datos sintéticos, Places simulado e inferencia real de Gemma. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) abre Leads Pipeline, busca LSS Research416 GUARDIAN y comprueba Research y evidencia. Deben figurar HYPOTHESIS, QA_PLACES_MOCK, gemma-4-26b y el lote asociado.
+
+La ventana temporal se cerró tras drenar. Mantén el workflow inactivo. Una nueva ejecución requiere una ventana autorizada y entradas con identidad nueva. La candidata exige datos sintéticos y las claves de la ejecución 10 ya se consumieron. Quedan pendientes MOTOR, FORTALEZA, promoción y rollback verificados y revisión independiente. [Inventario y código del PR #419](https://github.com/eduardo152030/mailerblend-platform-infra/pull/419) · [Seguimiento #416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416).
+
+[Outline rev. 9](https://infra-doc.mailerblend.com/doc/linkedin-stealth-sourcing-eNMGtV6f5c).
+La lectura directa de execution_entity dio 10, success, CLI, workflow inactivo.
+La consulta de linkedin_research_evidence confirmó la asociación del lote.
+Admisión PVE 22.030.376 KiB. Tras agotar la espera del calentamiento, se
+comprobó Gemma loaded y se conservó el límite original de la ventana.
+Cierre con cero conexiones, socket inactivo y marca retirada. HTTP 200 para
+ambos accesos. La verificación de frescura de CI exigió regenerar las notas
+derivadas de CT640 tras #417. El cambio está aislado en 6dd8fe21.
