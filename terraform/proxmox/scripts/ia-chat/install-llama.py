@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PVE: instala solo630; reaplicación idéntica no escribe, recarga ni reinicia."""
-import pathlib,subprocess,json
-root=pathlib.Path('/root/ia-local')
+import pathlib,subprocess,json,os
+root=pathlib.Path(os.environ.get('IA_LOCAL_DIR','/root/ia-local'))
 def run(*args,input=None):return subprocess.run(args,input=input,text=True,capture_output=True,check=True).stdout
 ini=(root/'models.ini.template').read_text()
 tuning=json.loads((root/'performance-tuning.json').read_text()) if (root/'performance-tuning.json').exists() else {}

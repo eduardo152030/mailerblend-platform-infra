@@ -3,7 +3,7 @@
 import pathlib,subprocess,json,urllib.request,urllib.error,time,threading,datetime,base64,sys
 root=pathlib.Path('/root/ia-local');dest=root/'validation-api.json'
 key=subprocess.run(['pct','exec','630','--','cat','/etc/llama/api.key'],capture_output=True,text=True,check=True).stdout.strip()
-base='http://192.168.1.67:8080';aliases=['gemma-4-26b','qwen3.6-35b'];out=json.loads(dest.read_text()) if dest.exists() else {}
+base='http://192.168.1.67:8080';aliases=['gemma-4-e4b','qwen3.6-35b','gemma-4-26b'];out=json.loads(dest.read_text()) if dest.exists() else {}
 def save():dest.write_text(json.dumps(out,indent=2,ensure_ascii=False)+'\n')
 def call(path,data=None,auth=True,timeout=1800):
  req=urllib.request.Request(base+path,data=json.dumps(data).encode() if data is not None else None,headers=({'Authorization':'Bearer '+key} if auth else {})|{'Content-Type':'application/json'})
@@ -92,15 +92,15 @@ elif stage=='chat':
   r=request_chat(label,model,'Responde en español en una frase: ¿cuánto es 2 + 2?',max_tokens=64)
   assert r['content'].strip()
 elif stage=='chat-gemma-return':
- request_chat('chat-gemma-4-26b-return',aliases[0],'Responde en español en una frase: ¿cuánto es 2 + 2?',max_tokens=64)
+ request_chat('chat-gemma-4-e4b-return',aliases[0],'Responde en español en una frase: ¿cuánto es 2 + 2?',max_tokens=64)
 elif stage=='chat-qwen-reduced':
  request_chat('chat-qwen3.6-35b',aliases[1],'Responde en español en una frase: ¿cuánto es 2 + 2?',max_tokens=64)
- request_chat('chat-gemma-4-26b-return',aliases[0],'Responde en español en una frase: ¿cuánto es 2 + 2?',max_tokens=64)
+ request_chat('chat-gemma-4-e4b-return',aliases[0],'Responde en español en una frase: ¿cuánto es 2 + 2?',max_tokens=64)
 elif stage=='vision':
  code="from PIL import Image,ImageDraw,ImageFont; im=Image.new('RGB',(900,240),'white'); f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',68); ImageDraw.Draw(im).text((40,80),'PRUEBA 4821',fill='black',font=f); im.save('/root/prueba.png')"
  subprocess.run(['pct','exec','630','--','python3','-c',code],check=True)
  image=base64.b64encode(subprocess.run(['pct','exec','630','--','cat','/root/prueba.png'],capture_output=True,check=True).stdout).decode()
- for model in aliases:
+ for model in aliases[1:]:
   r=request_chat('vision-'+model,model,'Lee el número de la imagen. Responde solo con el número.',image=image,max_tokens=64);assert '4821' in r['content'],'Vision no leyó4821'
 elif stage=='thinking':
  prompt='Ana es mayor que Bea y Bea es mayor que Carla. ¿Quién es la menor? Responde en español.'

@@ -16,7 +16,7 @@ services:
       ENABLE_SIGNUP: 'true'
       DEFAULT_USER_ROLE: pending
       DEFAULT_LOCALE: es-ES
-      DEFAULT_MODELS: gemma-4-26b
+      DEFAULT_MODELS: gemma-4-e4b
       ENABLE_OLLAMA_API: 'false'
       ENABLE_OPENAI_API: 'true'
       OPENAI_API_BASE_URL: http://192.168.1.67:8080/v1
