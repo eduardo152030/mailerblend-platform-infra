@@ -22,14 +22,14 @@ CT618 aloja el **CRM componible** de Mailerblend (UI React/Nginx, API REST y Pos
 
 | Contenedor observado (2026-12-13) | Función | Publicación / healthcheck |
 |---|---|---|
-| `crm-ui-release-crm-ui-1` | Interfaz web del CRM (release inmutable por tag) | Tras proxy CT109; Docker `healthy` |
+| `crm-ui-release-crm-ui-1` | Interfaz web del CRM (release inmutable por tag) | `192.168.1.118:18089 -> 8080/tcp`; Docker `healthy` |
 | `crm-api` | API REST del CRM | `192.168.1.118:18088 -> 8080/tcp`; `wget -qO- http://127.0.0.1:8080/ready`; Docker `healthy` |
 | `crm-notifications-crm-notifications-1` | Worker de notificaciones del CRM | Red interna Compose; integra UI/API con correo |
 | `supabase-db` | PostgreSQL 16 (`postgres:16-alpine`) | `192.168.1.118:5432 -> 5432/tcp`; Docker `healthy` |
 | `node_exporter` / `cadvisor` | Exportadores de monitorización (F4 D041) | `:9100` y `:8085`; `cadvisor` `healthy` |
 
 **Dependencias externas:**
-- **Ingreso:** Nginx en CT109 (`infra-svc01.mailerblend.com`) con TLS y Basic Auth.
+- **Ingreso verificado (`docs/inventory/routing-observed.json`):** el vhost `infra-svc01.mailerblend.com` en Nginx CT109 enruta a `192.168.1.118:18088` (API) y `192.168.1.118:8080`; la UI en `18089` se sirve en la LAN sin vhost público verificado en ese inventario.
 - **Identidad:** CT639 `infra-auth` (GoTrue centralizado, Regla 14).
 - **Correo saliente:** CT632 `infra-mail` (relay SMTP STARTTLS, Regla 15).
 
