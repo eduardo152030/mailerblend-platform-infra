@@ -5,7 +5,7 @@ sys.argv=['validate-api.py','library'];sp=importlib.util.spec_from_file_location
 wall_start=int(time.time());start=time.monotonic();samples=[];identity=None
 for i in range(6):
  while time.monotonic()<start+i*60:time.sleep(min(1,start+i*60-time.monotonic()))
- m=api.memory();model_procs=[p for p in m['processes'] if p['model_files']];assert len(model_procs)==1 and model_procs[0]['model_files']==['gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf'],'Gemma not resident'
+ m=api.memory();model_procs=[p for p in m['processes'] if p['model_files']];assert len(model_procs)==1 and model_procs[0]['model_files']==['gemma-4-E4B-it-UD-Q4_K_XL.gguf'],'Gemma not resident'
  if identity is None:identity=model_procs[0]['pid']
  assert model_procs[0]['pid']==identity,'Model PID changed during idle';assert max(m['ct']['630']['resident_tasks'],sum(p['rss'] for p in m['processes']),sum(p.get('hwm',p['rss']) for p in m['processes']))<.9*m['ct']['630']['max']
  samples.append({'elapsed_s':time.monotonic()-start,**m});print('idle',i*60,'s Gemma PID',identity,'RSSGiB',round(model_procs[0]['rss']/1024**3,3),flush=True)

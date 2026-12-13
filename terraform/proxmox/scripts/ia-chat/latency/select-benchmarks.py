@@ -2,7 +2,7 @@
 """PVE: selecciona PP2048 más rápido entre candidatos seguros; conserva ranking y r3."""
 import pathlib,json
 ROOT=pathlib.Path('/root/ia-local/latency');records=[];selected={}
-for alias in ['gemma-4-26b','qwen3.6-35b']:
+for alias in ['gemma-4-e4b']:
  candidates=[]
  for b in [512,2048]:
   for ub in [128,256,512]:

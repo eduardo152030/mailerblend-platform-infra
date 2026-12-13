@@ -630,15 +630,17 @@ completo en `../roadmap/planes/PVE-ROOT-CREDENTIALS-INCIDENT.md`.
    con *"username must end with '@pve' or '@pam'"*: el provider del módulo no
    define `username`, que el provider bpg exige cuando no hay `api_token`.
 
-### Propuestas de endurecimiento (pendientes de aprobación — no aplicadas)
+### Propuestas de endurecimiento (G-1/G-2 implementadas en #362, pendientes de revisión e integración)
 
-- **G-1**: añadir `username = var.proxmox_username` (default `null`) al bloque
-  `provider "proxmox"` para que el flujo de tickets root versionado funcione de
-  extremo a extremo sin contraseña. Hasta entonces, un 403 de feature flags
-  bloquea el alta y exige escalado al propietario.
-- **G-2**: en `scripts/new-lxc-root-session.sh`, capturar antes y después del
-  apply `passwd -S root` y el sha256 de la entrada root de `/etc/shadow` (SSH
-  estricto de solo lectura) y abortar con issue P0 si cambia.
+- **G-1**: `username = var.proxmox_username` (default `null`) en el bloque
+  `provider "proxmox"` y `proxmox_username = "root@pam"` en el override del
+  script de tickets para que el flujo versionado funcione de extremo a extremo
+  sin contraseña. Un 401/403 sigue deteniendo el alta sin reintentos y exige
+  escalado al propietario.
+- **G-2**: `scripts/new-lxc-root-session.sh` captura en memoria (antes del ticket,
+  tras el plan y tras el apply) `passwd -S root` y el sha256 de la entrada root de
+  `/etc/shadow` (SSH estricto de solo lectura, sin imprimir ni persistir hashes) y
+  aborta con código 3 / incidente P0 si falta evidencia o cambia el estado.
 - **G-3**: documentar en este runbook el STOP ante 403 (cubierto por la regla 18)
   y eliminar cualquier instrucción que sugiera credenciales root como vía de
   desbloqueo.
@@ -647,7 +649,7 @@ completo en `../roadmap/planes/PVE-ROOT-CREDENTIALS-INCIDENT.md`.
 
 ### Estado de las credenciales tras el incidente (pendiente del propietario)
 
-- Restaurar contraseña root por consola; la anterior no es recuperable.
+- ~~Restaurar contraseña root por consola~~ **Completado por el Product Owner el 2026-12-13** (no se vuelve a solicitar).
 - Revocar el token `root@pam!tf-ct640` (`pveum user token remove root@pam tf-ct640`).
 - Eliminar `~/.local/share/mailerblend-recovery/new-lxc/infra-agent-memory-run/root-token.tfvars.json`.
 - Revisar la ACL `PVEAdmin` de `terraform@pve` en `/`.

@@ -11,7 +11,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 from jsonschema import Draft7Validator, ValidationError
 
 PROMPTS = Path(__file__).resolve().parents[1] / "workflows/prompts"
-MODELS = ("gemma-4-26b", "qwen3.6-35b")
+MODELS = ("gemma-4-e4b",)
 FIXTURE = {
     "fixture": "synthetic-guardian",
     "commercial_configuration": {"approved_packs": [], "approved_claims": []},

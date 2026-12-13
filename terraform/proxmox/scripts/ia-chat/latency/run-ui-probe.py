@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[3];sp=importlib.util.spec_from_file_location('stage',ROOT/'scripts/phase6-stage-a.py');t=importlib.util.module_from_spec(sp);sp.loader.exec_module(t)
 label=sys.argv[1];assert re.fullmatch('[a-z0-9-]+',label)
 args=['ssh','-o','UserKnownHostsFile='+str(Path.home()/'.ssh/known_hosts'),'-o','StrictHostKeyChecking=yes','-o','BatchMode=yes','pve']
-start=t.remote(630,['date','+%s']).decode().strip();model=sys.argv[3] if len(sys.argv)>3 else 'gemma-4-26b';assert model in ['gemma-4-26b','qwen3.6-35b']
+start=t.remote(630,['date','+%s']).decode().strip();model=sys.argv[3] if len(sys.argv)>3 else 'gemma-4-e4b';assert model in ['gemma-4-e4b']
 cmd=['pct','exec','631','--','docker','exec','-i','-e','IA_PROBE_MODEL='+model,'ia-chat-open-webui-1','python','-',label]
 if len(sys.argv)>2:cmd.append(sys.argv[2])
 # A separate PVE reader checks RSS/HWM while the real UI stream runs.

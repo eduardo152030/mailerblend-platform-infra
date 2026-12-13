@@ -29,8 +29,7 @@
   ],
   "runtime": "runc oficial Docker; crun1.31 inactivo conservado",
   "active_contexts": {
-    "gemma-4-26b": 16384,
-    "qwen3.6-35b": 65536
+    "gemma-4-e4b": 16384
   },
   "slots_each": 2,
   "whisper": {

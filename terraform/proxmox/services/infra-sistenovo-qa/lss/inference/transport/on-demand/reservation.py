@@ -6,7 +6,7 @@ import os
 import tempfile
 from contextlib import contextmanager
 
-PROFILE = "ct630/lss-qa/gemma-4-26b"
+PROFILE = "ct630/lss-qa/gemma-4-e4b"
 MIN_AVAILABLE_KIB = 22_020_096
 LEASE_SECONDS = 420
 
