@@ -34,17 +34,24 @@ def estimate_tokens(text: str) -> int:
     return math.ceil(len(text.encode("utf-8")) / 4)
 
 
+def _clip_lines(lines: list[str], max_lines: int, max_line_chars: int = 200) -> tuple[list[str], bool]:
+    truncated = len(lines) > max_lines or any(len(line) > max_line_chars for line in lines)
+    clipped = [line[:max_line_chars] for line in lines[:max_lines]]
+    if len(lines) > max_lines:
+        clipped.append("... (truncated)")
+    return clipped, truncated
+
+
 def build_pack(repo: Path, base: str, head: str, plan: Path | None, max_lines: int) -> dict:
     resolved_head = git(repo, "rev-parse", head)
     resolved_base = git(repo, "merge-base", base, resolved_head)
-    commits = git(repo, "log", "--oneline", f"{resolved_base}..{resolved_head}").splitlines()
-    stat_lines = git(repo, "diff", "--stat", resolved_base, resolved_head).splitlines()
-    status_lines = git(repo, "status", "--short").splitlines()
-    truncated = False
-    if len(commits) > max_lines:
-        commits, truncated = commits[:max_lines], True
-    if len(stat_lines) > max_lines:
-        stat_lines, truncated = stat_lines[:max_lines] + ["... (stat truncated)"], True
+    commits, c_trunc = _clip_lines(
+        git(repo, "log", "--oneline", f"{resolved_base}..{resolved_head}").splitlines(), max_lines
+    )
+    stat_lines, s_trunc = _clip_lines(
+        git(repo, "diff", "--stat", resolved_base, resolved_head).splitlines(), max_lines
+    )
+    status_lines, w_trunc = _clip_lines(git(repo, "status", "--short").splitlines(), max_lines)
 
     intent_summary = None
     if plan is not None:
@@ -70,22 +77,22 @@ def build_pack(repo: Path, base: str, head: str, plan: Path | None, max_lines: i
         "branch": git(repo, "branch", "--show-current"),
         "commits": commits,
         "diff_stat": stat_lines,
-        "working_tree": status_lines[:max_lines],
-        "truncated": truncated or len(status_lines) > max_lines,
+        "working_tree": status_lines,
+        "truncated": c_trunc or s_trunc or w_trunc,
         "notification_intent": intent_summary,
     }
+    for key in ("commits", "diff_stat", "working_tree"):
+        while pack[key] and len(json.dumps(pack, ensure_ascii=False).encode("utf-8")) > MAX_PACK_BYTES - 512:
+            pack[key] = pack[key][: max(1, len(pack[key]) // 2)]
+            pack["truncated"] = True
     raw = json.dumps(pack, ensure_ascii=False, separators=(",", ":"))
     pack["metrics"] = {
-        "pack_bytes": len(raw.encode("utf-8")),
+        "pack_bytes": len(raw.encode("utf-8")) + 256,
         "estimated_tokens_bytes_div_4": estimate_tokens(raw),
         "commercial_llm_calls": 0,
         "provider_billing_tokens": None,
         "provider_billing_note": "Kimi CLI stream-json reports token counters as null; no billed savings percentage claimed.",
     }
-    if len(raw.encode("utf-8")) > MAX_PACK_BYTES:
-        pack["commits"] = pack["commits"][:10]
-        pack["diff_stat"] = pack["diff_stat"][:20]
-        pack["truncated"] = True
     return pack
 
 

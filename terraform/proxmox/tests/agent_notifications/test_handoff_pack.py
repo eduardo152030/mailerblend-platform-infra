@@ -77,6 +77,18 @@ class DeterministicHandoffPackTests(unittest.TestCase):
         self.assertLess(pack_bytes, len(transcript.encode("utf-8")) * 0.05)
         self.assertGreater(reduction_pct, 95.0)
 
+    def test_pack_enforces_16kib_cap_with_long_commit_and_path_lines(self):
+        for i in range(60):
+            long_name = f"dir_{i}/" + "a" * 180 + f"_{i}.txt"
+            (self.repo / long_name).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / long_name).write_text("x" * 50)
+            self.git("add", long_name)
+            self.git("commit", "-qm", f"commit {i} " + "M" * 500)
+        pack = handoff_pack.build_pack(self.repo, self.base, "HEAD", self.plan, max_lines=50)
+        self.assertTrue(pack["truncated"])
+        self.assertLessEqual(pack["metrics"]["pack_bytes"], 16_384)
+        self.assertLessEqual(len(json.dumps(pack).encode("utf-8")), 16_384)
+
     def test_cli_output_is_valid_json(self):
         proc = subprocess.run(
             ["python3", str(AGENT_NOTIFY_DIR / "handoff-pack.py"),
