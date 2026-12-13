@@ -1,0 +1,30 @@
+@startuml ct618-composable-crm
+!theme plain
+title CT618 · infra-composable-crm — Arquitectura observada (2026-12-13)
+
+actor "Usuarios / CRM" as users
+node "CT109 · Nginx reverse proxy" as proxy {
+  [HTTPS + Basic Auth / TLS]
+}
+node "CT618 · infra-composable-crm\n192.168.1.118 (2 vCPU, 6144 MiB RAM, 50 GiB)" as ct618 {
+  [crm-ui-release-crm-ui-1\nUI React/Nginx · healthy\nLAN 192.168.1.118:18089 -> 8080] as ui
+  [crm-api\nAPI REST · healthy\n192.168.1.118:18088 -> 8080\n/ready healthcheck] as api
+  [crm-notifications\nWorker de notificaciones] as worker
+  database "supabase-db\nPostgreSQL 16-alpine · healthy\n192.168.1.118:5432" as pg
+  [node_exporter :9100\n+ cadvisor :8085 (healthy)] as exporters
+}
+
+cloud "CT639 · infra-auth\nGoTrue centralizado" as auth
+cloud "CT632 · infra-mail\nRelay SMTP STARTTLS" as mail
+node "CT610 · infra-prom\nPrometheus -> Alertmanager -> Telegram" as prom
+
+users --> proxy
+proxy --> api : HTTPS (infra-svc01 -> 18088 / 8080)
+users --> ui : LAN 18089
+ui --> api : REST / JWT
+api --> pg : SQL
+api --> auth : validación de identidad
+api --> worker : eventos
+worker --> mail : envío transaccional
+prom --> exporters : scrape 30s
+@enduml
