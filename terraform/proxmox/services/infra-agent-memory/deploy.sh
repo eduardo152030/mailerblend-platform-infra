@@ -10,13 +10,16 @@ check_secrets
 check_docker
 
 # Bootstrap runtime config and TLS if this is a fresh install.
+# config.toml holds token_pepper: never world-readable (0600, not 0644).
 if [ ! -f ./config.toml ]; then
     if [ -f ./config.toml.example ]; then
-        install -m 644 ./config.toml.example ./config.toml
+        install -m 600 ./config.toml.example ./config.toml
     else
         echo "config.toml.example missing; cannot bootstrap config.toml"
         exit 1
     fi
+else
+    chmod 600 ./config.toml
 fi
 ./setup-tls.sh
 
