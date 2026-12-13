@@ -48,7 +48,7 @@ services:
         Responde en español salvo que se te pida otro idioma. Sé directo y conciso.",
         "chat_template_kwargs": {"enable_thinking": false}, "function_calling": "legacy",
         "custom_params": {"cache_prompt": true}}'
-      DEFAULT_MODEL_METADATA: '{"capabilities": {"vision": true, "builtin_tools":
+      DEFAULT_MODEL_METADATA: '{"capabilities": {"vision": false, "builtin_tools":
         false}}'
       ANONYMIZED_TELEMETRY: 'false'
       DO_NOT_TRACK: 'true'
