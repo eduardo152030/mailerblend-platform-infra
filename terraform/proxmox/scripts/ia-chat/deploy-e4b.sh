@@ -14,6 +14,8 @@ export IA_LOCAL_DIR="$dir"
 ct() { pct exec 630 -- "$@"; }
 ct test -r /root/models/gemma-4-E4B-it-UD-Q4_K_XL.gguf
 ct cat /etc/llama/models.ini > before.ini
+available=$(grep ^MemAvailable /proc/meminfo | tr -dc 0-9)
+if ! grep -Fxq "[gemma-4-26b]" before.ini; then test "$available" -ge 22020096; fi
 if grep -Fxq "[gemma-4-26b]" before.ini; then
   ct cp -an /etc/llama/models.ini /etc/llama/models.ini.before-e4b
   ct systemctl stop llama-server

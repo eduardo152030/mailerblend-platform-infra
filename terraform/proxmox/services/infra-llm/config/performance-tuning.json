@@ -2,7 +2,7 @@
   "gemma-4-e4b": {
     "batch_size": 512,
     "ubatch_size": 256,
-    "threads": 4,
+    "threads": 2,
     "threads_batch": 4
   }
 }
