@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Plan and reconcile declarative per-agent project grants on CT640 (ai-memory).
+
+Exit codes:
+  0 = converged (or --apply succeeded and re-verified)
+  1 = drift detected (pending actions in --check mode)
+  2 = usage, manifest, or transport error
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+
+from ai_memory_grants import (  # noqa: E402
+    Action,
+    ManifestError,
+    compute_plan,
+    filter_specs,
+    load_manifest,
+    parse_project_grants,
+)
+
+DEFAULT_MANIFEST = Path(__file__).resolve().parent.parent / "project-grants.json"
+DEFAULT_REMOTE_DIR = "/opt/infra-agent-memory"
+SECRET_RE = re.compile(r"aim_[A-Za-z0-9_-]+")
+
+
+def sanitize(text: str) -> str:
+    return SECRET_RE.sub("aim_[REDACTED]", text)
+
+
+class AiMemoryRunner:
+    """Execute the native `ai-memory` CLI inside CT640 without exposing secrets."""
+
+    def __init__(
+        self,
+        ssh_host: str | None = None,
+        remote_dir: str = DEFAULT_REMOTE_DIR,
+        volume_name: str = "infra-agent-memory_ai-memory-data",
+    ) -> None:
+        self.ssh_host = ssh_host
+        self.remote_dir = remote_dir
+        self.volume_name = volume_name
+
+    def _remote_shell_script(self) -> str:
+        return (
+            f"cd {shlex.quote(self.remote_dir)} && "
+            'export INFRA_AGENT_MEMORY_SECRETS_DIR="${INFRA_AGENT_MEMORY_SECRETS_DIR:-$PWD/secrets}" && '
+            'export AI_MEMORY_AUTH_TOKEN="$(cat "$INFRA_AGENT_MEMORY_SECRETS_DIR/auth_token")" && '
+            'exec docker compose -f compose.yml exec -T '
+            "-e AI_MEMORY_SERVER_URL=http://localhost:49374 "
+            "-e AI_MEMORY_AUTH_TOKEN "
+            'ai-memory ai-memory "$@"'
+        )
+
+    def run(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        if self.ssh_host:
+            known_hosts = str(Path.home() / ".ssh" / "known_hosts")
+            remote_cmd = " ".join(
+                shlex.quote(part) for part in ["sh", "-c", self._remote_shell_script(), "sh", *args]
+            )
+            cmd = [
+                "ssh",
+                "-o", f"UserKnownHostsFile={known_hosts}",
+                "-o", "StrictHostKeyChecking=yes",
+                "-o", "BatchMode=yes",
+                self.ssh_host,
+                remote_cmd,
+            ]
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+
+        env = os.environ.copy()
+        secrets_dir = Path(env.get("INFRA_AGENT_MEMORY_SECRETS_DIR", f"{self.remote_dir}/secrets"))
+        env["INFRA_AGENT_MEMORY_SECRETS_DIR"] = str(secrets_dir)
+        env["AI_MEMORY_AUTH_TOKEN"] = (secrets_dir / "auth_token").read_text(encoding="utf-8").strip()
+        cmd = [
+            "docker", "compose", "-f", f"{self.remote_dir}/compose.yml",
+            "exec", "-T",
+            "-e", "AI_MEMORY_SERVER_URL=http://localhost:49374",
+            "-e", "AI_MEMORY_AUTH_TOKEN",
+            "ai-memory", "ai-memory", *args,
+        ]
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+
+    def checked(self, args: list[str]) -> str:
+        proc = self.run(args)
+        if proc.returncode != 0:
+            raise RuntimeError(f"ai-memory {' '.join(args[:2])} failed: {sanitize(proc.stderr.strip())[:400]}")
+        return proc.stdout
+
+    def fetch_users(self) -> set[str]:
+        rows = json.loads(self.checked(["user", "list", "--json"]))
+        return {row["username"] for row in rows if isinstance(row, dict) and "username" in row}
+
+    def fetch_project_grants(self, workspace: str, project: str) -> dict[str, str] | None:
+        proc = self.run(["project", "grants", "--workspace", workspace, "--project", project, "--json"])
+        if proc.returncode == 0:
+            return parse_project_grants(proc.stdout)
+        if "not found in workspace" in proc.stderr:
+            return None
+        raise RuntimeError(
+            f"cannot inspect grants for {workspace}/{project}: {sanitize(proc.stderr.strip())[:400]}"
+        )
+
+    def fetch_project_access_modes(self) -> dict[tuple[str, str], str | None]:
+        """Read-only query of projects.access_mode via the CT640 host's python3/sqlite3."""
+        py_script = (
+            "import json, sqlite3, sys; "
+            "con = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True, timeout=3); "
+            "con.execute('PRAGMA query_only = ON'); "
+            "rows = con.execute('SELECT w.name, p.name, p.access_mode FROM projects p "
+            "JOIN workspaces w ON w.id = p.workspace_id').fetchall(); "
+            "print(json.dumps(rows))"
+        )
+        shell_cmd = (
+            f"MP=$(docker volume inspect {shlex.quote(self.volume_name)} --format '{{{{.Mountpoint}}}}') && "
+            f"python3 -c {shlex.quote(py_script)} \"$MP/db/memory.sqlite\""
+        )
+        if self.ssh_host:
+            proc = subprocess.run(
+                [
+                    "ssh",
+                    "-o", f"UserKnownHostsFile={Path.home() / '.ssh' / 'known_hosts'}",
+                    "-o", "StrictHostKeyChecking=yes",
+                    "-o", "BatchMode=yes",
+                    self.ssh_host,
+                    shell_cmd,
+                ],
+                capture_output=True, text=True, timeout=60,
+            )
+        else:
+            proc = subprocess.run(["sh", "-c", shell_cmd], capture_output=True, text=True, timeout=60)
+        if proc.returncode != 0:
+            raise RuntimeError(f"cannot read project access modes: {sanitize(proc.stderr.strip())[:300]}")
+        return {(ws, proj): mode for ws, proj, mode in json.loads(proc.stdout)}
+
+    def apply_action(self, action: Action) -> None:
+        if action.kind == "create_user":
+            self.checked([
+                "user", "add-human",
+                "--username", f"agent-{action.agent}",
+                "--email", f"agent-{action.agent}@infra.local",
+                "--name", f"{action.agent} agent",
+            ])
+        elif action.kind == "ensure_project":
+            self.checked([
+                "write-page",
+                "--workspace", action.workspace,
+                "--project", action.project,
+                "--path", "__init__",
+                "--title", "Project marker",
+                "--body", "infra-agent-memory project marker",
+            ])
+            self.checked([
+                "project", "access",
+                "--workspace", action.workspace,
+                "--project", action.project,
+                "--mode", "restricted",
+            ])
+        elif action.kind == "restrict_project":
+            self.checked([
+                "project", "access",
+                "--workspace", action.workspace,
+                "--project", action.project,
+                "--mode", "restricted",
+            ])
+        elif action.kind == "grant":
+            self.checked([
+                "user", "grant",
+                "--user", f"agent-{action.agent}",
+                "--workspace", action.workspace,
+                "--project", action.project,
+                "--level", action.level,
+            ])
+        else:
+            raise RuntimeError(f"unsupported action kind: {action.kind}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="memory-grants", description=__doc__)
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help="Path to project-grants.json")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Dry-run drift check (default; exit 1 if drift)")
+    mode.add_argument("--apply", action="store_true", help="Apply missing users/projects/grants and re-verify")
+    parser.add_argument("--local", action="store_true", help="Run directly on CT640 instead of over SSH")
+    parser.add_argument("--ssh-host", default="infra-agent-memory", help="Strict SSH host alias (default: infra-agent-memory)")
+    parser.add_argument("--remote-dir", default=DEFAULT_REMOTE_DIR, help="infra-agent-memory path on CT640")
+    parser.add_argument("--volume-name", default="infra-agent-memory_ai-memory-data", help="Docker data volume name on CT640")
+    parser.add_argument("--project", action="append", default=[], help="Filter by project or workspace/project (repeatable)")
+    parser.add_argument("--agent", action="append", default=[], help="Filter by agent short name (repeatable)")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON summary")
+    return parser
+
+
+def gather_plan(runner: AiMemoryRunner, manifest: Path, projects: list[str], agents: list[str]):
+    specs = filter_specs(load_manifest(manifest), projects=projects or None, agents=agents or None)
+    users = runner.fetch_users()
+    grants_by_scope = {
+        (spec.workspace, spec.project): runner.fetch_project_grants(spec.workspace, spec.project)
+        for spec in specs
+    }
+    modes_by_scope = runner.fetch_project_access_modes()
+    return compute_plan(specs, users, grants_by_scope, modes_by_scope)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    runner = AiMemoryRunner(
+        ssh_host=None if args.local else args.ssh_host,
+        remote_dir=args.remote_dir,
+        volume_name=args.volume_name,
+    )
+    try:
+        plan = gather_plan(runner, args.manifest, args.project, args.agent)
+        if args.apply and not plan.converged:
+            for action in plan.actions:
+                if not args.json:
+                    print(f"APPLY {action.render()}")
+                runner.apply_action(action)
+            plan = gather_plan(runner, args.manifest, args.project, args.agent)
+    except (ManifestError, RuntimeError, OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        print(f"Error: {sanitize(str(exc))}", file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps({
+            "converged": plan.converged,
+            "checked_grants": plan.checked_grants,
+            "missing_projects": plan.missing_projects,
+            "pending_actions": [action.render() for action in plan.actions],
+        }, indent=2))
+    else:
+        for action in plan.actions:
+            print(action.render())
+        if plan.converged:
+            print(f"OK: converged ({plan.checked_grants} grant(s) verified, 0 pending actions)")
+        elif args.apply:
+            print(f"Error: drift remains after apply ({len(plan.actions)} action(s))", file=sys.stderr)
+            return 2
+        else:
+            print(f"DRIFT: {len(plan.actions)} pending action(s) across {plan.checked_grants} grant(s)")
+    return 0 if plan.converged else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

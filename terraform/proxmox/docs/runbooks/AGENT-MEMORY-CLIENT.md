@@ -329,6 +329,35 @@ memory as a chat log or task tracker.
 
 > Note: `--json` is a global option and must appear **before** the subcommand.
 
+## Multi-project access and declarative grants
+
+Every project on CT640 is `restricted`: each agent (`agent-codex`, `agent-kimi`,
+`agent-mca`, or a future agent) needs an explicit `read` or `write` grant per
+`<workspace>/<project>`. Having a valid `agent-codex.key` for
+`mailerblend/platform-infra` does **not** grant access to other projects such as
+`mailerblend/linkedin-sourcing`.
+
+Grants are declared in `services/infra-agent-memory/project-grants.json` and
+reconciled idempotently with `services/infra-agent-memory/apply-project-grants.sh`
+(strict SSH to CT640; never uses root credentials on the client):
+
+```bash
+# Dry-run drift check (exit 1 if a declared grant is missing)
+services/infra-agent-memory/apply-project-grants.sh --check
+
+# Grant or verify a single project/agent after PO approval
+services/infra-agent-memory/apply-project-grants.sh --apply \
+  --project mailerblend/linkedin-sourcing --agent codex
+```
+
+The tool is monotonic and additive: declared levels are minimum effective levels
+(it upgrades grants, verifies projects are `restricted`, and never downgrades
+`write` to `read` or revokes unlisted grants). After granting, allow a
+few seconds for the MCP server permission cache to refresh, then verify with
+`memory --agent <agent> --workspace <ws> --project <proj> status` and a scoped
+write/read probe. Full onboarding and revocation steps for Codex or any new AI
+agent: [`services/infra-agent-memory/docs/project-onboarding.md`](../../services/infra-agent-memory/docs/project-onboarding.md).
+
 ## Project scope
 
 The repository root contains `.ai-memory.toml` with
@@ -390,5 +419,5 @@ Least-privilege remediation is tracked in #330.
 | `redirect rejected` / `HTTP 3xx` | Server returned a redirect | Endpoint or network path has changed; verify with the operator |
 | `credential file permissions too permissive` | Key/CA readable by group/other | `chmod 600` the credential files |
 | `token does not look like a native ai-memory API key` | Token missing `aim_` prefix | Reinstall the key from the approved channel |
-| `JSON-RPC error: not authorized` | Agent lacks project grant | Ask the operator for a grant; do not bypass |
+| `JSON-RPC error: not authorized` | Agent lacks project grant (or cache not yet refreshed) | Check `project-grants.json` and run `apply-project-grants.sh --apply` after PO approval; retry after a few seconds; do not bypass |
 | `admin operation is root-only` | Using CLI `/admin/*` endpoints | Use this MCP wrapper instead of `ai-memory search`/`read-page` |

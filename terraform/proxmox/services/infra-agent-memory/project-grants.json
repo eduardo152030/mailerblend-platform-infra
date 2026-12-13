@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "description": "Declarative per-agent project grants for CT640 ai-memory. Apply with apply-project-grants.sh --apply (additive/idempotent: never revokes unlisted grants).",
+  "projects": [
+    {
+      "workspace": "mailerblend",
+      "project": "platform-infra",
+      "grants": {
+        "codex": "write",
+        "kimi": "write",
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "mailerblend",
+      "project": "linkedin-sourcing",
+      "grants": {
+        "codex": "write",
+        "kimi": "write",
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "mailerblend",
+      "project": "crm",
+      "grants": {
+        "kimi": "write",
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "mailerblend",
+      "project": "eva-assistant",
+      "grants": {
+        "kimi": "write",
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "platform",
+      "project": "agent-memory-platform",
+      "grants": {
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "sistenovo",
+      "project": "platform",
+      "grants": {
+        "kimi": "write",
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "gestifix",
+      "project": "platform",
+      "grants": {
+        "kimi": "write",
+        "mca": "write"
+      }
+    },
+    {
+      "workspace": "platform",
+      "project": "shared-engineering",
+      "grants": {
+        "kimi": "write",
+        "mca": "read"
+      }
+    }
+  ]
+}
