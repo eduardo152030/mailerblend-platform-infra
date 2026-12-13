@@ -25,8 +25,11 @@ convergencia aditiva sin revocar grants ajenos, apto para Codex o cualquier agen
 Evidencia en vivo: `--apply` concedió `agent-codex: write` en `linkedin-sourcing`, segunda
 aplicación sin cambios (`OK: converged`), lectura/escritura MCP con `agent-codex.key`
 (`scratch/codex-linkedin-sourcing-cert-20261213.md`, autor `agent-codex`), aislamiento
-negativo preservado (`agent-memory-test/isolated` denegado) y 33 tests unitarios OK
-(`test_project_grants.py` 12/12 + `test_memory_wrapper.py` 21/21). Sin cambios en PVE root,
+negativo preservado (`agent-memory-test/isolated` denegado) y **35 tests unitarios OK**
+(`test_project_grants.py` 14/14 + `test_memory_wrapper.py` 21/21). Endurecido tras revisión
+independiente de Codex (`gpt-6.3-astra`, CLI 0.177.4): niveles mínimos sin degradación
+`write → read`, verificación `restricted` de proyectos existentes y token administrativo
+transmitido solo por nombre de variable de entorno (nunca en `argv`). Sin cambios en PVE root,
 otros CT ni rotación de claves. Procedimiento reutilizable en
 `services/infra-agent-memory/docs/project-onboarding.md` y ficha canónica Outline CT640.
 Pendientes: revisión independiente e integración del PR; gates #329/#330 y #311 siguen abiertos.

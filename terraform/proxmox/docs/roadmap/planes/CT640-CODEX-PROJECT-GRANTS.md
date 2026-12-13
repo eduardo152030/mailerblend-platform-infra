@@ -30,7 +30,7 @@
 - [x] Una segunda ejecución de `--apply` no genera ningún cambio (idempotencia).
 - [x] `bin/memory --agent codex --workspace mailerblend --project linkedin-sourcing status` y `search` funcionan (exit 0).
 - [x] Codex escribe una página de certificación en `linkedin-sourcing` y la lee con `last_modified_by.username == "agent-codex"`.
-- [x] Pruebas unitarias `tests/test_project_grants.py` PASS (12/12) y regresión `test_memory_wrapper.py` PASS (21/21; 33/33 en conjunto).
+- [x] Pruebas unitarias `tests/test_project_grants.py` PASS (14/14) y regresión `test_memory_wrapper.py` PASS (21/21; 35/35 en conjunto).
 - [x] Documentación del procedimiento reutilizable actualizada y enlazada; ficha canónica Outline CT640 (`93ebe37f-bc12-4e63-ae13-817918ef77de`) actualizada a rev. 24; diff `git diff --check` limpio y sin secretos.
 
 ## 3. Pruebas requeridas
@@ -66,6 +66,15 @@ services/infra-agent-memory/bin/memory --agent codex --workspace mailerblend --p
   - **MEDIUM:** modo `restricted` no verificado y recuperación de creación parcial → corregido con `fetch_project_access_modes()` (solo lectura) + acción `restrict_project` + tests de proyecto `open` y convergencia.
   - **Limitación de sandbox del revisor:** la sesión `read-only` bloqueó red HTTP/SSH y temporales del sistema; se repite la revisión independiente sobre el nuevo SHA con acceso de red para certificación en vivo propia.
 
+### Ronda `review-02`
+
+- **Base de ronda:** `d83807cba29cb4d339e72d54b678921f6e9184cc`.
+- **Revisión Codex #2 (CLI 0.177.4, `gpt-6.3-astra`, sesión `01a26fca-afcd-7353-8519-35d64c03a853`):** [comentario en PR #417](https://github.com/eduardo152030/mailerblend-platform-infra/pull/417#issuecomment-7674075118). Confirmó en vivo 35/35 tests, convergencia de 17 grants, aislamiento negativo y escritura/lectura con autor `agent-codex` (`scratch/codex-review-417-r2-075430a7-cae4-484a-8c20-5cd9b04b661f.md`). Resueltos HIGH y MEDIUM de `review-01`; nuevos hallazgos corregidos en `review-02`:
+  - **HIGH (argv del token):** `_remote_shell_script()` ahora exporta `AI_MEMORY_AUTH_TOKEN` en el entorno del shell remoto y pasa `-e AI_MEMORY_AUTH_TOKEN` por nombre, sin exponer el valor en `argv` de `docker compose`. Test de regresión `test_remote_script_passes_token_by_env_name_never_in_argv`.
+  - **MEDIUM (`--volume-name`):** propagado `volume_name=args.volume_name` al runner + test `test_volume_name_argument_propagated_to_runner`.
+  - **MEDIUM (creación/restricción en dos pasos):** documentado que restringir un proyecto `open` retira el acceso efectivo de usuarios sin grant explícito (cambio de frontera de seguridad cubierto por la aprobación del PO del manifiesto) y que, si una interrupción deja un proyecto nuevo temporalmente `open`, la siguiente ejecución de `--check`/`--apply` lo detecta y aplica `restrict_project` (test `test_partial_project_creation_failure_recovers_with_restrict`).
+  - **LOW (conteo de pruebas):** actualizado a **35 tests** (14 de grants + 21 del wrapper).
+
 ## 5. Registro de ejecución (2026-12-13, Europe/Madrid)
 
 - **Diagnóstico previo (solo lectura):** `ai-memory project grants --workspace mailerblend --project linkedin-sourcing --json` devolvía únicamente `agent-kimi: write` y `agent-mca: write`; `memory --agent codex --workspace mailerblend --project linkedin-sourcing status` fallaba con `not authorized for linkedin-sourcing`, mientras que `platform-infra` devolvía exit 0.
@@ -75,6 +84,7 @@ services/infra-agent-memory/bin/memory --agent codex --workspace mailerblend --p
 - **Propagación MCP:** el primer `status` inmediato tras el grant devolvió `not authorized` durante unos segundos por la caché de permisos del servidor; a continuación devolvió exit 0 (3 páginas en `linkedin-sourcing`). Documentado en runbook y onboarding.
 - **Certificación de escritura/lectura como Codex:** `scratch/codex-linkedin-sourcing-cert-20261213.md` (`page_id` `01a26fc0-e855-7743-b925-e83da9afe90a`), leída con `author: agent-codex (codex agent)` y recuperada por `search`.
 - **Aislamiento negativo:** `memory --agent codex --workspace agent-memory-test --project isolated status` → `not authorized` (exit 1); `agent-kimi` sigue operativo en `linkedin-sourcing`.
-- **Pruebas:** `python3 -m unittest services/infra-agent-memory/tests/test_memory_wrapper.py services/infra-agent-memory/tests/test_project_grants.py` → `Ran 33 tests ... OK`. Nota: `test_scope_mcp_entry.py` requiere `PYTHONPATH=services/infra-agent-memory/tests` (fallo de importación preexistente en `origin/main`, no introducido por este cambio).
+- **Pruebas:** `python3 -m unittest services/infra-agent-memory/tests/test_memory_wrapper.py services/infra-agent-memory/tests/test_project_grants.py` → `Ran 35 tests ... OK` (también reproducido por Codex en `review-02`). Nota: `test_scope_mcp_entry.py` requiere `PYTHONPATH=services/infra-agent-memory/tests` (fallo de importación preexistente en `origin/main`, no introducido por este cambio).
+- **Nota de seguridad sobre proyectos `open`:** restringir un proyecto existente que estuviera en modo `open` cambia su frontera de seguridad y revoca el acceso efectivo de cualquier usuario sin grant explícito; esta acción solo se ejecuta para proyectos declarados en el manifiesto aprobado por el PO y queda auditada en la salida del comando.
 - **Seguridad:** sin acceso ni cambios en credenciales del host PVE (Regla 18), sin reinicios de Docker/CT, sin revocación de grants ajenos y sin exposición de tokens en logs o diff.
 - **Documentación:** `project-onboarding.md`, `project-catalog.md`, `onboarding-matrix.md`, `AGENT-MEMORY-CLIENT.md`, `CURRENT-STATUS.md` y ficha Outline CT640 rev. 24.

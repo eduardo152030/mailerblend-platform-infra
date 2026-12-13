@@ -33,7 +33,11 @@
    project is `restricted` (via a read-only SQLite query on CT640), and treats
    manifest levels as **minimum effective levels**: it upgrades missing/`read`
    grants up to `write`, never downgrades an existing `write` grant to `read`,
-   and never revokes unlisted grants. Note: MCP permission changes can take a
+   and never revokes unlisted grants. If a listed project was accidentally left
+   `open`, `--apply` restricts it (which removes effective access for users
+   without an explicit grant); if an interruption leaves a newly created project
+   open, the next `--check`/`--apply` detects it and applies `restrict_project`.
+   Note: MCP permission changes can take a
    few seconds to propagate to the running server cache.
 5. **Verify with the agent's own key** (read + write + attribution + negative test):
 

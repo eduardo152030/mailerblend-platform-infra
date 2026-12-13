@@ -54,10 +54,10 @@ class AiMemoryRunner:
         return (
             f"cd {shlex.quote(self.remote_dir)} && "
             'export INFRA_AGENT_MEMORY_SECRETS_DIR="${INFRA_AGENT_MEMORY_SECRETS_DIR:-$PWD/secrets}" && '
-            'TOKEN=$(cat "$INFRA_AGENT_MEMORY_SECRETS_DIR/auth_token") && '
+            'export AI_MEMORY_AUTH_TOKEN="$(cat "$INFRA_AGENT_MEMORY_SECRETS_DIR/auth_token")" && '
             'exec docker compose -f compose.yml exec -T '
             "-e AI_MEMORY_SERVER_URL=http://localhost:49374 "
-            '-e "AI_MEMORY_AUTH_TOKEN=$TOKEN" '
+            "-e AI_MEMORY_AUTH_TOKEN "
             'ai-memory ai-memory "$@"'
         )
 
@@ -213,7 +213,11 @@ def gather_plan(runner: AiMemoryRunner, manifest: Path, projects: list[str], age
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    runner = AiMemoryRunner(ssh_host=None if args.local else args.ssh_host, remote_dir=args.remote_dir)
+    runner = AiMemoryRunner(
+        ssh_host=None if args.local else args.ssh_host,
+        remote_dir=args.remote_dir,
+        volume_name=args.volume_name,
+    )
     try:
         plan = gather_plan(runner, args.manifest, args.project, args.agent)
         if args.apply and not plan.converged:

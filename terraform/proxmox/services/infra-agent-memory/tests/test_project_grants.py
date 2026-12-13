@@ -171,6 +171,52 @@ class TestRunnerAndCli(unittest.TestCase):
         self.assertTrue(any("UserKnownHostsFile=" in part for part in cmd))
         self.assertEqual(cli.sanitize("bad aim_abcdef123"), "bad aim_[REDACTED]")
 
+    def test_remote_script_passes_token_by_env_name_never_in_argv(self):
+        runner = cli.AiMemoryRunner(ssh_host="infra-agent-memory")
+        script = runner._remote_shell_script()
+        self.assertIn("export AI_MEMORY_AUTH_TOKEN=", script)
+        self.assertIn("-e AI_MEMORY_AUTH_TOKEN ", script)
+        self.assertNotIn("AI_MEMORY_AUTH_TOKEN=$TOKEN", script)
+        self.assertNotIn("AI_MEMORY_AUTH_TOKEN=aim_", script)
+        proc = subprocess.CompletedProcess(args=[], returncode=0, stdout="[]", stderr="")
+        with mock.patch.object(cli.subprocess, "run", return_value=proc) as run_mock:
+            runner.run(["user", "list", "--json"])
+        remote_cmd = run_mock.call_args.args[0][-1]
+        self.assertNotIn("aim_", remote_cmd)
+
+    def test_volume_name_argument_propagated_to_runner(self):
+        captured: list[str] = []
+
+        def fake_run(self, cmd, **kwargs):
+            captured.append(cmd[-1] if isinstance(cmd, list) else str(cmd))
+            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="[]", stderr="")
+
+        with mock.patch.object(cli.subprocess, "run", side_effect=fake_run):
+            runner = cli.AiMemoryRunner(ssh_host="infra-agent-memory", volume_name="custom-mem-vol")
+            runner.fetch_project_access_modes()
+        self.assertIn("docker volume inspect custom-mem-vol", captured[0])
+        self.assertIn("mode=ro", captured[0])
+
+    def test_partial_project_creation_failure_recovers_with_restrict(self):
+        spec = grants.ProjectGrantSpec("mailerblend", "new-proj", {"codex": "read"})
+        key = ("mailerblend", "new-proj")
+        users = {"agent-codex"}
+        grants_state = {key: None}
+        modes_state = {key: None}
+
+        def flaky_apply(self, action):
+            if action.kind == "ensure_project":
+                # Marker page created the project as open, then restriction failed.
+                grants_state[key] = {}
+                modes_state[key] = "open"
+                raise RuntimeError("simulated interruption before restrict")
+
+        with mock.patch.object(cli.AiMemoryRunner, "apply_action", flaky_apply):
+            with self.assertRaises(RuntimeError):
+                cli.AiMemoryRunner().apply_action(grants.Action(kind="ensure_project", workspace="mailerblend", project="new-proj"))
+        recovery = grants.compute_plan([spec], users, grants_state, modes_state)
+        self.assertEqual([a.kind for a in recovery.actions], ["restrict_project"])
+
     def test_cli_check_exit_codes_and_json_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "grants.json"
