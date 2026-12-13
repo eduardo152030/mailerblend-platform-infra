@@ -14,8 +14,8 @@ Pendientes: integración del PR por el PO, purga admin de 2 reservas huérfanas 
 
 ## AI-Memory — Acceso Codex a `linkedin-sourcing` y grants declarativos · DONE (2026-12-13)
 
-13 de diciembre de 2026 (Europe/Madrid). [Plan](planes/CT640-CODEX-PROJECT-GRANTS.md) ·
-Rama `ops/ct640-codex-project-grants`. Se resolvió la denegación `not authorized for
+13 de diciembre de 2026 (Europe/Madrid). [PR #417](https://github.com/eduardo152030/mailerblend-platform-infra/pull/417) ·
+[Plan](planes/CT640-CODEX-PROJECT-GRANTS.md) · Rama `ops/ct640-codex-project-grants`. Se resolvió la denegación `not authorized for
 linkedin-sourcing` de Codex en CT640: el proyecto `restricted` `mailerblend/linkedin-sourcing`
 solo tenía grants para `agent-kimi` y `agent-mca` porque `setup-auth.sh` solo cubría
 `mailerblend/platform-infra`. Se incorporó el manifiesto declarativo

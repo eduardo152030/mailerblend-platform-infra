@@ -3,6 +3,7 @@
 **Estado:** DONE (pendiente revisión independiente e integración del PR)
 **Fecha:** 2026-12-13 (Europe/Madrid)
 **Rama:** `ops/ct640-codex-project-grants`
+**PR:** [#417](https://github.com/eduardo152030/mailerblend-platform-infra/pull/417)
 **Worktree:** `/home/jainer/work/mailerblend-platform-infra-ct640-codex-grants`
 **Base SHA (inicio de ronda `implementation`):** `26c6332bb9fe7fbb1232c6735809518dbb9d66e0` (`origin/main`)
 **Referencias:** [#329](https://github.com/eduardo152030/mailerblend-platform-infra/issues/329), [#332](https://github.com/eduardo152030/mailerblend-platform-infra/issues/332), [#173](https://github.com/eduardo152030/mailerblend-platform-infra/issues/173)
