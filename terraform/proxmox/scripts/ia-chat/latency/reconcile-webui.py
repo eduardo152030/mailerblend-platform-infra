@@ -10,7 +10,7 @@ def call(path,data=None):
 PROFILE=json.loads(os.environ['IA_CHAT_PROFILE']);SYSTEM=PROFILE['system']
 stage=sys.argv[1];before=call('/api/v1/configs/export');updates={};model_writes=0
 if stage=='a':
- for model in ['gemma-4-26b','qwen3.6-35b']:
+ for model in ['gemma-4-e4b']:
   old=call('/api/v1/models/model?id='+model);form=json.loads(json.dumps({k:old[k] for k in ['id','base_model_id','name','meta','params'] if k in old}));form['meta'].setdefault('capabilities',{})['builtin_tools']=PROFILE['builtin_tools'];form['params']['function_calling']=PROFILE['function_calling']
   if form!= {k:old[k] for k in form}:call('/api/v1/models/model/update',form);model_writes+=1
  defaults=json.loads(json.dumps(before.get('models.default_params') or {}));defaults['function_calling']=PROFILE['function_calling'];updates['models.default_params']=defaults
@@ -18,12 +18,12 @@ elif stage=='b':updates={'task.title.enable':False,'task.tags.enable':False,'tas
 elif stage=='c':updates={'task.query.search.enable':False}
 elif stage=='e':
  defaults=json.loads(json.dumps(before.get('models.default_params') or {}));defaults.setdefault('custom_params',{})['cache_prompt']=PROFILE['cache_prompt'];updates['models.default_params']=defaults
- for model in ['gemma-4-26b','qwen3.6-35b']:
+ for model in ['gemma-4-e4b']:
   old=call('/api/v1/models/model?id='+model);form=json.loads(json.dumps({k:old[k] for k in ['id','base_model_id','name','meta','params'] if k in old}));form['params'].setdefault('custom_params',{})['cache_prompt']=PROFILE['cache_prompt']
   if form!={k:old[k] for k in form}:call('/api/v1/models/model/update',form);model_writes+=1
 elif stage=='g':
  defaults=json.loads(json.dumps(before.get('models.default_params') or {}));defaults['system']=SYSTEM;updates['models.default_params']=defaults
- for model in ['gemma-4-26b','qwen3.6-35b']:
+ for model in ['gemma-4-e4b']:
   old=call('/api/v1/models/model?id='+model);form=json.loads(json.dumps({k:old[k] for k in ['id','base_model_id','name','meta','params'] if k in old}));form['params']['system']=SYSTEM
   if form!={k:old[k] for k in form}:call('/api/v1/models/model/update',form);model_writes+=1
 else:raise SystemExit('Unknown stage')

@@ -47,7 +47,7 @@ def up():
             with urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=3) as r:
                 if json.load(r)['status']:
                     return
-        except OSError:
+        except (OSError, EOFError):
             pass
     raise RuntimeError('WebUI sin salud')
 

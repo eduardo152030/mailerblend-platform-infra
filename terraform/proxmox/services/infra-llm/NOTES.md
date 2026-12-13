@@ -22,10 +22,8 @@ La API requiere clave; se conserva fuera de Git en `/etc/llama/api.key` (600).
 **Servicio, dependencias y persistencia:** llama.cpp v1.0.0, commit
 b1b770d90d94cad9e9ea5b993bdbc383a522fb28, CPU AVX2. Unidad
 `llama-server.service` activa y habilitada. Preset `/etc/llama/models.ini`;
-código/binarios `/opt/llama.cpp`; pesos GGUF y proyectores Qwen3.6/Gemma4 en `/models`.
-Router con un modelo grande máximo y dos slots. Gemma: contexto total 16384
-(8192 por slot), SWA completa y plantilla de caché versionada; Qwen: total 65536
-(32768 por slot). Reposo 3600 s; cache_prompt activo y caché auxiliar RAM desactivada. Descargas iniciales requieren Hugging Face; inferencia local.
+código/binarios en /opt/llama.cpp. Solo Gemma 4 E4B de texto desde /root/models.
+Contexto total 16384, dos slots de 8192, reposo 3600 s. Los pesos de /models quedan para reversión.
 Antes de cargar pesos, comprobar MemAvailable del host >=21 GiB. No inferir
 capacidad concurrente a partir de los límites virtuales.
 
@@ -52,12 +50,11 @@ Ficha `docs/inventory/630-LXC-INVENTORY.md`; informe y evidencia de pruebas prev
 **Límites:** reserva DHCP y UAT del propietario pendientes; logind tiene una
 limitación NAMESPACE documentada, sin relajar AppArmor630. CT627 (Voicebox) queda
 excluido: no modificarlo ni coordinarlo automáticamente. No usar LLM y Voicebox
-simultáneamente; no usar Gemma mientras un futuro agente utilice Qwen.
+simultáneamente.
 
 Actualización de latencia (13/11/2026): defaults sin herramientas nativas, títulos
 ni generación de consultas. Búsqueda explícita mediante botón; sistema de una línea
 con CURRENT_WEEKDAY y CURRENT_DATE. Fuentes y pruebas en el informe IA-CHAT-LATENCY.
 Las observaciones de17:18 anteriores se conservan como evidencia histórica.
 
-Perfil CPU validado r3: Gemma batch2048/ubatch512; Qwen batch512/ubatch512,
-generación3h/prompt4h. Selección canónica: `config/performance-tuning.json`.
+Perfil E4B en `config/performance-tuning.json`. Batch 512, ubatch 256, dos hilos de generación y cuatro de prompt.

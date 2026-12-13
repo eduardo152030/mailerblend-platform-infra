@@ -18,7 +18,7 @@ old={r[0] for r in before.execute('select id from user')};new={r[0] for r in now
 assert now.execute(\"select count(*) from user where email='ia-latency-validation@example.com'\").fetchone()[0]==0
 assert now.execute(\"select count(*) from auth where email='ia-latency-validation@example.com'\").fetchone()[0]==0
 assert not (base/'data/.ia-latency-auth.json').exists();assert not pathlib.Path('/root/ia-validation-auth.json').exists()
-oldowners=dict(before.execute(\"select id,user_id from model where id in ('gemma-4-26b','qwen3.6-35b')\"));newowners=dict(now.execute(\"select id,user_id from model where id in ('gemma-4-26b','qwen3.6-35b')\"));assert oldowners==newowners,'Model owner changed'
+oldowners=dict(before.execute(\"select id,user_id from model where id in ('gemma-4-e4b')\"));newowners=dict(now.execute(\"select id,user_id from model where id in ('gemma-4-e4b')\"));assert oldowners==newowners,'Model owner changed'
 f=pathlib.Path('/root/ia-latency-rag.json')
 if f.exists():
  kid=json.loads(f.read_text()).get('rag_fixture',{}).get('knowledge_id')

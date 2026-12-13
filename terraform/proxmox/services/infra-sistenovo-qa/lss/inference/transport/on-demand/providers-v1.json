@@ -4,7 +4,7 @@
   "primary": {
     "identity": "ct630-llama",
     "server": "ct630",
-    "model": "gemma-4-26b",
+    "model": "gemma-4-e4b",
     "credential_ref": "llama.key",
     "concurrency_limit": 1
   },

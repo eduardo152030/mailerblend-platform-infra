@@ -1,5 +1,5 @@
 {
-  "profile": "ct630/lss-qa/gemma-4-26b",
+  "profile": "ct630/lss-qa/gemma-4-e4b",
   "source_base": "services/infra-sistenovo-qa/lss/inference/transport",
   "pve": {
     "on-demand/reservation.py": "/opt/lss-capacity/reservation.py",

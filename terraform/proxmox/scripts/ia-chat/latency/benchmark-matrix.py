@@ -4,7 +4,7 @@ Solo detiene/arranca llama-server630. Nunca modifica otros CT ni swap global.
 """
 import pathlib,subprocess,json,time,datetime,signal,os
 ROOT=pathlib.Path('/root/ia-local/latency');OUT=ROOT/'bench';OUT.mkdir(parents=True,exist_ok=True)
-MODELS={'gemma-4-26b':'/models/gemma-4-26b-a4b/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf','qwen3.6-35b':'/models/qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf'}
+MODELS={'gemma-4-e4b':'/root/models/gemma-4-E4B-it-UD-Q4_K_XL.gguf'}
 def run(*a):return subprocess.check_output(a,text=True).strip()
 def cgroup_pids(root):
  pids=set()

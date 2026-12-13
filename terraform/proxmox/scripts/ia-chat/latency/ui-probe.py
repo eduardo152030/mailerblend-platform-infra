@@ -4,7 +4,7 @@ Solo chats de la fixture; no imprime ni exporta el token. Las respuestas son sin
 """
 import asyncio,json,pathlib,time,uuid,sys,datetime,urllib.request,os
 import aiohttp,socketio
-BASE='http://127.0.0.1:8080';AUTH=json.loads(pathlib.Path('/app/backend/data/.ia-latency-auth.json').read_text());TOKEN=AUTH['token'];MODEL=os.environ.get('IA_PROBE_MODEL','gemma-4-26b')
+BASE='http://127.0.0.1:8080';AUTH=json.loads(pathlib.Path('/app/backend/data/.ia-latency-auth.json').read_text());TOKEN=AUTH['token'];MODEL=os.environ.get('IA_PROBE_MODEL','gemma-4-e4b')
 def first_token_time(events):
  for item in events:
   event=item.get('event',{});data=event.get('data',{})

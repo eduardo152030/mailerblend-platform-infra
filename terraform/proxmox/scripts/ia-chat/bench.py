@@ -2,9 +2,9 @@
 """PVE: guarda host21GiB antes de cada carga; benchmarks secuenciales630."""
 import pathlib,subprocess,json,datetime,time
 out=pathlib.Path('/root/ia-local/bench');out.mkdir(exist_ok=True)
-models={'gemma-4-26b':'/models/gemma-4-26b-a4b/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf','qwen3.6-35b':'/models/qwen3.6-35b-a3b/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf'}
+models={'gemma-4-e4b':'/root/models/gemma-4-E4B-it-UD-Q4_K_XL.gguf'}
 for alias,model in models.items():
- for threads in [3,4]:
+ for threads in [2,3,4]:
   dest=out/f'{alias}-t{threads}.json'
   if dest.exists():
    data=json.loads(dest.read_text());assert len(data)==2;print('Verificado existente '+dest.name,flush=True);continue

@@ -34,8 +34,8 @@ if stage=='init':
   cred.write_text(json.dumps({'token':auth['token'],'id':auth['id'],'email':auth['email'],'password':password}));cred.chmod(0o600);auth=json.loads(cred.read_text())
  token=auth['token']
  profile=json.loads(pathlib.Path('/opt/ia-chat/chat-performance.json').read_text())
- for id,name in [('gemma-4-e4b','Gemma 4 E4B · Texto'),('gemma-4-26b','Gemma 4 · Chat'),('qwen3.6-35b','Qwen3.6 · Código y razonamiento')]:
-  payload={'id':id,'base_model_id':None,'name':name,'meta':{'capabilities':{'vision':id!='gemma-4-e4b','file_context':True,'web_search':True,'builtin_tools':profile['builtin_tools']}},'params':{'system':profile['system'],'function_calling':profile['function_calling'],'custom_params':{'cache_prompt':profile['cache_prompt']},'chat_template_kwargs':{'enable_thinking':False},'model_controls':{'thinking':{'label':'Razonamiento','default':'off','options':{'off':{'label':'Desactivado','params':{'chat_template_kwargs':{'enable_thinking':False}}},'on':{'label':'Activado','params':{'chat_template_kwargs':{'enable_thinking':True}}}}}}}}
+ for id,name in [('gemma-4-e4b','Gemma 4 E4B · Texto')]:
+  payload={'id':id,'base_model_id':None,'name':name,'meta':{'capabilities':{'vision':False,'file_context':True,'web_search':True,'builtin_tools':profile['builtin_tools']}},'params':{'system':profile['system'],'function_calling':profile['function_calling'],'custom_params':{'cache_prompt':profile['cache_prompt']},'chat_template_kwargs':{'enable_thinking':False},'model_controls':{'thinking':{'label':'Razonamiento','default':'off','options':{'off':{'label':'Desactivado','params':{'chat_template_kwargs':{'enable_thinking':False}}},'on':{'label':'Activado','params':{'chat_template_kwargs':{'enable_thinking':True}}}}}}}}
   code,data=api('/api/v1/models/create',payload,token=token)
   if code>=300:
    if 'taken' in str(data).lower() or 'already registered' in str(data).lower():check(*api('/api/v1/models/model/update',payload,token=token))

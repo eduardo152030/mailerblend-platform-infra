@@ -9,7 +9,7 @@ describe("lead research evidence", () => {
       attempts={[]} conversations={[]} approvals={[]}
       researchEvidence={[{
         id: "evidence-1", evidence_type: "PLACES", evidence_id: "places-001",
-        signal_hash: "026a080ea29b1872", provider: "QA_PLACES_MOCK", model: "gemma-4-26b",
+        signal_hash: "026a080ea29b1872", provider: "QA_PLACES_MOCK", model: "gemma-4-e4b",
         verification_status: "HYPOTHESIS", execution_id: "execution-1", correlation_id: "correlation-1",
         observed_at: "2026-12-05T00:00:00Z", created_at: "2026-12-05T00:00:00Z",
         recommendation: "Synthetic recommendation", qualification_hypothesis: "REPUTATION_REVIEW",
