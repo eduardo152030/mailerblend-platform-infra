@@ -62,12 +62,34 @@ for agent in codex kimi mca; do
     fi
 
     key_file="$INFRA_AGENT_MEMORY_SECRETS_DIR/agent-$agent.key"
-    if [ ! -f "$key_file" ] && ! api_key_exists "$user" "$agent"; then
-        install -m 600 /dev/null "$key_file"
-        exec_ai_memory api-key add --username "$user" --label "$agent" | head -n 1 | tr -d '[:space:]' > "$key_file"
+    if [ ! -s "$key_file" ]; then
+        rm -f "$key_file"
+        if api_key_exists "$user" "$agent"; then
+            echo "ERROR: server already has API key '$agent' for $user but local $key_file is missing/empty." >&2
+            echo "Refusing to skip or silently rotate; operator must reconcile out-of-band." >&2
+            exit 4
+        fi
+        TMP_KEY=$(mktemp "$INFRA_AGENT_MEMORY_SECRETS_DIR/.agent-$agent.key.XXXXXX")
+        chmod 600 "$TMP_KEY"
+        if ! raw_key=$(exec_ai_memory api-key add --username "$user" --label "$agent"); then
+            rm -f "$TMP_KEY"
+            echo "ERROR: API key issuance failed for $user; no credential file written." >&2
+            exit 1
+        fi
+        key=$(printf '%s\n' "$raw_key" | head -n 1 | tr -d '[:space:]')
+        unset raw_key
+        if [ -z "$key" ]; then
+            rm -f "$TMP_KEY"
+            echo "ERROR: empty API key returned for $user; no credential file written." >&2
+            exit 1
+        fi
+        printf '%s\n' "$key" > "$TMP_KEY"
+        unset key
+        mv -f "$TMP_KEY" "$key_file"
         chmod 600 "$key_file"
     else
-        echo "API key for $user already exists, skipping issuance."
+        chmod 600 "$key_file"
+        echo "Local API key for $user present; skipping issuance."
     fi
 
     exec_ai_memory user grant --user "$user" --workspace "$WORKSPACE" --project "$PROJECT" --level write
