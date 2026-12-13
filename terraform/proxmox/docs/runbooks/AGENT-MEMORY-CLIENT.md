@@ -58,8 +58,15 @@ The wrapper never sends the root token and keeps each workflow identity separate
 
 ## Codex native MCP onboarding (issue #332 / #361)
 
+> **Reference runtime (D-090, 2026-12-13):** use `codex-cli >= 0.177.4` (pinned
+> at `0.177.4` via `npm install -g @openai/codex@0.177.4`) with
+> `model = "gpt-6.3-astra"` in `~/.codex/config.toml`. Codex CLI `0.166.0`
+> rejects `gpt-6.3-astra` on ChatGPT accounts. Verify with
+> `python3 scripts/check-codex-runtime.py` before running reviews or automation.
+
 The `agent-codex` identity already exists on CT640 with `write` access to
-`mailerblend/platform-infra` (granted by `setup-auth.sh`). Its private key must
+`mailerblend/platform-infra` (granted by `setup-auth.sh`) and
+`mailerblend/linkedin-sourcing` (PR #417). Its private key must
 never be shared with or replaced by another agent's key, nor given root/admin
 privileges.
 
