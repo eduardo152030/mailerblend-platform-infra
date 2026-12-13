@@ -593,10 +593,10 @@ diferencias vivas de componentes y esquema entre CT637 y producción.
   `apply_research_workflow.py --qa-e4b` acepta los tres packs. Se añadieron
   `shared_ingress_server.py`, `lss-shared-ingress.service`,
   `llama-server-loopback.conf`, `install-map.json` y el despliegue versionado
-  `scripts/lss-ct630-on-demand.py` con `--dry-run`, `--stage`, `--activate` y
-  `--rollback`. El supervisor escucha en `127.0.0.1:8081` y usa `start` para
-  el socket, con timeout de relay/supervisor de 420/405 s y prompt explícito
-  con las claves `evidence_ids`, `hypothesis`, `pack` y `draft`.
+  `scripts/lss-ct630-on-demand.py` con dry-run por defecto sin mutaciones,
+  `--stage`, `--activate` y `--rollback`. Llama escucha en `127.0.0.1:8081` y
+  el supervisor usa socket Unix, con timeouts de 420 s en relay/supervisor y
+  prompt explícito con las claves `evidence_ids`, `hypothesis`, `pack` y `draft`.
 - Pruebas locales: 55 tests dirigidos en total, incluidos transporte,
   despliegue, cola, perfiles y fixtures, y `git diff --check`. La aplicación
   mock permanece explícita; ningún fallo real se sustituye por simulación.

@@ -715,6 +715,28 @@ class SharedIngressTests(IsolatedState):
         with self.assertRaises(UpstreamUncertain):
             confirm_termination("POST", "/v1/chat/completions", 200, b'data: {"partial":true}\n\n')
 
+    def test_long_json_sse_and_4xx_complete_without_retaining_marker(self):
+        from shared_ingress_server import confirm_termination
+        from shared_ingress import UpstreamUncertain
+
+        long_json = json.dumps({"choices": [{"finish_reason": "stop"}], "text": "x" * 10000}).encode()
+        self.assertTrue(confirm_termination("POST", "/v1/chat/completions", 200, long_json))
+        self.assertTrue(confirm_termination("POST", "/v1/chat/completions", 400, b'{"error":"invalid_request"}'))
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 200, b'data: {"partial":true}\n')
+        long_sse = (b"data: " + b"x" * 10000 + b"\n\ndata: [DONE]\n\n")
+        self.assertTrue(confirm_termination("POST", "/v1/chat/completions", 200, long_sse))
+
+    def test_slots_bound_concurrency(self):
+        from threading import BoundedSemaphore
+
+        slots = BoundedSemaphore(2)
+        self.assertTrue(slots.acquire(blocking=False))
+        self.assertTrue(slots.acquire(blocking=False))
+        self.assertFalse(slots.acquire(blocking=False))
+        slots.release()
+        slots.release()
+
     def test_negative_content_length_rejected(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         from threading import Thread

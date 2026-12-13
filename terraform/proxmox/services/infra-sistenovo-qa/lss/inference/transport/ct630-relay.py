@@ -235,7 +235,7 @@ def inference_alarm(_sig, _frame):
 
 def main():
     signal.signal(signal.SIGALRM, alarm)
-    signal.alarm(TIMEOUT + 15)
+    signal.alarm(TIMEOUT + 30)
     try:
         body = read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip())
         if (BASE / "on-demand-enabled").is_file():
@@ -243,7 +243,7 @@ def main():
             return
         evidence = validate_evidence(body)
         signal.signal(signal.SIGALRM, inference_alarm)
-        signal.alarm(TIMEOUT + 15)
+        signal.alarm(TIMEOUT + 30)
         with (BASE / "inference.lock").open("a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -51,6 +51,8 @@ class SharedIngress:
                     tail = b""
                     while chunk := upstream.read1(65536):
                         tail = (tail + chunk)[-4096:]
+                        if b"data: [DONE]" in chunk:
+                            tail = b"data: [DONE]\n\n"
                         if client_connected:
                             try:
                                 send_chunk(chunk)

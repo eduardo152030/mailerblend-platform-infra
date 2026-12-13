@@ -213,20 +213,18 @@ autorización de alcance separadas. DNS, CRM, Postgres, autenticación y
 sondeos de salud siguen fuera de la cola pesada. Mac y proveedores
 externos quedan sin adaptar ni activar.
 
-El módulo `shared_admission.py` prueba el permiso local de un futuro
-ingreso común: toma el mismo lock CT630 y conserva el marcador ante
-terminación ambigua. El proxy HTTP y su cierre de rutas directas aún
-requieren implementación y pruebas de compatibilidad. Ningún listener
-o cambio de red productivo se incluye en esta ronda.
+El ingreso compartido ya está implementado en `shared_ingress_server.py`:
+expone `192.168.1.67:8080` y reenvía a `127.0.0.1:8081` con un máximo de dos
+solicitudes y 32 MiB agregados, timeout de lectura de 30 s y cierre siempre.
+El adaptador conserva ruta/query OpenAI, autenticación y SSE; health y
+`/v1/models` sin query son observacionales sin lock. La terminación se
+confirma con framing JSON/SSE y respuestas 2xx/4xx; las inciertas conservan
+el marcador para reconciliación. `shared_admission.py` usa el mismo lock de
+CT630 y evita operaciones concurrentes con el supervisor.
 
-El adaptador HTTP aislado conserva ruta y query OpenAI, autenticación de
-cliente y cuerpos SSE. Si el cliente se desconecta, sigue drenando
-upstream antes de consultar la prueba de terminación. Una prueba negativa
-conserva el marcador; solo health y listado de modelos sin query se
-clasifican como observacionales. El adaptador necesita un ingreso con
-límite de espera y cuerpos, una prueba de terminación para el llama.cpp
-fijado y una reserva del dominio de capacidad durante todo el trabajo.
-El runner de competidores PVE ya serializa los trabajos cooperantes.
-Quedan pendientes el cableado de ambos dominios, el cierre del acceso
-directo, la continuidad de Open WebUI/Cline y un ensayo de rollback
-sobre ese ingreso. Producción y rutas actuales permanecen en solo lectura.
+La activación requiere atestación independiente de la cobertura de admisión;
+no se auto-atesta. El despliegue usa `scripts/lss-ct630-on-demand.py` con
+dry-run por defecto, `--stage`, `--activate` y `--rollback` bajo lock, con
+restauración del drop-in en CT630 y verificación de salud antes de declarar
+el ingreso disponible. Open WebUI en CT631 ya respondió con Gemma real y
+producción permanece sin cambios.

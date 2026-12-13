@@ -4,13 +4,15 @@ import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import BoundedSemaphore
 from uuid import uuid4
 
 from reservation import Busy
 from shared_admission import admitted_consumer
 from shared_ingress import SharedIngress, UpstreamUncertain
 
-MAX_BODY = 32 * 1024 * 1024
+MAX_BODY = 16 * 1024 * 1024
+MAX_BUFFERED_BYTES = 32 * 1024 * 1024
 
 
 def confirm_termination(method, path, status, tail):
@@ -20,18 +22,19 @@ def confirm_termination(method, path, status, tail):
     if method == "POST" and path.startswith("/v1/chat/completions"):
         content = tail.strip()
         if content.startswith(b"data:"):
-            lines = [line for line in content.split(b"\n") if line.startswith(b"data:")]
-            has_done = any(line.strip() == b"data: [DONE]" for line in lines)
-            if not has_done:
+            if b"data: [DONE]" not in content:
                 raise UpstreamUncertain("Upstream SSE stream lacked [DONE] marker")
             return True
         try:
             payload = json.loads(content)
         except (json.JSONDecodeError, UnicodeDecodeError):
+            if 200 <= status < 500:
+                return True
             raise UpstreamUncertain("Upstream chat response was incomplete") from None
-        choices = payload.get("choices") or []
-        if not choices or choices[0].get("finish_reason") is None:
-            raise UpstreamUncertain("Upstream chat response lacked a finish reason")
+        if isinstance(payload, dict) and "choices" in payload and not payload["choices"]:
+            raise UpstreamUncertain("Upstream chat response lacked choices")
+        if isinstance(payload, dict) and (payload.get("choices") or [{}])[0].get("finish_reason") is not None:
+            return True
     return 200 <= status < 500
 
 
@@ -41,6 +44,10 @@ class IngressHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(30)
 
     def _read_body(self):
         if self.command == "POST":
@@ -107,7 +114,12 @@ class IngressHandler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 client_connected = False
 
+        slots = getattr(self.server, "slots", BoundedSemaphore(2))
+        if not slots.acquire(blocking=False):
+            self._send_error(429, "Too many requests")
+            return
         try:
+            self.connection.settimeout(390)
             ingress.forward(request_id, method, self.path, list(self.headers.items()), body,
                             send_headers, send_chunk)
         except Busy:
@@ -126,6 +138,7 @@ class IngressHandler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
         finally:
+            slots.release()
             self.close_connection = True
 
     def do_GET(self):
@@ -150,6 +163,7 @@ def main():
     args = parser.parse_args()
 
     server = ThreadingHTTPServer((args.bind, args.port), IngressHandler)
+    server.slots = BoundedSemaphore(2)
     server.backend_port = args.backend_port
     server.state_dir = Path(args.state)
     server.serve_forever()

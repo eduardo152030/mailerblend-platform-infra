@@ -59,6 +59,9 @@ import ssl
 import subprocess
 import sys
 from uuid import uuid4
+from importlib.machinery import SourceFileLoader
+
+locked = SourceFileLoader("reservation", "/opt/lss-capacity/reservation.py").load_module().locked
 
 MAP = payload["map"]
 FILES = payload["files"]
@@ -202,18 +205,36 @@ def generate_credentials():
     return changed
 
 
+def verify_ingress():
+    program = ct_program(
+        "import json,urllib.request\n"
+        "r=urllib.request.urlopen(urllib.request.Request('http://192.168.1.67:8080/v1/models',"
+        "headers={'Authorization':'Bearer '+Path('/etc/llama/api.key').read_text().strip()}),timeout=10)\n"
+        "d=json.load(r); assert any(m['id']=='gemma-4-e4b' for m in d['data'])\n"
+        "print(json.dumps({'ingress':'VERIFIED'}))\n"
+    )
+    run(["pct", "exec", "630", "--", "python3", "-"], input=program.encode())
+
+
 def stage():
+    run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
+         "-m", "0700", "/var/lib/lss-inference-supervisor"])
+    with locked(Path("/root/lss-on-demand.lock")):
+        return _stage()
+
+
+def _stage():
     backup_targets()
     for source, target in MAP["pve"].items():
         if target.endswith("broker.env") and Path(target).exists():
             continue
         write_local(target, base64.b64decode(FILES[source]), 0o755 if target.endswith(".py") else 0o644)
     credentials_changed = generate_credentials()
-    install_ct630()
-    run(["pct", "exec", "630", "--", "chown", "-R", "lss-inference-supervisor:lss-inference-supervisor",
-         "/var/lib/lss-inference-supervisor"])
     run(["systemd-sysusers"])
     run(["pct", "exec", "630", "--", "systemd-sysusers"])
+    run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
+         "-m", "0700", "/var/lib/lss-inference-supervisor"])
+    install_ct630()
     run(["systemctl", "daemon-reload"])
     ct_system("daemon-reload")
     if credentials_changed:
@@ -221,8 +242,10 @@ def stage():
     exec_start = subprocess.run(["pct", "exec", "630", "--", "systemctl", "show", "llama-server.service", "-p", "ExecStart"],
                                 capture_output=True, text=True, check=True).stdout
     if ct_active("lss-shared-ingress.service") and "--port 8081" in exec_start:
+        verify_ingress()
         print(json.dumps({"stage": "UNCHANGED"}))
         return
+    was_active = ct_active("lss-shared-ingress.service")
     ct_system("stop", "llama-server.service")
     try:
         ct_system("start", "llama-server.service")
@@ -231,11 +254,17 @@ def stage():
         ct_system("enable", "--now", "lss-shared-ingress.service")
     except Exception:
         restore_ct_file(LLAMA_UNIT)
-        if Path(DROPIN).exists() and DROPIN not in json.loads(MANIFEST.read_text()):
-            Path(DROPIN).unlink()
+        if DROPIN in json.loads(MANIFEST.read_text()):
+            restore_ct_file(DROPIN)
+        else:
+            run(["pct", "exec", "630", "--", "rm", "-f", DROPIN])
         ct_system("daemon-reload")
+        if was_active:
+            ct_system("start", "lss-shared-ingress.service")
         ct_system("start", "llama-server.service")
+        verify_ingress()
         raise
+    verify_ingress()
     print(json.dumps({"stage": "INGRESS_READY", "broker": "INACTIVE"}))
 
 
@@ -281,26 +310,37 @@ def test_reservation():
 
 
 def activate():
+    run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
+         "-m", "0700", "/var/lib/lss-inference-supervisor"])
+    with locked(Path("/root/lss-on-demand.lock")):
+        return _activate()
+
+
+def _activate():
     if available_kib() < payload["min_available_kib"]:
         raise RuntimeError("Insufficient PVE MemAvailable")
     ensure_idle()
+    if not Path(ATTEST).is_file():
+        raise RuntimeError("Admission attestation missing; verify coverage first")
     if not ct_exists(MARKER):
         initialize_broker()
         run(["systemctl", "reset-failed", "lss-capacity.service"])
         run(["systemctl", "start", "lss-capacity.service"])
-        try:
-            write_local(ATTEST, b"", 0o600)
-            test_reservation()
-        except Exception:
-            if Path(ATTEST).exists():
-                Path(ATTEST).unlink()
-            raise
+        test_reservation()
         ct_write(MARKER, b"", 0o600)
         ct_system("start", "lss-inference-supervisor.socket")
+    verify_ingress()
     print(json.dumps({"activate": "ACTIVE_IDLE"}))
 
 
 def rollback():
+    run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
+         "-m", "0700", "/var/lib/lss-inference-supervisor"])
+    with locked(Path("/root/lss-on-demand.lock")):
+        return _rollback()
+
+
+def _rollback():
     ensure_idle()
     ct_system("disable", "--now", "lss-shared-ingress.service")
     ct_system("disable", "--now", "lss-inference-supervisor.service")
@@ -322,6 +362,7 @@ def rollback():
     ct_system("daemon-reload")
     ct_system("restart", "llama-server.service")
     ct_system("enable", "--now", "lss-qa-inference.socket")
+    verify_ingress()
     print(json.dumps({"rollback": "MANUAL_RELAY_RESTORED"}))
 
 
