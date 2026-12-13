@@ -1,5 +1,6 @@
 """Mocked regression tests for CT640 setup-secrets.sh and setup-auth.sh (#329)."""
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -112,6 +113,41 @@ sys.exit(0 if match else 1)
             key = self.secrets / f"agent-{agent}.key"
             self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
             self.assertTrue(key.read_text().startswith("aim_"))
+
+    def test_deploy_installs_config_toml_with_0600_not_0644(self):
+        deploy = (SERVICE / "deploy.sh").read_text()
+        # No install of config.toml with world-readable mode.
+        self.assertNotRegex(deploy, r"install\s+-m\s+6[0-3]4\s+\S*config\.toml")
+        # The bootstrap install must use 0600.
+        self.assertRegex(deploy, r"install\s+-m\s+600\s+\./config\.toml\.example\s+\./config\.toml")
+        # An existing config.toml is re-tightened to 0600.
+        self.assertIn("chmod 600 ./config.toml", deploy)
+
+    def test_secret_scripts_set_umask_077_before_temp_creation(self):
+        for name in ("setup-secrets.sh", "setup-auth.sh"):
+            text = (SERVICE / name).read_text()
+            umask_pos = text.find("umask 077")
+            mktemp_pos = text.find("mktemp")
+            self.assertGreaterEqual(umask_pos, 0, f"{name}: missing umask 077")
+            self.assertGreaterEqual(mktemp_pos, 0, f"{name}: missing mktemp")
+            self.assertLess(umask_pos, mktemp_pos, f"{name}: umask must precede mktemp")
+
+    def test_second_run_preserves_existing_secrets(self):
+        self.assertEqual(self.run_sh("setup-secrets.sh").returncode, 0)
+        self.assertEqual(self.run_sh("setup-auth.sh").returncode, 0)
+        pepper_before = (self.secrets / "token_pepper").read_text()
+        token_before = (self.secrets / "auth_token").read_text()
+        keys_before = {a: (self.secrets / f"agent-{a}.key").read_text() for a in ("codex", "kimi", "mca")}
+        cfg_before = (self.work / "config.toml").read_text()
+
+        self.assertEqual(self.run_sh("setup-secrets.sh").returncode, 0)
+        self.assertEqual(self.run_sh("setup-auth.sh").returncode, 0)
+
+        self.assertEqual((self.secrets / "token_pepper").read_text(), pepper_before)
+        self.assertEqual((self.secrets / "auth_token").read_text(), token_before)
+        for a in ("codex", "kimi", "mca"):
+            self.assertEqual((self.secrets / f"agent-{a}.key").read_text(), keys_before[a])
+        self.assertEqual((self.work / "config.toml").read_text(), cfg_before)
 
 
 if __name__ == "__main__":

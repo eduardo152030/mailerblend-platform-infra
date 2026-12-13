@@ -3,6 +3,9 @@
 # Run once on the provisioned CT as root, before deploy.sh.
 set -eu
 
+# Secrets are written below: create temp files with 0600 from birth.
+umask 077
+
 cd "$(dirname "$0")"
 
 : "${INFRA_AGENT_MEMORY_SECRETS_DIR:?Secret directory required}"
@@ -35,8 +38,10 @@ if [ -f "$PEPPER_FILE" ]; then
     PEPPER=$(cat "$PEPPER_FILE")
 else
     PEPPER=$(openssl rand -hex 32)
-    (umask 077; printf '%s' "$PEPPER" > "$PEPPER_FILE")
-    chmod 400 "$PEPPER_FILE"
+    TMP_PEPPER=$(mktemp "$INFRA_AGENT_MEMORY_SECRETS_DIR/.token_pepper.XXXXXX")
+    printf '%s' "$PEPPER" > "$TMP_PEPPER"
+    chmod 400 "$TMP_PEPPER"
+    mv -f "$TMP_PEPPER" "$PEPPER_FILE"
 fi
 
 # Inject token_pepper into config.toml atomically with mode 0600.

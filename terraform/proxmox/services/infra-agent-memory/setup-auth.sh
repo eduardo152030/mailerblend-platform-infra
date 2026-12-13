@@ -4,6 +4,9 @@
 # INFRA_AGENT_MEMORY_SECRETS_DIR and must be distributed out-of-band.
 set -eu
 
+# API keys are written below: create temp files with 0600 from birth.
+umask 077
+
 cd "$(dirname "$0")"
 . ./preflight.sh
 
@@ -70,7 +73,6 @@ for agent in codex kimi mca; do
             exit 4
         fi
         TMP_KEY=$(mktemp "$INFRA_AGENT_MEMORY_SECRETS_DIR/.agent-$agent.key.XXXXXX")
-        chmod 600 "$TMP_KEY"
         if ! raw_key=$(exec_ai_memory api-key add --username "$user" --label "$agent"); then
             rm -f "$TMP_KEY"
             echo "ERROR: API key issuance failed for $user; no credential file written." >&2
