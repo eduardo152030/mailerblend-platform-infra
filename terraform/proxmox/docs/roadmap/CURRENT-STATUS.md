@@ -12,6 +12,25 @@ fuente, idempotencia `unchanged`). Onboarding multi-agente de 13 pasos documenta
 en CT640 (`agent-mca`), revisión independiente Kimi aplicada y notificación EVA Telegram `DELIVERED`.
 Pendientes: integración del PR por el PO, purga admin de 2 reservas huérfanas sin bytes y gates #329/#330.
 
+## AI-Memory — Acceso Codex a `linkedin-sourcing` y grants declarativos · DONE (2026-12-13)
+
+13 de diciembre de 2026 (Europe/Madrid). [Plan](planes/CT640-CODEX-PROJECT-GRANTS.md) ·
+Rama `ops/ct640-codex-project-grants`. Se resolvió la denegación `not authorized for
+linkedin-sourcing` de Codex en CT640: el proyecto `restricted` `mailerblend/linkedin-sourcing`
+solo tenía grants para `agent-kimi` y `agent-mca` porque `setup-auth.sh` solo cubría
+`mailerblend/platform-infra`. Se incorporó el manifiesto declarativo
+`services/infra-agent-memory/project-grants.json` (17 grants en 8 proyectos) y el
+reconciliador idempotente `apply-project-grants.sh` / `bin/memory-grants` (SSH estricto,
+convergencia aditiva sin revocar grants ajenos, apto para Codex o cualquier agente futuro).
+Evidencia en vivo: `--apply` concedió `agent-codex: write` en `linkedin-sourcing`, segunda
+aplicación sin cambios (`OK: converged`), lectura/escritura MCP con `agent-codex.key`
+(`scratch/codex-linkedin-sourcing-cert-20261213.md`, autor `agent-codex`), aislamiento
+negativo preservado (`agent-memory-test/isolated` denegado) y 33 tests unitarios OK
+(`test_project_grants.py` 12/12 + `test_memory_wrapper.py` 21/21). Sin cambios en PVE root,
+otros CT ni rotación de claves. Procedimiento reutilizable en
+`services/infra-agent-memory/docs/project-onboarding.md` y ficha canónica Outline CT640.
+Pendientes: revisión independiente e integración del PR; gates #329/#330 y #311 siguen abiertos.
+
 ## AI-Memory — Desbloqueo de acceso Codex · KEY DELIVERY + CERTIFICATION PENDING (2026-12-11)
 
 11 de diciembre de 2026 (Europe/Madrid). El Product Owner confirmó que Codex vuelve a estar

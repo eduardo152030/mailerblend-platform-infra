@@ -8,7 +8,7 @@
 | `platform/agent-memory-platform` | `services/infra-agent-memory` | `agent-kimi: write`, `agent-mca: write` | — | **Active** (cand-001/002 ingested) |
 | `mailerblend/crm` | `services/infra-composable-crm/.ai-memory.toml` | `agent-kimi: write`, `agent-mca: write` | CRM marker invisible in Gestifix (0 hits) | **Active** — genuine Kimi lesson persisted (see daily-use) |
 | `mailerblend/eva-assistant` | `services/infra-eva-assistant-bot/.ai-memory.toml` | `agent-kimi: write`, `agent-mca: write` | Restricted project marker | **Active** |
-| `mailerblend/linkedin-sourcing` | `services/infra-excraper/.ai-memory.toml` | `agent-kimi: write`, `agent-mca: write` | Restricted project marker | **Active** (personal `job-application-bot` kept separate/deferred) |
+| `mailerblend/linkedin-sourcing` | `services/infra-excraper/.ai-memory.toml` | `agent-codex: write` (added & live-verified 2026-12-13), `agent-kimi: write`, `agent-mca: write` | Codex denied on `agent-memory-test/isolated`; Codex read/write OK | **Active** (personal `job-application-bot` kept separate/deferred) |
 | `sistenovo/platform` | `services/infra-sistenovo-qa/.ai-memory.toml`, `services/infra-sistenovo-edge/.ai-memory.toml` | `agent-kimi: write`, `agent-mca: write` | Restricted project marker | **Active** (AWS CDK `nucleotecnologico-leads-backend` noted; no local checkout) |
 | `gestifix/platform` | `services/infra-gestoria/.ai-memory.toml` | `agent-kimi: write`, `agent-mca: write` | CRM disclosure check OK | **Active** (GitHub `gestorias` has no local checkout) |
 | `platform/shared-engineering` | CT633/610/611 shared docs | `agent-kimi: write`, `agent-mca: read` (D7 control) | **MCA write DENIED** (server-enforced) | **Active** (read for MCA) |
