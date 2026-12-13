@@ -13,7 +13,7 @@
     },
     {
       "id": "8fbd8b28-bb53-4ab0-98ab-570483dcbd2a",
-      "name": "Select Fixture Pack",
+      "name": "Select Packs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -21,12 +21,26 @@
         0
       ],
       "parameters": {
-        "jsCode": "return [{ json: { pack: 'GUARDIAN' } }];"
+        "jsCode": "const packs = '__PACKS__'.split(',');\nif (new Set(packs).size !== packs.length || packs.some(pack => !['GUARDIAN','MOTOR','FORTALEZA'].includes(pack))) {\n  throw new Error('Invalid pack selection');\n}\nreturn packs.map(pack => ({json: {pack}}));"
+      }
+    },
+    {
+      "name": "Process Pack",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "id": "766ebb9b-cd49-41ee-a476-ece85250f990",
+      "position": [
+        330,
+        540
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
       }
     },
     {
       "id": "36a2811a-1df4-4d80-8c11-259eb020fc58",
-      "name": "Synthetic Discovery",
+      "name": "Commercial Discovery",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -34,7 +48,7 @@
         0
       ],
       "parameters": {
-        "url": "http://mock-providers:8080/v1/discovery",
+        "url": "__DISCOVERY_URL__",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -64,7 +78,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const { pack } = $('Select Fixture Pack').first().json;\nconst { fixture_version, leads } = $input.first().json;\nconst [lead] = Array.isArray(leads) ? leads : [];\nif (fixture_version !== 'lss-synthetic-v1' || !lead ||\n    lead.id !== 'synthetic-' + pack.toLowerCase() ||\n    lead.pack !== pack || lead.source !== 'SYNTHETIC' ||\n    lead.verification !== 'UNVERIFIED' || typeof lead.company !== 'string' ||\n    lead.company.trim().length === 0 || lead.company.length > 256) {\n  throw new Error('Invalid synthetic discovery response');\n}\nreturn [{ json: { fixture_version, lead } }];"
+        "jsCode": "const {pack} = $('Process Pack').first(1, $runIndex).json;\nconst response = $input.first().json;\nconst lead = response.leads?.[0];\nconst synthetic = '__SOURCE__' === 'SYNTHETIC';\nif (!Array.isArray(response.leads) || response.leads.length !== 1 ||\n    !lead || lead.source !== '__SOURCE__' || lead.pack !== pack ||\n    typeof lead.company !== 'string' || !lead.company.trim() || lead.company.length > 255 ||\n    typeof lead.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(lead.id)) {\n  throw new Error('Expected one matching discovery lead');\n}\nif (synthetic) {\n  if (response.fixture_version !== 'lss-synthetic-v1' || lead.id !== 'synthetic-' + pack.toLowerCase()) {\n    throw new Error('Unexpected fixture');\n  }\n  lead.linkedin_url = 'https://www.linkedin.com/in/lss-research-' + lead.id;\n  lead.full_name = 'LSS Research ' + pack;\n} else if (!/^https:\\/\\/www\\.linkedin\\.com\\/in\\/[a-zA-Z0-9_-]+$/.test(lead.linkedin_url) ||\n           typeof lead.full_name !== 'string' || !lead.full_name.trim()) {\n  throw new Error('Missing commercial lead identity');\n}\nreturn [{json: {lead}}];"
       }
     },
     {
@@ -78,7 +92,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://signals-worker:3001/enrich/places",
+        "url": "__PLACES_URL__",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -110,13 +124,13 @@
         0
       ],
       "parameters": {
-        "jsCode": "const { fixture_version, lead } = $('Attach Search Context').first().json;\nconst { found, place_id, data, signal_hash } = $input.first().json;\nif (found !== true || typeof place_id !== 'string' || !place_id.startsWith('synthetic-') ||\n    typeof signal_hash !== 'string' || !signal_hash || typeof data?.name !== 'string') {\n  throw new Error('Invalid synthetic Places evidence');\n}\nreturn [{ json: {\n  fixture_version,\n  lead,\n  research: {\n    provider: 'QA_PLACES_MOCK',\n    place_id,\n    signal_hash,\n    company: data.name,\n    rating: data.rating,\n    review_count: data.user_ratings_total,\n  },\n  analysis: {\n    mode: 'NONE',\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n  execution_id: $execution.id,\n} }];"
+        "jsCode": "const { lead } = $('Attach Search Context').first(0, $runIndex).json;\nconst { found, place_id, data, signal_hash } = $input.first().json;\nif (found !== true || typeof place_id !== 'string' || !place_id || data?.name !== lead.company ||\n    typeof signal_hash !== 'string' || !signal_hash || typeof data?.name !== 'string') {\n  throw new Error('Invalid synthetic Places evidence');\n}\nreturn [{ json: {\n  lead,\n  research: {\n    provider: '__PLACES_PROVIDER__',\n    place_id,\n    signal_hash,\n    company: data.name,\n    rating: data.rating,\n    review_count: data.user_ratings_total,\n  },\n  analysis: {\n    mode: 'NONE',\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n  execution_id: $execution.id,\n} }];"
       }
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://router:8090/v1/chat/completions",
+        "url": "__INFERENCE_URL__",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -148,7 +162,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const evidence = $('Prepare Review Evidence').first().json;\nconst result = $input.first().json;\nconst analysis = result.analysis;\nif (result.model !== 'gemma-4-26b' ||\n    result.signal_hash !== evidence.research.signal_hash ||\n    !Number.isInteger(result.duration_ms) || result.duration_ms < 0 ||\n    !analysis || Object.keys(analysis).sort().join(',') !== 'draft,evidence_ids,hypothesis,pack' ||\n    !Array.isArray(analysis.evidence_ids) || analysis.evidence_ids.length !== 1 ||\n    analysis.evidence_ids[0] !== 'places-001' ||\n    !['REPUTATION_REVIEW', 'INSUFFICIENT_EVIDENCE'].includes(analysis.hypothesis) ||\n    analysis.pack !== null || analysis.draft !== null) {\n  throw new Error('Rejected CT630 inference output');\n}\nreturn [{ json: {\n  ...evidence,\n  analysis: {\n    mode: 'LOCAL_INFERENCE',\n    model: result.model,\n    duration_ms: result.duration_ms,\n    evidence_ids: analysis.evidence_ids,\n    hypothesis: analysis.hypothesis,\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n} }];"
+        "jsCode": "const evidence = $('Prepare Review Evidence').first(0, $runIndex).json;\nconst result = $input.first().json;\nconst analysis = result.analysis;\nif (result.model !== '__MODEL__' ||\n    result.signal_hash !== evidence.research.signal_hash ||\n    !Number.isInteger(result.duration_ms) || result.duration_ms < 0 ||\n    !analysis || Object.keys(analysis).sort().join(',') !== 'draft,evidence_ids,hypothesis,pack' ||\n    !Array.isArray(analysis.evidence_ids) || analysis.evidence_ids.length !== 1 ||\n    analysis.evidence_ids[0] !== 'places-001' ||\n    !['REPUTATION_REVIEW', 'INSUFFICIENT_EVIDENCE'].includes(analysis.hypothesis) ||\n    analysis.pack !== null || analysis.draft !== null) {\n  throw new Error('Rejected CT630 inference output');\n}\nreturn [{ json: {\n  ...evidence,\n  analysis: {\n    mode: '__ANALYSIS_MODE__',\n    model: result.model,\n    duration_ms: result.duration_ms,\n    evidence_ids: analysis.evidence_ids,\n    hypothesis: analysis.hypothesis,\n    recommended_pack: null,\n    qualification: 'PENDING',\n    draft: null,\n  },\n} }];"
       },
       "id": "53a0bc16-345d-4ed1-897a-3ca163340fc4",
       "name": "Validate CT630 Analysis",
@@ -169,7 +183,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const { fixture_version, lead, analysis } = $input.first().json;\nif (fixture_version !== 'lss-synthetic-v1' ||\n    !['GUARDIAN', 'MOTOR', 'FORTALEZA'].includes(lead?.pack) ||\n    lead.id !== 'synthetic-' + lead.pack.toLowerCase() ||\n    lead.source !== 'SYNTHETIC' || lead.verification !== 'UNVERIFIED' ||\n    typeof lead.company !== 'string' || !lead.company.trim() || lead.company.length > 255 ||\n    analysis?.mode !== 'LOCAL_INFERENCE' || analysis.qualification !== 'PENDING') {\n  throw new Error('LSS_IMPORT_INVALID_FIXTURE');\n}\nconst identity = 'lss-research416-' + lead.id;\nreturn [{ json: {\n  logical_key: 'lss-research416-import-v1.' + lead.id,\n  request: {\n    auto_classify: false,\n    leads: [{\n      linkedin_url: 'https://www.linkedin.com/in/' + identity,\n      full_name: 'LSS Research416 ' + lead.pack,\n      company: lead.company.trim(),\n      pack_candidate: lead.pack,\n    }],\n  },\n} }];"
+        "jsCode": "const {lead, analysis} = $input.first().json;\nif (!analysis || analysis.qualification !== 'PENDING' || analysis.mode !== '__ANALYSIS_MODE__') {\n  throw new Error('Review required');\n}\nreturn [{json: {\n  logical_key: 'lss-import-v2.' + $execution.id + '.' + lead.pack,\n  request: {\n    auto_classify: false,\n    leads: [{linkedin_url: lead.linkedin_url, full_name: lead.full_name.trim(),\n             company: lead.company.trim(), pack_candidate: lead.pack}],\n  },\n}}];"
       }
     },
     {
@@ -183,7 +197,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://crm-api:8080/v1/linkedin-sourcing/leads/import/service",
+        "url": "__CRM_ORIGIN__/v1/linkedin-sourcing/leads/import/service",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -236,7 +250,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const { logical_key, request } = $('Map CRM Lead Import').first().json;\nconst response = $input.first().json;\nconst status = response.statusCode;\nconst stage = { stage: 'crm_import', logical_key, execution_id: $execution.id };\nconst fail = (code, replayAllowed = false) => {\n  throw new Error(JSON.stringify({ ...stage, code, http_status: status ?? null, replay_allowed: replayAllowed }));\n};\nif (status !== 200) {\n  if (status === 401 || status === 403) fail('AUTH_REJECTED');\n  if (status === 409) fail('CONFLICT');\n  if (!Number.isInteger(status) || status === 408 || status === 429 || status >= 500) {\n    fail('TRANSIENT_OR_UNKNOWN_OUTCOME', true);\n  }\n  fail('REQUEST_REJECTED');\n}\nlet body;\ntry {\n  body = JSON.parse(typeof response.body === 'string' ? response.body : response.data);\n} catch {\n  fail('INVALID_RECEIPT');\n}\nconst item = body?.items?.[0];\nconst isUuid = value => typeof value === 'string' &&\n  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);\nconst imported = item?.outcome === 'IMPORTED';\nif (body?.contract !== 'ALL_OR_NOTHING' || body.atomic !== true ||\n    body.total_imported !== 1 || body.failed !== 0 ||\n    !Array.isArray(body.errors) || body.errors.length !== 0 ||\n    !isUuid(body.batch_id) || typeof body.replay !== 'boolean' ||\n    !Array.isArray(body.items) || body.items.length !== 1 ||\n    item?.index !== 0 || !isUuid(item.lead_id) ||\n    item.canonical_url !== request.leads[0].linkedin_url ||\n    !['IMPORTED', 'DUPLICATE'].includes(item.outcome) ||\n    body.successful !== Number(imported) || body.duplicates !== Number(!imported) ||\n    !Array.isArray(body.imported_ids) ||\n    (imported ? body.imported_ids.length !== 1 || body.imported_ids[0] !== item.lead_id\n              : body.imported_ids.length !== 0)) {\n  fail('INVALID_RECEIPT');\n}\nreturn [{ json: {\n  ...stage, mode: 'INTEGRATED_QA', batch_id: body.batch_id, lead_id: item.lead_id,\n  replay: body.replay, outcome: item.outcome,\n} }];"
+        "jsCode": "const { logical_key, request } = $('Map CRM Lead Import').first(0, $runIndex).json;\nconst response = $input.first().json;\nconst status = response.statusCode;\nconst stage = { stage: 'crm_import', logical_key, execution_id: $execution.id };\nconst fail = (code, replayAllowed = false) => {\n  throw new Error(JSON.stringify({ ...stage, code, http_status: status ?? null, replay_allowed: replayAllowed }));\n};\nif (status !== 200) {\n  if (status === 401 || status === 403) fail('AUTH_REJECTED');\n  if (status === 409) fail('CONFLICT');\n  if (!Number.isInteger(status) || status === 408 || status === 429 || status >= 500) {\n    fail('TRANSIENT_OR_UNKNOWN_OUTCOME', true);\n  }\n  fail('REQUEST_REJECTED');\n}\nlet body;\ntry {\n  body = JSON.parse(typeof response.body === 'string' ? response.body : response.data);\n} catch {\n  fail('INVALID_RECEIPT');\n}\nconst item = body?.items?.[0];\nconst isUuid = value => typeof value === 'string' &&\n  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);\nconst imported = item?.outcome === 'IMPORTED';\nif (body?.contract !== 'ALL_OR_NOTHING' || body.atomic !== true ||\n    body.total_imported !== 1 || body.failed !== 0 ||\n    !Array.isArray(body.errors) || body.errors.length !== 0 ||\n    !isUuid(body.batch_id) || typeof body.replay !== 'boolean' ||\n    !Array.isArray(body.items) || body.items.length !== 1 ||\n    item?.index !== 0 || !isUuid(item.lead_id) ||\n    item.canonical_url !== request.leads[0].linkedin_url ||\n    !['IMPORTED', 'DUPLICATE'].includes(item.outcome) ||\n    body.successful !== Number(imported) || body.duplicates !== Number(!imported) ||\n    !Array.isArray(body.imported_ids) ||\n    (imported ? body.imported_ids.length !== 1 || body.imported_ids[0] !== item.lead_id\n              : body.imported_ids.length !== 0)) {\n  fail('INVALID_RECEIPT');\n}\nreturn [{ json: {\n  ...stage, mode: '__ENVIRONMENT__', batch_id: body.batch_id, lead_id: item.lead_id,\n  replay: body.replay, outcome: item.outcome,\n} }];"
       }
     },
     {
@@ -249,7 +263,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const receipt = $input.first().json;\nconst source = $('Prepare Review Evidence').first().json;\nconst analysis = $('Validate CT630 Analysis').first().json.analysis;\nif (receipt.mode !== 'INTEGRATED_QA' || receipt.replay !== false || receipt.outcome !== 'IMPORTED' ||\n    analysis?.mode !== 'LOCAL_INFERENCE' || analysis.model !== 'gemma-4-26b' ||\n    source.research?.provider !== 'QA_PLACES_MOCK' || !source.research.signal_hash ||\n    !source.execution_id || !receipt.lead_id || !receipt.batch_id) {\n  throw new Error('LSS_RESEARCH_INVALID_PRECONDITION');\n}\nconst logical_key = 'lss-research416-research-v1.' + source.lead.id;\nreturn [{ json: {\n  logical_key, lead_id: receipt.lead_id, batch_id: receipt.batch_id,\n  request: {\n    evidence_type: 'PLACES', evidence_id: 'places-001',\n    signal_hash: source.research.signal_hash, provider: source.research.provider,\n    model: analysis.model, prompt_version: 'places-inference-v1', schema_version: 'ct630-analysis-v1',\n    recommendation: 'Review reputation evidence before any commercial action; no pack or outreach approved.',\n    qualification_hypothesis: analysis.hypothesis,\n    execution_id: String(source.execution_id), correlation_id: receipt.logical_key,\n    observed_at: new Date().toISOString(),\n    evidence_payload: {\n      place_id: source.research.place_id, rating: source.research.rating,\n      user_ratings_total: source.research.review_count, company: source.research.company,\n    },\n    import_batch_id: receipt.batch_id,\n  },\n} }];"
+        "jsCode": "const receipt = $input.first().json;\nconst source = $('Prepare Review Evidence').first(0, $runIndex).json;\nconst analysis = $('Validate CT630 Analysis').first(0, $runIndex).json.analysis;\nif (receipt.mode !== '__ENVIRONMENT__' || !['IMPORTED','DUPLICATE'].includes(receipt.outcome) ||\n    analysis?.mode !== '__ANALYSIS_MODE__' || analysis.model !== '__MODEL__' ||\n    source.research?.provider !== '__PLACES_PROVIDER__' || !source.research.signal_hash ||\n    !source.execution_id || !receipt.lead_id || !receipt.batch_id) {\n  throw new Error('LSS_RESEARCH_INVALID_PRECONDITION');\n}\nconst logical_key = 'lss-evidence-v2.' + source.execution_id + '.' + source.lead.pack;\nreturn [{ json: {\n  logical_key, lead_id: receipt.lead_id, batch_id: receipt.batch_id,\n  request: {\n    evidence_type: 'PLACES', evidence_id: 'places-001',\n    signal_hash: source.research.signal_hash, provider: source.research.provider,\n    model: analysis.model, prompt_version: 'places-inference-v1', schema_version: 'ct630-analysis-v1',\n    recommendation: 'Review reputation evidence before any commercial action; no pack or outreach approved.',\n    qualification_hypothesis: analysis.hypothesis,\n    execution_id: String(source.execution_id), correlation_id: receipt.logical_key,\n    observed_at: new Date().toISOString(),\n    evidence_payload: {\n      place_id: source.research.place_id, rating: source.research.rating,\n      user_ratings_total: source.research.review_count, company: source.research.company,\n    },\n    import_batch_id: receipt.batch_id,\n  },\n} }];"
       }
     },
     {
@@ -263,7 +277,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ \"http://crm-api:8080/v1/linkedin-sourcing/leads/\" + $json.lead_id + \"/research-evidence/service\" }}",
+        "url": "={{ \"__CRM_ORIGIN__/v1/linkedin-sourcing/leads/\" + $json.lead_id + \"/research-evidence/service\" }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -315,7 +329,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const prepared = $('Prepare Research Evidence').first().json;\nconst response = $input.first().json; const status = response.statusCode;\nif (status !== 200) throw new Error(JSON.stringify({stage:'research',status}));\nlet body; try { const raw = typeof response.body === 'string' ? response.body : response.data; body = typeof raw === 'string' ? JSON.parse(raw) : raw; }\ncatch { throw new Error('INVALID_RESEARCH_RECEIPT'); }\nif (!body?.id || body.lead_id !== prepared.lead_id || body.batch_id !== prepared.batch_id ||\n    body.execution_id !== prepared.request.execution_id || body.verification_status !== 'HYPOTHESIS' ||\n    body.replay !== false) throw new Error('INVALID_RESEARCH_RECEIPT');\nreturn [{ json: { stage:'research', mode:'INTEGRATED_QA', logical_key:prepared.logical_key,\n  lead_id:prepared.lead_id, batch_id:prepared.batch_id, research_evidence_id:body.id,\n  execution_id:body.execution_id, verification_status:body.verification_status, replay:body.replay,\n  research_request:prepared.request } }];"
+        "jsCode": "const prepared = $('Prepare Research Evidence').first(0, $runIndex).json;\nconst response = $input.first().json; const status = response.statusCode;\nif (status !== 200) throw new Error(JSON.stringify({stage:'research',status}));\nlet body; try { const raw = typeof response.body === 'string' ? response.body : response.data; body = typeof raw === 'string' ? JSON.parse(raw) : raw; }\ncatch { throw new Error('INVALID_RESEARCH_RECEIPT'); }\nif (!body?.id || body.lead_id !== prepared.lead_id || body.batch_id !== prepared.batch_id ||\n    body.execution_id !== prepared.request.execution_id || body.verification_status !== 'HYPOTHESIS' ||\n    typeof body.replay !== 'boolean') throw new Error('INVALID_RESEARCH_RECEIPT');\nreturn [{ json: { stage:'research', mode:'__ENVIRONMENT__', logical_key:prepared.logical_key,\n  lead_id:prepared.lead_id, batch_id:prepared.batch_id, research_evidence_id:body.id,\n  execution_id:body.execution_id, verification_status:body.verification_status, replay:body.replay,\n  research_request:prepared.request } }];"
       }
     }
   ],
@@ -324,25 +338,37 @@
       "main": [
         [
           {
-            "node": "Select Fixture Pack",
+            "node": "Select Packs",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Select Fixture Pack": {
+    "Select Packs": {
       "main": [
         [
           {
-            "node": "Synthetic Discovery",
+            "node": "Process Pack",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Synthetic Discovery": {
+    "Process Pack": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Commercial Discovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commercial Discovery": {
       "main": [
         [
           {
@@ -462,6 +488,17 @@
           }
         ]
       ]
+    },
+    "Validate CRM Research Receipt": {
+      "main": [
+        [
+          {
+            "node": "Process Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -469,7 +506,7 @@
     "saveManualExecutions": true,
     "saveDataErrorExecution": "none",
     "saveDataSuccessExecution": "all",
-    "executionTimeout": 480
+    "executionTimeout": 1500
   },
   "active": false,
   "name": "LSS — Commercial Discovery and Research"

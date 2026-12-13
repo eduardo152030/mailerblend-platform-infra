@@ -6,6 +6,9 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import re
+import tempfile
+from urllib.parse import urlsplit
 
 TARGET = "LssResearch416v1"
 N8N = "lss-integrated-qa-n8n-1"
@@ -16,6 +19,8 @@ FIELDS = ("name", "nodes", "connections", "settings", "active")
 def query(sql):
     command = ["docker", "exec", "-i", DATABASE, "sh", "-c",
                'exec psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+    if DATABASE == "infra-pulpo-postgres-1":
+        command[-1] = command[-1].replace('"$POSTGRES_DB"', 'n8n')
     result = subprocess.run(command, input="BEGIN READ ONLY; " + sql + "; ROLLBACK;",
                             text=True, capture_output=True, check=True)
     return [json.loads(row) for row in result.stdout.splitlines()]
@@ -31,6 +36,48 @@ def current():
     if len(rows) != 1 or rows[0]["id"] != TARGET or rows[0]["isArchived"] or rows[0]["active"]:
         raise SystemExit("Unexpected identity, duplicate, archived or active target")
     return {key: rows[0][key] for key in FIELDS}
+
+
+QA = {
+    "ENVIRONMENT": "INTEGRATED_QA",
+    "SOURCE": "SYNTHETIC",
+    "DISCOVERY_URL": "http://mock-providers:8080/v1/discovery",
+    "PLACES_URL": "http://signals-worker:3001/enrich/places",
+    "PLACES_PROVIDER": "QA_PLACES_MOCK",
+    "INFERENCE_URL": "http://mock-providers:8080/v1/research",
+    "MODEL": "research-mock-v1",
+    "ANALYSIS_MODE": "MOCK",
+    "CRM_ORIGIN": "http://crm-api:8080",
+}
+
+
+def render(workflow, profile, packs):
+    if set(profile) != set(QA):
+        raise SystemExit("Incomplete provider profile")
+    if profile != QA:
+        if profile["ENVIRONMENT"] != "PRODUCTION" or profile["SOURCE"] == "SYNTHETIC":
+            raise SystemExit("Invalid commercial source")
+        for key, value in profile.items():
+            if key.endswith(("_URL", "_ORIGIN")):
+                url = urlsplit(value)
+                if (url.scheme != "https" or not url.hostname or url.username or url.password
+                        or url.fragment or url.query or not re.fullmatch(r"https://[a-zA-Z0-9./:_-]+", value)):
+                    raise SystemExit("Provider requires an approved HTTPS endpoint")
+            elif not re.fullmatch(r"[a-zA-Z0-9_.-]+", value) or "MOCK" in value.upper():
+                raise SystemExit("Invalid production provider")
+    selected = packs.split(",")
+    if len(set(selected)) != len(selected) or not set(selected) <= {"GUARDIAN", "MOTOR", "FORTALEZA"}:
+        raise SystemExit("Invalid pack selection")
+    raw = json.dumps(workflow)
+    for key, value in dict(profile, PACKS=packs).items():
+        raw = raw.replace("__" + key + "__", value)
+    result = json.loads(raw)
+    if profile["ANALYSIS_MODE"] == "MOCK":
+        inference = next(node for node in result["nodes"] if node["name"] == "Analyze Evidence with CT630")
+        inference.pop("credentials")
+        inference["parameters"].pop("authentication")
+        inference["parameters"].pop("genericAuthType")
+    return result
 
 
 def bind(workflow):
@@ -49,40 +96,87 @@ def bind(workflow):
             node["credentials"]["httpHeaderAuth"] = bindings[key.removeprefix("__").removesuffix("_ID__")]
 
 
+def import_graph(workflow):
+    payload = json.dumps([dict(workflow, id=TARGET)])
+    command = ["docker", "exec", "-i", N8N, "sh", "-eu", "-c",
+               """file=$(mktemp /tmp/research.XXXXXX)
+trap 'rm -f "$file"' EXIT
+cat > "$file"
+n8n import:workflow --input="$file" """]
+    result = subprocess.run(command, input=payload, text=True, capture_output=True)
+    if result.returncode or current() != workflow:
+        raise SystemExit("Import or readback failed")
+
+
+def reconcile(workflow, backup_dir, apply):
+    previous = current()
+    if previous == workflow:
+        return "UNCHANGED"
+    action = "UPDATE" if previous else "CREATE"
+    if not apply:
+        return action + "_INACTIVE"
+    if previous:
+        backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=backup_dir, prefix=TARGET + "-",
+                                         suffix=".json", delete=False) as backup:
+            json.dump(previous, backup)
+        print("BACKUP", backup.name, hashlib.sha256(Path(backup.name).read_bytes()).hexdigest(), flush=True)
+    try:
+        import_graph(workflow)
+    except (Exception, SystemExit):
+        if previous and current() != previous:
+            import_graph(previous)
+        raise
+    return action + "D_INACTIVE"
+
+
 def main():
+    global N8N, DATABASE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--rollback", action="store_true", help="Read a pinned private snapshot from stdin")
+    parser.add_argument("--packs", default="GUARDIAN,MOTOR,FORTALEZA")
+    parser.add_argument("--production-profile", type=Path)
+    parser.add_argument("--approve-production-sha256")
     args = parser.parse_args()
     raw = sys.stdin.buffer.read()
     if hashlib.sha256(raw).hexdigest() != args.sha256:
         raise SystemExit("Artifact digest mismatch")
     workflow = json.loads(raw)
     if (workflow["name"] != "LSS — Commercial Discovery and Research" or workflow["active"] is not False
-            or set(workflow) != set(FIELDS) or len(workflow["nodes"]) != 14):
+            or set(workflow) != set(FIELDS)):
         raise SystemExit("Unexpected Research release")
-    with open("/tmp/lss-qa-heavy.lock", "a") as lock:
+    profile = QA
+    lock_path = "/tmp/lss-qa-heavy.lock"
+    backup_dir = Path("/opt/lss-qa/backups")
+    if args.production_profile:
+        config = json.loads(args.production_profile.read_text())
+        profile = config["providers"]
+        if profile.get("ENVIRONMENT") != "PRODUCTION" or args.approve_production_sha256 != args.sha256:
+            raise SystemExit("Explicit production digest required")
+        N8N = "infra-pulpo-n8n-1"
+        DATABASE = "infra-pulpo-postgres-1"
+        lock_path = "/tmp/lss-production-workflow.lock"
+        backup_dir = Path("/opt/infra-pulpo/backups")
+    with open(lock_path, "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        bind(workflow)
-        previous = current()
-        if previous == workflow:
-            print("UNCHANGED", TARGET, args.sha256)
-            return
-        if previous is not None:
-            raise SystemExit("Existing graph differs. Preserve it for review.")
-        if not args.apply:
-            print("CREATE_INACTIVE", TARGET, args.sha256)
-            return
-        payload = json.dumps([dict(workflow, id=TARGET)])
-        command = ["docker", "exec", "-i", N8N, "sh", "-eu", "-c",
-                   """file=$(mktemp /tmp/research.XXXXXX)
-trap 'rm -f "$file"' EXIT
-cat > "$file"
-n8n import:workflow --input="$file" """]
-        result = subprocess.run(command, input=payload, text=True, capture_output=True)
-        if result.returncode or current() != workflow:
-            raise SystemExit("Import or readback failed. Inspect target before retry.")
-        print("CREATED_INACTIVE", TARGET, args.sha256)
+        if not args.rollback:
+            workflow = render(workflow, profile, args.packs)
+            if args.production_profile:
+                bindings = config["credentials"]
+                available = query("SELECT json_build_object('id',id,'name',name) FROM credentials_entity WHERE type='httpHeaderAuth'")
+                for node in workflow["nodes"]:
+                    if "credentials" in node:
+                        key = node["credentials"]["httpHeaderAuth"]["id"]
+                        credential = bindings[key]
+                        if credential not in available:
+                            raise SystemExit("Missing environment credential")
+                        node["credentials"]["httpHeaderAuth"] = credential
+            else:
+                bind(workflow)
+        outcome = reconcile(workflow, backup_dir, args.apply)
+        print(outcome, TARGET, args.sha256)
 
 
 if __name__ == "__main__":

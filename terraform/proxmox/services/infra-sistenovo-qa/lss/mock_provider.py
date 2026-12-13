@@ -23,7 +23,7 @@ PACKS = {
 
 def record(name):
     with LOCK:
-        COUNTS[name] += 1
+        COUNTS[name] = COUNTS.get(name, 0) + 1
 
 
 def payload(path, query):
@@ -38,22 +38,28 @@ def payload(path, query):
             "pack": pack, "website": "https://" + website,
             "source": "SYNTHETIC", "verification": "UNVERIFIED"
         }]}
-    if path in ("/v1/google-places/textsearch", "/v1/google-places/textsearch/json"):
+    if path in ("/v1/google-places/textsearch", "/v1/google-places/textsearch/json",
+                "/v1/google-places/details/json"):
         record("google_places")
-        return 200, {"status": "OK", "results": [{
-            "place_id": "synthetic-place-001", "name": "Clinica Sintetica Uno",
-            "rating": 4.8, "user_ratings_total": 42, "photos": [{}, {}, {}],
-            "business_status": "OPERATIONAL", "website": "https://clinica-uno.lss-qa.test"
-        }]}
-    if path == "/v1/google-places/details/json":
-        record("google_places")
-        return 200, {"status": "OK", "result": {
-            "place_id": "synthetic-place-001", "name": "Clinica Sintetica Uno",
-            "rating": 4.8, "user_ratings_total": 42, "photos": [{}, {}, {}],
-            "types": ["synthetic"], "formatted_address": "Synthetic QA address",
-            "formatted_phone_number": "+34000000000", "business_status": "OPERATIONAL",
-            "website": "https://clinica-uno.lss-qa.test"
-        }}
+        details = path.endswith("/details/json")
+        for index, (company, website) in enumerate(PACKS.values(), start=1):
+            place_id = f"synthetic-place-{index:03d}"
+            if details:
+                if query.get("place_id", [""])[0] != place_id:
+                    continue
+            elif not query.get("query", [""])[0].startswith(company):
+                continue
+            place = {
+                "place_id": place_id, "name": company, "rating": 4.8,
+                "user_ratings_total": 42, "photos": [{}, {}, {}],
+                "business_status": "OPERATIONAL", "website": "https://" + website,
+            }
+            if details:
+                place.update(types=["synthetic"], formatted_address="Synthetic QA address",
+                             formatted_phone_number="+34000000000")
+                return 200, {"status": "OK", "result": place}
+            return 200, {"status": "OK", "results": [place]}
+        return 200, {"status": "ZERO_RESULTS", "results": []}
     if path == "/v1/pagespeed":
         record("pagespeed")
         return 200, {"lighthouseResult": {
@@ -117,6 +123,36 @@ class Handler(BaseHTTPRequestHandler):
             record("prohibited_external")
             return self.reply(403, {"error": "LinkedIn automation is prohibited",
                                     "action_executed": False})
+        if self.server.mode == "mock" and parsed.path in ("/v1/research", "/v1/reminders"):
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 4096:
+                return self.reply(413, {"error": "invalid length"})
+            try:
+                request = json.loads(self.rfile.read(length))
+                if not isinstance(request, dict):
+                    raise ValueError
+            except ValueError:
+                return self.reply(400, {"error": "invalid request"})
+            if parsed.path == "/v1/reminders":
+                if request != {"event": "review", "recipient": "isolated-inbox"}:
+                    return self.reply(400, {"error": "invalid test reminder"})
+                record("reminders")
+                return self.reply(200, {"delivered": True, "destination": "isolated-inbox"})
+            evidence = request.get("evidence", {})
+            if not isinstance(evidence, dict):
+                return self.reply(400, {"error": "invalid evidence"})
+            for index, (pack, (company, _)) in enumerate(PACKS.items(), start=1):
+                if (request.get("fixture") == "synthetic-" + pack.lower()
+                        and evidence.get("company") == company
+                        and evidence.get("place_id") == f"synthetic-place-{index:03d}"
+                        and evidence.get("provider") == "QA_PLACES_MOCK"):
+                    return self.reply(200, {
+                        "model": "research-mock-v1", "duration_ms": 0,
+                        "signal_hash": evidence.get("signal_hash"),
+                        "analysis": {"evidence_ids": ["places-001"], "pack": None,
+                                     "draft": None, "hypothesis": "INSUFFICIENT_EVIDENCE"},
+                    })
+            return self.reply(400, {"error": "fixture mismatch"})
         return self.reply(405, {"error": "read-only synthetic provider"})
 
     def reply(self, status, value):
