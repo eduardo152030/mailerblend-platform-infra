@@ -649,7 +649,7 @@ completo en `../roadmap/planes/PVE-ROOT-CREDENTIALS-INCIDENT.md`.
 
 ### Estado de las credenciales tras el incidente (pendiente del propietario)
 
-- Restaurar contraseña root por consola; la anterior no es recuperable.
+- ~~Restaurar contraseña root por consola~~ **Completado por el Product Owner el 2026-12-13** (no se vuelve a solicitar).
 - Revocar el token `root@pam!tf-ct640` (`pveum user token remove root@pam tf-ct640`).
 - Eliminar `~/.local/share/mailerblend-recovery/new-lxc/infra-agent-memory-run/root-token.tfvars.json`.
 - Revisar la ACL `PVEAdmin` de `terraform@pve` en `/`.

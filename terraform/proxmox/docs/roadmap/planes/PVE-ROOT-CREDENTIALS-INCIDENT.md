@@ -126,6 +126,10 @@ rama `ops/issue-362-pve-hardening` (issue #362, ver
 - `pveum acl list` mantiene `PVEAdmin` de `terraform@pve` en `/` (`propagate=1`): revisión/rollback pendiente del PO.
 - El directorio `~/.local/share/mailerblend-recovery/new-lxc/infra-agent-memory-run/` no existe en la estación WSL.
 
+### Actualización 2026-12-13 — Restauración de contraseña por el PO
+
+El Product Owner confirmó que ha restaurado personalmente la contraseña root del host PVE; este criterio queda **completado**. No se vuelve a solicitar ni a tocar la contraseña root. Permanecen pendientes únicamente la revocación del token `root@pam!tf-ct640` y la revisión de la ACL `PVEAdmin` en `/` de `terraform@pve`. El endurecimiento G-1/G-2 del aprovisionamiento fue integrado en el PR #422 (merge `8802ca22`).
+
   (600) contiene el token root: eliminar tras revocar.
 - Sin cambios detectados en `authorized_keys` de root (mtime 2025-02-22),
   sshd (valores por defecto PVE), usuarios PVE ni cron.

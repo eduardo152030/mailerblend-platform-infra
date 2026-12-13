@@ -32,7 +32,8 @@ Sin cambios respecto al checkpoint del 2026-12-11:
 - [x] 401 en plan o 403 en apply detiene el flujo sin reintentos ni mutación de credenciales/ACL.
 - [x] `bash -n`, `terraform fmt -check` y 7/7 pruebas unitarias con mocks OK.
 - [ ] Revisión independiente (Mecanismo B con Codex) del SHA final.
-- [ ] Acciones exclusivas del PO en #362 (restaurar contraseña por consola, revocar `tf-ct640`, revisar ACL `PVEAdmin` en `/`).
+- [x] Product Owner: contraseña root restaurada personalmente (confirmado por el PO el 2026-12-13; PR #422 integrado en `8802ca22`).
+- [ ] Acciones exclusivas del PO pendientes en #362: revocar `root@pam!tf-ct640` y revisar la ACL `PVEAdmin` en `/` de `terraform@pve`.
 
 ## Pruebas ejecutadas
 
