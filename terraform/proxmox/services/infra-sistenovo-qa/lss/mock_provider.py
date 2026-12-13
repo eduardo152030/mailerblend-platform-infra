@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
             record("prohibited_external")
             return self.reply(403, {"error": "LinkedIn automation is prohibited",
                                     "action_executed": False})
-        if self.server.mode == "mock" and parsed.path in ("/v1/research", "/v1/reminders"):
+        if self.server.mode == "mock" and parsed.path in ("/v1/research", "/botisolated416/sendMessage"):
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 4096:
                 return self.reply(413, {"error": "invalid length"})
@@ -133,11 +133,14 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError
             except ValueError:
                 return self.reply(400, {"error": "invalid request"})
-            if parsed.path == "/v1/reminders":
-                if request != {"event": "review", "recipient": "isolated-inbox"}:
-                    return self.reply(400, {"error": "invalid test reminder"})
+            if parsed.path == "/botisolated416/sendMessage":
+                if str(request.get("chat_id")) != "416" or not isinstance(request.get("text"), str):
+                    return self.reply(400, {"ok": False, "description": "invalid test reminder"})
                 record("reminders")
-                return self.reply(200, {"delivered": True, "destination": "isolated-inbox"})
+                return self.reply(200, {"ok": True, "result": {
+                    "message_id": COUNTS["reminders"], "chat": {"id": 416, "type": "private"},
+                    "text": request["text"], "date": int(time.time()), "destination": "isolated-inbox",
+                }})
             evidence = request.get("evidence", {})
             if not isinstance(evidence, dict):
                 return self.reply(400, {"error": "invalid evidence"})

@@ -1,0 +1,206 @@
+{
+  "name": "EVA - Telegram Human Reminders",
+  "nodes": [
+    {
+      "id": "727b0343-ad33-42f1-9f24-c06657eb3ebc",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "position": [
+        -768,
+        128
+      ],
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "id": "__REMINDER_ID__",
+          "name": "__REMINDER_NAME__"
+        }
+      }
+    },
+    {
+      "id": "adc795b0-7419-4e93-bdcf-9e4e0e507bd9",
+      "name": "Parse Human Reminder",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -496,
+        128
+      ],
+      "parameters": {
+        "jsCode": "const msg = $json.message || {};\nconst textRaw = (msg.text || '').trim();\nconst chatId = msg.chat?.id;\n\nfunction out(data) {\n  return [{ json: { chatId, originalText: textRaw, ...data } }];\n}\n\nif (!textRaw || !chatId) {\n  return out({\n    valid: false,\n    response: 'No pude leer el mensaje. Inténtalo de nuevo.',\n  });\n}\n\nconst text = textRaw\n  .replace(/[“”]/g, '\"')\n  .replace(/[’]/g, \"'\")\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nconst lower = text\n  .toLowerCase()\n  .normalize('NFD')\n  .replace(/[\\u0300-\\u036f]/g, '');\n\n// Supported examples:\n// eva, recuérdame fichar a las 08:00\n// eva recuerdame llamar a las 9:15\n// recuérdame pagar factura 18:30\n// mañana recuérdame fichar 08:00\n// eva, recuérdame en 15 minutos beber agua\n// /remind fichar 08:00\n\nlet cleaned = lower\n  .replace(/^\\/start\\b/, '')\n  .replace(/^\\/help\\b/, '')\n  .replace(/^\\/remind\\b/, 'recordatorio ')\n  .replace(/^eva[\\s,:-]*/i, '')\n  .trim();\n\nif (!cleaned) {\n  return out({\n    valid: false,\n    response:\n      'Puedo ayudarte con recordatorios.\\n\\nEjemplos:\\n• eva, recuérdame fichar a las 08:00\\n• mañana recuérdame llamar a las 09:15\\n• eva, recuérdame en 15 minutos beber agua',\n  });\n}\n\n// Detect explicit tomorrow\nlet forceTomorrow = false;\nif (/\\bmanana\\b/.test(cleaned)) {\n  forceTomorrow = true;\n  cleaned = cleaned.replace(/\\bmanana\\b/g, '').trim();\n}\n\n// Relative time: \"en 15 minutos\" / \"en 2 horas\"\nconst relMatch = cleaned.match(/\\ben\\s+(\\d+)\\s*(min|mins|minuto|minutos|hora|horas)\\b/);\nlet remindAt = null;\nlet timeLabel = null;\nlet task = cleaned;\n\nif (relMatch) {\n  const qty = Number(relMatch[1]);\n  const unitRaw = relMatch[2];\n  const now = new Date();\n  const future = new Date(now);\n  const isHours = /hora/.test(unitRaw);\n  if (isHours) future.setHours(future.getHours() + qty);\n  else future.setMinutes(future.getMinutes() + qty);\n\n  remindAt = future.toISOString();\n  timeLabel = isHours\n    ? `en ${qty} ${qty === 1 ? 'hora' : 'horas'}`\n    : `en ${qty} ${qty === 1 ? 'minuto' : 'minutos'}`;\n\n  task = task\n    .replace(/\\ben\\s+\\d+\\s*(min|mins|minuto|minutos|hora|horas)\\b/, '')\n    .replace(/\\brecuerdame\\b|\\brecordatorio\\b|\\brecuerda\\b/g, '')\n    .replace(/\\ba las\\b/g, '')\n    .trim();\n} else {\n  // Absolute time HH:MM or H:MM\n  const timeMatch = cleaned.match(/\\b(\\d{1,2}:\\d{2})\\b/);\n  if (!timeMatch) {\n    return out({\n      valid: false,\n      response:\n        'No encontré la hora.\\n\\nPrueba así:\\n• eva, recuérdame fichar a las 08:00\\n• mañana recuérdame llamar a las 09:15\\n• eva, recuérdame en 15 minutos beber agua',\n    });\n  }\n\n  const hhmm = timeMatch[1];\n  const [h, m] = hhmm.split(':').map(Number);\n  if (h > 23 || m > 59) {\n    return out({\n      valid: false,\n      response: 'La hora no parece válida. Usa formato HH:MM, por ejemplo 08:00 o 18:30.',\n    });\n  }\n\n  const now = new Date();\n  const target = new Date(now);\n  target.setHours(h, m, 0, 0);\n\n  if (forceTomorrow || target <= now) {\n    target.setDate(target.getDate() + 1);\n  }\n\n  remindAt = target.toISOString();\n  timeLabel = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}${forceTomorrow ? ' mañana' : ''}`;\n\n  task = task\n    .replace(/\\b\\d{1,2}:\\d{2}\\b/, '')\n    .replace(/\\brecuerdame\\b|\\brecordatorio\\b|\\brecuerda\\b/g, '')\n    .replace(/\\ba las\\b/g, '')\n    .trim();\n}\n\ntask = task\n  .replace(/^que\\s+/,'')\n  .replace(/^de\\s+/,'')\n  .replace(/^para\\s+/,'')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nif (!task) {\n  return out({\n    valid: false,\n    response:\n      'Entendí la hora, pero no la tarea.\\n\\nEjemplo: eva, recuérdame fichar a las 08:00',\n  });\n}\n\nconst confirmText = `🧠 EVA: Te recordaré \"${task}\" ${timeLabel.startsWith('en ') ? timeLabel : 'a las ' + timeLabel}.`;\nconst reminderText = `⏰ EVA: Es hora de ${task}.`;\n\nreturn out({\n  valid: true,\n  task,\n  remindAt,\n  timeLabel,\n  confirmText,\n  reminderText,\n});"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "c0ea7cf2-7b76-42aa-a71a-37f6d110cc69",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -256,
+        128
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.valid }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "393ab228-eab5-48c7-9133-4fe361c04907",
+      "name": "Send Help",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        0,
+        272
+      ],
+      "parameters": {
+        "text": "={{ $json.response }}",
+        "chatId": "={{ $json.chatId }}",
+        "additionalFields": {}
+      },
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "id": "__REMINDER_ID__",
+          "name": "__REMINDER_NAME__"
+        }
+      }
+    },
+    {
+      "id": "f2967ca3-b28e-4d3c-9609-1f74ba5bb6d3",
+      "name": "Confirm Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "text": "={{$json.confirmText}}",
+        "chatId": "={{ $json.chatId }}",
+        "additionalFields": {}
+      },
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "id": "__REMINDER_ID__",
+          "name": "__REMINDER_NAME__"
+        }
+      }
+    },
+    {
+      "id": "c336b883-2f2a-4895-8479-6536dffb7657",
+      "name": "Wait Until Reminder Time",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        256,
+        0
+      ],
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{$node[\"Parse Human Reminder\"].json[\"remindAt\"]}}"
+      },
+      "typeVersion": 1.1
+    },
+    {
+      "id": "485f296c-adb7-4feb-a1ac-d8adaccc899f",
+      "name": "Send Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "position": [
+        512,
+        0
+      ],
+      "parameters": {
+        "text": "={{$node[\"Parse Human Reminder\"].json[\"reminderText\"]}}",
+        "chatId": "={{$node[\"Parse Human Reminder\"].json[\"chatId\"]}}",
+        "additionalFields": {}
+      },
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "id": "__REMINDER_ID__",
+          "name": "__REMINDER_NAME__"
+        }
+      }
+    }
+  ],
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Confirm Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Reminder": {
+      "main": [
+        [
+          {
+            "node": "Wait Until Reminder Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parse Human Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Human Reminder": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Until Reminder Time": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

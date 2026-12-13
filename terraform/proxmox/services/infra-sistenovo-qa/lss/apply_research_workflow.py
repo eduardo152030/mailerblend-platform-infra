@@ -13,6 +13,9 @@ from urllib.parse import urlsplit
 TARGET = "LssResearch416v1"
 N8N = "lss-integrated-qa-n8n-1"
 DATABASE = "lss-integrated-qa-n8n-postgres-1"
+RESEARCH = "LSS — Commercial Discovery and Research"
+REMINDERS = "EVA - Telegram Human Reminders"
+NAME = RESEARCH
 FIELDS = ("name", "nodes", "connections", "settings", "active")
 
 
@@ -27,13 +30,13 @@ def query(sql):
 
 
 def current():
-    rows = query("""SELECT row_to_json(w) FROM (
+    rows = query(f"""SELECT row_to_json(w) FROM (
         SELECT id, name, nodes, connections, settings, active, "isArchived"
-        FROM workflow_entity WHERE id = 'LssResearch416v1'
-        OR name = 'LSS — Commercial Discovery and Research') w""")
+        FROM workflow_entity WHERE id = '{TARGET}'
+        OR name = '{NAME}') w""")
     if not rows:
         return None
-    if len(rows) != 1 or rows[0]["id"] != TARGET or rows[0]["isArchived"] or rows[0]["active"]:
+    if len(rows) != 1 or rows[0]["id"] != TARGET or rows[0]["name"] != NAME or rows[0]["isArchived"] or rows[0]["active"]:
         raise SystemExit("Unexpected identity, duplicate, archived or active target")
     return {key: rows[0][key] for key in FIELDS}
 
@@ -51,10 +54,14 @@ QA = {
 }
 
 
+QA_E4B = dict(QA, INFERENCE_URL="http://router:8090/v1/chat/completions",
+              MODEL="gemma-4-e4b", ANALYSIS_MODE="LOCAL_INFERENCE")
+
+
 def render(workflow, profile, packs):
     if set(profile) != set(QA):
         raise SystemExit("Incomplete provider profile")
-    if profile != QA:
+    if profile not in (QA, QA_E4B):
         if profile["ENVIRONMENT"] != "PRODUCTION" or profile["SOURCE"] == "SYNTHETIC":
             raise SystemExit("Invalid commercial source")
         for key, value in profile.items():
@@ -130,12 +137,47 @@ def reconcile(workflow, backup_dir, apply):
     return action + "D_INACTIVE"
 
 
+def bind_reminders(workflow, apply):
+    credential = {"id": "LssReminder416QA", "name": "Isolated reminder inbox"}
+    matches = query("""SELECT json_build_object('id',id,'name',name,'type',type)
+        FROM credentials_entity WHERE id='LssReminder416QA' OR name='Isolated reminder inbox'""")
+    if matches and matches != [dict(credential, type="telegramApi")]:
+        raise SystemExit("Unexpected reminder credential")
+    if not matches and apply:
+        data = {"baseUrl": "http://mock-providers:8080", "accessToken": "isolated416"}
+        payload = [dict(credential, type="telegramApi", data=data)]
+        subprocess.run(["docker", "exec", "-i", N8N, "sh", "-eu", "-c",
+                        """file=$(mktemp /tmp/reminder.XXXXXX)
+trap 'rm -f "$file"' EXIT
+cat > "$file"
+n8n import:credentials --input="$file" """],
+                       input=json.dumps(payload), text=True, capture_output=True, check=True)
+    for node in workflow["nodes"]:
+        if node["type"] == "n8n-nodes-base.telegramTrigger":
+            node.update(type="n8n-nodes-base.manualTrigger", parameters={})
+            node.pop("credentials")
+        elif node["type"] == "n8n-nodes-base.telegram":
+            node["credentials"]["telegramApi"] = credential
+    fixture = {
+        "id": "c88fa3e2-7244-492c-ac8e-81c1052ef2ba", "name": "Test message",
+        "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [-200, 300],
+        "parameters": {"jsCode": """return [{json: {message: {
+  chat: {id: 416}, text: 'eva, recuérdame en 1 minuto revisar el informe'
+}}}];"""},
+    }
+    workflow["nodes"].append(fixture)
+    links = workflow["connections"]
+    links["Test message"] = links["Telegram Trigger"]
+    links["Telegram Trigger"] = {"main": [[{"node": "Test message", "type": "main", "index": 0}]]}
+
+
 def main():
-    global N8N, DATABASE
+    global N8N, DATABASE, TARGET, NAME
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--rollback", action="store_true", help="Read a pinned private snapshot from stdin")
+    parser.add_argument("--qa-e4b", action="store_true")
     parser.add_argument("--packs", default="GUARDIAN,MOTOR,FORTALEZA")
     parser.add_argument("--production-profile", type=Path)
     parser.add_argument("--approve-production-sha256")
@@ -144,10 +186,13 @@ def main():
     if hashlib.sha256(raw).hexdigest() != args.sha256:
         raise SystemExit("Artifact digest mismatch")
     workflow = json.loads(raw)
-    if (workflow["name"] != "LSS — Commercial Discovery and Research" or workflow["active"] is not False
+    if workflow.get("name") == REMINDERS:
+        NAME = REMINDERS
+        TARGET = "LssReminder416v1"
+    if (workflow["name"] != NAME or workflow["active"] is not False
             or set(workflow) != set(FIELDS)):
         raise SystemExit("Unexpected Research release")
-    profile = QA
+    profile = QA_E4B if args.qa_e4b else QA
     lock_path = "/tmp/lss-qa-heavy.lock"
     backup_dir = Path("/opt/lss-qa/backups")
     if args.production_profile:
@@ -162,10 +207,13 @@ def main():
     with open(lock_path, "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not args.rollback:
-            workflow = render(workflow, profile, args.packs)
+            if NAME == RESEARCH:
+                workflow = render(workflow, profile, args.packs)
             if args.production_profile:
                 bindings = config["credentials"]
                 available = query("SELECT json_build_object('id',id,'name',name) FROM credentials_entity WHERE type='httpHeaderAuth'")
+                if NAME == REMINDERS:
+                    raise SystemExit("Existing production reminder is bound to its original ID")
                 for node in workflow["nodes"]:
                     if "credentials" in node:
                         key = node["credentials"]["httpHeaderAuth"]["id"]
@@ -173,6 +221,8 @@ def main():
                         if credential not in available:
                             raise SystemExit("Missing environment credential")
                         node["credentials"]["httpHeaderAuth"] = credential
+            elif NAME == REMINDERS:
+                bind_reminders(workflow, args.apply)
             else:
                 bind(workflow)
         outcome = reconcile(workflow, backup_dir, args.apply)
