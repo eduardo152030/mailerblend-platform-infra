@@ -511,3 +511,62 @@ comprobó Gemma loaded y se conservó el límite original de la ventana.
 Cierre con cero conexiones, socket inactivo y marca retirada. HTTP 200 para
 ambos accesos. La verificación de frescura de CI exigió regenerar las notas
 derivadas de CT640 tras #417. El cambio está aislado en 6dd8fe21.
+
+## Pruebas manuales de Research y Human Reminders · 13 de diciembre de 2026
+
+Versión lss-416.2 en CT637, [PR #419](https://github.com/eduardo152030/mailerblend-platform-infra/pull/419) y [seguimiento #416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416). Se conserva la ejecución histórica 10 con Gemma real. La prueba autónoma usa proveedores de prueba y registra el modelo research-mock-v1. La investigación es una hipótesis y el contacto comercial sigue siendo manual.
+
+1. Abre [LSS — Commercial Discovery and Research](https://qa-n8n.mailerblend.com/n8n/workflow/LssResearch416v1) con tu cuenta QA. Mantén el workflow inactivo y pulsa Execute Workflow. Cada ejecución recorre GUARDIAN, MOTOR y FORTALEZA. No hace falta abrir CT630.
+2. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing), abre Leads Pipeline y busca LSS Research GUARDIAN, LSS Research MOTOR y LSS Research FORTALEZA. Comprueba respectivamente Clinica Sintetica Uno, Taller Sintetico Dos y Consultora Sintetica Tres. En Research y evidencia comprueba HYPOTHESIS, QA_PLACES_MOCK, el lote y la ejecución. Las ejecuciones nuevas conservan la identidad del lead y añaden evidencia por ejecución.
+3. En [EVA - Telegram Human Reminders](https://qa-n8n.mailerblend.com/n8n/workflow/LssReminder416v1), pulsa Execute Workflow. El mensaje de prueba programa un recordatorio de un minuto. Confirma la respuesta isolated-inbox en Confirm Reminder y Send Reminder. Se utiliza una entrada manual de prueba y el destino Telegram simulado del entorno.
+
+La ejecución 11 terminó correctamente y persistió los tres lotes con señales distintas. La prueba CLI de Human Reminders terminó con código 0 y el receptor registró dos entregas. Cero intentos de contacto externo en el contador del proveedor. Research restauró la versión anterior bajo bloqueo y se reaplicó con resultado UNCHANGED en el segundo pase. La migración 28–31 se ensayó con la base sintética en PostgreSQL y rollback. Producción permanece en la versión anterior. La inferencia real autónoma de los tres packs sigue pendiente del relay autorizado.
+
+### Promoción y reversión de lss-416.2
+
+Ronda incremental a partir de 9e9394bb, integración de #421 (409a5d76) y
+main 3e0e4171. El [manifiesto](../../../services/infra-sistenovo-qa/lss/research-release.json)
+fija las imágenes, los SQL y ambos grafos. Mantener el mismo JSON binario en
+cada destino. El SHA de las imágenes API y UI corresponde a 5e9e017c. Las
+capas QA de Signals Worker y mock se instalaron desde 617e11fb con
+[release_providers.py](../../../services/infra-sistenovo-qa/lss/release_providers.py)
+sobre sus dependencias locales fijadas. Reaplicación UNCHANGED. Conservar
+la copia privada del env y las imágenes previas. En un checkout limpio de
+esa revisión, preparar un directorio con release_providers.py, mock_provider.py
+y signals_worker.py de infra-excraper/compose/signals. En CT637, ejecutar
+el script con el SHA completo como único argumento. El script toma el lock,
+verifica el destino, aplica solo los dos servicios y restaura el env ante fallo.
+
+Verificar los hashes del manifiesto. Ensayar 28, 29, 30 y 31 por orden sobre
+una copia compatible antes de cualquier intervención en CT618. El ensayo local
+en lss-migration-rehearsal usó lss_test con una transacción de esquema privado,
+fixture linkedin_wave1_base.sql y las cuatro migraciones sin sus delimitadores
+externos. Se comprobaron linkedin_import_batches, linkedin_import_items,
+linkedin_research_requests y linkedin_research_evidence y la ausencia del
+esquema tras ROLLBACK. Falta validar los datos reales antes de una futura
+migración autorizada, con copia restaurable y permisos del rol de aplicación.
+
+El [importador](../../../services/infra-sistenovo-qa/lss/apply_research_workflow.py)
+recibe el artefacto por stdin y --sha256 del manifiesto. Ejecutar primero sin
+--apply y revisar el destino. En QA --packs acepta un subconjunto separado
+por comas. --qa-e4b requiere --packs GUARDIAN y la ventana manual.
+El perfil comercial privado para --production-profile contiene providers
+con las claves definidas en QA, ENVIRONMENT PRODUCTION, SOURCE autorizado,
+ANALYSIS_MODE LOCAL_INFERENCE, modelo y URLs HTTPS. El proveedor Discovery
+devuelve exactamente un lead por pack con id, pack, source, full_name,
+linkedin_url y company. La sección credentials asocia los marcadores de ID
+del JSON con objetos id y name existentes en el destino. Requiere autorización
+de producción aparte y --approve-production-sha256 idéntico. Retener el
+artefacto validado y la configuración, sin reconstrucción. --apply actualiza
+solo un destino inactivo y rechaza duplicados. Para revertir una actualización
+usar la instantánea privada de ese entorno por stdin con --rollback --apply y
+el SHA de BACKUP. Para revertir el alta, archivar la nueva identidad en n8n.
+El ensayo de restauración obtuvo 2b5c85eb antes y después. Se conservaron los
+históricos y las dos herramientas existentes. Los siete nodos originales de
+Human Reminders se conservan en Git, con adaptación de entrada y credencial QA.
+EVA Notifications se mantiene en su instancia QA dedicada.
+
+MCA verificó el defecto Places y preparó ocho pruebas bajo supervisión Kimi
+en primer plano. Codex añadió el contrato de perfiles y manifiesto. Nueve
+pruebas de publicación y trece de esquema superadas. Cierre solicitado por
+EVA una sola vez, resumen sin periodicidad.

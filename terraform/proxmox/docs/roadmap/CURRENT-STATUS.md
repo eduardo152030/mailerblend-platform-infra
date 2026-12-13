@@ -1,13 +1,12 @@
 ## Fase 7 · [Paridad n8n #416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416) · IN PROGRESS
 
 13 de diciembre de 2026 (Europe/Madrid). [Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
-CT619 tiene 12 workflows, siete archivados. En CT637 se añadió Research inactivo
-con 14 nodos y segunda aplicación sin cambios. El propietario eligió Research
-para la siguiente versión y autorizó una ventana temporal CT630 con drenaje.
 [PR #419](https://github.com/eduardo152030/mailerblend-platform-infra/pull/419).
-Ejecución 10 GUARDIAN correcta con Gemma, lote y evidencia HYPOTHESIS en CRM.
-CT630 drenado y cerrado. Pendientes datos comerciales, MOTOR, FORTALEZA,
-promoción, rollback y revisión independiente.
+CT637 lss-416.2 operativo para ensayo manual con mocks. Ejecución 11 con tres
+packs y lotes CRM, Human Reminders con dos entregas aisladas, rollback Research
+e idempotencia comprobados. E2E histórico 10 preservado. El relay E4B real
+acepta únicamente GUARDIAN bajo ventana. Pendiente autonomía IA de tres packs.
+Producción en lectura. Ver el plan para versiones y pruebas.
 
 ## Fase 7 · [Gemma E4B](IA-CHAT-E4B.md) · 13/12/2026 · IN PROGRESS
 
