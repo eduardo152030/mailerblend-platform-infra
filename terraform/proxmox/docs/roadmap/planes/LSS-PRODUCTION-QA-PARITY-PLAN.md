@@ -851,3 +851,17 @@ rama `ops/lss-416-commercial`. Sin cambios en producción (CT618/619/620).
   research_allowed=true → borrador MESSAGE OK`. Plazas reales MOTOR/FORTALEZA
   (`AWAITING_MANUAL_ACTION`) y GUARDIAN (`WAITING_FOR_PROFILE`) conservadas.
 - **Producción:** CT618/619/620 sin cambios.
+
+###### Revisión 06 · remediación de revisión independiente Codex · 14/12/2026
+
+Codex CLI 0.177.4 (`gpt-6.3-astra`, mecanismo B) revisó `c38aab8f` y solicitó
+cambios (2 HIGH, 1 MEDIUM, 1 LOW). Remediados sin ampliar alcance:
+- **HIGH (contador):** `get_current_status` ahora suma `linkedin_activity_log` y
+  los eventos `USER_REPORTED_SENT` vigentes de `linkedin_action_events` (por
+  `action_type='INVITE'`), en el intervalo UTC del día civil `Europe/Madrid`.
+  Verificado en CT637 con rollback: 10 envíos declarados entre los 3 packs →
+  `sent_today=10, remaining=0, can_send=false`.
+- **HIGH (tope API):** `PATCH /rate-limits/DAILY_INVITES_GLOBAL` rechaza valores
+  >10 con HTTP 422 y negativos con 400.
+- **MEDIUM/LOW (tests):** fechas naive tratadas explícitamente como UTC; añadidos
+  casos de transición CET/CEST (23 h y 25 h). 4/4 tests OK en CT637.

@@ -17,7 +17,10 @@ MADRID_TZ = ZoneInfo("Europe/Madrid")
 
 def madrid_day_bounds_utc(now: datetime | None = None) -> tuple[datetime, datetime]:
     """Inicio y fin [start, end) del día civil en Europe/Madrid expresados en UTC."""
-    local_now = (now or datetime.now(MADRID_TZ)).astimezone(MADRID_TZ)
+    current = now or datetime.now(MADRID_TZ)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    local_now = current.astimezone(MADRID_TZ)
     start = datetime.combine(local_now.date(), time.min, tzinfo=MADRID_TZ)
     return start.astimezone(timezone.utc), (start + timedelta(days=1)).astimezone(timezone.utc)
 
@@ -97,8 +100,13 @@ async def update_rate_limit(
     i = 1
     
     if "limit_value" in payload:
+        value = int(payload["limit_value"])
+        if value < 0:
+            raise HTTPException(400, "limit_value must be non-negative")
+        if limit_type == "DAILY_INVITES_GLOBAL" and value > 10:
+            raise HTTPException(422, "DAILY_INVITES_GLOBAL cannot exceed the internal cap of 10")
         updates.append(f"limit_value = ${i}")
-        args.append(int(payload["limit_value"]))
+        args.append(value)
         i += 1
     
     if "description" in payload:
@@ -156,29 +164,22 @@ async def get_current_status(
         """
     ) or 50
     
-    # Contar actividad del día civil Europe/Madrid (independiente de la TZ de sesión UTC)
+    # Contar actividad del día civil Europe/Madrid (independiente de la TZ de sesión UTC).
+    # Incluye tanto el registro legado como los envíos declarados desde el CRM (USER_REPORTED_SENT).
     day_start, day_end = madrid_day_bounds_utc()
-    invites_today = await conn.fetchval(
-        """
-        SELECT COUNT(*)::int FROM linkedin_activity_log
-        WHERE activity_type = 'INVITE'
-          AND executed_at >= $1
-          AND executed_at < $2
-        """,
-        day_start,
-        day_end
-    ) or 0
-    
-    messages_today = await conn.fetchval(
-        """
-        SELECT COUNT(*)::int FROM linkedin_activity_log
-        WHERE activity_type = 'MESSAGE'
-          AND executed_at >= $1
-          AND executed_at < $2
-        """,
-        day_start,
-        day_end
-    ) or 0
+    daily_activity_sql = """
+        SELECT (
+            (SELECT COUNT(*) FROM linkedin_activity_log
+             WHERE activity_type = $1 AND executed_at >= $2 AND executed_at < $3)
+          + (SELECT COUNT(*) FROM linkedin_action_events e
+             JOIN linkedin_approvals p ON p.id = e.approval_id
+             WHERE e.event_type = 'USER_REPORTED_SENT' AND p.action_type = $1
+               AND e.occurred_at >= $2 AND e.occurred_at < $3
+               AND NOT EXISTS (SELECT 1 FROM linkedin_action_events c WHERE c.supersedes_event_id = e.id))
+        )::int
+    """
+    invites_today = await conn.fetchval(daily_activity_sql, "INVITE", day_start, day_end) or 0
+    messages_today = await conn.fetchval(daily_activity_sql, "MESSAGE", day_start, day_end) or 0
     
     # ¿Hay cooldown activo?
     cooldown_active = await conn.fetchval(
