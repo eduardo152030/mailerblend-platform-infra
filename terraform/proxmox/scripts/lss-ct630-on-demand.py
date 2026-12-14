@@ -216,12 +216,14 @@ def generate_credentials():
 
 
 FRESHNESS_CHECK = (
-    "import os,subprocess\n"
+    "import os,subprocess,time\n"
     "pid=subprocess.check_output(['systemctl','show','-p','MainPID','--value','lss-shared-ingress.service'],text=True).strip()\n"
     "assert pid and pid!='0','shared ingress not running'\n"
     "base='/opt/lss-inference-supervisor/transport/on-demand/'\n"
     "latest=max(os.stat(base+'shared_ingress_server.py').st_mtime,os.stat(base+'shared_ingress.py').st_mtime)\n"
-    "assert os.stat(f'/proc/{pid}').st_mtime >= latest,'shared ingress running stale validator'\n"
+    "uptime=float(open('/proc/uptime').read().split()[0]); ticks=os.sysconf('SC_CLK_TCK')\n"
+    "stat=open(f'/proc/{pid}/stat').read(); started=time.time()-uptime+int(stat[stat.rfind(')')+2:].split()[19])/ticks\n"
+    "assert started >= latest,'shared ingress running stale validator'\n"
 )
 
 
@@ -299,6 +301,7 @@ def _stage():
         ct_system("enable", "--now", "lss-shared-ingress.service")
         ct_system("restart", "llama-server.service")
         ct_system("enable", "--now", "lss-shared-ingress.service")
+        ct_system("restart", "lss-shared-ingress.service")
         verify_ingress()
     except Exception:
         restore_ct_file(LLAMA_UNIT)

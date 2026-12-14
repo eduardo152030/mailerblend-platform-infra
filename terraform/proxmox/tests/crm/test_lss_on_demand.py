@@ -758,6 +758,12 @@ class SharedIngressTests(IsolatedState):
         complete_sse = (b'data: {"choices":[{"finish_reason":"stop"}]}\n\n'
                         + b'data: {"choices":[]}\n\ndata: [DONE]\n\n')
         self.assertTrue(validate_chunks([complete_sse[i:i + 7] for i in range(0, len(complete_sse), 7)]))
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([b'data: {"finish_reason":"stop"}\n\n: data: [DONE]\n\n'])
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([b' ' * 100])
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([b'{"choices":[{"finish_reason":"stop","extra":NaN}]}'])
 
     def test_slots_bound_concurrency(self):
         from threading import BoundedSemaphore

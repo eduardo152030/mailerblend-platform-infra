@@ -48,13 +48,16 @@ class ChatCompletionValidator:
             self.prefix.extend(chunk)
             self._detect_mode()
             if self.mode is None:
+                if len(self.prefix) > 64:
+                    raise UpstreamUncertain("Upstream chat format prefix exceeded bound")
                 return
             chunk = bytes(self.prefix)
             self.prefix.clear()
         if self.mode == "sse":
             self.sse_tail = (self.sse_tail + chunk)[-SSE_MARKER_TAIL_BYTES:]
-            marker = self.sse_tail.find(b"data: [DONE]")
-            if marker != -1 and not self.sse_tail[marker + len(b"data: [DONE]"):].strip(b"\r\n \t"):
+            framed = b"\n" + bytes(self.sse_tail)
+            marker = framed.find(b"\ndata: [DONE]")
+            if marker != -1 and not framed[marker + len(b"\ndata: [DONE]"):].strip(b"\r\n \t"):
                 self.done = True
         elif self.mode == "json":
             self.json_size += len(chunk)
@@ -70,9 +73,13 @@ class ChatCompletionValidator:
                 return True
             raise UpstreamUncertain("Upstream SSE stream lacked [DONE] marker")
         if self.mode == "json":
+            def reject_constant(value):
+                raise ValueError(value)
+
             try:
-                payload = json.loads(b"".join(self.json_parts).decode("utf-8"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
+                payload = json.loads(b"".join(self.json_parts).decode("utf-8"),
+                                     parse_constant=reject_constant)
+            except (ValueError, UnicodeDecodeError):
                 raise UpstreamUncertain("Upstream chat response was incomplete") from None
             choices = payload.get("choices") if isinstance(payload, dict) else None
             if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
