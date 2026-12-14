@@ -876,3 +876,32 @@ Tras [#429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429
 Cupo global según registros CRM de los tres packs en Europe/Madrid. Hoy 0/10 y semana 0/50. Prueba de calendario en CT637 con fines de semana, límites y CET/CEST. Chromium aislado verificó ambos enlaces y copia exacta sin abrir LinkedIn. Presupuesto y controles habilitados en ambas fichas al verificar. No hay envío ni aceptación registrados. La compuerta de investigación devuelve false para ambas. El piloto publica la elegibilidad tras envío y aceptación vigentes, sigue pendiente la ejecución de investigación real.
 
 CT620 expone salud y configuración. No certifica una sesión personal activa. Sin automatizar LinkedIn, acceder a cookies, modificar CT620 o CT631 ni consumir APIs de enriquecimiento. El presupuesto de CRM no observa acciones externas hasta que se registran.
+
+#### #416 · PR #430 · continuación · corrección de reportes falsos y piloto real · 14/12/2026
+
+Continuación desde `32e8619285aa8df76ddce579fa9c4e3b899af852` (PR #430,
+`ops/lss-416-assisted`, worktree `/tmp/lss416-assisted`). Sin cambios en producción.
+
+- **Evaluación del worker histórico CT620:** `/job/invite` usa
+  `--disable-blink-features=AutomationControlled`, ejecución headless en segundo
+  plano, delays/tecledo simulado y capturas de perfiles, y devuelve éxito incluso
+  sin verificar el estado Pendiente. Esas prácticas se mantienen prohibidas por
+  ADR-003 y las políticas de LinkedIn. Solo se reutilizan los selectores DOM de
+  Conectar/Añadir nota/Enviar en `attended_send.py` (navegador visible supervisado,
+  sin flags anti-detección ni capturas).
+- **Prueba de sesión `acc1` en CT620 (solo lectura, sin evasión):** al abrir los
+  tres perfiles sin flags anti-detección, LinkedIn redirige a `/authwall`.
+  No se intentó eludir el muro ni modificar CT620; el envío automático desatendido
+  queda descartado y el envío real se realiza desde la sesión asistida del PO.
+- **Corrección de Marisa Almazor (GUARDIAN):** tenía un `USER_REPORTED_SENT`
+  registrado 6 s tras aprobar sin envío real. Se añadió corrección transaccional
+  (`correct_event` revierte `manual_action_status` a `AWAITING_MANUAL_ACTION` si
+  no hay aceptación posterior), migración `32_linkedin_report_correction.sql`
+  (unicidad solo de reportes vigentes) y filtrado de eventos corregidos en
+  `assisted_status`. Estado corregido en QA: `reported=false`, `eligible=true`.
+- **Piloto real preparado (3 profesionales):** Carlos Gallardo Piqué (FORTALEZA,
+  B), Marisa Almazor (GUARDIAN, C) y Yago de la Sotilla (MOTOR, B) están en
+  `AWAITING_MANUAL_ACTION` con `eligible=true`, cupo 0/10 diario y 0/50 semanal.
+  Ninguno se registra como enviado hasta que el PO confirme el envío real.
+- **Pruebas:** `test_workflow.py` + `test_attended_send.py` 9/9 OK; Vitest
+  `LeadDetailApprovals` 5/5 OK. Desplegado en CT637 QA (`crm-api` healthy).

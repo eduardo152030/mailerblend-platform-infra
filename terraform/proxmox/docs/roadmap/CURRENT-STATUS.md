@@ -1,3 +1,7 @@
+## Fase 7 · #416 · 14/12/2026 · Piloto real preparado en QA (PR #430) · IN PROGRESS
+
+[PR #430](https://github.com/eduardo152030/mailerblend-platform-infra/pull/430) · Corregido en QA el reporte falso de Marisa Almazor (vuelve a `AWAITING_MANUAL_ACTION` y `eligible=true`). Los tres profesionales reales (Carlos, Marisa, Yago) tienen invitación aprobada y cupo 0/10 diario y 0/50 semanal (lunes a viernes, hora Madrid). La sesión automatizada de CT620 sin anti-detección recibe `/authwall` de LinkedIn; no se evade. Se añade `attended_send.py` (navegador visible supervisado, reutilizando selectores históricos y verificando estado Pendiente). Ningún envío registrado sin evidencia real. Producción sin cambios.
+
 ## Fase 7 · #416 · 14/12/2026 · Piloto asistido · IN PROGRESS
 
 Tras [#429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429), CT637 QA e810ee23. [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales → MOTOR y FORTALEZA → Revisar ficha → Approvals. Dos textos B aprobados. Copiar texto aprobado, abrir el perfil, comprobar cuenta, identidad y ausencia de invitación previa. Enviar personalmente desde LinkedIn y pulsar «Ya envié la invitación» solo después del envío. Confirmar aceptación únicamente cuando se observe en la red.

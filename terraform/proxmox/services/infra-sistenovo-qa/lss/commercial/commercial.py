@@ -393,6 +393,7 @@ async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(
                s.qualification_status, EXISTS (
                    SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
                    AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                   AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)
                ) AS reported
         FROM linkedin_approvals p JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
@@ -419,8 +420,11 @@ async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(
                 AND s.qualification_status<>'DISQUALIFIED'
                 AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
                 AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
-                    AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT'))
+                    AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                    AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))
                 ORDER BY p.approved_at, p.id LIMIT $2
             ) queue WHERE queue.id=$1)""", approval_id, budget["remaining"])
     return dict(budget=budget, reported=row["reported"], eligible=in_window,
+                profile_url=row["canonical_url"] if allowed else None,
+                message=row["final_message"] if allowed else None,
                 digest=row["final_digest"] if allowed else None)
