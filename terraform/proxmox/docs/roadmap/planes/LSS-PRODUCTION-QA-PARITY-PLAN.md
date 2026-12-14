@@ -643,3 +643,19 @@ importar como flujo nuevo inactivo en el proyecto QA de Research. Comprobar
 por reexportación nombre, nodos, notas, posiciones, conexiones y aislamiento
 antes de enlazar credenciales QA. Ante fallo archivar solo la copia nueva.
 Sin ejecución, aceptación ni modificación de Research o producción.
+
+#### Acceso resuelto y réplica desplegada · 14/12/2026
+
+El PO autorizó el acceso privilegiado de QA. [PR #428](https://github.com/eduardo152030/mailerblend-platform-infra/pull/428).
+[Importador](../../../services/infra-sistenovo-qa/lss/workflows/replica_apply.py)
+en CT637 con el módulo apply_research_workflow de #419 en PYTHONPATH y el JSON
+por stdin. Simulación por defecto, aplicación con `--apply`. Snapshot privado de
+cuatro grafos verificado antes del alta. [Réplica QA](https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1)
+en el proyecto de Research, inactiva. CREATE_INACTIVE, CREATED_INACTIVE y
+UNCHANGED. Export CLI de n8n idéntico a la lectura de los cinco campos
+gestionados. Seis enlaces a la credencial CRM QA de Research. Rutas presentes
+en OpenAPI y editor HTTP 200. Sin alteración de los cuatro grafos anteriores.
+Rollback mediante archivo exclusivo de la nueva réplica tras verificar ID.
+No se ejecutó el circuito comercial. La credencial de importación de servicio
+no acredita permisos de editor en las rutas históricas. Quedan pendientes
+la revisión visual, los contratos y la aceptación del PO. Sin cambios en PROD.
