@@ -233,6 +233,16 @@ async def test_manual_report_is_idempotent_unverified_and_correctable(conn):
         await conn.execute("UPDATE linkedin_action_events SET verification_status='VERIFIED' WHERE id=$1", first["id"])
     original = await conn.fetchrow("SELECT * FROM linkedin_action_events WHERE id=$1", first["id"])
     assert original["verification_status"] == "UNVERIFIED"
+    # A corrected false send report restores AWAITING_MANUAL_ACTION and allows a new report.
+    assert await conn.fetchval("SELECT manual_action_status FROM linkedin_lead_lifecycle WHERE linkedin_lead_id=$1", lead_id) == "AWAITING_MANUAL_ACTION"
+    second_report = await report_manual_action(
+        ManualActionReport(linkedin_lead_id=lead_id, approval_id=created["id"], idempotency_key="synthetic-report-0002"),
+        conn, access)
+    assert second_report["id"] != first["id"]
+    with pytest.raises(Exception):
+        await report_manual_action(
+            ManualActionReport(linkedin_lead_id=lead_id, approval_id=created["id"], idempotency_key="synthetic-report-0003"),
+            conn, access)
 
 
 @pytest.mark.asyncio

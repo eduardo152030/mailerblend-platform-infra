@@ -7,12 +7,13 @@ from pydantic import BaseModel, StrictBool
 from app.linkedin_identity import canonical_linkedin_url
 from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor
 from typing import Literal
-from uuid import UUID, uuid5, NAMESPACE_URL
+from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
+from asyncpg import UniqueViolationError
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.db import get_db
-from app.linkedin_integrity import content_digest, record_event
+from app.linkedin_integrity import content_digest, record_event, transition_lifecycle
 from app.main import app
 from app.routers.v1.linkedin_leads import require_linkedin_import_token
 from app.routers.v1.linkedin_rate_limits import get_current_status
@@ -116,7 +117,8 @@ async def propose(lead_id: UUID, template: str, evidence: UUID | None = None, db
             if (action == "INVITE" and existing["action_state"] == "PENDING_REVIEW"
                     and (existing["ai_rationale"] or "").startswith("QA · QA416_")):
                 return await save_proposal(db, item, action, template, revise=existing["id"])
-            return dict(id=existing["id"], action_state=existing["action_state"], replay=True)
+            return dict(id=existing["id"], action_state=existing["action_state"],
+                        approved=existing["action_state"] == "AWAITING_MANUAL_ACTION", replay=True)
         if action == "INVITE" and (evidence or item["manual_action_status"] != "NOT_READY"):
             raise HTTPException(409, "Invitation no longer eligible")
         if action == "MESSAGE" and not item["research_allowed"]:
@@ -152,29 +154,56 @@ async def save_proposal(db, item, action, template, evidence=None, revise=None, 
                 f"¿Qué prioridad tiene {topic} para el equipo de {item['company']}?")
     if not text.strip() or "{" in text or len(text)>4000:
         raise HTTPException(409, "Invalid draft")
+    digest = content_digest(text)
+    # PO decision 2026-12-14: initial A/B/C connection notes are pre-approved by
+    # commercial policy; human approval is only required for post-acceptance messages.
+    auto_invite = action == "INVITE"
     if revise:
         updated = await db.fetchrow("""
             UPDATE linkedin_approvals SET draft_version=draft_version+1, draft_message=$2,
-              draft_digest=$3,ai_rationale=$4 WHERE id=$1 AND approved IS NULL
+              draft_digest=$3,ai_rationale=$4,
+              approved=CASE WHEN $5 THEN TRUE ELSE NULL END,
+              final_message=CASE WHEN $5 THEN $2 ELSE NULL END,
+              final_digest=CASE WHEN $5 THEN $3 ELSE NULL END,
+              approved_at=CASE WHEN $5 THEN NOW() ELSE NULL END,
+              approved_by=CASE WHEN $5 THEN 'PO_POLICY_AB' ELSE NULL END,
+              approved_by_uuid=CASE WHEN $5 THEN $6::uuid ELSE NULL END,
+              action_state=CASE WHEN $5 THEN 'AWAITING_MANUAL_ACTION' ELSE 'PENDING_REVIEW' END
+            WHERE id=$1 AND approved IS NULL
               AND action_state='PENDING_REVIEW' RETURNING draft_version""",
-            revise, text, content_digest(text), rationale)
+            revise, text, digest, rationale, auto_invite, ACTOR)
         if not updated:
             raise HTTPException(409, "Concurrent review")
-        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
-                           verification_status="NOT_APPLICABLE", approval_id=revise,
-                           idempotency_key=f"approval:{revise}:proposed:v{updated['draft_version']}",
-                           payload={"template": template, "revision": updated["draft_version"]})
-        return {"id": revise, "action_state": "PENDING_REVIEW", "replay": False}
-    draft = await db.fetchval("""
-        INSERT INTO linkedin_approvals(linkedin_lead_id,draft_message,ai_rationale,action_type,
-          action_state,draft_version,draft_digest,created_at)
-        VALUES($1,$2,$3,$4,'PENDING_REVIEW',1,$5,NOW()) RETURNING id""",
-        lead_id, text, rationale, action, content_digest(text))
+        draft_id, version = revise, updated["draft_version"]
+    else:
+        draft_id = await db.fetchval("""
+            INSERT INTO linkedin_approvals(linkedin_lead_id,draft_message,ai_rationale,action_type,
+              action_state,draft_version,draft_digest,created_at,approved,final_message,final_digest,
+              approved_at,approved_by,approved_by_uuid)
+            VALUES($1,$2,$3,$4,$5,1,$6,NOW(),$7,$8,$9,CASE WHEN $7 THEN NOW() ELSE NULL END,
+              CASE WHEN $7 THEN 'PO_POLICY_AB' ELSE NULL END,CASE WHEN $7 THEN $10::uuid ELSE NULL END)
+            RETURNING id""",
+            lead_id, text, rationale, action,
+            "AWAITING_MANUAL_ACTION" if auto_invite else "PENDING_REVIEW",
+            digest, True if auto_invite else None,
+            text if auto_invite else None, digest if auto_invite else None, ACTOR)
+        version = 1
     await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
-                       verification_status="NOT_APPLICABLE", approval_id=draft,
-                       idempotency_key=f"approval:{draft}:proposed:v1",
+                       verification_status="NOT_APPLICABLE", approval_id=draft_id,
+                       idempotency_key=f"approval:{draft_id}:proposed:v{version}",
                        payload={"evidence_id": str(evidence) if evidence else None, "template": template})
-    return {"id": draft, "action_state": "PENDING_REVIEW", "replay": False}
+    if auto_invite:
+        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="APPROVED", source="AI",
+                           verification_status="NOT_APPLICABLE", approval_id=draft_id,
+                           idempotency_key=f"approval:{draft_id}:approved",
+                           payload={"final_digest": digest, "policy": "PO_PREAPPROVED_AB"})
+        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="AWAITING_MANUAL_ACTION", source="AI",
+                           verification_status="NOT_APPLICABLE", approval_id=draft_id,
+                           idempotency_key=f"approval:{draft_id}:awaiting-manual", payload={})
+        await transition_lifecycle(db, lead_id=lead_id, dimension="manual_action",
+                                   new_state="AWAITING_MANUAL_ACTION", authority="SYSTEM")
+    state = "AWAITING_MANUAL_ACTION" if auto_invite else "PENDING_REVIEW"
+    return {"id": draft_id, "action_state": state, "approved": auto_invite, "replay": False}
 
 
 
@@ -183,7 +212,18 @@ async def pilot_status(pack: Pack, db=Depends(get_db)):
     """Keep identities inside the CRM. Never substitute fixtures for missing people."""
     row = await db.fetchrow("""
         SELECT s.relationship_status,s.manual_action_status,a.action_state,
-               a.draft_digest,a.draft_message
+               a.draft_digest,a.draft_message,
+               s.qualification_status <> 'DISQUALIFIED' AND EXISTS (
+                 SELECT FROM linkedin_action_events sent
+                 JOIN linkedin_action_events accepted ON accepted.linkedin_lead_id=sent.linkedin_lead_id
+                 WHERE sent.approval_id=a.id AND sent.linkedin_lead_id=l.id
+                   AND sent.event_type='USER_REPORTED_SENT' AND sent.source='USER_REPORTED'
+                   AND accepted.event_type='ACCEPTED'
+                   AND accepted.source IN ('HUMAN','AUTHORIZED_PROVIDER')
+                   AND accepted.recorded_at>=sent.recorded_at
+                   AND NOT EXISTS (SELECT FROM linkedin_action_events correction
+                                   WHERE correction.supersedes_event_id IN (sent.id,accepted.id))
+               ) AS accepted
         FROM linkedin_import_batches b JOIN linkedin_leads l ON l.created_import_batch_id=b.id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
         JOIN linkedin_approvals a ON a.linkedin_lead_id=l.id AND a.action_type='INVITE'
@@ -195,7 +235,9 @@ async def pilot_status(pack: Pack, db=Depends(get_db)):
     if row["draft_digest"] != content_digest(row["draft_message"]):
         raise HTTPException(409, "Draft integrity mismatch")
     return dict(pack=pack, state=row["action_state"], relationship=row["relationship_status"],
-                reported=row["manual_action_status"], manual_only=True)
+                reported=row["manual_action_status"], manual_only=True,
+                ready_for_research=row["accepted"] and row["relationship_status"] in ("ACCEPTED", "REPLIED")
+                and row["manual_action_status"] in ("USER_REPORTED_SENT", "EXTERNALLY_VERIFIED_SENT"))
 
 
 async def exclusions(db):
@@ -294,7 +336,7 @@ async def check_budget(db):
         raise HTTPException(409, "Invitation budget unavailable")
 
 
-app.include_router(router)
+
 
 
 class Professional(BaseModel):
@@ -321,10 +363,14 @@ async def professionals(db=Depends(get_db), access=Depends(require_linkedin_edit
         SELECT l.id,l.full_name,l.company,l.pack_candidate,l.linkedin_url,l.title,
                l.score_breakdown->>'source' AS origin,l.score_breakdown->>'person' AS person_ref,
                l.score_breakdown->>'organization' AS org_ref,l.score_breakdown->>'size' AS employees,
-               s.manual_action_status,s.relationship_status
+               s.manual_action_status,s.relationship_status,a.id AS approval_id
         FROM linkedin_leads l
         JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        LEFT JOIN LATERAL (
+            SELECT id FROM linkedin_approvals WHERE linkedin_lead_id=l.id AND action_type='INVITE'
+            ORDER BY created_at DESC LIMIT 1
+        ) a ON TRUE
         WHERE b.actor_identity IN ($1,'service:discovery416') AND b.idempotency_key='pilot416-'||l.pack_candidate
         ORDER BY l.pack_candidate""", f"human:{access.subject}")]
 
@@ -369,3 +415,124 @@ async def add_professional(person: Professional, db=Depends(get_db), access=Depe
             item = dict(id=lead_id, full_name=name, company=company, pack=pack)
             await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}")
         return {"id": lead_id}
+
+@app.get(PILOT + "/ready/{approval_id}")
+async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(require_linkedin_editor)):
+    return await _assisted_status(db, approval_id)
+
+
+async def _assisted_status(db, approval_id: UUID):
+    """Read-only preflight. Approval and opening a profile never count as a send."""
+    budget = (await limits(db))["invites"]
+    row = await db.fetchrow("""
+        SELECT l.canonical_url, p.final_message, p.final_digest, p.action_type,
+               p.approved, p.action_state, s.relationship_status, s.manual_action_status,
+               s.qualification_status, EXISTS (
+                   SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                   AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                   AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)
+               ) AS reported
+        FROM linkedin_approvals p JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE p.id=$1""", approval_id)
+    if not row:
+        raise HTTPException(404, "Unknown approval")
+    allowed = (row["approved"] and row["action_state"] == "AWAITING_MANUAL_ACTION"
+               and row["action_type"] == "INVITE" and row["relationship_status"] == "NONE"
+               and row["manual_action_status"] == "AWAITING_MANUAL_ACTION" and not row["reported"]
+               and row["qualification_status"] != "DISQUALIFIED" and row["canonical_url"]
+               and "/lss-research-synthetic-" not in row["canonical_url"]
+               and row["canonical_url"] not in await exclusions(db)
+               and row["final_message"] and row["final_digest"] == content_digest(row["final_message"]))
+    # Allocate the last slots deterministically among approved, unreported invitations.
+    in_window = False
+    if allowed and budget["can_send"]:
+        in_window = await db.fetchval("""
+            SELECT EXISTS (SELECT FROM (
+                SELECT p.id FROM linkedin_approvals p
+                JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=p.linkedin_lead_id
+                JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+                WHERE p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
+                AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
+                AND s.qualification_status<>'DISQUALIFIED'
+                AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
+                AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                    AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                    AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))
+                ORDER BY p.approved_at, p.id LIMIT $2
+            ) queue WHERE queue.id=$1)""", approval_id, budget["remaining"])
+    return dict(budget=budget, reported=row["reported"], eligible=in_window,
+                profile_url=row["canonical_url"] if allowed else None,
+                message=row["final_message"] if allowed else None,
+                digest=row["final_digest"] if allowed else None)
+
+
+class AttendedResult(BaseModel):
+    approval_id: UUID
+    digest: str
+    sent: bool
+    pending_verified: bool
+    evidence_ref: str = ""
+
+
+@router.get("/attended-queue")
+async def attended_queue(limit: int = 3, db=Depends(get_db)):
+    """Service-authenticated queue for CT620/n8n; no human JWT required."""
+    ids = await db.fetch("""
+        SELECT p.id FROM linkedin_approvals p
+        JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
+          AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
+          AND s.qualification_status<>'DISQUALIFIED' AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
+        ORDER BY p.approved_at, p.id LIMIT 10""")
+    items = []
+    for row in ids:
+        status = await _assisted_status(db, row["id"])
+        if status["eligible"]:
+            items.append(dict(approval_id=row["id"], eligible=True,
+                              **{k: status[k] for k in ("profile_url", "message", "digest")}))
+            if len(items) >= max(1, min(limit, 10)):
+                break
+    return dict(items=items, budget=(await limits(db))["invites"])
+
+
+@router.post("/attended-result")
+async def attended_result(result: AttendedResult, db=Depends(get_db)):
+    """Record a send only when CT620 verified the Pending state on the profile."""
+    if not (result.sent and result.pending_verified):
+        raise HTTPException(409, "Pending state was not verified")
+    async with db.transaction():
+        await db.fetchval("SELECT id FROM linkedin_approvals WHERE id=$1 FOR UPDATE", result.approval_id)
+        existing = await db.fetchrow("""
+            SELECT id FROM linkedin_action_events e WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+            AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
+            result.approval_id)
+        if existing:
+            return {"id": existing["id"], "replay": True}
+        status = await _assisted_status(db, result.approval_id)
+        if not status["eligible"] or status["digest"] != result.digest:
+            raise HTTPException(409, "Invitation is no longer eligible or digest mismatch")
+        approval = await db.fetchrow("SELECT linkedin_lead_id FROM linkedin_approvals WHERE id=$1", result.approval_id)
+        try:
+            async with db.transaction():
+                event = await record_event(
+                    db, lead_id=approval["linkedin_lead_id"], actor_id=ACTOR, event_type="USER_REPORTED_SENT",
+                    source="USER_REPORTED", verification_status="UNVERIFIED", approval_id=result.approval_id,
+                    idempotency_key=f"ct620-attended:{result.approval_id}:{uuid4()}",
+                    payload={"executor": "ct620-playwright", "pending_verified": True,
+                             "digest": result.digest, "evidence_ref": result.evidence_ref})
+        except UniqueViolationError:
+            existing = await db.fetchrow("""
+                SELECT id FROM linkedin_action_events e WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+                AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
+                result.approval_id)
+            if existing:
+                return {"id": existing["id"], "replay": True}
+            raise
+        await transition_lifecycle(db, lead_id=approval["linkedin_lead_id"], dimension="manual_action",
+                                   new_state="USER_REPORTED_SENT", authority="SYSTEM")
+    return {"id": event["id"], "replay": False}
+
+
+app.include_router(router)

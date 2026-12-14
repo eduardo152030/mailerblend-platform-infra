@@ -383,6 +383,10 @@ export type PilotLead = Pick<SourcingLead, "title" | "id" | "full_name" | "compa
     person_ref?: string; org_ref?: string };
 const pilotPath = "/linkedin-sourcing/manual-pilot";
 export const manualPilot = {
+  ready: (id: string) => request<{
+    eligible: boolean; reported: boolean; digest: string | null;
+    budget: RateUsage & { sent_week: number; weekly_cap: number; weekday: boolean };
+  }>(pilotPath + "/ready/" + encodeURIComponent(id)),
   criteria: () => request<Array<{ pack: string; query: string; profile: string; title: string }>>(pilotPath + "/criteria"),
   list: () => request<PilotLead[]>(pilotPath),
   add: (data: Record<string, unknown>) =>

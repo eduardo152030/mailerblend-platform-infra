@@ -35,7 +35,9 @@ async def report_manual_action(data: ManualActionReport,
                                access: CRMAccess = Depends(require_linkedin_editor)):
     """Record a human assertion, never independent provider verification."""
     existing = await conn.fetchrow(
-        "SELECT * FROM linkedin_action_events WHERE actor_id=$1 AND idempotency_key=$2",
+        """SELECT e.* FROM linkedin_action_events e
+           WHERE e.actor_id=$1 AND e.idempotency_key=$2
+             AND NOT EXISTS (SELECT 1 FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
         access.subject, data.idempotency_key)
     if existing:
         return dict(existing)
@@ -58,7 +60,9 @@ async def report_manual_action(data: ManualActionReport,
             return dict(event)
     except UniqueViolationError:
         existing = await conn.fetchrow(
-            "SELECT * FROM linkedin_action_events WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'",
+            """SELECT * FROM linkedin_action_events e
+               WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+                 AND NOT EXISTS (SELECT 1 FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
             data.approval_id)
         if existing:
             return dict(existing)
@@ -75,9 +79,30 @@ async def correct_event(event_id: UUID, data: Correction,
     if existing:
         return dict(existing)
     async with conn.transaction():
-        original = await conn.fetchrow("SELECT * FROM linkedin_action_events WHERE id=$1", event_id)
+        original = await conn.fetchrow("SELECT * FROM linkedin_action_events WHERE id=$1 FOR UPDATE", event_id)
         if not original:
             raise HTTPException(404, "Event not found")
+        already = await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM linkedin_action_events WHERE supersedes_event_id=$1)", event_id)
+        if already:
+            raise HTTPException(409, "Event already corrected")
+        if original["event_type"] == "USER_REPORTED_SENT":
+            # A corrected false report returns the lead to AWAITING_MANUAL_ACTION
+            # unless a later active send, acceptance or verified send already exists.
+            progressed = await conn.fetchval("""
+                SELECT EXISTS (
+                    SELECT 1 FROM linkedin_action_events later
+                    WHERE later.linkedin_lead_id=$1 AND later.recorded_at >= $2
+                      AND (later.event_type IN ('ACCEPTED', 'REPLIED', 'EXTERNALLY_VERIFIED_SENT')
+                           OR (later.event_type = 'USER_REPORTED_SENT' AND later.id <> $3))
+                      AND NOT EXISTS (SELECT 1 FROM linkedin_action_events c WHERE c.supersedes_event_id=later.id)
+                )""", original["linkedin_lead_id"], original["recorded_at"], original["id"])
+            if not progressed:
+                await conn.execute("""
+                    UPDATE linkedin_lead_lifecycle
+                    SET manual_action_status='AWAITING_MANUAL_ACTION', version=version+1, updated_at=NOW()
+                    WHERE linkedin_lead_id=$1 AND manual_action_status='USER_REPORTED_SENT'""",
+                    original["linkedin_lead_id"])
         event = await record_event(
             conn, lead_id=original["linkedin_lead_id"], approval_id=original["approval_id"],
             actor_id=access.subject, event_type="CORRECTION", source="USER_REPORTED",

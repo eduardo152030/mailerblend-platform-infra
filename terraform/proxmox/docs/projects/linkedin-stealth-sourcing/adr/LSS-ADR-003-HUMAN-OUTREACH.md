@@ -25,14 +25,18 @@ deduplication of relevant professionals, and invitation preparation. We avoid
 duplicates, irrelevant contacts and unwanted communications.
 
 Sistenovo sets an **internal commercial cap of 10 connection requests per day
-in total**, shared across GUARDIAN, MOTOR and FORTALEZA (`DAILY_INVITES_GLOBAL=10`).
+and 50 per week, Monday through Friday (Europe/Madrid)**, shared across GUARDIAN, MOTOR and FORTALEZA (`DAILY_INVITES_GLOBAL=10`).
 This limit of 10 requests is an internal commercial decision, not an official
 LinkedIn limit and not an authorization to automate LinkedIn's platform.
 
-Outreach uses the attended Chromium/Playwright browser integration from the
-approved CRM lead card: click **Abrir perfil**, click **Copiar**, and paste into
-LinkedIn → **Conectar → Añadir nota → Enviar**. The operator reviews and approves
-the exact content and supervises the browser session. Draft approval never means
+Initial connection notes using the approved A/B/C templates are **pre-approved by
+commercial policy** (PO decision 2026-12-14, PR #430); no per-lead human approval
+is required before sending. Post-acceptance commercial messages still require
+human review and approval. Outreach executes through the Playwright runner
+(`attended_send.py --queue --confirm-send`) in a visible browser session
+authenticated personally by the operator: open profile → **More → Connect →
+Add a note → Send**, verify the real **Pending** state and update the CRM
+automatically. Draft approval never means
 delivery. Recorded reports use `evidence_source=USER_REPORTED` and
 `verification_status=UNVERIFIED` unless a separately authorized verification
 mechanism proves delivery.
@@ -50,7 +54,7 @@ the legacy lead enum.
 
 | Capability | Disposition |
 |---|---|
-| Attended Chromium/Playwright Connect/Send from approved CRM draft | ALLOW only attended, with exact-content human approval, 10/day shared cap and user-reported receipt |
+| Playwright Connect/Send from pre-approved A/B/C draft | ALLOW in visible operator-authenticated browser (no anti-detection flags), exact template digest check, 10/day and 50/week weekday-only shared cap, and verified Pending receipt |
 | `/login`, `/job/invite`, background/headless browser messaging | DISABLE, then REMOVE from supported target |
 | `/search/people` and unauthorized browser scraping | DISABLE; REPLACE WITH AUTHORIZED SOURCE or human import |
 | `/job/check-connection` | REMOVE; use user-reported acceptance or future authorized verification |

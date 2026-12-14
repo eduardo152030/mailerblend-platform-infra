@@ -25,6 +25,20 @@ def madrid_day_bounds_utc(now: datetime | None = None) -> tuple[datetime, dateti
     return start.astimezone(timezone.utc), (start + timedelta(days=1)).astimezone(timezone.utc)
 
 
+def invitation_window(day_start: datetime):
+    local = day_start.astimezone(MADRID_TZ)
+    monday = local - timedelta(days=local.weekday())
+    return (monday.astimezone(timezone.utc),
+            (monday + timedelta(days=7)).astimezone(timezone.utc), local.weekday() < 5)
+
+
+def invitation_budget(sent, weekly, configured, weekday, cooldown):
+    cap = min(10, max(0, configured))
+    remaining = max(0, min(cap - sent, 50 - weekly)) if weekday and not cooldown else 0
+    return dict(sent_today=sent, cap=cap, sent_week=weekly, weekly_cap=50,
+                weekday=weekday, remaining=remaining, can_send=remaining > 0)
+
+
 router = APIRouter(
     prefix="/v1/linkedin-sourcing/rate-limits",
     tags=["LinkedIn Rate Limits"]
@@ -155,7 +169,9 @@ async def get_current_status(
         SELECT limit_value FROM linkedin_rate_limits
         WHERE limit_type = 'DAILY_INVITES_GLOBAL' AND is_active = TRUE
         """
-    ) or 10
+    )
+    if daily_invites_cap is None:
+        daily_invites_cap = 10
     
     daily_messages_cap = await conn.fetchval(
         """
@@ -179,6 +195,8 @@ async def get_current_status(
         )::int
     """
     invites_today = await conn.fetchval(daily_activity_sql, "INVITE", day_start, day_end) or 0
+    week_start, week_end, weekday = invitation_window(day_start)
+    invites_week = await conn.fetchval(daily_activity_sql, "INVITE", week_start, week_end) or 0
     messages_today = await conn.fetchval(daily_activity_sql, "MESSAGE", day_start, day_end) or 0
     
     # ¿Hay cooldown activo?
@@ -192,12 +210,8 @@ async def get_current_status(
     )
     
     return {
-        "invites": {
-            "sent_today": invites_today,
-            "cap": daily_invites_cap,
-            "remaining": max(0, daily_invites_cap - invites_today),
-            "can_send": invites_today < daily_invites_cap and not cooldown_active
-        },
+        "invites": invitation_budget(invites_today, invites_week, daily_invites_cap,
+                                     weekday, cooldown_active),
         "messages": {
             "sent_today": messages_today,
             "cap": daily_messages_cap,
