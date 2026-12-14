@@ -35,6 +35,7 @@ export interface SourcingAttempt {
 }
 
 export interface SourcingApproval {
+  action_type?: string;
   id: string;
   approved: boolean | null;
   draft_message: string;

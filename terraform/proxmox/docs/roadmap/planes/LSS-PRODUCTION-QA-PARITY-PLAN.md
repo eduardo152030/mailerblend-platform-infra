@@ -865,3 +865,6 @@ cambios (2 HIGH, 1 MEDIUM, 1 LOW). Remediados sin ampliar alcance:
   >10 con HTTP 422 y negativos con 400.
 - **MEDIUM/LOW (tests):** fechas naive tratadas explícitamente como UTC; añadidos
   casos de transición CET/CEST (23 h y 25 h). 4/4 tests OK en CT637.
+
+### #416 · Piloto asistido tras #429
+Inicio a1bebf80092bb1f7b7296e676b7947594f940dec en /tmp/lss416-assisted, ops/lss-416-assisted. Cupo común de 10 diarias y 50 semanales, lunes a viernes de Madrid. Operación humana con propuestas aprobadas.

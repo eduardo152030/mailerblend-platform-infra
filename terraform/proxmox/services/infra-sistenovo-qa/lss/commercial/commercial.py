@@ -183,7 +183,18 @@ async def pilot_status(pack: Pack, db=Depends(get_db)):
     """Keep identities inside the CRM. Never substitute fixtures for missing people."""
     row = await db.fetchrow("""
         SELECT s.relationship_status,s.manual_action_status,a.action_state,
-               a.draft_digest,a.draft_message
+               a.draft_digest,a.draft_message,
+               s.qualification_status <> 'DISQUALIFIED' AND EXISTS (
+                 SELECT FROM linkedin_action_events sent
+                 JOIN linkedin_action_events accepted ON accepted.linkedin_lead_id=sent.linkedin_lead_id
+                 WHERE sent.approval_id=a.id AND sent.linkedin_lead_id=l.id
+                   AND sent.event_type='USER_REPORTED_SENT' AND sent.source='USER_REPORTED'
+                   AND accepted.event_type='ACCEPTED'
+                   AND accepted.source IN ('HUMAN','AUTHORIZED_PROVIDER')
+                   AND accepted.recorded_at>=sent.recorded_at
+                   AND NOT EXISTS (SELECT FROM linkedin_action_events correction
+                                   WHERE correction.supersedes_event_id IN (sent.id,accepted.id))
+               ) AS accepted
         FROM linkedin_import_batches b JOIN linkedin_leads l ON l.created_import_batch_id=b.id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
         JOIN linkedin_approvals a ON a.linkedin_lead_id=l.id AND a.action_type='INVITE'
@@ -195,7 +206,9 @@ async def pilot_status(pack: Pack, db=Depends(get_db)):
     if row["draft_digest"] != content_digest(row["draft_message"]):
         raise HTTPException(409, "Draft integrity mismatch")
     return dict(pack=pack, state=row["action_state"], relationship=row["relationship_status"],
-                reported=row["manual_action_status"], manual_only=True)
+                reported=row["manual_action_status"], manual_only=True,
+                ready_for_research=row["accepted"] and row["relationship_status"] in ("ACCEPTED", "REPLIED")
+                and row["manual_action_status"] in ("USER_REPORTED_SENT", "EXTERNALLY_VERIFIED_SENT"))
 
 
 async def exclusions(db):
@@ -369,3 +382,45 @@ async def add_professional(person: Professional, db=Depends(get_db), access=Depe
             item = dict(id=lead_id, full_name=name, company=company, pack=pack)
             await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}")
         return {"id": lead_id}
+
+@app.get(PILOT + "/ready/{approval_id}")
+async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(require_linkedin_editor)):
+    """Read-only preflight. Approval and opening a profile never count as a send."""
+    budget = (await limits(db))["invites"]
+    row = await db.fetchrow("""
+        SELECT l.canonical_url, p.final_message, p.final_digest, p.action_type,
+               p.approved, p.action_state, s.relationship_status, s.manual_action_status,
+               s.qualification_status, EXISTS (
+                   SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                   AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+               ) AS reported
+        FROM linkedin_approvals p JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE p.id=$1""", approval_id)
+    if not row:
+        raise HTTPException(404, "Unknown approval")
+    allowed = (row["approved"] and row["action_state"] == "AWAITING_MANUAL_ACTION"
+               and row["action_type"] == "INVITE" and row["relationship_status"] == "NONE"
+               and row["manual_action_status"] == "AWAITING_MANUAL_ACTION" and not row["reported"]
+               and row["qualification_status"] != "DISQUALIFIED" and row["canonical_url"]
+               and "/lss-research-synthetic-" not in row["canonical_url"]
+               and row["canonical_url"] not in await exclusions(db)
+               and row["final_message"] and row["final_digest"] == content_digest(row["final_message"]))
+    # Allocate the last slots deterministically among approved, unreported invitations.
+    in_window = False
+    if allowed and budget["can_send"]:
+        in_window = await db.fetchval("""
+            SELECT EXISTS (SELECT FROM (
+                SELECT p.id FROM linkedin_approvals p
+                JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=p.linkedin_lead_id
+                JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+                WHERE p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
+                AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
+                AND s.qualification_status<>'DISQUALIFIED'
+                AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
+                AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                    AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT'))
+                ORDER BY p.approved_at, p.id LIMIT $2
+            ) queue WHERE queue.id=$1)""", approval_id, budget["remaining"])
+    return dict(budget=budget, reported=row["reported"], eligible=in_window,
+                digest=row["final_digest"] if allowed else None)

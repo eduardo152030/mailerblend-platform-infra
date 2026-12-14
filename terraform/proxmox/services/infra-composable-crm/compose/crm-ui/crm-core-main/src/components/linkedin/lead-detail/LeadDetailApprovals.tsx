@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { manualPilot } from "@/lib/api";
 import type { SourcingActionEvent, SourcingApproval, SourcingLead } from "@/lib/linkedin-contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,15 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
   const busy = operationPending || approve.isPending || reject.isPending || report.isPending;
   const profile = linkedinProfileUrl(lead.linkedin_url);
   const selectedText = selected ? (selected.final_message ?? selected.draft_message) : "";
+  const guarded = import.meta.env.VITE_LSS_MANUAL_PILOT === "1" && !!selected?.approved;
+  const readiness = useQuery({
+    queryKey: ["lss-assisted", selectedId], queryFn: () => manualPilot.ready(selectedId),
+    enabled: guarded, retry: false, refetchInterval: 30000,
+  });
+  const budget = readiness.data?.budget;
+  const registered = reported !== null || (guarded && readiness.data?.reported);
+  const ready = !registered && (!guarded || (!readiness.isError && readiness.data?.eligible &&
+    readiness.data.digest === selected?.final_digest));
   const selectedDigest = selected?.draft_digest;
 
   useEffect(() => {
@@ -81,7 +92,9 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
   }
 
   function reportManualAction() {
-    if (!selected.approved || !beginOperation()) return;
+    if (!selected.approved || registered) return;
+    if (guarded && !window.confirm("¿Confirmas que ya enviaste personalmente esta invitación en LinkedIn?")) return;
+    if (!beginOperation()) return;
     report.mutate({
       linkedin_lead_id: lead.id,
       approval_id: selected.id,
@@ -93,9 +106,17 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
   }
 
   async function copyApproved() {
-    if (!selected.approved) return;
-    await navigator.clipboard.writeText(selected.final_message ?? text);
-    setCopied(true);
+    if (!selected.approved || !ready || !beginOperation()) return;
+    try {
+      if (guarded) {
+        const check = await readiness.refetch();
+        if (check.isError || !check.data?.eligible || check.data.digest !== selected.final_digest) return;
+      }
+      await navigator.clipboard.writeText(selected.final_message ?? text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    } finally { endOperation(); }
   }
 
   const error = approve.error ?? reject.error ?? report.error;
@@ -169,12 +190,19 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
 
       {selected.approved && (
         <div className="space-y-3 rounded-md border p-3">
-          <p className="text-xs font-medium">Acción asistida Chromium/Playwright: Abrir perfil → Copiar → Conectar → Añadir nota → Enviar (máx. 10/día en total entre packs).</p>
+          {guarded && budget && <p className="text-sm">
+            Hoy {budget.sent_today}/{budget.cap} · Semana {budget.sent_week}/{budget.weekly_cap} · Lunes a viernes, hora de Madrid
+          </p>}
+          {registered ? <p>Envío ya registrado. No repitas la invitación.</p> :
+            guarded && !ready ? <p role="status">{readiness.isLoading ? "Comprobando disponibilidad…" :
+              !budget?.weekday && budget ? "Envío bloqueado durante el fin de semana." :
+              "Envío bloqueado. Comprueba el cupo, la autorización y el estado del contacto."}</p> :
+              <p>Comprueba tu cuenta y que no exista una invitación pendiente. Copia el texto y abre el perfil para enviarlo personalmente.</p>}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={busy} onClick={copyApproved}>
+            <Button size="sm" variant="outline" disabled={busy || !ready} onClick={copyApproved}>
               <Copy size={14} className="mr-1" /> {copied ? "Texto copiado" : "Copiar texto aprobado"}
             </Button>
-            {profile && (
+            {profile && ready && (
               <Button size="sm" variant="outline" asChild>
                 <a href={profile} target="_blank" rel="noopener noreferrer">
                   <ExternalLink size={14} className="mr-1" /> Abrir perfil
@@ -182,8 +210,8 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
               </Button>
             )}
           </div>
-          <Button size="sm" disabled={busy || reported !== null} onClick={reportManualAction}>
-            Registrar acción realizada
+          <Button size="sm" disabled={busy || !!registered || (guarded && !readiness.data?.digest)} onClick={reportManualAction}>
+            {guarded ? "Ya envié la invitación" : "Registrar acción realizada"}
           </Button>
           <p className="text-xs text-muted-foreground">
             El registro declara una acción del usuario; nunca acredita entrega externa.

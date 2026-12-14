@@ -20,7 +20,7 @@ docker exec "$db" pg_dump -U postgres -Fc lss_crm_qa > "$backup"
 docker exec -i "$db" pg_restore --list < "$backup" >/dev/null
 echo "Verified $backup"
 docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U postgres -d lss_crm_qa < "$dir/seed.sql"
-export COMMERCIAL_REVISION=$(cat "$dir/discovery.py" "$dir/commercial.py" "$dir/linkedin_integrity.py" | sha256sum | cut -d' ' -f1)
+export COMMERCIAL_REVISION=$(cat "$dir/linkedin_rate_limits.py" "$dir/discovery.py" "$dir/commercial.py" "$dir/linkedin_integrity.py" | sha256sum | cut -d' ' -f1)
 if ! "${compose[@]}" -f "$dir/compose.yml" up -d --pull never --no-deps --wait --wait-timeout 60 crm-api; then
   "${compose[@]}" up -d --no-deps --pull never --wait crm-api
   exit 1
