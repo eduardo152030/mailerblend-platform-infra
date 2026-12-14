@@ -56,6 +56,9 @@ class AttendedSendTest(unittest.TestCase):
             page.route("https://www.linkedin.com/in/ana", lambda route: route.fulfill(body=ana_html, content_type="text/html; charset=utf-8"))
             page.goto("https://www.linkedin.com/in/ana")
             self.assertFalse(attended_send.is_pending(page, "https://www.linkedin.com/in/ana"))
+            self.assertFalse(attended_send.toast_recipient_matches("Invitation sent to Mariana García", "J. García"))
+            self.assertFalse(attended_send.toast_recipient_matches("Invitation sent to Mariana García", "To Nguyen"))
+            self.assertTrue(attended_send.toast_recipient_matches("Invitation sent to MARISA ALMAZOR LOPEZ.", "MARISA ALMAZOR LOPEZ"))
             browser.close()
 
     def test_selectors_fill_note_and_verify_pending(self):

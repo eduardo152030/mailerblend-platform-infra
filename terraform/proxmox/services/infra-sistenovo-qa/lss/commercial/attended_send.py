@@ -98,14 +98,20 @@ def is_pending(page, url: str) -> bool:
         if button.is_visible() and PENDING_RE.search(button.inner_text() or ""):
             return True
     h1 = (page.locator("h1").first.inner_text() or "").strip()
-    first_name = next((t for t in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{2,}", h1) if t.upper() not in {"DEL", "LAS", "LOS", "DE", "LA"}), None)
-    if not first_name:
-        return False
     for toast in page.locator("text=/Invitation sent to|Invitación enviada a/i").all():
-        text = toast.inner_text() or ""
-        if toast.is_visible() and re.search(r"\b" + re.escape(first_name) + r"\b", text, re.I):
+        if toast.is_visible() and toast_recipient_matches(toast.inner_text() or "", h1):
             return True
     return False
+
+
+def toast_recipient_matches(text: str, h1: str) -> bool:
+    match = re.search(r"(?:Invitation sent to|Invitación enviada a)\s+([^\n.]+)", text, re.I)
+    if not match or not h1.strip():
+        return False
+    stop = {"de", "del", "la", "las", "los", "to"}
+    clean = lambda value: [t.lower() for t in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]+", value) if len(t) >= 2 and t.lower() not in stop]
+    expected, actual = clean(h1), clean(match.group(1))
+    return bool(expected and actual and expected[0] == actual[0])
 
 
 def prepare_invitation(page, url: str, message: str) -> dict:
