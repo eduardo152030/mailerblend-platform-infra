@@ -19,12 +19,12 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 CONNECT_SELECTORS = (
-    'button[aria-label*="Invite"][aria-label*="to connect"]',
-    'button[aria-label*="Invitar"][aria-label*="para conectar"]',
-    'button[aria-label*="Connect with"]',
-    'button[aria-label*="Conectar con"]',
-    '.pvs-profile-actions button:has-text("Connect")',
-    '.pvs-profile-actions button:has-text("Conectar")',
+    'main button[aria-label*="Invite"][aria-label*="to connect"]',
+    'main button[aria-label*="Invitar"][aria-label*="para conectar"]',
+    'main button[aria-label*="Connect with"]',
+    'main button[aria-label*="Conectar con"]',
+    'main .pvs-profile-actions button:has-text("Connect")',
+    'main .pvs-profile-actions button:has-text("Conectar")',
 )
 NOTE_SELECTORS = (
     'button[aria-label*="Add a note"]',
@@ -166,8 +166,8 @@ def crm_api(api_base: str, token: str, method: str, path: str, body: dict | None
 def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> dict:
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=False)
-        context = browser.new_context()
+        context = (pw.chromium.launch_persistent_context(session_dir, headless=False)
+                   if session_dir else pw.chromium.launch(headless=False))
         page = context.new_page()
         try:
             prepared = prepare_invitation(page, url, message)
@@ -175,7 +175,7 @@ def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> 
                 return prepared
             return confirm_operator_send(page, url, confirm_send)
         finally:
-            browser.close()
+            context.close()
 
 
 def run_queue(api_base: str, token: str, session_dir: str | None, confirm_send: bool, limit: int) -> list[dict]:
@@ -195,8 +195,9 @@ def run_queue(api_base: str, token: str, session_dir: str | None, confirm_send: 
                 outcome = confirm_operator_send(page, url, confirm_send)
                 if outcome.get("sent"):
                     outcome["crm"] = crm_api(api_base, token, "POST", "/api/v1/linkedin-sourcing/service/attended-result", {
-                        "approval_id": pre["approval_id"], "sent": True, "pending_verified": True,
-                        "evidence_ref": f"pending-verified:{pre['approval_id']}",
+                        "approval_id": pre["approval_id"], "digest": pre["digest"],
+                        "sent": True, "pending_verified": True,
+                        "evidence_ref": f"pending-verified:{pre['approval_id']}:{uuid4()}",
                     })
                 results.append({"approval_id": pre["approval_id"], **outcome})
         finally:

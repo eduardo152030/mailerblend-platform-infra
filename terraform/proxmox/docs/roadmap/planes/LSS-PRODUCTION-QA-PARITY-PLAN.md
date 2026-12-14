@@ -955,3 +955,14 @@ Continuación desde `32e8619285aa8df76ddce579fa9c4e3b899af852` (PR #430,
   (nuevo selector React `input[type=email]`/`button:has-text("Iniciar sesión")`).
   `/feed/` carga autenticado; los enlaces directos `/in/` reciben `authwall` de
   LinkedIn desde la IP de CT620. No se evade el muro ni se registran envíos ficticios.
+
+###### PR #430 · remediación P0/P1 de revisión independiente · 14/12/2026
+
+- `app.include_router(router)` movido al final de `commercial.py` (FastAPI no
+  registraba `/attended-queue` ni `/attended-result` por HTTP).
+- La cola incluye `eligible=true` y `attended-result` exige `digest` coincidente,
+  revalida elegibilidad dentro de la transacción con `FOR UPDATE` y gestiona `23505`.
+- Mensajes posteriores (`MESSAGE`) vuelven a insertarse con `approved=NULL` para
+  revisión humana; preflight `/manual-pilot/ready/{id}` recupera `require_linkedin_editor`.
+- Verificado por HTTP real en `crm-api:8080`: rutas en OpenAPI, 3 elementos válidos
+  para `validate_preflight` y rechazo 409 sin `pending_verified`.

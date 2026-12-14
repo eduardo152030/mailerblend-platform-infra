@@ -9,6 +9,7 @@ from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_
 from typing import Literal
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
+from asyncpg import UniqueViolationError
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.db import get_db
@@ -184,7 +185,8 @@ async def save_proposal(db, item, action, template, evidence=None, revise=None, 
             RETURNING id""",
             lead_id, text, rationale, action,
             "AWAITING_MANUAL_ACTION" if auto_invite else "PENDING_REVIEW",
-            digest, auto_invite, text if auto_invite else None, digest if auto_invite else None, ACTOR)
+            digest, True if auto_invite else None,
+            text if auto_invite else None, digest if auto_invite else None, ACTOR)
         version = 1
     await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
                        verification_status="NOT_APPLICABLE", approval_id=draft_id,
@@ -334,7 +336,7 @@ async def check_budget(db):
         raise HTTPException(409, "Invitation budget unavailable")
 
 
-app.include_router(router)
+
 
 
 class Professional(BaseModel):
@@ -415,7 +417,11 @@ async def add_professional(person: Professional, db=Depends(get_db), access=Depe
         return {"id": lead_id}
 
 @app.get(PILOT + "/ready/{approval_id}")
-async def assisted_status(approval_id: UUID, db=Depends(get_db), access=None):
+async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(require_linkedin_editor)):
+    return await _assisted_status(db, approval_id)
+
+
+async def _assisted_status(db, approval_id: UUID):
     """Read-only preflight. Approval and opening a profile never count as a send."""
     budget = (await limits(db))["invites"]
     row = await db.fetchrow("""
@@ -463,6 +469,7 @@ async def assisted_status(approval_id: UUID, db=Depends(get_db), access=None):
 
 class AttendedResult(BaseModel):
     approval_id: UUID
+    digest: str
     sent: bool
     pending_verified: bool
     evidence_ref: str = ""
@@ -481,9 +488,10 @@ async def attended_queue(limit: int = 3, db=Depends(get_db)):
         ORDER BY p.approved_at, p.id LIMIT 10""")
     items = []
     for row in ids:
-        status = await assisted_status(row["id"], db)
+        status = await _assisted_status(db, row["id"])
         if status["eligible"]:
-            items.append(dict(approval_id=row["id"], **{k: status[k] for k in ("profile_url", "message", "digest")}))
+            items.append(dict(approval_id=row["id"], eligible=True,
+                              **{k: status[k] for k in ("profile_url", "message", "digest")}))
             if len(items) >= max(1, min(limit, 10)):
                 break
     return dict(items=items, budget=(await limits(db))["invites"])
@@ -494,21 +502,36 @@ async def attended_result(result: AttendedResult, db=Depends(get_db)):
     """Record a send only when CT620 verified the Pending state on the profile."""
     if not (result.sent and result.pending_verified):
         raise HTTPException(409, "Pending state was not verified")
-    approval = await db.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1", result.approval_id)
-    if not approval or approval["action_type"] != "INVITE" or not approval["approved"]:
-        raise HTTPException(409, "Approved invitation required")
-    existing = await db.fetchrow("""
-        SELECT id FROM linkedin_action_events e WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
-        AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
-        result.approval_id)
-    if existing:
-        return {"id": existing["id"], "replay": True}
     async with db.transaction():
-        event = await record_event(
-            db, lead_id=approval["linkedin_lead_id"], actor_id=ACTOR, event_type="USER_REPORTED_SENT",
-            source="USER_REPORTED", verification_status="UNVERIFIED", approval_id=result.approval_id,
-            idempotency_key=f"ct620-attended:{result.approval_id}:{uuid5(NAMESPACE_URL, result.evidence_ref or str(uuid4()))}",
-            payload={"executor": "ct620-playwright", "pending_verified": True, "evidence_ref": result.evidence_ref})
+        await db.fetchval("SELECT id FROM linkedin_approvals WHERE id=$1 FOR UPDATE", result.approval_id)
+        existing = await db.fetchrow("""
+            SELECT id FROM linkedin_action_events e WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+            AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
+            result.approval_id)
+        if existing:
+            return {"id": existing["id"], "replay": True}
+        status = await _assisted_status(db, result.approval_id)
+        if not status["eligible"] or status["digest"] != result.digest:
+            raise HTTPException(409, "Invitation is no longer eligible or digest mismatch")
+        approval = await db.fetchrow("SELECT linkedin_lead_id FROM linkedin_approvals WHERE id=$1", result.approval_id)
+        try:
+            event = await record_event(
+                db, lead_id=approval["linkedin_lead_id"], actor_id=ACTOR, event_type="USER_REPORTED_SENT",
+                source="USER_REPORTED", verification_status="UNVERIFIED", approval_id=result.approval_id,
+                idempotency_key=f"ct620-attended:{result.approval_id}:{uuid4()}",
+                payload={"executor": "ct620-playwright", "pending_verified": True,
+                         "digest": result.digest, "evidence_ref": result.evidence_ref})
+        except UniqueViolationError:
+            existing = await db.fetchrow("""
+                SELECT id FROM linkedin_action_events WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+                AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
+                result.approval_id)
+            if existing:
+                return {"id": existing["id"], "replay": True}
+            raise
         await transition_lifecycle(db, lead_id=approval["linkedin_lead_id"], dimension="manual_action",
                                    new_state="USER_REPORTED_SENT", authority="SYSTEM")
     return {"id": event["id"], "replay": False}
+
+
+app.include_router(router)
