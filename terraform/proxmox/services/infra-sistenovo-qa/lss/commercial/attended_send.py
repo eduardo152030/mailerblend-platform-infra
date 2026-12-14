@@ -37,6 +37,8 @@ NOTE_SELECTORS = (
 )
 MORE_SELECTORS = (
     'main button[aria-label="More"]',
+    'main button[aria-label*="More actions"]',
+    'main button[aria-label*="Más acciones"]',
     'main .pvs-profile-actions button:has-text("More")',
     'main .pvs-profile-actions button:has-text("Más")',
 )
@@ -45,7 +47,8 @@ MORE_CONNECT_SELECTORS = (
     '[role="menuitem"]:has-text("Conectar")',
     '.artdeco-dropdown__content button:has-text("Connect")',
     '.artdeco-dropdown__content button:has-text("Conectar")',
-    'text=/^(Connect|Conectar)$/i',
+    '[role="menu"] text=/^(Connect|Conectar)$/i',
+    '[data-popper-placement] text=/^(Connect|Conectar)$/i',
 )
 TEXTAREA_SELECTORS = ('div.tiptap[contenteditable="true"]', '[contenteditable="true"]', 'textarea[name="message"]', 'textarea[id*="custom-message"]', '#custom-message')
 PENDING_RE = re.compile(r"pendiente|pending", re.I)
@@ -88,12 +91,19 @@ def on_profile(page, url: str) -> bool:
     return urlsplit(page.url).path.lower().rstrip("/") == f"/in/{slug}"
 
 
-def is_pending(page) -> bool:
-    for button in page.locator("main button").all():
+def is_pending(page, url: str) -> bool:
+    if not on_profile(page, url):
+        return False
+    for button in page.locator("main .pvs-profile-actions button, main section:first-of-type button").all():
         if button.is_visible() and PENDING_RE.search(button.inner_text() or ""):
             return True
+    h1 = (page.locator("h1").first.inner_text() or "").strip()
+    name_tokens = [t for t in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{3,}", h1) if t.upper() not in {"DEL", "LAS", "LOS", "DE", "LA"}]
+    if not name_tokens:
+        return False
     for toast in page.locator("text=/Invitation sent to|Invitación enviada a/i").all():
-        if toast.is_visible():
+        text = toast.inner_text() or ""
+        if toast.is_visible() and any(t.lower() in text.lower() for t in name_tokens):
             return True
     return False
 
@@ -125,7 +135,9 @@ def prepare_invitation(page, url: str, message: str) -> dict:
     if not box:
         return {"sent": False, "reason": "note_box_missing"}
     box.fill(message)
-    if box.input_value().strip() != message:
+    tag = box.evaluate("el => el.tagName")
+    actual = box.input_value() if tag in ("INPUT", "TEXTAREA", "SELECT") else box.inner_text()
+    if actual.strip() != message:
         return {"sent": False, "reason": "note_mismatch"}
     return {"prepared": True}
 
@@ -145,7 +157,7 @@ def confirm_operator_send(page, url: str, confirm_send: bool, timeout_s: int = 1
         sys.stderr.flush()
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        if on_profile(page, url) and is_pending(page):
+        if is_pending(page, url):
             return {"sent": True, "already_pending": False}
         if not confirm_send and sys.stdin.isatty():
             import select
@@ -153,7 +165,7 @@ def confirm_operator_send(page, url: str, confirm_send: bool, timeout_s: int = 1
                 sys.stdin.readline()
                 break
         page.wait_for_timeout(1000)
-    if not on_profile(page, url) or not is_pending(page):
+    if not is_pending(page, url):
         return {"sent": False, "reason": "pending_not_verified"}
     return {"sent": True, "already_pending": False}
 
