@@ -111,7 +111,9 @@ def toast_recipient_matches(text: str, h1: str) -> bool:
     stop = {"de", "del", "la", "las", "los", "to"}
     clean = lambda value: [t.lower() for t in re.findall(r"[^\W\d_]+", value) if t.lower() not in stop]
     expected, actual = clean(h1), clean(match.group(1).rstrip("."))
-    return bool(expected and actual and expected[0] == actual[0])
+    if not expected or not actual or expected[0] != actual[0]:
+        return False
+    return len(expected[0]) > 1 or (len(expected) > 1 and len(actual) > 1 and expected[-1] == actual[-1])
 
 
 def prepare_invitation(page, url: str, message: str) -> dict:
