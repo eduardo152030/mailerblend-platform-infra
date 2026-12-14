@@ -27,6 +27,7 @@ class ChatCompletionValidator:
         self.json_parts = []
         self.json_size = 0
         self.sse_tail = bytearray()
+        self.sse_before = b"\n"
         self.done = False
 
     def _detect_mode(self):
@@ -54,8 +55,11 @@ class ChatCompletionValidator:
             chunk = bytes(self.prefix)
             self.prefix.clear()
         if self.mode == "sse":
-            self.sse_tail = (self.sse_tail + chunk)[-SSE_MARKER_TAIL_BYTES:]
-            framed = b"\n" + bytes(self.sse_tail)
+            combined = self.sse_tail + chunk
+            if len(combined) > SSE_MARKER_TAIL_BYTES:
+                self.sse_before = combined[-SSE_MARKER_TAIL_BYTES - 1:-SSE_MARKER_TAIL_BYTES]
+            self.sse_tail = combined[-SSE_MARKER_TAIL_BYTES:]
+            framed = self.sse_before + bytes(self.sse_tail)
             marker = framed.find(b"\ndata: [DONE]")
             if marker != -1 and not framed[marker + len(b"\ndata: [DONE]"):].strip(b"\r\n \t"):
                 self.done = True

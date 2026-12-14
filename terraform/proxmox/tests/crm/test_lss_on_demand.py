@@ -761,6 +761,8 @@ class SharedIngressTests(IsolatedState):
         with self.assertRaises(UpstreamUncertain):
             validate_chunks([b'data: {"finish_reason":"stop"}\n\n: data: [DONE]\n\n'])
         with self.assertRaises(UpstreamUncertain):
+            validate_chunks([b'data: {}\n\n: data: [DONE]\n\n' + b' ' * 50])
+        with self.assertRaises(UpstreamUncertain):
             validate_chunks([b' ' * 100])
         with self.assertRaises(UpstreamUncertain):
             validate_chunks([b'{"choices":[{"finish_reason":"stop","extra":NaN}]}'])
