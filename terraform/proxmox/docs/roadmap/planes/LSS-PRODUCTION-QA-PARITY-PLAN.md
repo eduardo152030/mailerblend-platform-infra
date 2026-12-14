@@ -618,3 +618,44 @@ diferencias vivas de componentes y esquema entre CT637 y producción.
   la promoción QA → PROD exige autorización y aceptación separadas.
 - Pendiente: revisión independiente Codex, prueba manual del PO y decisión de
   promoción. No se activaron contactos comerciales ni acciones externas.
+
+### 14/12/2026 · Fase 7 · #416 · Réplica histórica · IN PROGRESS
+
+Codex, ronda implementation, rama exclusiva `ops/lss-416-replica`, worktree
+`/tmp/lss416-replica`, base `47cb5495b5c81bcca1d257790f10ce23aeb3d583`.
+Alcance exclusivo en `services/infra-sistenovo-qa/lss/workflows/replica*`
+y coordinación en este plan, ROADMAP y CURRENT-STATUS. Recuperar el canvas
+del export edf29517 sin alterar Research ni producción. El PO solicita la
+réplica en CT637. Mantener el contacto manual y separar importación de UAT.
+
+[JSON importable](../../../services/infra-sistenovo-qa/lss/workflows/replica-3packs.json)
+y [verificador](../../../services/infra-sistenovo-qa/lss/workflows/replica_3packs.py).
+En el directorio de ambos, ejecutar `python3 replica_3packs.py /ruta/export.json`
+para comparar o añadir `--write` para regenerar desde el export original revisado.
+Se comprobaron localmente 42 nodos, 14 notas completas, 29 conexiones y sintaxis JS.
+Sin credenciales. Seis peticiones apuntan al CRM QA. Búsqueda e invitación
+y las tres escrituras posteriores quedan desactivadas sin URL para evitar
+contactos y actividad ficticia. Las notas históricas y la referencia a
+Current Query siguen intactas. Los contratos antiguos no están validados.
+
+CT637 BLOCKED por acceso. Verificar backup y ausencia de duplicados antes de
+importar como flujo nuevo inactivo en el proyecto QA de Research. Comprobar
+por reexportación nombre, nodos, notas, posiciones, conexiones y aislamiento
+antes de enlazar credenciales QA. Ante fallo archivar solo la copia nueva.
+Sin ejecución, aceptación ni modificación de Research o producción.
+
+#### Acceso resuelto y réplica desplegada · 14/12/2026
+
+El PO autorizó el acceso privilegiado de QA. [PR #428](https://github.com/eduardo152030/mailerblend-platform-infra/pull/428).
+[Importador](../../../services/infra-sistenovo-qa/lss/workflows/replica_apply.py)
+en CT637 con el módulo apply_research_workflow de #419 en PYTHONPATH y el JSON
+por stdin. Simulación por defecto, aplicación con `--apply`. Snapshot privado de
+cuatro grafos verificado antes del alta. [Réplica QA](https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1)
+en el proyecto de Research, inactiva. CREATE_INACTIVE, CREATED_INACTIVE y
+UNCHANGED. Export CLI de n8n idéntico a la lectura de los cinco campos
+gestionados. Seis enlaces a la credencial CRM QA de Research. Rutas presentes
+en OpenAPI y editor HTTP 200. Sin alteración de los cuatro grafos anteriores.
+Rollback mediante archivo exclusivo de la nueva réplica tras verificar ID.
+No se ejecutó el circuito comercial. La credencial de importación de servicio
+no acredita permisos de editor en las rutas históricas. Quedan pendientes
+la revisión visual, los contratos y la aceptación del PO. Sin cambios en PROD.

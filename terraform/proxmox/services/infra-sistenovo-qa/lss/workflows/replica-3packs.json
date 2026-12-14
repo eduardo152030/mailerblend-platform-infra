@@ -1,0 +1,1021 @@
+{
+  "name": "1. LinkedIn Search & Invite - 3 PACKS",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🎯 Propósito\nProcesa TODOS los packs:\n• GUARDIAN\n• MOTOR\n• FORTALEZA\n\n## ⏰ Horario\n9 AM Madrid (Europe/Madrid)\nLunes-Viernes\n\n## 📊 Output\n90-180 leads/día\n45-90 invites/día",
+        "height": 344,
+        "width": 320,
+        "color": 4
+      },
+      "id": "b3d155b0-f0f6-43b4-9ffb-82ae71c1356d",
+      "name": "📋 WORKFLOW MULTI-PACK",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1216,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "b84e632d-1ba3-4aa1-b504-f1bac39a1939",
+      "name": "Schedule 9 AM Madrid",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Horario\n9:00 AM Madrid\nLunes-Viernes\n\n## ⚙️ Timezone\nEurope/Madrid\n(GMT+1 invierno)\n(GMT+2 verano)",
+        "height": 180,
+        "width": 200,
+        "color": 5
+      },
+      "id": "51ed5465-6532-40e7-9591-59e673318bcc",
+      "name": "⏰ Timezone",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -832,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "packs",
+              "name": "packs",
+              "value": "=[\"GUARDIAN\", \"MOTOR\", \"FORTALEZA\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d316cae6-6c9a-4987-8897-e13051289093",
+      "name": "Set All Packs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -416,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nDefine los 3 packs a procesar\n\n## Array\n[\"GUARDIAN\",\n \"MOTOR\",\n \"FORTALEZA\"]",
+        "width": 180,
+        "color": 5
+      },
+      "id": "083fde96-2950-4e4a-94d9-d091e739f4f2",
+      "name": "📦 3 Packs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://crm-api:8080/v1/linkedin-sourcing/rate-limits/current/status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "53455489-6952-4590-8b62-615276e4f421",
+      "name": "Check Rate Limits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -592,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nVerifica límites globales\n\n## ⚠️ Dependencias\nCRM_API_KEY\n\n## Retorna\ncan_send: true/false",
+        "width": 200,
+        "color": 6
+      },
+      "id": "ec4a8c9e-2ace-4913-b91c-81882fcf3cd3",
+      "name": "🛡️ Rate Limits",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "id": "3d7f7d19-b51c-4dbd-b9fb-e61aa69f20b6",
+      "name": "Loop Packs",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        16,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nProcesa 1 pack a la vez\n\n## Orden\n1. GUARDIAN\n2. MOTOR\n3. FORTALEZA",
+        "height": 140,
+        "width": 180,
+        "color": 5
+      },
+      "id": "8f1a5b76-d1bc-4049-abc8-3ea4068e995d",
+      "name": "🔄 Loop Packs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const packs = $('Set All Packs').first().json.packs;\n\n// Mapeamos cada pack a un objeto con su ID (Primary Key) para NocoDB\nreturn packs.map((pack, index) => {\n  return {\n    id: index + 1, // Primary Key para evitar el error de NocoDB\n    current_pack: pack\n  };\n});"
+      },
+      "id": "1880a9f9-2a84-4766-91b7-934ac33b0522",
+      "name": "Current Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://crm-api:8080/v1/linkedin-sourcing/knowledge-base/context/{{ $json.current_pack }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "3c2c1be1-dc1a-458b-a82e-29d7565351ca",
+      "name": "Get Knowledge Base",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nObtiene queries del pack actual\n\n## ⚠️ Dependencias\nCRM_API_KEY\nKnowledge Base poblado\n\n## Dinámico\nURL usa {{ current_pack }}",
+        "height": 200,
+        "width": 220,
+        "color": 6
+      },
+      "id": "09101e8a-0c7d-42b7-bfeb-3789ff76a4a9",
+      "name": "📚 Knowledge Base",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const kb = $input.item.json;\nconst raw = kb?.context?.ICP_DEFINITION?.[0]?.content;\n\n// Si content ya viene como objeto, úsalo tal cual.\n// Si viene como string, parsea.\n// Si viene null/undefined, usa {}.\nconst icp = (typeof raw === 'string')\n  ? JSON.parse(raw)\n  : (raw ?? {});\n\nconst queries = icp.linkedin_search_queries || [];\n\n// Solo retornar si hay queries (filtrar packs vacíos)\nif (queries.length === 0) {\n  return null; // n8n ignorará este item\n}\n\nreturn {\n  pack: kb.pack,\n  queries: queries\n};"
+      },
+      "id": "96763d2f-183e-4ccf-b169-63315548ea1d",
+      "name": "Extract Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nParsea JSON correctamente\n\n## ✅ Arreglado\nUsa Code node en vez de Set\nManeja errores de parseo",
+        "width": 200,
+        "color": 4
+      },
+      "id": "181cb604-dfee-47ac-9b5b-591342a84c89",
+      "name": "🔍 Extract (FIXED)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        368,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "id": "5dc11086-81eb-46dc-b020-e67796520560",
+      "name": "Loop Queries",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        640,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Delay 30-60s entre queries\nconst min = 30000;\nconst max = 60000;\nconst delay = Math.floor(Math.random() * (max - min) + min);\nconsole.log(`⏱️ Esperando ${Math.round(delay/1000)}s...`);\nawait new Promise(r => setTimeout(r, delay));\nreturn {};"
+      },
+      "id": "e05f13da-8c7e-4251-8c47-f6449e17018b",
+      "name": "Delay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\n30-60s entre queries\n\n## ⚠️ Importante\nComportamiento humano",
+        "height": 120,
+        "width": 180,
+        "color": 6
+      },
+      "id": "377d9f2d-9fbe-4a8e-967a-d781f2c002fa",
+      "name": "⏱️ Human Delay",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        976,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ⚠️ PENDIENTE\nEndpoint /job/search\nno existe aún\n\n## Bloqueará aquí\nhasta implementarlo",
+        "height": 180,
+        "width": 200,
+        "color": 6
+      },
+      "id": "dc0fa000-3b00-49c7-a97d-d645606030fe",
+      "name": "🔷 LinkedIn (FALTA)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://crm-api:8080/v1/linkedin-sourcing/leads/import",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"leads\": ($json.results || []).map(r => ({\n    ...r,\n    pack_candidate: $node[\"Loop Queries\"].json.pack\n  }))\n}\n}}",
+        "options": {}
+      },
+      "id": "2e5a6aa2-f059-440f-934a-8cebe7dec92f",
+      "name": "Import Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1424,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nImporta con pack correcto\n\n## Dinámico\npack_candidate del loop",
+        "height": 140,
+        "width": 180,
+        "color": 5
+      },
+      "id": "bce179da-ddfe-41cd-93fa-8cf0c9de37a7",
+      "name": "📥 Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "imported_ids",
+        "options": {}
+      },
+      "id": "2ab5761f-24bb-49fb-9cba-3b5dcc408441",
+      "name": "Split Leads",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1728,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://crm-api:8080/v1/linkedin-sourcing/invite-templates?pack={{ $json.pack_candidate }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a91eab92-629e-4846-badc-2ffbdee91ce7",
+      "name": "Get Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1824,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Función\nA/B testing por pack\n\n## Dinámico\nTemplates específicos\ndel pack actual",
+        "height": 140,
+        "width": 180,
+        "color": 5
+      },
+      "id": "955639a9-8c0f-4d8b-97d8-484b0d756e53",
+      "name": "🎲 A/B por Pack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://crm-api:8080/v1/linkedin-sourcing/invite-templates/render",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "template_id",
+              "value": "={{ $json.template_id }}"
+            },
+            {
+              "name": "variables",
+              "value": "={{ {\n  \"nombre\": $json.full_name ? $json.full_name.split(' ')[0] : 'nuestro contacto',\n  \"empresa\": $json.company || 'tu empresa',\n  \"rol\": $json.title || 'tu rol',\n  \"ciudad\": $json.location ? $json.location.split(',')[0] : 'tu ciudad'\n} }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5940f976-ebcd-4893-97ad-1e97960ce6cd",
+      "name": "Render Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2400,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Delay 2-5 min entre invites\nconst min = 120000;\nconst max = 300000;\nconst delay = Math.floor(Math.random() * (max - min) + min);\nconsole.log(`⏱️ Esperando ${Math.round(delay/1000/60)} min...`);\nawait new Promise(r => setTimeout(r, delay));\nreturn {};"
+      },
+      "id": "18f92755-011f-4628-a593-964e3b2ca18a",
+      "name": "Delay Invites",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2192,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ⚠️ CRÍTICO\n2-5 min entre invites\n\nEvita ban LinkedIn\nMax 20/día",
+        "height": 120,
+        "width": 180,
+        "color": 6
+      },
+      "id": "cb6f1000-5669-4587-b8ac-bf58d896216c",
+      "name": "⏱️ Safety 2-5min",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2176,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"linkedin_url\": $('Split Leads').item.json.linkedin_url,\n  \"lead_id\": $('Split Leads').item.json.id,\n  \"message\": $('Render Message').item.json.rendered_message\n} }}",
+        "options": {}
+      },
+      "id": "18154dac-e7b4-43a8-b1cf-8602a7ebb886",
+      "name": "Send Invite",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        1008
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "## ✅ Probado\nFUNCIONA correctamente\n\n## Depende de\nlinkedin-worker",
+        "height": 120,
+        "width": 180,
+        "color": 4
+      },
+      "id": "b34716db-19de-4c32-848a-a4fb624bbc4c",
+      "name": "🔷 Send (OK)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2368,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"status\": \"INVITE_SENT\",\n  \"invite_template_id\": $('Get Template').item.json.template_id,\n  \"invite_template_name\": $('Get Template').item.json.template_name\n} }}",
+        "options": {}
+      },
+      "id": "a6943918-93fd-4f38-b38e-e7d7d5ac7ed5",
+      "name": "Update Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2624,
+        768
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"stat_type\": \"sent\" } }}",
+        "options": {}
+      },
+      "id": "883bec3d-98de-4b4d-afd4-547370342e21",
+      "name": "Track Stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        752
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"activity_type\": \"INVITE\",\n  \"linkedin_lead_id\": $('Split Leads').item.json.id,\n  \"metadata\": {\n    \"pack\": $('Current Query').item.json.pack,\n    \"query\": $('Current Query').item.json.query,\n    \"template\": $('Get Template').item.json.template_name\n  }\n} }}",
+        "options": {}
+      },
+      "id": "7dc29742-993f-48cc-9eb5-14c635500647",
+      "name": "Log Activity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2992,
+        752
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "## 🎯 Resultado\n3 packs procesados\n45-90 invites/día\n\n## ⏭️ Siguiente\nWorkflow 2:\nAcceptance Monitor",
+        "color": 4
+      },
+      "id": "64948235-3186-4d79-b280-9820385a517c",
+      "name": "✅ MULTI-PACK OK",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3184,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "=={{ $json.query }}"
+            },
+            {
+              "name": "limit",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "a8e98369-57c6-4495-af6a-3a11438cf1a3",
+      "name": "LinkedIn Search People",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        128
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "url": "=http://crm-api:8080/v1/linkedin-sourcing/leads/{{ $json.imported_ids }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1776,
+        400
+      ],
+      "id": "d64d1eea-47c7-4562-85e8-55ec1f9bda14",
+      "name": "Get Lead Details"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const templates = $input.item.json.templates;\n\nif (!templates || templates.length === 0) {\n  throw new Error('No templates found');\n}\n\n// Lead data\nconst leadData = $('Get Lead Details').item.json;\n\n// Helpers\nconst hasText = (v) => typeof v === 'string' && v.trim().length > 0;\n\nconst normalizeRequiredVars = (rv) => {\n  if (Array.isArray(rv)) return rv;\n  if (typeof rv === 'string' && rv.trim().length) {\n    try { return JSON.parse(rv); } catch (e) { return []; }\n  }\n  return [];\n};\n\n// 1) Filtra templates que el lead puede rellenar\nconst eligible = templates.filter(t => {\n  const req = normalizeRequiredVars(t.required_variables);\n  // \"empresa\" depende de leadData.company\n  if (req.includes('empresa') && !hasText(leadData.company)) return false;\n  // si algún día añades más variables obligatorias, puedes mapear aquí\n  return true;\n});\n\n// Fallback: si ninguno es elegible, usa todos (o fuerza professional_neutral)\nconst pool = eligible.length > 0 ? eligible : templates;\n\n// 2) Weighted random selection\nconst totalWeight = pool.reduce((sum, t) => sum + (t.weight || 50), 0);\nlet random = Math.random() * totalWeight;\nlet selected = pool[0];\n\nfor (const t of pool) {\n  random -= (t.weight || 50);\n  if (random <= 0) {\n    selected = t;\n    break;\n  }\n}\n\nreturn {\n  // Lead data\n  lead_id: leadData.id,\n  full_name: leadData.full_name,\n  title: leadData.title,\n  company: leadData.company,\n  location: leadData.location,\n  linkedin_url: leadData.linkedin_url,\n\n  // Template data (selected)\n  template_id: selected.id,\n  template_name: selected.template_name,\n  template_text: selected.template_text,\n  required_variables: normalizeRequiredVars(selected.required_variables),\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        416
+      ],
+      "id": "3cfbc0fd-c47b-4e38-9eae-8ce033795935",
+      "name": "Select Random Template (A/B)",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const lead = $input.item.json;\n\n// Preparar variables con fallbacks seguros\nconst variables = {};\n\n// Nombre - siempre intentar obtener\nif (lead.full_name) {\n  variables.nombre = lead.full_name.split(' ')[0];\n} else {\n  variables.nombre = 'contacto';\n}\n\n// Rol - solo si existe\nif (lead.title) {\n  variables.rol = lead.title;\n} else {\n  variables.rol = 'tu sector';  // Más genérico que \"tu rol\"\n}\n\n// Ciudad - solo si existe\nif (lead.location) {\n  variables.ciudad = lead.location.split(',')[0].trim();\n} else {\n  variables.ciudad = 'tu zona';  // Más genérico que \"tu ciudad\"\n}\n\n// Empresa - solo si existe\nif (lead.company) {\n  variables.empresa = lead.company;\n} else {\n  variables.empresa = 'tu proyecto';\n}\n\n// Retornar todo\nreturn {\n  ...lead,\n  variables: variables\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        224
+      ],
+      "id": "bcd09ed7-0953-4462-a72c-e4fe15aef609",
+      "name": "Adapt Template Variables"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all();\nconst result = [];\n\nfor (const item of allItems) {\n  const pack = item.json.pack;\n  const queries = item.json.queries || [];\n  \n  for (const query of queries) {\n    result.push({\n      pack: pack,\n      query: query\n    });\n  }\n}\n\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        16
+      ],
+      "id": "4343da27-868f-49e9-bcd2-9c4398168547",
+      "name": "Flatten Queries"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Toma el item actual que está saliendo de \"Loop Queries\"\nconst loop = $items(\"Loop Queries\")[0]?.json || {};\n\n// pack/query vienen del item del loop\nconst pack = loop.pack;\nconst query = loop.query;\n\n// La respuesta del Search (este node recibe como input el JSON del Search)\nreturn {\n  ...$json,\n  pack,\n  query,\n};"
+      },
+      "id": "2ce0d317-4279-4d7f-b181-65b7c5504875",
+      "name": "Attach Search Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Store invite budget for this execution (prevents accidental loops sending too many invites)\nconst staticData = getWorkflowStaticData('node');\nconst execId = $execution.id;\n\n// Extract remaining invites from rate-limits status response\nconst remaining = $json?.invites?.remaining ?? 0;\nconst canSend = $json?.invites?.can_send ?? false;\nconst cooldown = $json?.cooldown_active ?? false;\n\n// Reset on new execution\nif (staticData.execId !== execId) {\n  staticData.execId = execId;\n  staticData.invitesRemaining = Number(remaining) || 0;\n}\n\nreturn [{\n  json: {\n    ...$json,\n    _budget: {\n      execId,\n      invitesRemaining: staticData.invitesRemaining,\n      canSend,\n      cooldown\n    }\n  }\n}];\n"
+      },
+      "id": "31ee7bc4-3d6e-4e80-8ae7-e2c8e20b5d5a",
+      "name": "Init Invite Budget",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decrement invite budget atomically (within this workflow execution)\nconst staticData = getWorkflowStaticData('node');\nconst execId = $execution.id;\n\n// Safety: if not initialized, assume 0\nif (staticData.execId !== execId) {\n  staticData.execId = execId;\n  staticData.invitesRemaining = 0;\n}\n\nconst before = Number(staticData.invitesRemaining) || 0;\nconst allow = before > 0;\n\n// Decrement only if allowed\nif (allow) {\n  staticData.invitesRemaining = before - 1;\n}\n\nreturn [{\n  json: {\n    ...$json,\n    _budget: {\n      execId,\n      before,\n      after: Number(staticData.invitesRemaining) || 0,\n      allow\n    }\n  }\n}];\n"
+      },
+      "id": "3b89a519-8930-4170-b0fc-cc09e3dc4b5e",
+      "name": "Consume Invite Budget",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json._budget.allow }}",
+              "operation": "isTrue"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6a1b15c2-a658-4221-8274-371c297a9717",
+      "name": "IF Can Send Invite",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Stop branch when invite cap reached\nreturn [];\n"
+      },
+      "id": "164d84a7-c729-4749-93c6-4f26721949ee",
+      "name": "Stop Invites (Cap Reached)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        1328
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule 9 AM Madrid": {
+      "main": [
+        [
+          {
+            "node": "Check Rate Limits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set All Packs": {
+      "main": [
+        [
+          {
+            "node": "Loop Packs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Rate Limits": {
+      "main": [
+        [
+          {
+            "node": "Init Invite Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current Pack": {
+      "main": [
+        [
+          {
+            "node": "Get Knowledge Base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Knowledge Base": {
+      "main": [
+        [
+          {
+            "node": "Extract Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Queries": {
+      "main": [
+        [
+          {
+            "node": "Flatten Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Leads": {
+      "main": [
+        [
+          {
+            "node": "Get Lead Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Template": {
+      "main": [
+        [
+          {
+            "node": "Select Random Template (A/B)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Message": {
+      "main": [
+        [
+          {
+            "node": "Delay Invites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Invite": {
+      "main": [
+        [
+          {
+            "node": "Update Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Lead": {
+      "main": [
+        [
+          {
+            "node": "Track Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Track Stats": {
+      "main": [
+        [
+          {
+            "node": "Log Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Import Leads": {
+      "main": [
+        [
+          {
+            "node": "Split Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delay": {
+      "main": [
+        [
+          {
+            "node": "Loop Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Packs": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Current Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Queries": {
+      "main": [
+        [
+          {
+            "node": "Loop Packs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LinkedIn Search People",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn Search People": {
+      "main": [
+        [
+          {
+            "node": "Attach Search Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lead Details": {
+      "main": [
+        [
+          {
+            "node": "Get Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Random Template (A/B)": {
+      "main": [
+        [
+          {
+            "node": "Adapt Template Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adapt Template Variables": {
+      "main": [
+        [
+          {
+            "node": "Render Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten Queries": {
+      "main": [
+        [
+          {
+            "node": "Loop Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Search Context": {
+      "main": [
+        [
+          {
+            "node": "Import Leads",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delay Invites": {
+      "main": [
+        [
+          {
+            "node": "Consume Invite Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Init Invite Budget": {
+      "main": [
+        [
+          {
+            "node": "Set All Packs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consume Invite Budget": {
+      "main": [
+        [
+          {
+            "node": "IF Can Send Invite",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Can Send Invite": {
+      "main": [
+        [
+          {
+            "node": "Send Invite",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop Invites (Cap Reached)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  }
+}
