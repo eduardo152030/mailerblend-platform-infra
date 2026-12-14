@@ -39,6 +39,18 @@ existente y comprueba la lectura posterior. Ante discrepancia detener,
 identificar la copia del mismo ID y restaurar mediante el reconciliador
 de #419 con el destino inactivo. No restaurar la base compartida.
 
+## Cola de envío Playwright en CT620 / n8n (sin JWT manual)
+
+Las plantillas A/B/C de invitación inicial se preaprueban automáticamente (`PO_POLICY_AB`).
+El runner en CT620 consume `GET /v1/linkedin-sourcing/service/attended-queue` y registra
+el resultado en `POST /v1/linkedin-sourcing/service/attended-result` usando únicamente
+la cabecera `X-LinkedIn-Import-Token` (la misma credencial de servicio que usa n8n),
+sin depender de un PC personal, WSLg ni tokens JWT introducidos a mano. El endpoint de
+resultado exige `sent=true` y `pending_verified=true` (estado Pendiente comprobado en el
+perfil exacto) antes de registrar el evento. Para iniciar sesión personalmente una vez en
+CT620 sin instalar servicios nuevos, abrir Chromium visible bajo Xvfb y actualizar
+`/app/sessions/acc1`.
+
 ## Separación de proveedores
 
 `google_qa.py` documenta el piloto puntual cerrado en CT637, fuera del

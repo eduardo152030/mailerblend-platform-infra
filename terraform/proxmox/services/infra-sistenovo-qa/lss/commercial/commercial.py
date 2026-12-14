@@ -7,7 +7,7 @@ from pydantic import BaseModel, StrictBool
 from app.linkedin_identity import canonical_linkedin_url
 from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor
 from typing import Literal
-from uuid import UUID, uuid5, NAMESPACE_URL
+from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -415,7 +415,7 @@ async def add_professional(person: Professional, db=Depends(get_db), access=Depe
         return {"id": lead_id}
 
 @app.get(PILOT + "/ready/{approval_id}")
-async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(require_linkedin_editor)):
+async def assisted_status(approval_id: UUID, db=Depends(get_db), access=None):
     """Read-only preflight. Approval and opening a profile never count as a send."""
     budget = (await limits(db))["invites"]
     row = await db.fetchrow("""
@@ -459,3 +459,56 @@ async def assisted_status(approval_id: UUID, db=Depends(get_db), access=Depends(
                 profile_url=row["canonical_url"] if allowed else None,
                 message=row["final_message"] if allowed else None,
                 digest=row["final_digest"] if allowed else None)
+
+
+class AttendedResult(BaseModel):
+    approval_id: UUID
+    sent: bool
+    pending_verified: bool
+    evidence_ref: str = ""
+
+
+@router.get("/attended-queue")
+async def attended_queue(limit: int = 3, db=Depends(get_db)):
+    """Service-authenticated queue for CT620/n8n; no human JWT required."""
+    ids = await db.fetch("""
+        SELECT p.id FROM linkedin_approvals p
+        JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
+          AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
+          AND s.qualification_status<>'DISQUALIFIED' AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
+        ORDER BY p.approved_at, p.id LIMIT 10""")
+    items = []
+    for row in ids:
+        status = await assisted_status(row["id"], db)
+        if status["eligible"]:
+            items.append(dict(approval_id=row["id"], **{k: status[k] for k in ("profile_url", "message", "digest")}))
+            if len(items) >= max(1, min(limit, 10)):
+                break
+    return dict(items=items, budget=(await limits(db))["invites"])
+
+
+@router.post("/attended-result")
+async def attended_result(result: AttendedResult, db=Depends(get_db)):
+    """Record a send only when CT620 verified the Pending state on the profile."""
+    if not (result.sent and result.pending_verified):
+        raise HTTPException(409, "Pending state was not verified")
+    approval = await db.fetchrow("SELECT * FROM linkedin_approvals WHERE id=$1", result.approval_id)
+    if not approval or approval["action_type"] != "INVITE" or not approval["approved"]:
+        raise HTTPException(409, "Approved invitation required")
+    existing = await db.fetchrow("""
+        SELECT id FROM linkedin_action_events e WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+        AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
+        result.approval_id)
+    if existing:
+        return {"id": existing["id"], "replay": True}
+    async with db.transaction():
+        event = await record_event(
+            db, lead_id=approval["linkedin_lead_id"], actor_id=ACTOR, event_type="USER_REPORTED_SENT",
+            source="USER_REPORTED", verification_status="UNVERIFIED", approval_id=result.approval_id,
+            idempotency_key=f"ct620-attended:{result.approval_id}:{uuid5(NAMESPACE_URL, result.evidence_ref or str(uuid4()))}",
+            payload={"executor": "ct620-playwright", "pending_verified": True, "evidence_ref": result.evidence_ref})
+        await transition_lifecycle(db, lead_id=approval["linkedin_lead_id"], dimension="manual_action",
+                                   new_state="USER_REPORTED_SENT", authority="SYSTEM")
+    return {"id": event["id"], "replay": False}

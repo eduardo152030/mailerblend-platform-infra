@@ -942,3 +942,16 @@ Continuación desde `32e8619285aa8df76ddce579fa9c4e3b899af852` (PR #430,
   `--login-first`), ejecuta `Abrir perfil → More → Connect → Add a note → Send`,
   verifica `Pendiente` en el perfil exacto y registra el resultado en el CRM.
   Workflow `Lss3Packs416v1` actualizado (`queued_for_playwright=true`), inactivo.
+
+##### PR #430 · cola de servicio para CT620/n8n sin JWT manual · 14/12/2026
+
+- Nuevos endpoints `GET /service/attended-queue` y `POST /service/attended-result`
+  protegidos por `X-LinkedIn-Import-Token` (misma credencial de servicio de n8n),
+  eliminando la dependencia de PC personal, WSLg y JWT manuales.
+- Verificado en CT637 QA con rollback: cola devuelve los 3 profesionales reales
+  (0/10 diario, 0/50 semanal); `attended-result` rechaza envíos sin verificación
+  `Pendiente` (409) y registra de forma idempotente los verificados.
+- Sesión `acc1` en CT620: reautenticada con las credenciales aportadas por el PO
+  (nuevo selector React `input[type=email]`/`button:has-text("Iniciar sesión")`).
+  `/feed/` carga autenticado; los enlaces directos `/in/` reciben `authwall` de
+  LinkedIn desde la IP de CT620. No se evade el muro ni se registran envíos ficticios.

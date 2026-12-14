@@ -154,7 +154,7 @@ def confirm_operator_send(page, url: str, confirm_send: bool, timeout_s: int = 1
 
 def crm_api(api_base: str, token: str, method: str, path: str, body: dict | None = None) -> dict:
     req = Request(api_base.rstrip("/") + path, method=method,
-                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+                  headers={"X-LinkedIn-Import-Token": token, "Content-Type": "application/json"},
                   data=json.dumps(body).encode() if body is not None else None)
     try:
         with urlopen(req, timeout=20) as resp:
@@ -180,30 +180,25 @@ def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> 
 
 def run_queue(api_base: str, token: str, session_dir: str | None, confirm_send: bool, limit: int) -> list[dict]:
     from playwright.sync_api import sync_playwright
-    leads = crm_api(api_base, token, "GET", "/api/v1/linkedin-sourcing/manual-pilot")
+    queue = crm_api(api_base, token, "GET", f"/api/v1/linkedin-sourcing/service/attended-queue?limit={limit}")
     results = []
     with sync_playwright() as pw:
         context = pw.chromium.launch_persistent_context(session_dir, headless=False) if session_dir else pw.chromium.launch(headless=False)
         page = context.new_page()
         try:
-            for lead in leads[:limit]:
-                if lead.get("manual_action_status") != "AWAITING_MANUAL_ACTION" or not lead.get("approval_id"):
-                    continue
-                pre = crm_api(api_base, token, "GET", f"/api/v1/linkedin-sourcing/manual-pilot/ready/{lead['approval_id']}")
+            for pre in queue["items"]:
                 url, message = validate_preflight(pre)
                 prepared = prepare_invitation(page, url, message)
                 if not prepared.get("prepared"):
-                    results.append({"lead_id": lead["id"], **prepared})
+                    results.append({"approval_id": pre["approval_id"], **prepared})
                     continue
                 outcome = confirm_operator_send(page, url, confirm_send)
                 if outcome.get("sent"):
-                    outcome["crm"] = crm_api(api_base, token, "POST", "/api/v1/linkedin-sourcing/actions/user-reported", {
-                        "linkedin_lead_id": lead["id"], "approval_id": lead["approval_id"],
-                        "idempotency_key": f"approval:{lead['approval_id']}:user-reported:{uuid4()}",
-                        "correlation_id": str(uuid4()),
-                        "notes": "Envío asistido supervisado; estado Pendiente verificado en LinkedIn.",
+                    outcome["crm"] = crm_api(api_base, token, "POST", "/api/v1/linkedin-sourcing/service/attended-result", {
+                        "approval_id": pre["approval_id"], "sent": True, "pending_verified": True,
+                        "evidence_ref": f"pending-verified:{pre['approval_id']}",
                     })
-                results.append({"lead_id": lead["id"], **outcome})
+                results.append({"approval_id": pre["approval_id"], **outcome})
         finally:
             context.close()
     return results
@@ -221,9 +216,9 @@ def main():
     parser.add_argument("--limit", type=int, default=3)
     args = parser.parse_args()
     if args.queue:
-        token = os.environ.get("CRM_QA_TOKEN")
+        token = os.environ.get("CRM_LINKEDIN_IMPORT_TOKEN")
         if not token:
-            raise SystemExit("CRM_QA_TOKEN is required for --queue")
+            raise SystemExit("CRM_LINKEDIN_IMPORT_TOKEN is required for --queue")
         if args.login_first and args.session_dir:
             from playwright.sync_api import sync_playwright
             with sync_playwright() as pw:
