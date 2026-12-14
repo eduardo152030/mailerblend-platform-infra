@@ -25,18 +25,13 @@ def confirm_termination(method, path, status, tail):
             if b"data: [DONE]" not in content:
                 raise UpstreamUncertain("Upstream SSE stream lacked [DONE] marker")
             return True
-        try:
-            payload = json.loads(content)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            raise UpstreamUncertain("Upstream chat response was incomplete") from None
         if 400 <= status < 500:
             return True
-        if not isinstance(payload, dict) or "choices" not in payload or not payload["choices"]:
-            raise UpstreamUncertain("Upstream chat response lacked choices")
-        if payload["choices"][0].get("finish_reason") is None:
-            raise UpstreamUncertain("Upstream chat response lacked finish reason")
-        if payload["choices"][0].get("finish_reason") is not None:
+        if b'"finish_reason": "stop"' in content or b'"finish_reason":"stop"' in content:
             return True
+        if b'"choices"' not in content or b'"finish_reason": null' in content:
+            raise UpstreamUncertain("Upstream chat response lacked finish reason")
+        raise UpstreamUncertain("Upstream chat response was incomplete")
     return 200 <= status < 500
 
 
