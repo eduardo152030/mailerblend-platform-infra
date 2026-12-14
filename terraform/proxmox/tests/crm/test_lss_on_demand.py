@@ -558,7 +558,7 @@ class SharedIngressTests(IsolatedState):
                 def admit(request_id):
                     return admitted_consumer(self.directory, request_id)
 
-                def confirmed(_, path, status, tail):
+                def confirmed(_, path, status, tail, validator=None):
                     return path == "/v1/chat/completions" and status == 200 and tail.endswith(b"data: [DONE]\n\n")
 
                 proxy = SharedIngress(backend.server_port, admit, confirmed)
@@ -732,6 +732,32 @@ class SharedIngressTests(IsolatedState):
             confirm_termination("POST", "/v1/chat/completions", 200, b'data: {"partial":true}\n')
         long_sse = (b"data: " + b"x" * 10000 + b"\n\ndata: [DONE]\n\n")
         self.assertTrue(confirm_termination("POST", "/v1/chat/completions", 200, long_sse))
+
+    def test_streaming_chat_validator_production_chunking(self):
+        from shared_ingress import ChatCompletionValidator, UpstreamUncertain
+
+        def validate_chunks(chunks, status=200):
+            validator = ChatCompletionValidator()
+            for chunk in chunks:
+                validator.feed(chunk)
+            return validator.finish(status)
+
+        long_json = json.dumps({"choices": [{"finish_reason": "stop"}], "text": "x" * 10000}).encode()
+        self.assertTrue(validate_chunks([long_json[i:i + 1000] for i in range(0, len(long_json), 1000)]))
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([long_json[-4096:]])
+        malformed_with_stop = b'{"choices":[{"finish_reason":"stop"}],"text":"' + b'x' * 10000
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([malformed_with_stop[i:i + 1000] for i in range(0, len(malformed_with_stop), 1000)])
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([b'{"choices":[{"finish_reason":null}]}'])
+        incomplete_sse = (b'data: {"choices":[{"finish_reason":"stop"}],"text":"' + b'x' * 10000
+                          + b'\n\ndata: partial\n\n')
+        with self.assertRaises(UpstreamUncertain):
+            validate_chunks([incomplete_sse[i:i + 1000] for i in range(0, len(incomplete_sse), 1000)])
+        complete_sse = (b'data: {"choices":[{"finish_reason":"stop"}]}\n\n'
+                        + b'data: {"choices":[]}\n\ndata: [DONE]\n\n')
+        self.assertTrue(validate_chunks([complete_sse[i:i + 7] for i in range(0, len(complete_sse), 7)]))
 
     def test_slots_bound_concurrency(self):
         from threading import BoundedSemaphore

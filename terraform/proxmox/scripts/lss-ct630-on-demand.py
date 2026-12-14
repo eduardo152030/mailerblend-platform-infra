@@ -2,6 +2,7 @@
 """Stage, activate or roll back the authorized LSS QA CT630 inference lane."""
 import argparse
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -214,9 +215,26 @@ def generate_credentials():
     return changed
 
 
+FRESHNESS_CHECK = (
+    "import os,subprocess\n"
+    "pid=subprocess.check_output(['systemctl','show','-p','MainPID','--value','lss-shared-ingress.service'],text=True).strip()\n"
+    "assert pid and pid!='0','shared ingress not running'\n"
+    "base='/opt/lss-inference-supervisor/transport/on-demand/'\n"
+    "latest=max(os.stat(base+'shared_ingress_server.py').st_mtime,os.stat(base+'shared_ingress.py').st_mtime)\n"
+    "assert os.stat(f'/proc/{pid}').st_mtime >= latest,'shared ingress running stale validator'\n"
+)
+
+
+def ingress_needs_restart():
+    result = subprocess.run(["pct", "exec", "630", "--", "python3", "-c", FRESHNESS_CHECK],
+                            capture_output=True, text=True)
+    return result.returncode != 0
+
+
 def verify_ingress():
     program = ct_program(
-        "import json,urllib.request\n"
+        FRESHNESS_CHECK
+        + "import json,urllib.request\n"
         "r=urllib.request.urlopen(urllib.request.Request('http://192.168.1.67:8080/v1/models',"
         "headers={'Authorization':'Bearer '+Path('/etc/llama/api.key').read_text().strip()}),timeout=10)\n"
         "d=json.load(r); assert any(m['id']=='gemma-4-e4b' for m in d['data'])\n"
@@ -225,10 +243,28 @@ def verify_ingress():
     run(["pct", "exec", "630", "--", "python3", "-"], input=program.encode())
 
 
+@contextmanager
+def admission_lock():
+    proc = subprocess.Popen(
+        ["pct", "exec", "630", "--", "python3", "-c",
+         "import fcntl,sys; f=open('/var/lib/lss-inference-supervisor/request.lock','a'); "
+         "fcntl.flock(f,fcntl.LOCK_EX); sys.stdout.write('READY\\n'); sys.stdout.flush(); "
+         "sys.stdin.read(); fcntl.flock(f,fcntl.LOCK_UN)"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        if proc.stdout.readline().strip() != "READY":
+            raise RuntimeError("Could not acquire CT630 admission lock")
+        yield
+    finally:
+        if proc.stdin:
+            proc.stdin.close()
+        proc.wait(timeout=10)
+
+
 def stage():
     run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
          "-m", "0700", "/var/lib/lss-inference-supervisor"])
-    with locked(Path("/root/lss-on-demand.lock")):
+    with locked(Path("/root/lss-on-demand.lock")), admission_lock():
         return _stage()
 
 
@@ -251,7 +287,8 @@ def _stage():
         run(["systemctl", "try-restart", "lss-capacity.service"])
     exec_start = subprocess.run(["pct", "exec", "630", "--", "systemctl", "show", "llama-server.service", "-p", "ExecStart"],
                                 capture_output=True, text=True, check=True).stdout
-    if ct_active("lss-shared-ingress.service") and "--port 8081" in exec_start:
+    if (ct_active("lss-shared-ingress.service") and "--port 8081" in exec_start
+            and not ingress_needs_restart()):
         verify_ingress()
         print(json.dumps({"stage": "UNCHANGED"}))
         return
@@ -322,7 +359,7 @@ def test_reservation():
 def activate():
     run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
          "-m", "0700", "/var/lib/lss-inference-supervisor"])
-    with locked(Path("/root/lss-on-demand.lock")):
+    with locked(Path("/root/lss-on-demand.lock")), admission_lock():
         return _activate()
 
 
@@ -346,7 +383,7 @@ def _activate():
 def rollback():
     run(["pct", "exec", "630", "--", "install", "-d", "-o", "lss-inference-supervisor", "-g", "lss-inference-supervisor",
          "-m", "0700", "/var/lib/lss-inference-supervisor"])
-    with locked(Path("/root/lss-on-demand.lock")):
+    with locked(Path("/root/lss-on-demand.lock")), admission_lock():
         return _rollback()
 
 

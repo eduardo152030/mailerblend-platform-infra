@@ -9,29 +9,21 @@ from uuid import uuid4
 
 from reservation import Busy
 from shared_admission import admitted_consumer
-from shared_ingress import SharedIngress, UpstreamUncertain
+from shared_ingress import ChatCompletionValidator, SharedIngress, UpstreamUncertain
 
 MAX_BODY = 16 * 1024 * 1024
 MAX_BUFFERED_BYTES = 32 * 1024 * 1024
 
 
-def confirm_termination(method, path, status, tail):
+def confirm_termination(method, path, status, tail, validator=None):
     """Verify that the upstream workload ended before releasing admission."""
     if status >= 500:
         raise UpstreamUncertain("Upstream returned a server error")
     if method == "POST" and path.startswith("/v1/chat/completions"):
-        content = tail.strip()
-        if content.startswith(b"data:"):
-            if b"data: [DONE]" not in content:
-                raise UpstreamUncertain("Upstream SSE stream lacked [DONE] marker")
-            return True
-        if 400 <= status < 500:
-            return True
-        if b'"finish_reason": "stop"' in content or b'"finish_reason":"stop"' in content:
-            return True
-        if b'"choices"' not in content or b'"finish_reason": null' in content:
-            raise UpstreamUncertain("Upstream chat response lacked finish reason")
-        raise UpstreamUncertain("Upstream chat response was incomplete")
+        if validator is None:
+            validator = ChatCompletionValidator()
+            validator.feed(tail)
+        return validator.finish(status)
     return 200 <= status < 500
 
 
