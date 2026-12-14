@@ -1,3 +1,11 @@
+## Fase 7 · #416 · 14/12/2026 · Fases comerciales 1 y 2 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [Estrategia aprobada](https://infra-doc.mailerblend.com/doc/sistenovo-estrategia-comercial-y-mensajes-aprobados-para-linkedin-wvwJrTvFNN). CT637 b145d702. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales, seleccionar pack, abrir la búsqueda en LinkedIn y comprobar manualmente cargo, empresa y encaje. B predeterminada. C exige confirmar que es empresario/a de Barcelona. Un perfil por pack. El CRM crea el borrador al guardar. No registrar actividad ficticia.
+
+Fase 1 desplegada en CRM QA. Nueve entradas activas de estrategia, tres consultas y seis plantillas B/C. Reaplicación sin cambios persistentes. Chromium verificó servicios, consultas, selector y tres borradores sintéticos B pendientes. Prueba transaccional B/C, conflicto, control previo a aceptación y reintentos con rollback. Cinco pruebas locales del grafo. Las instrucciones posteriores a aceptación están en KB. Conectar Gemma a evidencia real queda para fases 3 y 4.
+
+Fase 2 parcial. Workflow Lss3Packs416v1 actualizado, inactivo y verificado por lectura. Cuando hay altas del piloto consulta estado por pack sin datos identificativos. Sin altas mantiene la ruta sintética. Revisión automática bloqueó aplicar y ejecutar conjuntamente por posible inferencia real. Sin ejecución n8n en esta ronda, sin llamadas de investigación, sin envíos ni cambios productivos. Faltan prueba con profesionales reales, fuente automática autorizada y verificación del recorrido n8n con el piloto. Sin cambios en CT631.
+
 ## Fase 7 · #416 · 14/12/2026 · Piloto manual en CT637 · IN PROGRESS
 
 [PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing). Interfaz f598ccc2 comprobada en Chromium con sesión CRM y tres plazas libres. En Profesionales confirmar la cuenta personal en LinkedIn y registrar un perfil real por pack. Aprobar el borrador en Approvals, copiarlo, abrir el perfil, enviar personalmente y registrar la acción. En Overview confirmar solo aceptaciones observadas. USER_REPORTED/UNVERIFIED indica envío declarado y HUMAN indica aceptación humana. Ninguno acredita verificación de LinkedIn.

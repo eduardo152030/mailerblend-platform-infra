@@ -4,7 +4,7 @@ El artefacto deriva en memoria de los JSON de #428 y #419. No se guarda
 una copia con credenciales en Git. La programación queda desactivada.
 
 1. Abrir [3 PACKS](https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1)
-   y pulsar **Execute workflow**. El contrato de QA identifica una persona
+   y pulsar **Execute workflow**. Si hay altas en Profesionales, n8n consulta solo el estado de cada pack y espera perfiles para los huecos. Sin altas identifica una persona
    sintética existente por pack y comprueba su ID al reimportar. No descubre
    personas reales. Se rechazan registros ausentes, ambiguos o sin empresa.
 2. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing), seleccionar
@@ -18,7 +18,7 @@ una copia con credenciales en Git. La programación queda desactivada.
    workflow usa Places sintético y Gemma real con contrato limitado a
    fixtures. Se separan INVITE y MESSAGE. No existe envío automático.
 4. Si el contacto ya tiene borrador, se respeta su contenido y decisión.
-   Los borradores de pruebas anteriores conservan su justificación histórica.
+   Solo los borradores sintéticos QA416 pendientes pasan a una nueva versión B con evento de revisión.
    Una respuesta real habilita la cualificación humana en Overview.
 
 ## Operación restringida a QA
@@ -65,7 +65,7 @@ No asociar las empresas del piloto con personas sintéticas.
 
 ## Piloto humano en CT637
 
-Profesionales → comprobar la cuenta en el navegador personal → guardar un
+Profesionales → elegir pack → buscar en LinkedIn y verificar en tu navegador cargo, empresa y encaje → guardar un
 perfil /in/ comprobado por pack → Approvals → revisar y aprobar → copiar y
 abrir el perfil. Tras el envío personal registrar la acción. En Overview
 confirmar la aceptación únicamente al verla en LinkedIn. El alta usa el
@@ -74,3 +74,5 @@ transacción. La ejecución de n8n sigue aislada con sus datos sintéticos.
 La aceptación humana no certifica entrega externa ni lanza investigación
 real. El presupuesto anterior está cerrado. FORTALEZA solo conserva HTTP
 400 sin motivo, no repetir la consulta para diagnosticarlo.
+
+B es la presentación predeterminada. Seleccionar C solo para un empresario de Barcelona confirmado. El alta crea el borrador en CRM. El nodo CRM pilot status solo consulta el estado y no contacta a la persona. Las instrucciones y ejemplos posteriores a aceptación de VALUE_PROPS no autorizan inferencia real.
