@@ -28,12 +28,14 @@ def confirm_termination(method, path, status, tail):
         try:
             payload = json.loads(content)
         except (json.JSONDecodeError, UnicodeDecodeError):
-            if 200 <= status < 500:
-                return True
             raise UpstreamUncertain("Upstream chat response was incomplete") from None
-        if isinstance(payload, dict) and "choices" in payload and not payload["choices"]:
+        if 400 <= status < 500:
+            return True
+        if not isinstance(payload, dict) or "choices" not in payload or not payload["choices"]:
             raise UpstreamUncertain("Upstream chat response lacked choices")
-        if isinstance(payload, dict) and (payload.get("choices") or [{}])[0].get("finish_reason") is not None:
+        if payload["choices"][0].get("finish_reason") is None:
+            raise UpstreamUncertain("Upstream chat response lacked finish reason")
+        if payload["choices"][0].get("finish_reason") is not None:
             return True
     return 200 <= status < 500
 

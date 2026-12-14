@@ -714,6 +714,12 @@ class SharedIngressTests(IsolatedState):
 
         with self.assertRaises(UpstreamUncertain):
             confirm_termination("POST", "/v1/chat/completions", 200, b'data: {"partial":true}\n\n')
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 200, b'{"choices":[')
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 200, b'{"choices":[{"finish_reason":null}]}')
+        with self.assertRaises(UpstreamUncertain):
+            confirm_termination("POST", "/v1/chat/completions", 200, b'data: ' + b'x' * 5000)
 
     def test_long_json_sse_and_4xx_complete_without_retaining_marker(self):
         from shared_ingress_server import confirm_termination

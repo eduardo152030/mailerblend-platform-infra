@@ -59,9 +59,18 @@ import ssl
 import subprocess
 import sys
 from uuid import uuid4
-from importlib.machinery import SourceFileLoader
+from contextlib import contextmanager
+import fcntl
 
-locked = SourceFileLoader("reservation", "/opt/lss-capacity/reservation.py").load_module().locked
+
+@contextmanager
+def locked(path):
+    with path.open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        try:
+            yield stream
+        finally:
+            fcntl.flock(stream, fcntl.LOCK_UN)
 
 MAP = payload["map"]
 FILES = payload["files"]
@@ -224,6 +233,7 @@ def stage():
 
 
 def _stage():
+    ensure_idle()
     backup_targets()
     for source, target in MAP["pve"].items():
         if target.endswith("broker.env") and Path(target).exists():
@@ -252,6 +262,7 @@ def _stage():
         ct_system("enable", "--now", "lss-shared-ingress.service")
         ct_system("restart", "llama-server.service")
         ct_system("enable", "--now", "lss-shared-ingress.service")
+        verify_ingress()
     except Exception:
         restore_ct_file(LLAMA_UNIT)
         if DROPIN in json.loads(MANIFEST.read_text()):
@@ -264,7 +275,6 @@ def _stage():
         ct_system("start", "llama-server.service")
         verify_ingress()
         raise
-    verify_ingress()
     print(json.dumps({"stage": "INGRESS_READY", "broker": "INACTIVE"}))
 
 
