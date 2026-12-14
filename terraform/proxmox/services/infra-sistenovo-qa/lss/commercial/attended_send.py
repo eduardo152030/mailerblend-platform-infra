@@ -105,12 +105,12 @@ def is_pending(page, url: str) -> bool:
 
 
 def toast_recipient_matches(text: str, h1: str) -> bool:
-    match = re.search(r"(?:Invitation sent to|Invitación enviada a)\s+([^\n.]+)", text, re.I)
+    match = re.search(r"(?:Invitation sent to|Invitación enviada a)\s+([^\n]+)", text, re.I)
     if not match or not h1.strip():
         return False
     stop = {"de", "del", "la", "las", "los", "to"}
-    clean = lambda value: [t.lower() for t in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]+", value) if len(t) >= 2 and t.lower() not in stop]
-    expected, actual = clean(h1), clean(match.group(1))
+    clean = lambda value: [t.lower() for t in re.findall(r"[^\W\d_]+", value) if t.lower() not in stop]
+    expected, actual = clean(h1), clean(match.group(1).rstrip("."))
     return bool(expected and actual and expected[0] == actual[0])
 
 

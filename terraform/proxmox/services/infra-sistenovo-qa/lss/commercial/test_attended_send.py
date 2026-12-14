@@ -59,6 +59,8 @@ class AttendedSendTest(unittest.TestCase):
             self.assertFalse(attended_send.toast_recipient_matches("Invitation sent to Mariana García", "J. García"))
             self.assertFalse(attended_send.toast_recipient_matches("Invitation sent to Mariana García", "To Nguyen"))
             self.assertTrue(attended_send.toast_recipient_matches("Invitation sent to MARISA ALMAZOR LOPEZ.", "MARISA ALMAZOR LOPEZ"))
+            self.assertFalse(attended_send.toast_recipient_matches("Invitation sent to Françoise", "Fran"))
+            self.assertTrue(attended_send.toast_recipient_matches("Invitation sent to J. García", "J. García"))
             browser.close()
 
     def test_selectors_fill_note_and_verify_pending(self):
