@@ -1,3 +1,7 @@
+## Fase 7 · #416 · 14/12/2026 · Réplica 3 PACKS · BLOCKED en CT637
+
+[Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md). Comparación local de 42 nodos, 14 notas y 29 conexiones correcta. Falta acceso QA sin root para importar en inactivo y verificar desde n8n. Sin aceptación del PO ni cambios en producción.
+
 ## Fase 7 · [Paridad n8n #416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416) · IN PROGRESS
 
 13 de diciembre de 2026 (Europe/Madrid). [Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
