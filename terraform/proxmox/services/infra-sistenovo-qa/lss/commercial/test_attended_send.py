@@ -52,6 +52,10 @@ class AttendedSendTest(unittest.TestCase):
             self.assertFalse(attended_send.is_pending(page, target))
             page.locator("#toast").evaluate("e => e.style.display='block'")
             self.assertTrue(attended_send.is_pending(page, target))
+            ana_html = "<html><body><h1>Ana García</h1><main></main><div>Invitation sent to Mariana García</div></body></html>"
+            page.route("https://www.linkedin.com/in/ana", lambda route: route.fulfill(body=ana_html, content_type="text/html; charset=utf-8"))
+            page.goto("https://www.linkedin.com/in/ana")
+            self.assertFalse(attended_send.is_pending(page, "https://www.linkedin.com/in/ana"))
             browser.close()
 
     def test_selectors_fill_note_and_verify_pending(self):

@@ -98,12 +98,12 @@ def is_pending(page, url: str) -> bool:
         if button.is_visible() and PENDING_RE.search(button.inner_text() or ""):
             return True
     h1 = (page.locator("h1").first.inner_text() or "").strip()
-    name_tokens = [t for t in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{3,}", h1) if t.upper() not in {"DEL", "LAS", "LOS", "DE", "LA"}]
-    if not name_tokens:
+    first_name = next((t for t in re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{2,}", h1) if t.upper() not in {"DEL", "LAS", "LOS", "DE", "LA"}), None)
+    if not first_name:
         return False
     for toast in page.locator("text=/Invitation sent to|Invitación enviada a/i").all():
         text = toast.inner_text() or ""
-        if toast.is_visible() and any(re.search(r"\b" + re.escape(t) + r"\b", text, re.I) for t in name_tokens):
+        if toast.is_visible() and re.search(r"\b" + re.escape(first_name) + r"\b", text, re.I):
             return True
     return False
 
