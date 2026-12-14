@@ -5,9 +5,19 @@ from pathlib import Path
 
 import attended_send
 from playwright.sync_api import sync_playwright
+from types import SimpleNamespace
 
 
 class AttendedSendTest(unittest.TestCase):
+    def test_on_profile_rejects_redirect_and_already_pending(self):
+        target = "https://www.linkedin.com/in/laura"
+        fake = SimpleNamespace(url="https://example.org/in/laura")
+        self.assertFalse(attended_send.on_profile(fake, target))
+        fake.url = "https://user:pw@www.linkedin.com/in/laura"
+        self.assertFalse(attended_send.on_profile(fake, target))
+        fake.url = target + "/"
+        self.assertTrue(attended_send.on_profile(fake, target))
+
     def test_preflight_rejects_non_linkedin_or_blocked(self):
         base = dict(eligible=True, digest=sha256("Hola Laura".encode()).hexdigest(),
                     profile_url="https://www.linkedin.com/in/laura", message="Hola Laura")

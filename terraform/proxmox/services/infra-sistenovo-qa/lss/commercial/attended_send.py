@@ -31,15 +31,19 @@ TEXTAREA_SELECTORS = ('textarea[name="message"]', 'textarea[id*="custom-message"
 PENDING_RE = re.compile(r"pendiente|pending", re.I)
 
 
+def is_official_profile(url: str) -> bool:
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    return (parts.scheme == "https" and not parts.username and not parts.password
+            and (host == "linkedin.com" or host.endswith(".linkedin.com"))
+            and parts.path.startswith("/in/"))
+
+
 def validate_preflight(data: dict) -> tuple[str, str]:
     if not data.get("eligible") or not data.get("digest"):
         raise ValueError("CRM preflight does not allow sending this invitation")
     url = data.get("profile_url") or ""
-    parts = urlsplit(url)
-    host = parts.hostname or ""
-    if (parts.scheme != "https" or parts.username or parts.password
-            or not (host == "linkedin.com" or host.endswith(".linkedin.com"))
-            or not parts.path.startswith("/in/")):
+    if not is_official_profile(url):
         raise ValueError("Preflight profile_url is not an official LinkedIn /in/ profile")
     message = (data.get("message") or "").strip()
     if not message or len(message) > 300:
@@ -58,6 +62,8 @@ def first_visible(page, selectors):
 
 
 def on_profile(page, url: str) -> bool:
+    if not is_official_profile(page.url):
+        return False
     slug = urlsplit(url).path.rstrip("/").split("/")[-1].lower()
     return urlsplit(page.url).path.lower().rstrip("/") == f"/in/{slug}"
 
@@ -88,7 +94,7 @@ def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> 
             if not on_profile(page, url):
                 return {"sent": False, "reason": "unexpected_profile_redirect"}
             if is_pending(page):
-                return {"sent": True, "already_pending": True}
+                return {"sent": False, "already_pending": True}
             connect = first_visible(page, CONNECT_SELECTORS)
             if not connect:
                 return {"sent": False, "reason": "connect_unavailable"}
