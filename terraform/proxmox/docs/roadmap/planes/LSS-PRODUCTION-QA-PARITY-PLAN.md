@@ -917,3 +917,13 @@ Continuación desde `32e8619285aa8df76ddce579fa9c4e3b899af852` (PR #430,
   nota obligatoria y coincidente, confirmación humana en sesión visible y
   comprobación de `Pendiente` restringida a `.pvs-profile-actions` en el perfil exacto.
 - Pruebas: 9/9 unittest y 5/5 Vitest OK. UI y API actualizadas en CT637 QA (`healthy`).
+
+##### PR #430 · sesión CT620 expirada y ciclo de corrección validado · 14/12/2026
+
+- Comprobado `/feed/` con la configuración actual del worker en CT620: redirige a
+  `https://www.linkedin.com/login/?session_redirect=...`. La sesión `acc1` está
+  expirada; el envío automático queda detenido hasta que el PO vuelva a iniciar
+  sesión. No se intentó eludir el login ni modificar CT620.
+- Ciclo real en PostgreSQL de CT637 QA (con migración 32 y rollback):
+  reporte (1/10) → corrección (`AWAITING_MANUAL_ACTION`, 0/10) → reenvío con
+  nuevo ID (1/10). UI desplegada en QA con clave por intento.
