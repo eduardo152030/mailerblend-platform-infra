@@ -31,6 +31,9 @@ solo ante cambio. Para `ui.sh REVISION` usar el build Vite del commit con
 VITE_LSS_MANUAL_PILOT=1, VITE_CRM_UI_RUNTIME_AUTH=1 y VITE_CRM_UI_REVISION igual al SHA completo,
 en ui-REVISION, con version.json y runtime-auth.js vacío para el montaje
 privado. Scripts de API y UI admiten --rollback (para UI después del SHA).
+Para deploy.sh incluir en commercial/ el archivo linkedin_integrity.py de
+services/infra-composable-crm/api/app del mismo commit. Ejecutar
+bash check-pilot.sh en CT637 para validar con rollback sin envíos.
 Mantener backup y fuentes previas antes de actualizar la carpeta.
 
 Para n8n conservar la estructura de `lss/` con `apply_research_workflow.py`,

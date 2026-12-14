@@ -86,6 +86,8 @@ async def transition_lifecycle(conn, *, lead_id: UUID, dimension: str, new_state
         raise HTTPException(409, "Stale lifecycle version")
     if new_state not in transitions[row[column]]:
         raise HTTPException(409, f"Invalid {dimension} transition {row[column]} -> {new_state}")
+    if dimension == "relationship" and new_state == "ACCEPTED":
+        await require_pilot_invitation(conn, lead_id)
     if dimension == "qualification" and new_state == "QUALIFIED" and row["relationship_status"] != "REPLIED":
         raise HTTPException(409, "Qualification requires a replied relationship")
     if dimension == "meeting" and new_state == "BOOKED" and row["qualification_status"] != "QUALIFIED":
@@ -97,3 +99,23 @@ async def transition_lifecycle(conn, *, lead_id: UUID, dimension: str, new_state
     return await conn.fetchrow(
         f"""UPDATE linkedin_lead_lifecycle SET {column}=$2, version=version+1, updated_at=NOW()
             WHERE linkedin_lead_id=$1 RETURNING *""", lead_id, new_state)
+
+
+async def require_pilot_invitation(conn, lead_id: UUID):
+    # Manual pilot only. A corrected report cannot unlock an acceptance.
+    blocked = await conn.fetchval("""
+        SELECT EXISTS (
+            SELECT FROM linkedin_leads l
+            JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
+            WHERE l.id=$1 AND b.idempotency_key='pilot416-'||l.pack_candidate
+            AND NOT EXISTS (
+                SELECT FROM linkedin_action_events e
+                JOIN linkedin_approvals p ON p.id=e.approval_id
+                WHERE e.linkedin_lead_id=l.id AND p.linkedin_lead_id=l.id
+                AND p.action_type='INVITE' AND p.approved IS TRUE
+                AND e.event_type='USER_REPORTED_SENT' AND e.source='USER_REPORTED'
+                AND NOT EXISTS (SELECT FROM linkedin_action_events c
+                                WHERE c.supersedes_event_id=e.id)
+            ))""", lead_id)
+    if blocked:
+        raise HTTPException(409, "Report the actual invitation before confirming acceptance")

@@ -1,3 +1,9 @@
+## Fase 7 · #416 · 14/12/2026 · Piloto manual en CT637 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing). Interfaz f598ccc2 comprobada en Chromium con sesión CRM y tres plazas libres. En Profesionales confirmar la cuenta personal en LinkedIn y registrar un perfil real por pack. Aprobar el borrador en Approvals, copiarlo, abrir el perfil, enviar personalmente y registrar la acción. En Overview confirmar solo aceptaciones observadas. USER_REPORTED/UNVERIFIED indica envío declarado y HUMAN indica aceptación humana. Ninguno acredita verificación de LinkedIn.
+
+Contrato de alta y borrador compartido con n8n. Prueba transaccional en CT637 con tres packs, reintentos, conflictos, bloqueo sin envío y rollback. ADR-003 y #238 siguen vigentes. El worker de CT620 sigue en ejecución con Chromium y montaje de sesiones. No se consultaron sesiones ni se confirmó su validez. Cero envíos y cero consultas externas de enriquecimiento en esta ronda. El flujo n8n y el relay de Gemma siguen limitados a datos sintéticos. Pendientes la primera aceptación real, el contrato de investigación real y la validación de la propuesta. FORTALEZA solo conserva HTTP 400 sin causa verificable. Sin cambios en producción ni CT631.
+
 ## Fase 7 · #416 · 14/12/2026 · QA parcial · Comercial BLOCKED
 
 [Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md). Ejecución 31 en CT637 con tres contactos de prueba sin aceptación, cero enriquecimientos y cero envíos. Faltan una fuente autorizada de personas y la validación posterior a la aceptación. Open WebUI CT631 detenido por el PO. Producción sin cambios.

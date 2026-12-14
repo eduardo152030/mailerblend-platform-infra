@@ -6,6 +6,7 @@ import asyncio,uuid
 from types import SimpleNamespace
 from commercial import *
 from app.db import get_pool
+from app.linkedin_integrity import require_pilot_invitation
 async def check():
  pool=await get_pool()
  async with pool.acquire() as db:
@@ -19,6 +20,9 @@ async def check():
     receipt=await add_professional(p,db,a)
     assert receipt==await add_professional(p,db,a)
     assert await db.fetchval("SELECT count(*) FROM linkedin_approvals WHERE linkedin_lead_id=$1 AND action_type='INVITE' AND action_state='PENDING_REVIEW'",receipt['id'])==1
+    try: await require_pilot_invitation(db,receipt['id'])
+    except HTTPException as e: assert e.status_code==409
+    else: raise AssertionError
     p.company='CONFLICT'
     try: await add_professional(p,db,a)
     except HTTPException as e: assert e.status_code==409
