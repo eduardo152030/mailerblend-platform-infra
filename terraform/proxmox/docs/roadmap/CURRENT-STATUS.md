@@ -1,3 +1,7 @@
+## Fase 7 · #433 / #416 · 15/12/2026 · Descubrimiento híbrido Brave + Places · IN PROGRESS
+
+[Plan](planes/LSS-HYBRID-DISCOVERY-PLAN.md) · Brave Search API configurada en CT637 QA (`/opt/lss-qa/brave.env` 0600, temporal WSL eliminado). Nodo `Hybrid Discovery` añadido a `Lss3Packs416v1` y refresco automático cada 6 h (`lss-hybrid-discovery.timer`). Piloto automático de 3 nuevos profesionales reales (1 GUARDIAN, 1 MOTOR, 1 FORTALEZA) importados en CRM QA con plantilla A/B/C preaprobada y 0 envíos nuevos; Marisa, Yago y Carlos intactos. Coste marginal 0,00 € dentro de la capa gratuita. Producción sin cambios.
+
 ## Fase 7 · #416 · 14/12/2026 · Preaprobación A/B y runner Playwright · IN PROGRESS
 
 [PR #430](https://github.com/eduardo152030/mailerblend-platform-infra/pull/430) · Las invitaciones iniciales A/B/C quedan preaprobadas automáticamente por política del PO. `attended_send.py --queue --watch --confirm-send` procesa la cola del CRM en un navegador visible (`Abrir perfil → More → Connect → Add a note → Send → verificar Pendiente → actualizar CRM`), respetando 10/día y 50/semana L–V sin flags anti-detección. La sesión `acc1` de CT620 fue invalidada por LinkedIn (eliminación de `li_at` a las 20:45 UTC); el login personal se realiza una vez en la ventana del runner (`--login-first`). Producción sin cambios.

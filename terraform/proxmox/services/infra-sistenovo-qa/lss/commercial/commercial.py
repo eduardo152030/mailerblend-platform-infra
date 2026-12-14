@@ -1,7 +1,10 @@
 """QA-only service contract. Human decisions stay on the authenticated CRM UI."""
+import datetime
 import os
 import json
+from pathlib import Path
 from discovery import matches, normalize
+import hybrid_discovery
 from app.linkedin_import import run_import
 from pydantic import BaseModel, StrictBool
 from app.linkedin_identity import canonical_linkedin_url
@@ -536,6 +539,61 @@ async def attended_result(result: AttendedResult, db=Depends(get_db)):
         await transition_lifecycle(db, lead_id=approval["linkedin_lead_id"], dimension="manual_action",
                                    new_state="USER_REPORTED_SENT", authority="SYSTEM")
     return {"id": event["id"], "replay": False}
+
+
+@router.post("/hybrid-discover/{pack}")
+async def hybrid_discover(pack: Pack, db=Depends(get_db)):
+    """Bounded hybrid discovery (Google Places + Brave Search) for one pack; no sends."""
+    budget = (await limits(db))["invites"]
+    if not budget["can_send"]:
+        raise HTTPException(409, "Weekly or daily invitation budget exhausted")
+    today = datetime.date.today().isoformat()
+    created_today = await db.fetchval("""
+        SELECT count(*) FROM linkedin_leads WHERE score_breakdown->>'discovery'='hybrid'
+        AND created_at >= $1""", datetime.datetime.fromisoformat(today).replace(tzinfo=datetime.timezone.utc))
+    if created_today >= 3:
+        return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today}
+    ctx = await context(pack, db)
+    cache_file = Path(f"/run/discovery-cache/{pack}.json")
+    if not cache_file.exists():
+        raise HTTPException(503, "Hybrid discovery cache not refreshed yet")
+    cached = json.loads(cache_file.read_text(encoding="utf-8"))
+    found, metrics = cached.get("candidates", []), cached.get("metrics", {})
+    blocked = await exclusions(db)
+    for row in found:
+        if not matches(pack, ctx["query"], row):
+            continue
+        try:
+            url = canonical_linkedin_url(row["linkedin_url"])
+        except ValueError:
+            continue
+        if url.endswith(("/.", "/..")) or "/lss-" in url or url in blocked:
+            continue
+        if await db.fetchval("SELECT EXISTS(SELECT 1 FROM linkedin_leads WHERE canonical_url=$1)", url):
+            continue
+        if not all(isinstance(row.get(k), str) and 1 < len(row[k].strip()) <= 100 and not set("{}<>").intersection(row[k])
+                   for k in ("full_name", "title", "company", "industry")):
+            continue
+        async with db.transaction():
+            variant = "C" if normalize(row["title"]) in ("fundador", "fundadora", "socio", "socia") else "B"
+            data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
+                        linkedin_url=url, pack_candidate=pack, segment="S416_" + variant)
+            score = {"discovery": "hybrid", "source": row["source"], "query": ctx["query"],
+                     "corporate_url": row["corporate_url"], "role": True, "sector": True, "city": True,
+                     "size": row["size"], "brave_queries": metrics["brave_queries"], "places_calls": metrics["places_calls"],
+                     "verified_at": today}
+            receipt = await run_import(db, leads=[data], auto_classify=False,
+                idempotency_key=f"hybrid416-{pack}-{today}-{url.rsplit('/', 1)[-1][:40]}",
+                actor_identity="service:hybrid416", auto_classify_pack=lambda _: pack,
+                calculate_score=lambda *_: {"score": 80, "breakdown": score})
+            if receipt["duplicates"]:
+                continue
+            item = dict(data, id=UUID(receipt["imported_ids"][0]), pack=pack)
+            await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}",
+                                provenance=f"Hybrid · Brave Search + Google Places · {row['corporate_url'] or 'web pública'}")
+            return {"pack": pack, "state": "DISCOVERED", "lead_id": str(item["id"]), "variant": variant,
+                    "source": row["source"], "metrics": metrics}
+    return {"pack": pack, "state": "NO_MATCH", "candidates_evaluated": len(found), "metrics": metrics}
 
 
 app.include_router(router)

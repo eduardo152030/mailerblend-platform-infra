@@ -102,3 +102,7 @@ La aprobación comercial posterior y la acción manual son contratos separados.
 - `migration_30`: pendiente de backup/apply/no-op verification en QA integrado.
 - `acceptance`: pendiente de auth, replay, conflicto, atomicidad, concurrencia,
   provenance y browser. La evidencia desechable actual es 25/25 PostgreSQL tests.
+
+## Descubrimiento híbrido QA (#433)
+
+`POST /v1/linkedin-sourcing/service/hybrid-discover/{pack}` (mismo token `X-LinkedIn-Import-Token`) consume la caché validada por `hybrid_discovery.py --refresh` en el host de CT637 (systemd timer `lss-hybrid-discovery.timer` cada 6 h, tope 12 consultas Brave/día y 3 Places/día). El nodo `Hybrid Discovery` de `Lss3Packs416v1` se ejecuta tras `CRM pilot status` cuando el slot inicial del pack ya está ocupado, importa como máximo 3 profesionales nuevos/día y genera la plantilla A/B/C preaprobada sin enviar invitaciones. Detalles y costes en [LSS-HYBRID-DISCOVERY-PLAN.md](../../roadmap/planes/LSS-HYBRID-DISCOVERY-PLAN.md).

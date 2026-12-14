@@ -122,13 +122,17 @@ return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
         queryParameters=deepcopy(nodes[42]["parameters"]["queryParameters"]))
     chain(14, 52, 42)
     links[gate["name"]]["main"].append([{"node": status["name"], "type": "main", "index": 0}])
-    chain(53, 15)
+    hybrid = deepcopy(nodes[10])
+    hybrid.update(name="Hybrid Discovery", position=[1120, -400], id="b1c3d5e7-9f21-4a6b-8c3d-2e4f6a8b0c1d")
+    nodes.append(hybrid)
+    request(len(nodes) - 1, "=" + BASE + "hybrid-discover/{{ $json.pack }}")
+    chain(53, len(nodes) - 1, 15)
     for i, text in {
         0:"## QA · Tres packs\nFuentes autorizadas → selección y borrador → envío asistido → aceptación → investigación. Piloto CRM o prueba sintética.",
         6:"## Límites CRM\nMáx. 10 solicitudes/día en total entre GUARDIAN, MOTOR y FORTALEZA. Sin investigación antes de aceptar.",
         11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
-        17:"## Descubrimiento\nSelección automática CRM con consentimiento e importación manual. Wikidata desactivado. Sin scraping.",
+        17:"## Descubrimiento híbrido\nGoogle Places + Brave Search + web corporativa pública; CRM con consentimiento e importación manual. Wikidata opt-in. Sin scraping de LinkedIn.",
         25:"## Invitación A/B preaprobada\nPolítica PO 14/12/2026: plantilla A/B/C de invitación queda aprobada automáticamente y lista para Playwright.",
         27:"## Cola Playwright\nRunner visible: Abrir perfil → More → Connect → Add a note → Send → verificar Pendiente → actualizar CRM. Máx. 10/día y 50/semana L–V.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."
