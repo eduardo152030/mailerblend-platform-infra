@@ -515,15 +515,16 @@ async def attended_result(result: AttendedResult, db=Depends(get_db)):
             raise HTTPException(409, "Invitation is no longer eligible or digest mismatch")
         approval = await db.fetchrow("SELECT linkedin_lead_id FROM linkedin_approvals WHERE id=$1", result.approval_id)
         try:
-            event = await record_event(
-                db, lead_id=approval["linkedin_lead_id"], actor_id=ACTOR, event_type="USER_REPORTED_SENT",
-                source="USER_REPORTED", verification_status="UNVERIFIED", approval_id=result.approval_id,
-                idempotency_key=f"ct620-attended:{result.approval_id}:{uuid4()}",
-                payload={"executor": "ct620-playwright", "pending_verified": True,
-                         "digest": result.digest, "evidence_ref": result.evidence_ref})
+            async with db.transaction():
+                event = await record_event(
+                    db, lead_id=approval["linkedin_lead_id"], actor_id=ACTOR, event_type="USER_REPORTED_SENT",
+                    source="USER_REPORTED", verification_status="UNVERIFIED", approval_id=result.approval_id,
+                    idempotency_key=f"ct620-attended:{result.approval_id}:{uuid4()}",
+                    payload={"executor": "ct620-playwright", "pending_verified": True,
+                             "digest": result.digest, "evidence_ref": result.evidence_ref})
         except UniqueViolationError:
             existing = await db.fetchrow("""
-                SELECT id FROM linkedin_action_events WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
+                SELECT id FROM linkedin_action_events e WHERE approval_id=$1 AND event_type='USER_REPORTED_SENT'
                 AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id)""",
                 result.approval_id)
             if existing:
