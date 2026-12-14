@@ -2,6 +2,7 @@
 
 **Estado:** QA_DEPLOYED — READY_FOR_OWNER_TESTING
 **Fase:** 7 · [Issue #433](https://github.com/eduardo152030/mailerblend-platform-infra/issues/433) · Part of #416
+**PR:** [#434](https://github.com/eduardo152030/mailerblend-platform-infra/pull/434)
 **Rama / worktree:** `ops/lss-416-hybrid-discovery` · `/tmp/lss416-discovery`
 **Base SHA:** `cefb836da89175e197963f7b07c0bd9b592e1e14`
 
@@ -40,4 +41,6 @@
 - [x] 3 nuevos profesionales reales (1 por pack) importados desde caché Brave/Places vía el contrato del workflow.
 - [x] Deduplicación y tope diario verificados (`DAILY_DISCOVERY_CAP` al reintentar).
 - [x] 14 pruebas unitarias locales (`test_hybrid_discovery.py`, `test_workflow.py`, `test_attended_send.py`).
-- [ ] Revisión independiente Codex y CI en verde antes de fusionar.
+- [x] Revisión independiente Codex ronda inicial (`2043a653`): CHANGES_REQUESTED con 3 HIGH y 5 MEDIUM.
+- [x] Correcciones `review-01`: método POST explícito, bloqueo `pg_advisory_xact_lock` para el tope diario, verificación estricta de identidad en 2ª consulta, validación de caché (48 h, pack y query) con escritura atómica, nodo condicional `Pilot Slot Occupied?`, rollback del timer, `flock` en ledger y rechazo de redirecciones/URLs no estrictas.
+- [ ] Revisión Codex del SHA corregido y fusión autorizada.
