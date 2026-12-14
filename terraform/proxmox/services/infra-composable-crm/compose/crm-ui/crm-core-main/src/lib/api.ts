@@ -378,8 +378,9 @@ export const lssLifecycle = {
     }),
 };
 
-export type PilotLead = Pick<SourcingLead, "id" | "full_name" | "company" | "linkedin_url" | "pack_candidate"> &
-  { manual_action_status: string; relationship_status: string };
+export type PilotLead = Pick<SourcingLead, "title" | "id" | "full_name" | "company" | "linkedin_url" | "pack_candidate"> &
+  { manual_action_status: string; relationship_status: string; origin?: string; employees?: string;
+    person_ref?: string; org_ref?: string };
 const pilotPath = "/linkedin-sourcing/manual-pilot";
 export const manualPilot = {
   criteria: () => request<Array<{ pack: string; query: string; profile: string; title: string }>>(pilotPath + "/criteria"),

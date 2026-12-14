@@ -34,9 +34,13 @@ export default function ManualPilot() {
   const current = available.includes(pack) ? pack : available[0];
   const guide = criteria.data.find(row => row.pack === current);
   return <section className="max-w-3xl space-y-4 py-4">
-    <h2 className="text-xl font-semibold">Invitaciones manuales · {list.data.length} de 3 perfiles</h2>
+    <h2 className="text-xl font-semibold">Profesionales · {list.data.length} de 3 perfiles</h2>
+    <p>Ejecuta <a className="underline" target="_blank" rel="noopener noreferrer"
+      href="https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1">3 PACKS en n8n QA</a> para buscar y preparar una invitación por pack.</p>
+    <Button variant="outline" disabled={list.isFetching} onClick={() => list.refetch()}>Actualizar resultados</Button>
+    <p>Antes de aprobar, comprueba el cargo, el perfil y el encaje de la empresa. Las referencias públicas pueden estar desactualizadas.</p>
     <p>Abre <a className="underline" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener noreferrer">tu LinkedIn</a> y comprueba la cuenta activa. El CRM no accede a tu sesión.</p>
-    {available.length > 0 && <form key={current} className="space-y-3 rounded-lg border p-4"
+    {available.length > 0 && <details><summary className="cursor-pointer">Alta manual opcional</summary><form key={current} className="space-y-3 rounded-lg border p-4"
       onSubmit={event => {
         event.preventDefault();
         if (checked && !add.isPending)
@@ -67,11 +71,20 @@ export default function ManualPilot() {
       <label className="block"><input type="checkbox" checked={checked} required onChange={e => confirm(e.target.checked)} /> He comprobado mi sesión, el perfil y su encaje con el pack.</label>
       <Button disabled={!checked || add.isPending}>Guardar y revisar borrador</Button>
       {add.isError && <p role="alert">No se pudo guardar. Revisa el enlace /in/, el pack, los límites y si el perfil ya existe.</p>}
-    </form>}
+    </form></details>}
     <p>En Approvals, aprueba y copia el texto. Envía la invitación personalmente en LinkedIn y registra el envío. Solo cuando veas la aceptación, confírmala en Overview.</p>
     <p className="text-sm text-muted-foreground">Son declaraciones humanas sin verificación automática de LinkedIn. La investigación externa está pendiente.</p>
     {list.data.map(row => <div key={row.id} className="flex items-center justify-between rounded border p-3">
       <div>{row.pack_candidate} · {row.full_name} · {row.company}
+        <p>{row.title} · {row.origin || "Manual"} · {row.employees ? row.employees + " empleados" : "Tamaño por confirmar"}</p>
+        <div className="flex flex-wrap gap-3 text-sm underline">
+          {row.linkedin_url && /^https:\/\/www\.linkedin\.com\/in\/[a-z0-9._~-]+$/.test(row.linkedin_url) &&
+            <a target="_blank" rel="noopener noreferrer" href={row.linkedin_url}>Perfil</a>}
+          {[row.person_ref, row.org_ref].map((id, i) => id && /^Q[0-9]+$/.test(id) &&
+            <a key={id} target="_blank" rel="noopener noreferrer" href={"https://www.wikidata.org/wiki/" + id}>
+              {i ? "Fuente de empresa" : "Fuente del perfil"}
+            </a>)}
+        </div>
         <p className="text-sm">{row.manual_action_status} · {row.relationship_status}</p>
       </div>
       <Button variant="outline" onClick={() => select(row.id)}>Revisar ficha</Button>

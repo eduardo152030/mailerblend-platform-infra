@@ -117,7 +117,9 @@ return [{json:{...result,manual_only:true}}];""")
     status = deepcopy(nodes[10])
     status.update(name="CRM pilot status", position=[880, -400], id="7beb2ebd-7a82-48bc-809c-08f739ff6fbe")
     nodes.extend([gate, status])
-    request(53, "=" + BASE + "pilot/{{ $json.pack }}")
+    request(53, "=" + BASE + "people/{{ $json.pack }}")
+    nodes[53]["parameters"].update(method="POST", sendQuery=True,
+        queryParameters=deepcopy(nodes[42]["parameters"]["queryParameters"]))
     chain(14, 52, 42)
     links[gate["name"]]["main"].append([{"node": status["name"], "type": "main", "index": 0}])
     chain(53, 15)
@@ -126,7 +128,7 @@ return [{json:{...result,manual_only:true}}];""")
         6:"## Límites CRM\nSin investigación antes de aceptar.",
         11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
-        17:"## Descubrimiento\nEl piloto consulta el estado de cada pack en CRM. Sin scraping.",
+        17:"## Descubrimiento\nSelección automática CRM y Wikidata. Sin scraping.",
         25:"## Revisión humana\nNinguna invitación automática.",
         27:"## Contacto manual\nNo contactar a los perfiles de prueba.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."

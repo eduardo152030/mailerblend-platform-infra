@@ -15,6 +15,8 @@ async def check():
   try:
    a=SimpleNamespace(subject=uuid.uuid4())
    assert await db.fetchval("select current_database()")=='lss_crm_qa'
+   if await db.fetchval("SELECT EXISTS(SELECT FROM linkedin_import_batches WHERE idempotency_key LIKE 'pilot416-%')"):
+    raise SystemExit("Empty pilot required")
    for pack in ('GUARDIAN','MOTOR','FORTALEZA'):
     p=Professional(title='QA TEST',entrepreneur_barcelona=pack=='MOTOR',full_name='QA CONTRACT',company='TEST ONLY',linkedin_url='https://www.linkedin.com/in/qa-test-only-'+str(uuid.uuid4()),pack_candidate=pack,profile_confirmed=True)
     receipt=await add_professional(p,db,a)

@@ -71,3 +71,15 @@ class TestCommercial(unittest.TestCase):
         self.assertEqual(pilot[0]["node"], "CRM pilot status")
         self.assertEqual(edges["CRM pilot status"]["main"][0][0]["node"], "Delay")
         self.assertEqual(edges["Delay"]["main"][0][0]["node"], "Loop Packs")
+
+    def test_auto_contract(self):
+        import discovery
+        node = workflow.build()["nodes"][53]["parameters"]
+        self.assertIn("/people/", node["url"])
+        self.assertEqual(node["method"], "POST")
+        q = '(CEO OR COO) AND (servicios OR agencia) AND Barcelona'
+        row = dict(title="CEO", industry="Servicios", size=12)
+        self.assertTrue(discovery.matches("MOTOR", q, row))
+        self.assertFalse(discovery.matches("MOTOR", q, dict(row, size=30)))
+        self.assertFalse(discovery.matches("MOTOR", q.replace('Barcelona','Madrid'), row))
+        self.assertFalse(discovery.matches("MOTOR", q, dict(row, title="Sales")))

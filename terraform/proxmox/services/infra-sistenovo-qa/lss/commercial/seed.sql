@@ -44,4 +44,6 @@ Soy Eduardo, de Sistenovo. Siempre es un placer conectar con otros empresarios d
 ¡Encantado de coincidir por aquí!')) v(variant,msg)
 ON CONFLICT(template_name) DO UPDATE SET template_text=excluded.template_text,is_active=true
 WHERE linkedin_invite_templates.template_text IS DISTINCT FROM excluded.template_text OR NOT linkedin_invite_templates.is_active;
+CREATE TABLE IF NOT EXISTS lss416_reference (pack text PRIMARY KEY CHECK(pack IN ('GUARDIAN','MOTOR','FORTALEZA')), query text NOT NULL, data jsonb NOT NULL, expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS lss416_fixture (pack text PRIMARY KEY CHECK(pack IN ('GUARDIAN','MOTOR','FORTALEZA')), accepted_at timestamptz, expires_at timestamptz NOT NULL);
 COMMIT;

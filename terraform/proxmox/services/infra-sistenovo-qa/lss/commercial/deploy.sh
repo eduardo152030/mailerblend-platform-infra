@@ -20,9 +20,13 @@ docker exec "$db" pg_dump -U postgres -Fc lss_crm_qa > "$backup"
 docker exec -i "$db" pg_restore --list < "$backup" >/dev/null
 echo "Verified $backup"
 docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U postgres -d lss_crm_qa < "$dir/seed.sql"
-export COMMERCIAL_REVISION=$(cat "$dir/commercial.py" "$dir/linkedin_integrity.py" | sha256sum | cut -d' ' -f1)
+export COMMERCIAL_REVISION=$(cat "$dir/discovery.py" "$dir/commercial.py" "$dir/linkedin_integrity.py" | sha256sum | cut -d' ' -f1)
 if ! "${compose[@]}" -f "$dir/compose.yml" up -d --pull never --no-deps --wait --wait-timeout 60 crm-api; then
   "${compose[@]}" up -d --no-deps --pull never --wait crm-api
   exit 1
 fi
 docker exec "$api" python -c "import urllib.request,json; assert '/v1/linkedin-sourcing/service/limits' in json.load(urllib.request.urlopen('http://localhost:8080/openapi.json'))['paths']"
+# Refresh only on explicit commercial QA release, never during ordinary fixture deployments.
+if [[ ${1:-} == --discover ]]; then
+  python3 "$dir/discovery.py"
+fi
