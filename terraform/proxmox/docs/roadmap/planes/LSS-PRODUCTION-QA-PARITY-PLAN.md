@@ -905,3 +905,15 @@ Continuación desde `32e8619285aa8df76ddce579fa9c4e3b899af852` (PR #430,
   Ninguno se registra como enviado hasta que el PO confirme el envío real.
 - **Pruebas:** `test_workflow.py` + `test_attended_send.py` 9/9 OK; Vitest
   `LeadDetailApprovals` 5/5 OK. Desplegado en CT637 QA (`crm-api` healthy).
+
+##### PR #430 · endurecimiento previo al piloto real · 14/12/2026
+
+- Clave de idempotencia por intento de envío en `LeadDetailApprovals.tsx` para
+  permitir reenviar desde la UI tras corregir un reporte falso.
+- `report_manual_action` y `correct_event` ignoran/bloquean eventos ya corregidos;
+  `correct_event` bloquea doble corrección y serializa con otros envíos vigentes.
+- `attended_send.py`: dominio estricto `linkedin.com`/`*.linkedin.com` sin
+  credenciales embebidas, verificación de digest SHA-256 del texto aprobado,
+  nota obligatoria y coincidente, confirmación humana en sesión visible y
+  comprobación de `Pendiente` restringida a `.pvs-profile-actions` en el perfil exacto.
+- Pruebas: 9/9 unittest y 5/5 Vitest OK. UI y API actualizadas en CT637 QA (`healthy`).

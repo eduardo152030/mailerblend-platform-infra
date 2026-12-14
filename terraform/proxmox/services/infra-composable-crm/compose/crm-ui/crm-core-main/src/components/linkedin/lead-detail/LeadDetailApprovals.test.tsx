@@ -77,7 +77,7 @@ describe("human approval workspace", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("USER_REPORTED/UNVERIFIED");
     expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({
       linkedin_lead_id: lead.id, approval_id: approval.id,
-      idempotency_key: `approval:${approval.id}:user-reported:v1`,
+      idempotency_key: expect.stringMatching(new RegExp(`^approval:${approval.id}:user-reported:`)),
     }));
     expect(reportMock.mock.calls[0][0]).not.toHaveProperty("source");
     expect(reportMock.mock.calls[0][0]).not.toHaveProperty("verification_status");
@@ -118,7 +118,7 @@ describe("human approval workspace", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Aprobar contenido exacto" })).not.toBeInTheDocument());
   });
 
-  it("uses the same idempotency key after a workspace reload", async () => {
+  it("generates a fresh attempt key after reload so a corrected report can be re-sent", async () => {
     renderWorkspace(approved);
     fireEvent.click(screen.getByRole("button", { name: "Registrar acción realizada" }));
     await screen.findByRole("status");
@@ -126,7 +126,7 @@ describe("human approval workspace", () => {
     renderWorkspace(approved);
     fireEvent.click(screen.getByRole("button", { name: "Registrar acción realizada" }));
     await screen.findByRole("status");
-    expect(reportMock.mock.calls[0][0].idempotency_key).toBe(reportMock.mock.calls[1][0].idempotency_key);
+    expect(reportMock.mock.calls[0][0].idempotency_key).not.toBe(reportMock.mock.calls[1][0].idempotency_key);
     expect(reportMock).toHaveBeenCalledTimes(2);
   });
 });

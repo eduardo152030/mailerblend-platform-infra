@@ -7,8 +7,10 @@ after CRM preflight (`/manual-pilot/ready/{approval_id}`) and the operator must
 confirm before clicking Send. Returns success only when LinkedIn shows Pending.
 """
 import argparse
+from hashlib import sha256
 import json
 import re
+import sys
 from urllib.parse import urlsplit
 
 CONNECT_SELECTORS = (
@@ -34,11 +36,16 @@ def validate_preflight(data: dict) -> tuple[str, str]:
         raise ValueError("CRM preflight does not allow sending this invitation")
     url = data.get("profile_url") or ""
     parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname.endswith("linkedin.com") or not parts.path.startswith("/in/"):
-        raise ValueError("Preflight profile_url is not a LinkedIn /in/ profile")
+    host = parts.hostname or ""
+    if (parts.scheme != "https" or parts.username or parts.password
+            or not (host == "linkedin.com" or host.endswith(".linkedin.com"))
+            or not parts.path.startswith("/in/")):
+        raise ValueError("Preflight profile_url is not an official LinkedIn /in/ profile")
     message = (data.get("message") or "").strip()
     if not message or len(message) > 300:
         raise ValueError("Approved invitation note must be 1..300 characters")
+    if sha256(message.encode("utf-8")).hexdigest() != data["digest"]:
+        raise ValueError("Preflight message does not match the approved digest")
     return url, message
 
 
@@ -50,8 +57,13 @@ def first_visible(page, selectors):
     return None
 
 
+def on_profile(page, url: str) -> bool:
+    slug = urlsplit(url).path.rstrip("/").split("/")[-1].lower()
+    return urlsplit(page.url).path.lower().rstrip("/") == f"/in/{slug}"
+
+
 def is_pending(page) -> bool:
-    for button in page.locator(".pvs-profile-actions button, main button").all():
+    for button in page.locator(".pvs-profile-actions button").all():
         if button.is_visible() and PENDING_RE.search(button.inner_text() or ""):
             return True
     return False
@@ -73,6 +85,8 @@ def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> 
             page.wait_for_timeout(1500)
             if "/login" in page.url or "/authwall" in page.url:
                 return {"sent": False, "reason": "login_required"}
+            if not on_profile(page, url):
+                return {"sent": False, "reason": "unexpected_profile_redirect"}
             if is_pending(page):
                 return {"sent": True, "already_pending": True}
             connect = first_visible(page, CONNECT_SELECTORS)
@@ -80,14 +94,22 @@ def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> 
                 return {"sent": False, "reason": "connect_unavailable"}
             connect.click()
             note = first_visible(page, NOTE_SELECTORS)
-            if note:
-                note.click()
-                box = first_visible(page, TEXTAREA_SELECTORS)
-                if not box:
-                    return {"sent": False, "reason": "note_box_missing"}
-                box.fill(message)
+            if not note:
+                return {"sent": False, "reason": "add_note_unavailable"}
+            note.click()
+            box = first_visible(page, TEXTAREA_SELECTORS)
+            if not box:
+                return {"sent": False, "reason": "note_box_missing"}
+            box.fill(message)
+            if box.input_value().strip() != message:
+                return {"sent": False, "reason": "note_mismatch"}
             if not confirm_send:
-                return {"sent": False, "reason": "prepared_for_operator"}
+                sys.stderr.write("Revisa destinatario y nota en el navegador. Pulsa Enviar allí y confirma aquí (Enter) para verificar.\n")
+                sys.stderr.flush()
+                input()
+                if not on_profile(page, url) or not is_pending(page):
+                    return {"sent": False, "reason": "pending_not_verified"}
+                return {"sent": True, "already_pending": False}
             send = first_visible(page, (
                 'button[aria-label*="Send invitation"]',
                 'button[aria-label*="Enviar invitación"]',
@@ -100,7 +122,7 @@ def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> 
                 return {"sent": False, "reason": "send_button_missing"}
             send.click()
             page.wait_for_timeout(2000)
-            if not is_pending(page):
+            if not on_profile(page, url) or not is_pending(page):
                 return {"sent": False, "reason": "pending_not_verified"}
             return {"sent": True, "already_pending": False}
         finally:

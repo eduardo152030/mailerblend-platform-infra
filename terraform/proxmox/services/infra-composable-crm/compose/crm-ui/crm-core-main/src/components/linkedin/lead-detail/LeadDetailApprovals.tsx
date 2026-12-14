@@ -29,6 +29,7 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
   const [reported, setReported] = useState<SourcingActionEvent | null>(null);
   const [copied, setCopied] = useState(false);
   const operationLock = useRef(false);
+  const reportAttempt = useRef(globalThis.crypto.randomUUID());
   const [operationPending, setOperationPending] = useState(false);
   const approve = useLSSApproveApproval();
   const reject = useLSSRejectApproval();
@@ -51,6 +52,7 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
   const selectedDigest = selected?.draft_digest;
 
   useEffect(() => {
+    reportAttempt.current = globalThis.crypto.randomUUID();
     setText(selectedText);
     setReported(null);
     setCopied(false);
@@ -99,7 +101,7 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
       linkedin_lead_id: lead.id,
       approval_id: selected.id,
       occurred_at: new Date().toISOString(),
-      idempotency_key: `approval:${selected.id}:user-reported:v1`,
+      idempotency_key: `approval:${selected.id}:user-reported:${reportAttempt.current}`,
       correlation_id: globalThis.crypto.randomUUID(),
       notes: "Acción manual declarada por el usuario; sin verificación externa",
     }, { onSuccess: setReported, onSettled: endOperation });

@@ -1,3 +1,4 @@
+from hashlib import sha256
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,10 +9,14 @@ from playwright.sync_api import sync_playwright
 
 class AttendedSendTest(unittest.TestCase):
     def test_preflight_rejects_non_linkedin_or_blocked(self):
-        base = dict(eligible=True, digest="abc", profile_url="https://www.linkedin.com/in/laura", message="Hola Laura")
+        base = dict(eligible=True, digest=sha256("Hola Laura".encode()).hexdigest(),
+                    profile_url="https://www.linkedin.com/in/laura", message="Hola Laura")
         self.assertEqual(attended_send.validate_preflight(base), (base["profile_url"], "Hola Laura"))
         for bad in (dict(base, eligible=False), dict(base, profile_url="https://example.com/in/laura"),
-                    dict(base, message=""), dict(base, message="x" * 301)):
+                    dict(base, profile_url="https://notlinkedin.com/in/laura"),
+                    dict(base, profile_url="https://user:pw@www.linkedin.com/in/laura"),
+                    dict(base, message=""), dict(base, message="x" * 301),
+                    dict(base, message="Otro texto")):
             with self.assertRaises(ValueError):
                 attended_send.validate_preflight(bad)
 
@@ -21,7 +26,7 @@ class AttendedSendTest(unittest.TestCase):
         <div id="m" style="display:none">
         <button class="note-btn" onclick="document.getElementById('t').style.display='block'">Añadir nota</button>
         <textarea id="t" name="message" style="display:none"></textarea>
-        <button class="send-btn" onclick="this.innerText='Pendiente'">Enviar invitación</button>
+        <button class="send-btn" onclick="document.querySelector('.connect-btn').innerText='Pendiente'">Enviar invitación</button>
         </div></main></body></html>"""
         with tempfile.TemporaryDirectory() as tmp:
             page_file = Path(tmp) / "profile.html"
