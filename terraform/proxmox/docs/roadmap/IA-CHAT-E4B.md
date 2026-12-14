@@ -75,3 +75,5 @@ de páginas compartidas. Latencia hasta recibir la respuesta completa.
 Reaplicación sin cambios de preset, unidad ni PID. Para repetir la prueba
 externa al backend, ejecutar dentro de CT630 `python3 bench-vision.py shared`
 con el script del repositorio. Revisión e integración pendientes.
+
+[PR #432](https://github.com/eduardo152030/mailerblend-platform-infra/pull/432) · pendiente de revisión.
