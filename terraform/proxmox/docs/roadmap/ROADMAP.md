@@ -1,3 +1,11 @@
+## Fase 7 · #416 · 14/12/2026 · Piloto asistido · IN PROGRESS
+
+Tras [#429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429), CT637 QA e810ee23. [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales → MOTOR y FORTALEZA → Revisar ficha → Approvals. Dos textos B aprobados. Copiar texto aprobado, abrir el perfil, comprobar cuenta, identidad y ausencia de invitación previa. Enviar personalmente desde LinkedIn y pulsar «Ya envié la invitación» solo después del envío. Confirmar aceptación únicamente cuando se observe en la red.
+
+Cupo global según registros CRM de los tres packs en Europe/Madrid. Hoy 0/10 y semana 0/50. Prueba de calendario en CT637 con fines de semana, límites y CET/CEST. Chromium aislado verificó ambos enlaces y copia exacta sin abrir LinkedIn. Presupuesto y controles habilitados en ambas fichas al verificar. No hay envío ni aceptación registrados. La compuerta de investigación devuelve false para ambas. El piloto publica la elegibilidad tras envío y aceptación vigentes, sigue pendiente la ejecución de investigación real.
+
+CT620 expone salud y configuración. No certifica una sesión personal activa. Sin automatizar LinkedIn, acceder a cookies, modificar CT620 o CT631 ni consumir APIs de enriquecimiento. El presupuesto de CRM no observa acciones externas hasta que se registran.
+
 ## Fase 7 · #416 · 14/12/2026 · QA_DEPLOYED — READY_FOR_OWNER_TESTING
 
 [PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · Desplegado en CT637 QA: `DAILY_INVITES_GLOBAL=10` global compartido entre GUARDIAN, MOTOR y FORTALEZA con reinicio por día civil `Europe/Madrid`. Workflow `Lss3Packs416v1` actualizado e inactivo; CRM UI y API `healthy`. Verificado circuito completo y bloqueo de investigación/mensajes hasta aceptación válida. Producción sin cambios.

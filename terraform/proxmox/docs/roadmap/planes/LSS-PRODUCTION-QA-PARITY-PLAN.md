@@ -868,3 +868,11 @@ cambios (2 HIGH, 1 MEDIUM, 1 LOW). Remediados sin ampliar alcance:
 
 ### #416 · Piloto asistido tras #429
 Inicio a1bebf80092bb1f7b7296e676b7947594f940dec en /tmp/lss416-assisted, ops/lss-416-assisted. Cupo común de 10 diarias y 50 semanales, lunes a viernes de Madrid. Operación humana con propuestas aprobadas.
+
+## Fase 7 · #416 · 14/12/2026 · Piloto asistido · IN PROGRESS
+
+Tras [#429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429), CT637 QA e810ee23. [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales → MOTOR y FORTALEZA → Revisar ficha → Approvals. Dos textos B aprobados. Copiar texto aprobado, abrir el perfil, comprobar cuenta, identidad y ausencia de invitación previa. Enviar personalmente desde LinkedIn y pulsar «Ya envié la invitación» solo después del envío. Confirmar aceptación únicamente cuando se observe en la red.
+
+Cupo global según registros CRM de los tres packs en Europe/Madrid. Hoy 0/10 y semana 0/50. Prueba de calendario en CT637 con fines de semana, límites y CET/CEST. Chromium aislado verificó ambos enlaces y copia exacta sin abrir LinkedIn. Presupuesto y controles habilitados en ambas fichas al verificar. No hay envío ni aceptación registrados. La compuerta de investigación devuelve false para ambas. El piloto publica la elegibilidad tras envío y aceptación vigentes, sigue pendiente la ejecución de investigación real.
+
+CT620 expone salud y configuración. No certifica una sesión personal activa. Sin automatizar LinkedIn, acceder a cookies, modificar CT620 o CT631 ni consumir APIs de enriquecimiento. El presupuesto de CRM no observa acciones externas hasta que se registran.

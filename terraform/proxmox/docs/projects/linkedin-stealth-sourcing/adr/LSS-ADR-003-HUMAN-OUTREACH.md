@@ -25,7 +25,7 @@ deduplication of relevant professionals, and invitation preparation. We avoid
 duplicates, irrelevant contacts and unwanted communications.
 
 Sistenovo sets an **internal commercial cap of 10 connection requests per day
-in total**, shared across GUARDIAN, MOTOR and FORTALEZA (`DAILY_INVITES_GLOBAL=10`).
+and 50 per week, Monday through Friday (Europe/Madrid)**, shared across GUARDIAN, MOTOR and FORTALEZA (`DAILY_INVITES_GLOBAL=10`).
 This limit of 10 requests is an internal commercial decision, not an official
 LinkedIn limit and not an authorization to automate LinkedIn's platform.
 
@@ -50,7 +50,7 @@ the legacy lead enum.
 
 | Capability | Disposition |
 |---|---|
-| Attended Chromium/Playwright Connect/Send from approved CRM draft | ALLOW only attended, with exact-content human approval, 10/day shared cap and user-reported receipt |
+| Attended Chromium/Playwright Connect/Send from approved CRM draft | ALLOW only attended, with exact-content human approval, 10/day and 50/week weekday-only shared cap and user-reported receipt |
 | `/login`, `/job/invite`, background/headless browser messaging | DISABLE, then REMOVE from supported target |
 | `/search/people` and unauthorized browser scraping | DISABLE; REPLACE WITH AUTHORIZED SOURCE or human import |
 | `/job/check-connection` | REMOVE; use user-reported acceptance or future authorized verification |
