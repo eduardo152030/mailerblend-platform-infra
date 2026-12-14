@@ -716,3 +716,6 @@ WSL tras verificar archivos privados. La configuración de restricciones
 de Google Cloud y las credenciales de producción no se han probado.
 Próximo paso, habilitar una fuente de personas aprobada y validar la rama
 posterior a una aceptación real sin simular hechos ni consumir cuota nueva.
+
+### #416 · PR #429 · revisión 01
+Inicio c00f08d95dae05bfff83f6c90ca56cba2b2c299a, ops/lss-416-commercial, /tmp/lss416-commercial. Piloto manual limitado a un perfil por pack en CT637, sin automatización personal ni enriquecimiento previo a aceptación.

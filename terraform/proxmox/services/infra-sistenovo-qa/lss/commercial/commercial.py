@@ -1,5 +1,8 @@
 """QA-only service contract. Human decisions stay on the authenticated CRM UI."""
 import os
+from pydantic import BaseModel, StrictBool
+from app.linkedin_identity import canonical_linkedin_url
+from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor
 from typing import Literal
 from uuid import UUID, uuid5, NAMESPACE_URL
 
@@ -105,38 +108,99 @@ async def propose(lead_id: UUID, template: str, evidence: UUID | None = None, db
             raise HTTPException(409, "Invitation no longer eligible")
         if action == "MESSAGE" and not item["research_allowed"]:
             raise HTTPException(409, "Confirmed relationship required")
-        choice = next((t for t in await templates(pack, db) if t["template_name"] == template), None)
-        if not choice:
-            raise HTTPException(409, "Unknown QA template")
-        topic = {"GUARDIAN": "reputación local", "MOTOR": "captación digital",
-                 "FORTALEZA": "presencia digital"}[pack]
-        text = choice["template_text"].replace("{nombre}", item["full_name"]).replace(
-            "{empresa}", item["company"]).replace("{tema}", topic)
-        rationale = f"QA · {template} · Invitación inicial sin investigación externa"
-        if action == "MESSAGE":
-            research = await db.fetchrow("""
-                SELECT e.model,e.execution_id,e.qualification_hypothesis FROM linkedin_research_evidence e
-                WHERE e.id=$1 AND e.linkedin_lead_id=$2 AND e.provider='QA_PLACES_MOCK'
-                AND e.verification_status='HYPOTHESIS' AND EXISTS (
-                    SELECT FROM linkedin_action_events a WHERE a.linkedin_lead_id=$2
-                    AND a.event_type='ACCEPTED' AND a.recorded_at<=e.created_at)""", evidence, lead_id)
-            if not research:
-                raise HTTPException(409, "Evidence after acceptance required")
-            rationale = f"QA · {research['model']} · {research['execution_id']} · Hipótesis: {research['qualification_hypothesis']}"
-            text = (f"Gracias por conectar, {item['full_name']}. "
-                    f"¿Qué prioridad tiene {topic} para el equipo de {item['company']}?")
-        if not text.strip() or "{" in text or len(text)>4000:
-            raise HTTPException(409, "Invalid draft")
-        draft = await db.fetchval("""
-            INSERT INTO linkedin_approvals(linkedin_lead_id,draft_message,ai_rationale,action_type,
-              action_state,draft_version,draft_digest,created_at)
-            VALUES($1,$2,$3,$4,'PENDING_REVIEW',1,$5,NOW()) RETURNING id""",
-            lead_id, text, rationale, action, content_digest(text))
-        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
-                           verification_status="NOT_APPLICABLE", approval_id=draft,
-                           idempotency_key=f"approval:{draft}:proposed:v1",
-                           payload={"evidence_id": str(evidence) if evidence else None, "template": template})
-        return {"id": draft, "action_state": "PENDING_REVIEW", "replay": False}
+        return await save_proposal(db, item, action, template, evidence)
+
+
+async def save_proposal(db, item, action, template, evidence=None):
+    lead_id, pack = item["id"], item["pack"]
+    choice = next((t for t in await templates(pack, db) if t["template_name"] == template), None)
+    if not choice:
+        raise HTTPException(409, "Unknown QA template")
+    topic = {"GUARDIAN": "reputación local", "MOTOR": "captación digital",
+             "FORTALEZA": "presencia digital"}[pack]
+    text = choice["template_text"].replace("{nombre}", item["full_name"]).replace(
+        "{empresa}", item["company"]).replace("{tema}", topic)
+    rationale = f"QA · {template} · Invitación inicial sin investigación externa"
+    if action == "MESSAGE":
+        research = await db.fetchrow("""
+            SELECT e.model,e.execution_id,e.qualification_hypothesis FROM linkedin_research_evidence e
+            WHERE e.id=$1 AND e.linkedin_lead_id=$2 AND e.provider='QA_PLACES_MOCK'
+            AND e.verification_status='HYPOTHESIS' AND EXISTS (
+                SELECT FROM linkedin_action_events a WHERE a.linkedin_lead_id=$2
+                AND a.event_type='ACCEPTED' AND a.recorded_at<=e.created_at)""", evidence, lead_id)
+        if not research:
+            raise HTTPException(409, "Evidence after acceptance required")
+        rationale = f"QA · {research['model']} · {research['execution_id']} · Hipótesis: {research['qualification_hypothesis']}"
+        text = (f"Gracias por conectar, {item['full_name']}. "
+                f"¿Qué prioridad tiene {topic} para el equipo de {item['company']}?")
+    if not text.strip() or "{" in text or len(text)>4000:
+        raise HTTPException(409, "Invalid draft")
+    draft = await db.fetchval("""
+        INSERT INTO linkedin_approvals(linkedin_lead_id,draft_message,ai_rationale,action_type,
+          action_state,draft_version,draft_digest,created_at)
+        VALUES($1,$2,$3,$4,'PENDING_REVIEW',1,$5,NOW()) RETURNING id""",
+        lead_id, text, rationale, action, content_digest(text))
+    await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
+                       verification_status="NOT_APPLICABLE", approval_id=draft,
+                       idempotency_key=f"approval:{draft}:proposed:v1",
+                       payload={"evidence_id": str(evidence) if evidence else None, "template": template})
+    return {"id": draft, "action_state": "PENDING_REVIEW", "replay": False}
+
 
 
 app.include_router(router)
+
+
+class Professional(BaseModel):
+    full_name: str
+    linkedin_url: str
+    company: str
+    pack_candidate: Pack
+    profile_confirmed: StrictBool
+
+
+PILOT = "/v1/linkedin-sourcing/manual-pilot"
+
+
+@app.get(PILOT)
+async def professionals(db=Depends(get_db), access=Depends(require_linkedin_editor)):
+    return [dict(row) for row in await db.fetch("""
+        SELECT l.id,l.full_name,l.company,l.pack_candidate,l.linkedin_url,
+               s.manual_action_status,s.relationship_status
+        FROM linkedin_leads l
+        JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE b.actor_identity=$1 AND b.idempotency_key='pilot416-'||l.pack_candidate
+        ORDER BY l.pack_candidate""", f"human:{access.subject}")]
+
+
+@app.post(PILOT)
+async def add_professional(person: Professional, db=Depends(get_db), access=Depends(require_linkedin_editor)):
+    pack = person.pack_candidate
+    try:
+        url = canonical_linkedin_url(person.linkedin_url.strip())
+    except ValueError:
+        raise HTTPException(400, "Invalid profile") from None
+    name, company = person.full_name.strip(), person.company.strip()
+    if (not person.profile_confirmed or url.endswith(('/.', '/..')) or '/lss-research-synthetic-' in url
+            or not all(0 < len(v) <= 100 and v.isprintable() and not set('{}').intersection(v)
+                       for v in (name, company))):
+        raise HTTPException(400, "Confirm profile and check name and company")
+    key = "pilot416-" + pack
+    async with db.transaction():
+        await db.execute("SELECT pg_advisory_xact_lock(hashtext($1))", key)
+        if await db.fetchval("""SELECT EXISTS(SELECT FROM linkedin_import_batches
+                WHERE idempotency_key=$1 AND actor_identity<>$2)""", key, f"human:{access.subject}"):
+            raise HTTPException(409, "Pack already reserved")
+        receipt = await import_leads(LinkedInImport(auto_classify=False, leads=[dict(
+            full_name=name, company=company, linkedin_url=url, pack_candidate=pack)]), db, access, key)
+        if receipt["duplicates"]:
+            raise HTTPException(409, "Profile already exists")
+        lead_id = UUID(receipt["imported_ids"][0])
+        if not receipt.get("replay"):
+            choices = await templates(pack, db)
+            if not choices:
+                raise HTTPException(409, "Missing invitation template")
+            item = dict(id=lead_id, full_name=name, company=company, pack=pack)
+            await save_proposal(db, item, "INVITE", choices[lead_id.int % len(choices)]["template_name"])
+        return {"id": lead_id}

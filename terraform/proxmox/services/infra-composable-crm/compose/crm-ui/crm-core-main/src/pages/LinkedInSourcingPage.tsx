@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
+import ManualPilot from "@/components/linkedin/ManualPilot";
 import LSSDashboard from "@/components/linkedin/LSSDashboard";
 import LSSLeadsPipeline from "@/components/linkedin/LSSLeadsPipeline";
 import LSSConfigurationView from "@/components/linkedin/config/LSSConfigurationView";
@@ -21,6 +22,7 @@ export default function LinkedInSourcingPage() {
           <TabsTrigger value="pipeline">
             <Kanban size={14} className="mr-1" /> Leads Pipeline
           </TabsTrigger>
+          {import.meta.env.VITE_LSS_MANUAL_PILOT === "1" && <TabsTrigger value="pilot">Profesionales</TabsTrigger>}
           <TabsTrigger value="config">
             <Settings size={14} className="mr-1" /> Configuración
           </TabsTrigger>
@@ -34,6 +36,7 @@ export default function LinkedInSourcingPage() {
           <LSSLeadsPipeline />
         </TabsContent>
 
+        {import.meta.env.VITE_LSS_MANUAL_PILOT === "1" && <TabsContent value="pilot"><ManualPilot /></TabsContent>}
         <TabsContent value="config" className="mt-4">
           <LSSConfigurationView />
         </TabsContent>

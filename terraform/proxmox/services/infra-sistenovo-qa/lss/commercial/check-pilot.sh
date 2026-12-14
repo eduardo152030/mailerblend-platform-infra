@@ -1,0 +1,32 @@
+#!/bin/bash
+set -eu
+test "$(hostname)" = infra-sistenovo-qa
+docker exec -i lss-integrated-qa-crm-api-1 python - <<'PY'
+import asyncio,uuid
+from types import SimpleNamespace
+from commercial import *
+from app.db import get_pool
+async def check():
+ pool=await get_pool()
+ async with pool.acquire() as db:
+  tx=db.transaction()
+  await tx.start()
+  try:
+   a=SimpleNamespace(subject=uuid.uuid4())
+   assert await db.fetchval("select current_database()")=='lss_crm_qa'
+   for pack in ('GUARDIAN','MOTOR','FORTALEZA'):
+    p=Professional(full_name='QA CONTRACT',company='TEST ONLY',linkedin_url='https://www.linkedin.com/in/qa-test-only-'+str(uuid.uuid4()),pack_candidate=pack,profile_confirmed=True)
+    receipt=await add_professional(p,db,a)
+    assert receipt==await add_professional(p,db,a)
+    assert await db.fetchval("SELECT count(*) FROM linkedin_approvals WHERE linkedin_lead_id=$1 AND action_type='INVITE' AND action_state='PENDING_REVIEW'",receipt['id'])==1
+    p.company='CONFLICT'
+    try: await add_professional(p,db,a)
+    except HTTPException as e: assert e.status_code==409
+    else: raise AssertionError
+   assert len(await professionals(db,a))==3
+   print('3 drafts, replay, conflict OK')
+  finally: await tx.rollback()
+  assert not await professionals(db,a)
+  print('rollback OK')
+asyncio.run(check())
+PY

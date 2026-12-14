@@ -28,7 +28,7 @@ Usar los archivos de esta carpeta en `/opt/lss-qa/commercial`. El script
 de prueba y aplica el overlay solo a crm-api. `health.sh` recibe la versión
 revisada de `../private-https/ct637.conf` por stdin. Valida y recarga nginx
 solo ante cambio. Para `ui.sh REVISION` usar el build Vite del commit con
-VITE_CRM_UI_RUNTIME_AUTH=1 y VITE_CRM_UI_REVISION igual al SHA completo,
+VITE_LSS_MANUAL_PILOT=1, VITE_CRM_UI_RUNTIME_AUTH=1 y VITE_CRM_UI_REVISION igual al SHA completo,
 en ui-REVISION, con version.json y runtime-auth.js vacío para el montaje
 privado. Scripts de API y UI admiten --rollback (para UI después del SHA).
 Mantener backup y fuentes previas antes de actualizar la carpeta.
@@ -56,6 +56,18 @@ ni copias del editor. Usar solo identificadores de lugar para la referencia
 persistente de Maps. Las métricas de rendimiento proceden de Lighthouse.
 No usar contenido de Maps para redactar mensajes ni para deducir personas.
 
-Pendientes de #416 son la fuente autorizada de personas, el contrato de
+Pendientes de #416 son el contrato de
 inferencia para datos no sintéticos, la aceptación verificable y la UAT.
 No asociar las empresas del piloto con personas sintéticas.
+
+## Piloto humano en CT637
+
+Profesionales → comprobar la cuenta en el navegador personal → guardar un
+perfil /in/ comprobado por pack → Approvals → revisar y aprobar → copiar y
+abrir el perfil. Tras el envío personal registrar la acción. En Overview
+confirmar la aceptación únicamente al verla en LinkedIn. El alta usa el
+importador autenticado y el generador de borradores del workflow en una
+transacción. La ejecución de n8n sigue aislada con sus datos sintéticos.
+La aceptación humana no certifica entrega externa ni lanza investigación
+real. El presupuesto anterior está cerrado. FORTALEZA solo conserva HTTP
+400 sin motivo, no repetir la consulta para diagnosticarlo.

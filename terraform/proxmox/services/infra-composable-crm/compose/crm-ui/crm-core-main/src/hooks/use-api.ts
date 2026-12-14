@@ -392,6 +392,8 @@ export function useLSSReportManualAction() {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) => api.linkedinSourcing.actions.report(data),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["lss-lifecycle"] });
+      qc.invalidateQueries({ queryKey: ["manual-pilot"] });
       qc.invalidateQueries({ queryKey: ["lss-lead-snapshot"] });
       qc.invalidateQueries({ queryKey: ["lss-dashboard"] });
       qc.invalidateQueries({ queryKey: ["lss-lead-conversations"] });

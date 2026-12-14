@@ -377,3 +377,12 @@ export const lssLifecycle = {
         idempotency_key: `lss-${id}-${version}-${dimension}-${state}` }),
     }),
 };
+
+export type PilotLead = Pick<SourcingLead, "id" | "full_name" | "company" | "linkedin_url" | "pack_candidate"> &
+  { manual_action_status: string; relationship_status: string };
+const pilotPath = "/linkedin-sourcing/manual-pilot";
+export const manualPilot = {
+  list: () => request<PilotLead[]>(pilotPath),
+  add: (data: Record<string, unknown>) =>
+    request<{ id: string }>(pilotPath, { method: "POST", body: JSON.stringify(data) }),
+};
