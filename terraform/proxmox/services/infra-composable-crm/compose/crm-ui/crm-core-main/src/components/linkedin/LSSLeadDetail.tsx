@@ -1,3 +1,4 @@
+import LeadQualification from "./lead-detail/LeadQualification";
 import type { SourcingLead } from "@/lib/linkedin-contracts";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,8 +14,8 @@ import LeadDetailApprovals from "./lead-detail/LeadDetailApprovals";
 import LeadDetailTimeline from "./lead-detail/LeadDetailTimeline";
 import LSSConversation from "./LSSConversation";
 
-export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; onClose: () => void }) {
-  const [tab, setTab] = useState("overview");
+export default function LSSLeadDetail({ lead, onClose, pilot = false }: { lead: SourcingLead; pilot?: boolean; onClose: () => void }) {
+  const [tab, setTab] = useState(pilot ? "approvals" : "overview");
   const { data: snapshot, isLoading, isError } = useLSSLeadSnapshot(lead.id);
   const { data: outcomesData } = useLSSOutcomes({ lead_id: lead.id, limit: 1 });
 
@@ -64,6 +65,7 @@ export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; o
 
               <div className="flex-1 overflow-y-auto p-6">
                 <TabsContent value="overview" className="mt-0">
+                  {pilot || snap?.research_evidence?.length ? <LeadQualification key={lead.id} id={lead.id} /> : null}
                   <LeadDetailOverview
                     lead={leadData}
                     attempts={attempts}

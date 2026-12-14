@@ -38,7 +38,7 @@ Owner decisions are tracked in #190, #225 and #231.
 
 1. [ADR-001](adr/LSS-ADR-001-SISTENOVO-IDENTITY.md): Sistenovo active; preserve Nucleotecnológico provenance.
 2. [ADR-002](adr/LSS-ADR-002-PACKS-QUALIFICATION.md): retain GUARDIAN/MOTOR/FORTALEZA; evidence-based configurable qualification; historical commercial claims remain unapproved.
-3. [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md): AI research/drafts and human manual LinkedIn outreach only.
+3. [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md): authorized-source discovery/drafts, attended Chromium/Playwright outreach (max 10/day shared across packs), post-acceptance research/messages only (amended 2026-12-14).
 4. [ADR-004](adr/LSS-ADR-004-BACKUP-RECOVERY.md): daily protected backup, RPO 24h, RTO 4h, retention 30 days and timed restore.
 5. [ADR-005](adr/LSS-ADR-005-QA-RELEASE.md): isolated synthetic QA, independent review, PO acceptance and separate deployment verification.
 

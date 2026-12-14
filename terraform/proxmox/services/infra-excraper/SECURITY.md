@@ -5,7 +5,7 @@
 - `/health` is public and minimal; it no longer exposes provider credential presence.
 - Compose binds legacy browser port 3000 to loopback and activates it only with the explicit `legacy-linkedin` profile. This is containment, not #238 retirement acceptance.
 - Signals binds specifically to `192.168.1.120:3001`; candidate `security/enrichment.nft` allows CT619 and loopback only. The firewall file has not been installed or applied.
-- `scripts/check-lss-manual-only.py <workflow.json>...` fails on browser login/search/invite/check/messaging and anti-detection patterns in versioned n8n definitions.
+- `scripts/check-lss-manual-only.py <workflow.json>...` fails on browser login/search/invite/check/messaging and anti-detection patterns in versioned n8n definitions (attended Chromium/Playwright outreach stays in the CRM workspace under ADR-003).
 
 Deployment and rollback require separate authorization. Historical CT619 Lead Enrichment is the identified consumer; its credential/header configuration must be coordinated before enabling token enforcement. No direct CT618 enrichment consumer was found. n8n remains inactive. Rollback must not restore public unauthenticated enrichment or autonomous LinkedIn outreach. #218/#238/#235 and #231 system-wide acceptance remain open.
 

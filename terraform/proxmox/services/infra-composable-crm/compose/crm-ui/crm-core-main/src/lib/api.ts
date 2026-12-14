@@ -360,3 +360,31 @@ export const linkedinSourcing = {
       request<Record<string, unknown>>(`/linkedin-sourcing/invite-templates/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   },
 };
+
+export type LssLifecycle = {
+  version: number;
+  qualification_status: "UNQUALIFIED" | "QUALIFIED" | "DISQUALIFIED";
+  relationship_status: "NONE" | "ACCEPTED" | "REPLIED";
+  manual_action_status: string;
+};
+
+export const lssLifecycle = {
+  get: (id: string) => request<LssLifecycle>(`/linkedin-sourcing/lifecycle/${id}`),
+  decide: (id: string, version: number, dimension: "relationship" | "qualification", state: string) =>
+    request<LssLifecycle>(`/linkedin-sourcing/lifecycle/${id}/transitions`, {
+      method: "POST",
+      body: JSON.stringify({ dimension, new_state: state, expected_version: version,
+        idempotency_key: `lss-${id}-${version}-${dimension}-${state}` }),
+    }),
+};
+
+export type PilotLead = Pick<SourcingLead, "title" | "id" | "full_name" | "company" | "linkedin_url" | "pack_candidate"> &
+  { manual_action_status: string; relationship_status: string; origin?: string; employees?: string;
+    person_ref?: string; org_ref?: string };
+const pilotPath = "/linkedin-sourcing/manual-pilot";
+export const manualPilot = {
+  criteria: () => request<Array<{ pack: string; query: string; profile: string; title: string }>>(pilotPath + "/criteria"),
+  list: () => request<PilotLead[]>(pilotPath),
+  add: (data: Record<string, unknown>) =>
+    request<{ id: string }>(pilotPath, { method: "POST", body: JSON.stringify(data) }),
+};

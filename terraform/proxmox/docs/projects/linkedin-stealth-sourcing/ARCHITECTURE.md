@@ -2,8 +2,9 @@
 
 > **AS-IS vs TO-BE:** the deployed component graph and audit findings are AS-IS
 > observations. The former approval-gated automatic-invite sequence is superseded.
-> The binding TO-BE is [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md): authorized
-> research/enrichment, explainable qualification, drafts, human copy/manual action,
+> The binding TO-BE is [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md): authorized-source
+> discovery, selection, invitation drafts, attended Chromium/Playwright outreach
+> (10 requests/day shared across packs), post-acceptance research/messages,
 > user-reported activity and internal reminders only.
 
 **Status:** VERIFIED source/live reconciliation on 2026-12-03; business flow is not accepted.
@@ -44,28 +45,32 @@ sequenceDiagram
   participant W as CT620 authorized enrichment
   participant N as n8n internal orchestration
   participant H as Human operator
-  participant L as LinkedIn (human browser, outside app)
+  participant L as LinkedIn (attended Chromium/Playwright)
   participant M as Cal.com / CRM opportunity
 
-  S->>C: Normalize + idempotent import with provenance
-  C-->>N: Durable lead ID, RESEARCH_REQUIRED
+  S->>C: Normalize + deduplicate + idempotent import with provenance
+  C-->>N: Durable lead ID + invitation template (no research yet)
+  N->>C: Prepare invitation draft (max 10/day shared across packs)
+  C-->>H: Review and approve exact invitation draft
+  H->>C: Approve exact content → AWAITING_MANUAL_ACTION
+  C-->>H: Abrir perfil + Copiar → Conectar → Añadir nota → Enviar
+  H->>L: Attended Chromium/Playwright send supervised by operator
+  H->>C: Report action USER_REPORTED / UNVERIFIED
+  H->>C: Confirm valid acceptance (ACCEPTED)
+  C-->>N: RESEARCH_REQUIRED unlocked only after acceptance
   N->>W: Bounded authorized enrichment job
   W-->>C: Evidence + source/freshness, partial failure recoverable
   C->>C: Versioned pack classification + explainable score
-  N->>C: AI draft + rationale, no delivery action
-  C-->>H: Review evidence and edit draft
-  H->>C: Approve exact content → AWAITING_MANUAL_ACTION
-  C-->>H: Copy approved text + profile link
-  H->>L: Manual invitation/message, application makes no call
-  H->>C: Report action USER_REPORTED / UNVERIFIED
+  N->>C: Post-acceptance message draft + rationale
   H->>C: Record reply and qualification with provenance
   H->>M: Schedule meeting / create qualified opportunity
   M-->>C: Verified Cal.com event and actual opportunity/outcome
 ```
 
-CT620 `linkedin-worker` is not required in this architecture. n8n can schedule
-research/enrichment/draft jobs and internal reminders, never external LinkedIn
-outreach. Initial persistence precedes enrichment for recoverability; see
+CT620 `linkedin-worker` is not required in this architecture. n8n schedules
+discovery, selection, invitation drafts, post-acceptance research and internal
+reminders, never unattended external LinkedIn outreach. Initial persistence
+precedes post-acceptance enrichment for recoverability; see
 [PRODUCT-REQUIREMENTS.md](PRODUCT-REQUIREMENTS.md).
 
 ## Historical proposed architecture (superseded)

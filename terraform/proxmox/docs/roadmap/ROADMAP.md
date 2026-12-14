@@ -1,3 +1,29 @@
+## Fase 7 · #416 · 14/12/2026 · QA_DEPLOYED — READY_FOR_OWNER_TESTING
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · Desplegado en CT637 QA: `DAILY_INVITES_GLOBAL=10` global compartido entre GUARDIAN, MOTOR y FORTALEZA con reinicio por día civil `Europe/Madrid`. Workflow `Lss3Packs416v1` actualizado e inactivo; CRM UI y API `healthy`. Verificado circuito completo y bloqueo de investigación/mensajes hasta aceptación válida. Producción sin cambios.
+
+## Fase 7 · #416 · 14/12/2026 · Política comercial ADR-003 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · ADR-003 actualizado por decisión del PO: máximo interno de **10 solicitudes de conexión al día en total** compartido entre GUARDIAN, MOTOR y FORTALEZA (no es un límite oficial de LinkedIn), envío asistido con Chromium/Playwright desde la ficha CRM (`Abrir perfil → Copiar → Conectar → Añadir nota → Enviar`), mensajes posteriores e investigación completa solo tras aceptación válida. Configuración de CRM/QA y documentación alineadas; tests locales de workflow (7/7) y UI (5/5) OK. Sin despliegue ni cambios en producción.
+
+## Fase 7 · #416 · 14/12/2026 · Fases comerciales 1 y 2 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [Estrategia aprobada](https://infra-doc.mailerblend.com/doc/sistenovo-estrategia-comercial-y-mensajes-aprobados-para-linkedin-wvwJrTvFNN). CT637 b145d702. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales, seleccionar pack, abrir la búsqueda en LinkedIn y comprobar manualmente cargo, empresa y encaje. B predeterminada. C exige confirmar que es empresario/a de Barcelona. Un perfil por pack. El CRM crea el borrador al guardar. No registrar actividad ficticia.
+
+Fase 1 desplegada en CRM QA. Nueve entradas activas de estrategia, tres consultas y seis plantillas B/C. Reaplicación sin cambios persistentes. Chromium verificó servicios, consultas, selector y tres borradores sintéticos B pendientes. Prueba transaccional B/C, conflicto, control previo a aceptación y reintentos con rollback. Cinco pruebas locales del grafo. Las instrucciones posteriores a aceptación están en KB. Conectar Gemma a evidencia real queda para fases 3 y 4.
+
+Fase 2 parcial. Workflow Lss3Packs416v1 actualizado, inactivo y verificado por lectura. Cuando hay altas del piloto consulta estado por pack sin datos identificativos. Sin altas mantiene la ruta sintética. Revisión automática bloqueó aplicar y ejecutar conjuntamente por posible inferencia real. Sin ejecución n8n en esta ronda, sin llamadas de investigación, sin envíos ni cambios productivos. Faltan prueba con profesionales reales, fuente automática autorizada y verificación del recorrido n8n con el piloto. Sin cambios en CT631.
+
+## Fase 7 · #416 · 14/12/2026 · Piloto manual en CT637 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing). Interfaz f598ccc2 comprobada en Chromium con sesión CRM y tres plazas libres. En Profesionales confirmar la cuenta personal en LinkedIn y registrar un perfil real por pack. Aprobar el borrador en Approvals, copiarlo, abrir el perfil, enviar personalmente y registrar la acción. En Overview confirmar solo aceptaciones observadas. USER_REPORTED/UNVERIFIED indica envío declarado y HUMAN indica aceptación humana. Ninguno acredita verificación de LinkedIn.
+
+Contrato de alta y borrador compartido con n8n. Prueba transaccional en CT637 con tres packs, reintentos, conflictos, bloqueo sin envío y rollback. ADR-003 y #238 siguen vigentes. El worker de CT620 sigue en ejecución con Chromium y montaje de sesiones. No se consultaron sesiones ni se confirmó su validez. Cero envíos y cero consultas externas de enriquecimiento en esta ronda. El flujo n8n y el relay de Gemma siguen limitados a datos sintéticos. Pendientes la primera aceptación real, el contrato de investigación real y la validación de la propuesta. FORTALEZA solo conserva HTTP 400 sin causa verificable. Sin cambios en producción ni CT631.
+
+## Fase 7 · #416 · 14/12/2026 · QA parcial · Comercial BLOCKED
+
+[Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md). Ejecución 31 en CT637 con tres contactos de prueba sin aceptación, cero enriquecimientos y cero envíos. Faltan una fuente autorizada de personas y la validación posterior a la aceptación. Open WebUI CT631 detenido por el PO. Producción sin cambios.
+
 ## Fase 7 · #416 · 14/12/2026 · Réplica 3 PACKS · IN PROGRESS
 
 [PR #428](https://github.com/eduardo152030/mailerblend-platform-infra/pull/428). Bloqueo de acceso resuelto con autorización expresa. Réplica inactiva en CT637 verificada por export y segunda aplicación sin cambios. Pendientes revisión visual y UAT comercial. Sin cambios en producción.

@@ -23,7 +23,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32768
 VALID_PACKS = frozenset({"GUARDIAN", "MOTOR", "FORTALEZA"})
 
-PRODUCTION_PLACES_BASE_URL = "https://maps.googleapis.com/maps/api/place"
+PRODUCTION_PLACES_BASE_URL = "https://places.googleapis.com/v1/places:searchText"
 PRODUCTION_PAGESPEED_URL = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
 QA_PROVIDER_ENV = ("LSS_QA_GOOGLE_PLACES_BASE_URL", "LSS_QA_PAGESPEED_URL")
 QA_PROVIDER_HOSTS = frozenset({"mock-providers", "localhost", "127.0.0.1", "::1"})
@@ -178,6 +178,29 @@ def search_place_by_company(company_name: str, location: str = "") -> Optional[D
     
     query = f"{company_name} {location}".strip()
     
+    if os.getenv("LSS_PROVIDER_MODE", "production") == "production":
+        # Request the consumer fields once. Do not fetch a second Details SKU.
+        fields = ("id", "displayName", "formattedAddress", "rating", "userRatingCount",
+                  "types", "websiteUri", "nationalPhoneNumber", "businessStatus", "photos")
+        url = provider_url("places")
+        try:
+            response = requests.post(url, json={"textQuery": query, "pageSize": 1, "languageCode": "es"},
+                                     headers={"X-Goog-Api-Key": GOOGLE_PLACES_API_KEY,
+                                              "X-Goog-FieldMask": ",".join("places." + f for f in fields)},
+                                     timeout=10, allow_redirects=False)
+            if response.status_code != 200:
+                return None
+            row = response.json()["places"][0]
+            if not isinstance(row.get("id"), str) or not row["id"].strip():
+                return None
+            return {"place_id": row["id"], "name": row.get("displayName", {}).get("text"),
+                    "formatted_address": row.get("formattedAddress"), "rating": row.get("rating"),
+                    "user_ratings_total": row.get("userRatingCount"), "types": row.get("types", []),
+                    "website": row.get("websiteUri"), "formatted_phone_number": row.get("nationalPhoneNumber"),
+                    "business_status": row.get("businessStatus"), "photos": row.get("photos", [])}
+        except (requests.RequestException, ValueError, KeyError, TypeError, IndexError, AttributeError):
+            return None
+
     url = provider_url("places", "textsearch/json")
     params = {
         "query": query,
@@ -211,6 +234,8 @@ def get_place_details(place_id: str) -> Optional[Dict]:
     if not GOOGLE_PLACES_API_KEY:
         return None
     
+    if os.getenv("LSS_PROVIDER_MODE", "production") != "qa":
+        return None
     url = provider_url("places", "details/json")
     params = {
         "place_id": place_id,
@@ -324,13 +349,13 @@ def get_pagespeed_insights(url: str) -> Optional[Dict]:
     api_url = provider_url("pagespeed")
     params = {
         "url": url,
-        "key": GOOGLE_PAGESPEED_API_KEY,
         "strategy": "mobile",  # mobile o desktop
         "category": "performance"
     }
     
     try:
-        response = requests.get(api_url, params=params, timeout=30, allow_redirects=False)
+        response = requests.get(api_url, params=params, headers={"X-Goog-Api-Key": GOOGLE_PAGESPEED_API_KEY},
+                                timeout=90, allow_redirects=False)
         response.raise_for_status()
         data = response.json()
         
@@ -482,7 +507,7 @@ def enrich_company():
         
         if place_result:
             place_id = place_result.get("place_id")
-            place_details = get_place_details(place_id)
+            place_details = place_result if "business_status" in place_result else get_place_details(place_id)
             
             if place_details:
                 result["signals"]["google_places"] = {
@@ -566,7 +591,7 @@ def enrich_places_only():
     
     # Obtener detalles
     place_id = place_result.get("place_id")
-    place_details = get_place_details(place_id)
+    place_details = place_result if "business_status" in place_result else get_place_details(place_id)
     
     if not place_details:
         return jsonify({"error": "Error getting place details"}), 500
@@ -627,7 +652,7 @@ def enrich_batch():
             
             if place_result:
                 place_id = place_result.get("place_id")
-                place_details = get_place_details(place_id)
+                place_details = place_result if "business_status" in place_result else get_place_details(place_id)
                 
                 if place_details:
                     score_boost = calculate_places_score(

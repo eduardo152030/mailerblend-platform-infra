@@ -72,10 +72,31 @@ class WorkerSecurityTest(TestCase):
             result = self.worker.get_web_signals("https://example.test")
         self.assertNotIn("private-provider-url", json.dumps(result))
 
+    def test_places_new_uses_single_request_and_keeps_consumer_fields(self):
+        with patch.dict(os.environ, {"LSS_PROVIDER_MODE":"production"}, clear=True), \
+                patch.object(self.worker, "GOOGLE_PLACES_API_KEY", "fixture"), \
+                patch.object(self.worker.requests, "post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {"places": [{
+                "id":"p1", "displayName":{"text":"QA"}, "userRatingCount":12,
+                "businessStatus":"OPERATIONAL", "websiteUri":"https://example.test/"}]}
+            result = self.worker.search_place_by_company("QA", "Barcelona")
+            self.assertEqual(result["name"], "QA")
+            self.assertEqual(result["user_ratings_total"], 12)
+            self.assertEqual(result["place_id"], "p1")
+            self.assertEqual(post.call_count, 1)
+            self.assertEqual(post.call_args.kwargs["headers"]["X-Goog-Api-Key"], "fixture")
+            self.assertIn("places.id", post.call_args.kwargs["headers"]["X-Goog-FieldMask"])
+            self.assertNotIn("key", post.call_args.kwargs["json"])
+            self.assertFalse(post.call_args.kwargs["allow_redirects"])
+            post.return_value.status_code = 403
+            self.assertIsNone(self.worker.search_place_by_company("QA"))
+            self.assertEqual(post.call_count, 2)
+
     def test_production_provider_defaults_and_qa_override_separation(self):
         with patch.dict(os.environ, {"LSS_PROVIDER_MODE": "production"}, clear=True):
-            self.assertEqual(self.worker.provider_url("places", "textsearch/json"),
-                "https://maps.googleapis.com/maps/api/place/textsearch/json")
+            self.assertEqual(self.worker.provider_url("places"),
+                "https://places.googleapis.com/v1/places:searchText")
             self.assertEqual(self.worker.provider_url("pagespeed"),
                 "https://www.googleapis.com/pagespeedonline/v5/runPagespeed")
         with patch.dict(os.environ, {
@@ -184,7 +205,10 @@ class WorkerSecurityTest(TestCase):
             for call in provider.call_args_list:
                 self.assertFalse(call[1]["allow_redirects"])
             for path, query in server.observed:
-                if path.startswith("/v1/"):
+                if path == "/v1/pagespeed":
+                    self.assertNotIn("key", query)
+                    self.assertEqual(provider.call_args_list[2].kwargs["headers"]["X-Goog-Api-Key"], "synthetic-qa-key")
+                elif path.startswith("/v1/"):
                     self.assertEqual(query["key"], ["synthetic-qa-key"])
                     self.assertNotIn("must-not-be-forwarded", json.dumps(query))
         finally:

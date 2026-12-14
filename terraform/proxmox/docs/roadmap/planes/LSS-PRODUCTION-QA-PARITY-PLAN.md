@@ -659,3 +659,209 @@ Rollback mediante archivo exclusivo de la nueva réplica tras verificar ID.
 No se ejecutó el circuito comercial. La credencial de importación de servicio
 no acredita permisos de editor en las rutas históricas. Quedan pendientes
 la revisión visual, los contratos y la aceptación del PO. Sin cambios en PROD.
+
+### 14/12/2026 · Fase 7 · #416 · Circuito comercial IN PROGRESS
+
+PO acepta el canvas #428 y solicita E2E QA, Outline y cierre EVA. Codex
+`ops/lss-416-commercial`, worktree `/tmp/lss416-commercial`, base
+`f46367876f4e477d00e279320fd0b5444a86fba5`, ronda implementation.
+Alcance exclusivo LSS QA, contratos CRM y workflow existente, coordinación
+en roadmap. Producción solo lectura. Sin contactos ni actividad simulada.
+
+Incluye el control humano de cualificación en CRM UI (api.ts y detalle
+LinkedIn), sin cambiar las transiciones ni permisos. El PO autoriza detener
+únicamente Open WebUI CT631 hasta indicación del PO o fin de su validación.
+
+Extensión PO · Barcelona. Hasta tres Text Search reales con la cuenta de
+CT620, una por pack sobre términos Maps de la KB, sin Details, PageSpeed,
+reintentos ni contacto. No copiar datos personales. Registrar consumo
+antes de cada solicitud y separar empresas de identidades LinkedIn.
+
+### Reanudación Google Cloud · 14/12/2026 · #416
+
+Base b569d05ed2e086c34c249e3302bd3d28457b736e. El PO autoriza validar
+GUARDIAN, FORTALEZA y MOTOR con las nuevas credenciales QA y preparar la
+compatibilidad de CT620 sin despliegue. Una consulta Places New y una
+medición PageSpeed como máximo por pack. Sin reintentos, contacto, cambios
+de producción ni arranque de CT631. Kimi coordina MCA para IaC de permisos.
+
+### Corrección del orden comercial · #416
+
+Confirmado el diseño persona → empresa. Recuperar primero la identidad
+del profesional de QA por consulta del pack, validar importación y solo
+entonces enriquecer. Límite de una persona por pack. Las pruebas aisladas
+no autorizan recolectar perfiles ni enviar invitaciones (ADR-003).
+
+Corrección de coste solicitada por PO. Outline §5 sitúa investigación
+después de aceptar la conexión. Consulta CT619 de solo lectura al flujo
+archivado 4C4d7KFmUd5md3J5 encontró status=NEW, places_place_id=null,
+limit=10. En QA distinguir aprobación, envío declarado y aceptación real.
+
+[Operación y reversión QA](../../../services/infra-sistenovo-qa/lss/commercial/README.md).
+Ejecución 25 dio 401 por mezclar el token de servicio con la API de usuario.
+Se usan rutas QA acotadas. El editor consultaba /healthz fuera de /n8n/,
+corregido en el proxy. Tras el rechazo de capacidad en 26, el PO autorizó
+parar Open WebUI CT631. Sigue parado. Ejecución 27 simulada, 28–30 con
+Gemma real sobre entradas sintéticas. La 30 verificó importación previa.
+La 31 probó el filtro definitivo en el editor para tres relaciones NONE.
+No se ejecutaron Places ni Gemma. CRM QA conserva una propuesta pendiente
+por pack. Chromium verificó las tres fichas. Ninguna invitación enviada.
+El flujo sigue inactivo. UAT y E2E comercial BLOCKED.
+
+Piloto separado de Google en CT637 con nuevas claves. Tres búsquedas
+correctas y tres mediciones móviles, GUARDIAN 90, MOTOR 59 y FORTALEZA
+HTTP 400 sin reintento. Sin costes verificados. No se asignaron negocios a
+perfiles ni se importó contenido de Google Maps. Retirado el temporal de
+WSL tras verificar archivos privados. La configuración de restricciones
+de Google Cloud y las credenciales de producción no se han probado.
+Próximo paso, habilitar una fuente de personas aprobada y validar la rama
+posterior a una aceptación real sin simular hechos ni consumir cuota nueva.
+
+### #416 · PR #429 · revisión 01
+Inicio c00f08d95dae05bfff83f6c90ca56cba2b2c299a, ops/lss-416-commercial, /tmp/lss416-commercial. Piloto manual limitado a un perfil por pack en CT637, sin automatización personal ni enriquecimiento previo a aceptación.
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing). Interfaz f598ccc2 comprobada en Chromium con sesión CRM y tres plazas libres. En Profesionales confirmar la cuenta personal en LinkedIn y registrar un perfil real por pack. Aprobar el borrador en Approvals, copiarlo, abrir el perfil, enviar personalmente y registrar la acción. En Overview confirmar solo aceptaciones observadas. USER_REPORTED/UNVERIFIED indica envío declarado y HUMAN indica aceptación humana. Ninguno acredita verificación de LinkedIn.
+
+Contrato de alta y borrador compartido con n8n. Prueba transaccional en CT637 con tres packs, reintentos, conflictos, bloqueo sin envío y rollback. ADR-003 y #238 siguen vigentes. El worker de CT620 sigue en ejecución con Chromium y montaje de sesiones. No se consultaron sesiones ni se confirmó su validez. Cero envíos y cero consultas externas de enriquecimiento en esta ronda. El flujo n8n y el relay de Gemma siguen limitados a datos sintéticos. Pendientes la primera aceptación real, el contrato de investigación real y la validación de la propuesta. FORTALEZA solo conserva HTTP 400 sin causa verificable. Sin cambios en producción ni CT631.
+
+### #416 · PR #429 · revisión 02 · fases comerciales 1 y 2
+Inicio 511c72115a89f7cfc4bca566188eb8698618df2a en /tmp/lss416-commercial, ops/lss-416-commercial. Alinear KB y conectar búsqueda humana y borradores B/C al circuito canónico en QA. Sin envíos ni consumo externo.
+
+## Fase 7 · #416 · 14/12/2026 · Fases comerciales 1 y 2 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [Estrategia aprobada](https://infra-doc.mailerblend.com/doc/sistenovo-estrategia-comercial-y-mensajes-aprobados-para-linkedin-wvwJrTvFNN). CT637 b145d702. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales, seleccionar pack, abrir la búsqueda en LinkedIn y comprobar manualmente cargo, empresa y encaje. B predeterminada. C exige confirmar que es empresario/a de Barcelona. Un perfil por pack. El CRM crea el borrador al guardar. No registrar actividad ficticia.
+
+Fase 1 desplegada en CRM QA. Nueve entradas activas de estrategia, tres consultas y seis plantillas B/C. Reaplicación sin cambios persistentes. Chromium verificó servicios, consultas, selector y tres borradores sintéticos B pendientes. Prueba transaccional B/C, conflicto, control previo a aceptación y reintentos con rollback. Cinco pruebas locales del grafo. Las instrucciones posteriores a aceptación están en KB. Conectar Gemma a evidencia real queda para fases 3 y 4.
+
+Fase 2 parcial. Workflow Lss3Packs416v1 actualizado, inactivo y verificado por lectura. Cuando hay altas del piloto consulta estado por pack sin datos identificativos. Sin altas mantiene la ruta sintética. Revisión automática bloqueó aplicar y ejecutar conjuntamente por posible inferencia real. Sin ejecución n8n en esta ronda, sin llamadas de investigación, sin envíos ni cambios productivos. Faltan prueba con profesionales reales, fuente automática autorizada y verificación del recorrido n8n con el piloto. Sin cambios en CT631.
+
+### #416 · PR #429 · revisión 03
+Inicio c36dd756b3f256341ae038661209b8f5b11453b5 en /tmp/lss416-commercial, ops/lss-416-commercial. Descubrimiento automático por pack desde referencias autorizadas, piloto limitado a un perfil por pack y fixtures QA aisladas. Sin automatización web de LinkedIn.
+
+#### #416 · PR #429 · revisión 04 · continuidad Kimi · 14/12/2026
+
+Inicio `e618821bb4612f328d00ee4beabf9d91b9791c44` en `/tmp/lss416-commercial`,
+rama `ops/lss-416-commercial`. Codex agotó su crédito durante la revisión 03;
+KIMI_MOONSHOT_AI retoma la supervisión y ejecución directa.
+
+- Recuperados los cambios locales sin commit de Codex: `exclusions()` con
+  URL canónica en `commercial.py` y prueba transaccional con tabla temporal
+  en `check-discovery.sh`.
+- Decisión PO aplicada: Wikidata queda **desactivado por defecto**
+  (`discovery.py --status` solo informa de política sin llamadas externas;
+  `--allow-wikidata` / `deploy.sh --discover-wikidata` quedan como opt-in
+  secundario). Descubrimiento automático primario: `CRM_CONSENTED` con
+  consentimiento GDPR+marketing y `MANUAL_IMPORT`.
+- Validación local: 6/6 tests `test_workflow` OK; `py_compile` OK.
+- Despliegue solo QA CT637 con backup `commercial-Qi1BFZ` y copia de archivos
+  `commercial-pre-kimi-20261214T190416`. `deploy.sh --discover` informó
+  `WIKIDATA DISABLED_BY_DEFAULT` y `enrichment_before_acceptance BLOCKED`.
+  `check-discovery.sh` PASS (exclusiones por alias de URL, deduplicación,
+  borrador C, stale query, replay y rollback sin ocupar GUARDIAN).
+- Chromium/Playwright (WSL) verificó CRM QA: login, Configuración con los 3
+  packs KB, Profesionales 2/3 ocupadas (`MOTOR` y `FORTALEZA` en
+  `PENDING_REVIEW` bajo control humano), GUARDIAN libre y borrador B editable
+  con `Aprobar contenido exacto`. En n8n QA (`Lss3Packs416v1`, inactivo)
+  verificó los nodos `CRM pilot status`, `Synthetic QA?`,
+  `Connection accepted?`, `Enrich with Places` y `Analyze Evidence with CT630`.
+  No se pulsó Execute workflow ni se consumió Gemma/Google.
+- CT620 auditado en solo lectura: `linkedin-worker` healthy con imagen
+  Playwright `v1.41.0-jammy`, sesión `/app/sessions/acc1/Default` presente
+  (feb 2026; última búsqueda mar 2026), `has_credentials: true`. No se
+  extrajeron cookies ni se probaron `/login` o `/search/people` (usa flag
+  anti-detección prohibido por ADR-003 y escribe capturas en producción).
+- Pendientes: revisión independiente del nuevo SHA, fuente de profesionales
+  reales autorizada compatible con ADR-003, UAT y aceptación real.
+
+#### #416 · PR #429 · revisión 05 · vigencia de sesión, bloqueo de fuente y ejecución n8n · 14/12/2026
+
+Inicio `4863141f70ba1a7e948fad8d9fc9a92b78ec2926` en `/tmp/lss416-commercial`.
+
+- **Vigencia de sesión CT620 (operación permitida, solo lectura):** inspección
+  de metadatos de caducidad en SQLite (`mode=ro&immutable=1`, sin leer valores
+  ni `encrypted_value`). `li_at` expira `2027-02-18T22:32:42Z`; `JSESSIONID` y
+  `liap` expiraron `2026-05-19`. La última búsqueda real fue el 03/03/2026.
+  No se ejecutó Chromium en producción ni se exportaron cookies.
+- **Bloqueo explícito de captación automática real:** LinkedIn no ofrece en su
+  API pública búsqueda general de personas ni envío de solicitudes de conexión.
+  El único worker automatizado existente (CT620 `/search/people`) usa
+  `--disable-blink-features=AutomationControlled` y scraping de navegador,
+  prohibidos por ADR-003. No hay credenciales de Google PSE/Brave/Bing/SerpAPI
+  en LSS QA. Por tanto, la captación automática de nuevos profesionales reales
+  queda **BLOCKED** (no se declara PASS).
+- **Workflow canónico n8n QA:** actualizada la nota del lienzo (Wikidata
+  desactivado por defecto) mediante `workflow.py --apply` con backup
+  `Lss3Packs416v1-xts_5m7d.json`, manteniendo el flujo inactivo. Ejecutado en
+  Chromium/Playwright sin fixture activa: ejecución `#35` (`Succeeded`, 338 ms),
+  `Synthetic QA?` → `CRM pilot status` para los 3 packs. `MOTOR` y `FORTALEZA`
+  rejugaron idempotentemente `PENDING_REVIEW`; `GUARDIAN` quedó en
+  `WAITING_FOR_PROFILE`. Cero llamadas a Places, PageSpeed, Gemma o LinkedIn.
+- **Pendiente para E2E con 3 invitaciones reales:** fuente autorizada de
+  nuevos profesionales (p. ej. LinkedIn Talent/Sales Navigator partner API,
+  búsqueda pública indexada con verificación humana, o selección manual asistida)
+  y registro manual de las 3 solicitudes por parte del PO.
+
+#### #416 · PR #429 · revisión 06 · política comercial ADR-003 (10/día y envío asistido) · 14/12/2026
+
+Inicio `eb2122723e3c0461ef37f67c7b77210fb0164f99` en `/tmp/lss416-commercial`,
+rama `ops/lss-416-commercial`. Sin cambios en producción (CT618/619/620).
+
+- **Decisión PO (2026-12-14):** respeto y adhesión a las políticas de LinkedIn
+  (anti-detección, scraping no autorizado y envío desatendido siguen prohibidos).
+  Máximo interno de **10 solicitudes de conexión al día en total**, compartido
+  entre GUARDIAN, MOTOR y FORTALEZA (`DAILY_INVITES_GLOBAL=10`); es una decisión
+  comercial interna, no un límite oficial de LinkedIn ni autorización para
+  automatizar su plataforma. El workflow automatiza descubrimiento con fuentes
+  autorizadas, selección/deduplicación y preparación de invitaciones. La acción
+  de contacto usa la integración asistida de navegador Chromium/Playwright desde
+  la ficha CRM: **Abrir perfil → Copiar → Conectar → Añadir nota → Enviar**.
+  Mensajes posteriores e investigación comercial completa solo tras aceptación válida.
+- **Artefactos actualizados:** `LSS-ADR-003-HUMAN-OUTREACH.md`,
+  `PRODUCT-REQUIREMENTS.md`, `ARCHITECTURE.md`, `EXECUTIVE-STATUS.md`, `README.md`,
+  `AGENT-HANDOFF.md`, `PRODUCTION-ACCEPTANCE-MATRIX.md`, `SECURITY-AND-RISKS.md`,
+  `linkedin_rate_limits.py` (fallback 20→10), esquema 10 y `seed.sql` de QA
+  (idempotente), `workflow.py` (valida `cap===10` y notas del lienzo),
+  `ManualPilot.tsx` y `LeadDetailApprovals.tsx` (enlace `Abrir perfil` y guía
+  asistida), `check-lss-manual-only.py` y `infra-excraper/SECURITY.md`.
+- **Validación local:** `test_workflow.py` 7/7 OK (incluye `test_shared_daily_invite_cap`);
+  Vitest `LeadDetailApprovals.test.tsx` 5/5 OK; `py_compile` OK.
+  `test_lss_worker_security.py` no se ejecutó en WSL por falta de `flask` en el
+  Python del host (sin cambios en `signals_worker.py`).
+- **Pendiente:** despliegue QA CT637 autorizado, UAT, revisión independiente y
+  fuente de profesionales reales autorizada. Producción intacta.
+
+##### Revisión 06 · despliegue QA CT637 y verificación funcional · 14/12/2026
+
+- **Despliegue QA autorizado por el PO:** `deploy.sh` aplicó `seed.sql` con respaldo
+  `/opt/lss-qa/backups/commercial-sshqyz` y copia previa
+  `/opt/lss-qa/commercial-pre-adr003-20261214T193846`. Contenedores `crm-api` y
+  `crm-ui` recreados y `healthy`. Workflow `Lss3Packs416v1` actualizado y
+  **inactivo** (`UPDATED_INACTIVE`, respaldo `Lss3Packs416v1-8de2ej4o.json`),
+  listo para las pruebas manuales del propietario. Réplica histórica intacta.
+- **Límite global compartido y zona horaria:** `DAILY_INVITES_GLOBAL=10` en
+  `lss_crm_qa`. Se detectó que PostgreSQL usa `UTC` (`CURRENT_DATE`), por lo que
+  se corrigió `linkedin_rate_limits.py` con `madrid_day_bounds_utc()` para que el
+  conteo diario siga el día civil de `Europe/Madrid` (incluye CET/CEST).
+- **Pruebas en CT637 (todas con rollback, sin residuos):**
+  `check-discovery.sh` PASS; 3/3 tests unitarios `test_linkedin_rate_limits.py` OK;
+  límite global compartido GUARDIAN+MOTOR+FORTALEZA (7 enviadas → 3 restantes;
+  10 enviadas → 0 restantes y `can_send=false`; actividad de ayer excluida);
+  circuito sintético `PENDING_REVIEW → approve → AWAITING_MANUAL_ACTION →
+  USER_REPORTED_SENT/UNVERIFIED (investigación bloqueada) → ACCEPTED →
+  research_allowed=true → borrador MESSAGE OK`. Plazas reales MOTOR/FORTALEZA
+  (`AWAITING_MANUAL_ACTION`) y GUARDIAN (`WAITING_FOR_PROFILE`) conservadas.
+- **Producción:** CT618/619/620 sin cambios.
+
+###### Revisión 06 · remediación de revisión independiente Codex · 14/12/2026
+
+Codex CLI 0.177.4 (`gpt-6.3-astra`, mecanismo B) revisó `c38aab8f` y solicitó
+cambios (2 HIGH, 1 MEDIUM, 1 LOW). Remediados sin ampliar alcance:
+- **HIGH (contador):** `get_current_status` ahora suma `linkedin_activity_log` y
+  los eventos `USER_REPORTED_SENT` vigentes de `linkedin_action_events` (por
+  `action_type='INVITE'`), en el intervalo UTC del día civil `Europe/Madrid`.
+  Verificado en CT637 con rollback: 10 envíos declarados entre los 3 packs →
+  `sent_today=10, remaining=0, can_send=false`.
+- **HIGH (tope API):** `PATCH /rate-limits/DAILY_INVITES_GLOBAL` rechaza valores
+  >10 con HTTP 422 y negativos con 400.
+- **MEDIUM/LOW (tests):** fechas naive tratadas explícitamente como UTC; añadidos
+  casos de transición CET/CEST (23 h y 25 h). 4/4 tests OK en CT637.

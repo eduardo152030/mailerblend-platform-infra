@@ -131,7 +131,7 @@ def main():
             copied = page.evaluate("navigator.clipboard.readText()")
             if copied != edited:
                 raise AssertionError("Copied text differs from approved text")
-            profile = page.get_by_role("link", name="Abrir perfil para actuar manualmente")
+            profile = page.get_by_role("link", name="Abrir perfil", exact=True)
             if not profile.get_attribute("href").startswith("https://www.linkedin.com/in/"):
                 raise AssertionError("Unexpected manual profile target")
             page.get_by_role("button", name="Registrar acción realizada").click()

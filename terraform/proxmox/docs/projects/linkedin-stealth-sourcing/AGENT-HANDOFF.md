@@ -1,7 +1,8 @@
 # Agent handoff
 
-> **Read first:** approved target = Sistenovo + retained pack codes + AI research/
-> drafts + human manual outreach + RPO24/RTO4/30-day daily backups + isolated QA.
+> **Read first:** approved target = Sistenovo + retained pack codes + authorized-source
+> discovery/drafts + attended Chromium/Playwright outreach (10/day shared cap; research and
+> messages after acceptance) + RPO24/RTO4/30-day daily backups + isolated QA.
 > Five ADRs and PRODUCT-REQUIREMENTS.md supersede every automatic-dispatch proposal.
 > GitHub reconciliation includes #238/#239/#240; #216 is superseded-pending-PO-review.
 > No decision closes an implementation issue or authorizes deployment.

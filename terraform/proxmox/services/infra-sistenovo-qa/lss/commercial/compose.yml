@@ -1,0 +1,10 @@
+services:
+  crm-api:
+    labels:
+      lss.commercial: ${COMMERCIAL_REVISION:?}
+    volumes:
+      - /opt/lss-qa/commercial/discovery.py:/app/discovery.py:ro
+      - /opt/lss-qa/commercial/linkedin_integrity.py:/app/app/linkedin_integrity.py:ro
+      - /opt/lss-qa/commercial/linkedin_rate_limits.py:/app/app/routers/v1/linkedin_rate_limits.py:ro
+      - /opt/lss-qa/commercial/commercial.py:/app/commercial.py:ro
+    command: ["python", "-m", "uvicorn", "commercial:app", "--host=0.0.0.0", "--port=8080"]
