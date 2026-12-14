@@ -57,9 +57,11 @@ e idempotencia comprobados. E2E histórico 10 preservado. El relay E4B real
 acepta únicamente GUARDIAN bajo ventana. Pendiente autonomía IA de tres packs.
 Producción en lectura. Ver el plan para versiones y pruebas.
 
-## Fase 7 · [Gemma E4B](IA-CHAT-E4B.md) · 13/12/2026 · IN PROGRESS
+## Fase 7 · [Gemma E4B](IA-CHAT-E4B.md) · 14/12/2026 · IN PROGRESS
 
-CT630 y CT631 aplicados con autorización del propietario. Solo texto, dos pruebas finales de 50,47 y 50,68 s. Pendientes revisión, UAT y adopción separada en LSS QA.
+Visión CT630 DONE técnico. PNG por 8080 en 14,810 s, RSS máximo observado
+6 536 644 KiB. Reaplicación sin reinicio. Reconstrucción simulada, pendiente
+revisión del PR. UAT y adopción en LSS QA siguen separadas.
 
 ## Plataforma de conocimiento — Fase VI Agente autónomo MCA · DONE (2026-12-11)
 

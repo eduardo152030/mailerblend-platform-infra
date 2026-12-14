@@ -14,6 +14,7 @@ sleep-idle-seconds = 3600
 [gemma-4-e4b]
 load-on-startup = true
 model = /root/models/gemma-4-E4B-it-UD-Q4_K_XL.gguf
+mmproj = /root/models/mmproj-gemma-4-E4B-it-f16.gguf
 ctx-size = 16384
 temp = 1.0
 top-p = 0.95
