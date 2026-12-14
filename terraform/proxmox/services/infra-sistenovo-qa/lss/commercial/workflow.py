@@ -1,4 +1,5 @@
 """Evolve the #428 graph in place, using #419 for provider contracts and validation."""
+from copy import deepcopy
 import fcntl
 import json
 from pathlib import Path
@@ -44,10 +45,10 @@ if (!Number.isInteger(x.invites?.remaining)) throw Error('CRM limits unavailable
 return [{json:{remaining:x.invites.remaining,manual_only:true}}];""")
     code(9, "return $input.all();")
     request(10, "=" + BASE + "context/{{ $json.pack }}")
-    code(12, """const {query,pack,title}=$input.first().json;
-if (!query?.trim() || !title || pack!==$('Loop Packs').first(1,$runIndex).json.pack)
+    code(12, """const {query,pack,title,pilot}=$input.first().json;
+if (typeof pilot!=='boolean' || !query?.trim() || !title || pack!==$('Loop Packs').first(1,$runIndex).json.pack)
  throw Error('Invalid KB context');
-return [{json:{pack,query,title}}];""")
+return [{json:{pack,query,title,pilot}}];""")
     for i in [36,14,15]:
         code(i, "return $input.all();")
     request(42, "=" + BASE + "people/{{ $json.pack }}")
@@ -89,7 +90,9 @@ return [{ json: {lead,""")
     request(21, "=" + BASE + "templates/{{ $('Get Lead Details').item.json.pack }}")
     code(34, """const templates=$input.all();
 if (!templates.length) throw Error('No active template');
-return [templates[Math.floor(Math.random()*templates.length)]];""")
+const safe=templates.find(t=>t.json.template_name.endsWith('_B'));
+if(!safe) throw Error('Missing B');
+return [safe];""")
     code(35, """const lead=$('Get Lead Details').first(0,$runIndex).json;
 if (lead.id!==$('Split Leads').first(0,$runIndex).json.lead_id ||
     lead.pack!==$('Loop Packs').first(1,$runIndex).json.pack) throw Error('Unexpected lead');
@@ -106,12 +109,24 @@ return [{json:{...result,manual_only:true}}];""")
         nodes[i]["disabled"] = True
     chain(1,5,38,3,7,9,10,12,36,14,42,37,47,18,20,33,51,43,44,45,46,48,49,50,21,34,35,23,24,15,7)
     links[nodes[51]["name"]]["main"].append([{"node": nodes[21]["name"], "type": "main", "index": 0}])
+    # Real names and profile URLs never leave CRM. Missing packs remain empty.
+    gate = deepcopy(nodes[51])
+    gate.update(name="Synthetic QA?", position=[620, -320], id="aed86722-5467-4e50-8caf-9aeb75438278")
+    gate["parameters"]["conditions"]["conditions"][0].update(
+        leftValue="={{ $json.pilot === false }}", id="e6306aa2-fef4-4487-ac8f-b0115b38f26a")
+    status = deepcopy(nodes[10])
+    status.update(name="CRM pilot status", position=[880, -400], id="7beb2ebd-7a82-48bc-809c-08f739ff6fbe")
+    nodes.extend([gate, status])
+    request(53, "=" + BASE + "pilot/{{ $json.pack }}")
+    chain(14, 52, 42)
+    links[gate["name"]]["main"].append([{"node": status["name"], "type": "main", "index": 0}])
+    chain(53, 15)
     for i, text in {
-        0:"## QA · Tres packs\nPersona QA → invitación manual → aceptación → investigación. Datos sintéticos. Sin envíos.",
+        0:"## QA · Tres packs\nPersona QA → invitación manual → aceptación → investigación. Piloto CRM o prueba sintética. Sin envíos.",
         6:"## Límites CRM\nSin investigación antes de aceptar.",
-        11:"## Knowledge Base\nConsulta de prueba del pack activo.",
+        11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
-        17:"## Descubrimiento\nPersona de prueba del CRM. Sin acceso a LinkedIn.",
+        17:"## Descubrimiento\nEl piloto consulta el estado de cada pack en CRM. Sin scraping.",
         25:"## Revisión humana\nNinguna invitación automática.",
         27:"## Contacto manual\nNo contactar a los perfiles de prueba.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."

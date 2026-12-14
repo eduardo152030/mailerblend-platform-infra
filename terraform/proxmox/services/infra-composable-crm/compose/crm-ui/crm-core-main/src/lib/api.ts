@@ -382,6 +382,7 @@ export type PilotLead = Pick<SourcingLead, "id" | "full_name" | "company" | "lin
   { manual_action_status: string; relationship_status: string };
 const pilotPath = "/linkedin-sourcing/manual-pilot";
 export const manualPilot = {
+  criteria: () => request<Array<{ pack: string; query: string; profile: string; title: string }>>(pilotPath + "/criteria"),
   list: () => request<PilotLead[]>(pilotPath),
   add: (data: Record<string, unknown>) =>
     request<{ id: string }>(pilotPath, { method: "POST", body: JSON.stringify(data) }),

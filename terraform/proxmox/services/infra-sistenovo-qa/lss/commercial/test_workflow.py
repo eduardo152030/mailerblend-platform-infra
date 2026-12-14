@@ -62,3 +62,12 @@ class TestCommercial(unittest.TestCase):
     def test_packs(self):
         with self.assertRaises(SystemExit):
             workflow.build(packs="BAD")
+
+    def test_pilot_never_enters_research_or_synthetic_import(self):
+        w = workflow.build()
+        edges = w["connections"]
+        synthetic, pilot = edges["Synthetic QA?"]["main"]
+        self.assertEqual(synthetic[0]["node"], "Commercial Discovery")
+        self.assertEqual(pilot[0]["node"], "CRM pilot status")
+        self.assertEqual(edges["CRM pilot status"]["main"][0][0]["node"], "Delay")
+        self.assertEqual(edges["Delay"]["main"][0][0]["node"], "Loop Packs")
