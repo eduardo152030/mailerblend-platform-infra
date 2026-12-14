@@ -27,24 +27,27 @@ CONNECT_SELECTORS = (
     'main .pvs-profile-actions button:has-text("Conectar")',
 )
 NOTE_SELECTORS = (
+    'a:has-text("Add a note")',
+    'a:has-text("Añadir nota")',
+    'a:has-text("Añadir una nota")',
     'button[aria-label*="Add a note"]',
     'button[aria-label*="Añadir una nota"]',
     'button:has-text("Add a note")',
     'button:has-text("Añadir nota")',
 )
 MORE_SELECTORS = (
-    '.pvs-profile-actions button:has-text("More")',
-    '.pvs-profile-actions button:has-text("Más")',
-    '.pvs-profile-actions button[aria-label*="More actions"]',
-    '.pvs-profile-actions button[aria-label*="Más acciones"]',
+    'main button[aria-label="More"]',
+    'main .pvs-profile-actions button:has-text("More")',
+    'main .pvs-profile-actions button:has-text("Más")',
 )
 MORE_CONNECT_SELECTORS = (
-    '.artdeco-dropdown__content button:has-text("Connect")',
-    '.artdeco-dropdown__content button:has-text("Conectar")',
     '[role="menuitem"]:has-text("Connect")',
     '[role="menuitem"]:has-text("Conectar")',
+    '.artdeco-dropdown__content button:has-text("Connect")',
+    '.artdeco-dropdown__content button:has-text("Conectar")',
+    'text=/^(Connect|Conectar)$/i',
 )
-TEXTAREA_SELECTORS = ('textarea[name="message"]', 'textarea[id*="custom-message"]', '#custom-message')
+TEXTAREA_SELECTORS = ('div.tiptap[contenteditable="true"]', '[contenteditable="true"]', 'textarea[name="message"]', 'textarea[id*="custom-message"]', '#custom-message')
 PENDING_RE = re.compile(r"pendiente|pending", re.I)
 
 
@@ -86,8 +89,11 @@ def on_profile(page, url: str) -> bool:
 
 
 def is_pending(page) -> bool:
-    for button in page.locator(".pvs-profile-actions button").all():
+    for button in page.locator("main button").all():
         if button.is_visible() and PENDING_RE.search(button.inner_text() or ""):
+            return True
+    for toast in page.locator("text=/Invitation sent to|Invitación enviada a/i").all():
+        if toast.is_visible():
             return True
     return False
 

@@ -481,10 +481,13 @@ async def attended_queue(limit: int = 3, db=Depends(get_db)):
     ids = await db.fetch("""
         SELECT p.id FROM linkedin_approvals p
         JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
+        JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
-        WHERE p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
+        WHERE b.idempotency_key LIKE 'pilot416-%'
+          AND l.canonical_url LIKE 'https://www.linkedin.com/in/%' AND l.canonical_url NOT LIKE '%/lss-%'
+          AND p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
           AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
-          AND s.qualification_status<>'DISQUALIFIED' AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
+          AND s.qualification_status<>'DISQUALIFIED'
         ORDER BY p.approved_at, p.id LIMIT 10""")
     items = []
     for row in ids:
