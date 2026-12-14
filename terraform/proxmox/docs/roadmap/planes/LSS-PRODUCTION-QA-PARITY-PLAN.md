@@ -927,3 +927,18 @@ Continuación desde `32e8619285aa8df76ddce579fa9c4e3b899af852` (PR #430,
 - Ciclo real en PostgreSQL de CT637 QA (con migración 32 y rollback):
   reporte (1/10) → corrección (`AWAITING_MANUAL_ACTION`, 0/10) → reenvío con
   nuevo ID (1/10). UI desplegada en QA con clave por intento.
+
+##### PR #430 · preaprobación A/B y runner automático Playwright · 14/12/2026
+
+- **Decisión PO:** las plantillas A/B/C de la primera invitación quedan
+  **preaprobadas automáticamente** (`approved_by='PO_POLICY_AB'`), sin revisión
+  manual por lead; los mensajes posteriores a aceptación siguen requiriendo revisión.
+- **Causa de la discrepancia de sesión con Codex:** Codex comprobó `acc1` a las
+  ~20:11 UTC con `li_at` vigente; a las 20:45 UTC LinkedIn eliminó/invalidó `li_at`
+  (verificado en metadata SQLite sin leer valores), por lo que las comprobaciones
+  posteriores (tanto headless como headed Xvfb) redirigen a `/login`.
+- **Runner integrado (`attended_send.py --queue --watch --confirm-send`):** lee la
+  cola aprobada del CRM QA, abre un único navegador visible (login personal con
+  `--login-first`), ejecuta `Abrir perfil → More → Connect → Add a note → Send`,
+  verifica `Pendiente` en el perfil exacto y registra el resultado en el CRM.
+  Workflow `Lss3Packs416v1` actualizado (`queued_for_playwright=true`), inactivo.

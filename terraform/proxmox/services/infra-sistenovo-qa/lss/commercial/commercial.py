@@ -12,7 +12,7 @@ from uuid import UUID, uuid5, NAMESPACE_URL
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.db import get_db
-from app.linkedin_integrity import content_digest, record_event
+from app.linkedin_integrity import content_digest, record_event, transition_lifecycle
 from app.main import app
 from app.routers.v1.linkedin_leads import require_linkedin_import_token
 from app.routers.v1.linkedin_rate_limits import get_current_status
@@ -116,7 +116,8 @@ async def propose(lead_id: UUID, template: str, evidence: UUID | None = None, db
             if (action == "INVITE" and existing["action_state"] == "PENDING_REVIEW"
                     and (existing["ai_rationale"] or "").startswith("QA · QA416_")):
                 return await save_proposal(db, item, action, template, revise=existing["id"])
-            return dict(id=existing["id"], action_state=existing["action_state"], replay=True)
+            return dict(id=existing["id"], action_state=existing["action_state"],
+                        approved=existing["action_state"] == "AWAITING_MANUAL_ACTION", replay=True)
         if action == "INVITE" and (evidence or item["manual_action_status"] != "NOT_READY"):
             raise HTTPException(409, "Invitation no longer eligible")
         if action == "MESSAGE" and not item["research_allowed"]:
@@ -152,29 +153,55 @@ async def save_proposal(db, item, action, template, evidence=None, revise=None, 
                 f"¿Qué prioridad tiene {topic} para el equipo de {item['company']}?")
     if not text.strip() or "{" in text or len(text)>4000:
         raise HTTPException(409, "Invalid draft")
+    digest = content_digest(text)
+    # PO decision 2026-12-14: initial A/B/C connection notes are pre-approved by
+    # commercial policy; human approval is only required for post-acceptance messages.
+    auto_invite = action == "INVITE"
     if revise:
         updated = await db.fetchrow("""
             UPDATE linkedin_approvals SET draft_version=draft_version+1, draft_message=$2,
-              draft_digest=$3,ai_rationale=$4 WHERE id=$1 AND approved IS NULL
+              draft_digest=$3,ai_rationale=$4,
+              approved=CASE WHEN $5 THEN TRUE ELSE NULL END,
+              final_message=CASE WHEN $5 THEN $2 ELSE NULL END,
+              final_digest=CASE WHEN $5 THEN $3 ELSE NULL END,
+              approved_at=CASE WHEN $5 THEN NOW() ELSE NULL END,
+              approved_by=CASE WHEN $5 THEN 'PO_POLICY_AB' ELSE NULL END,
+              approved_by_uuid=CASE WHEN $5 THEN $6::uuid ELSE NULL END,
+              action_state=CASE WHEN $5 THEN 'AWAITING_MANUAL_ACTION' ELSE 'PENDING_REVIEW' END
+            WHERE id=$1 AND approved IS NULL
               AND action_state='PENDING_REVIEW' RETURNING draft_version""",
-            revise, text, content_digest(text), rationale)
+            revise, text, digest, rationale, auto_invite, ACTOR)
         if not updated:
             raise HTTPException(409, "Concurrent review")
-        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
-                           verification_status="NOT_APPLICABLE", approval_id=revise,
-                           idempotency_key=f"approval:{revise}:proposed:v{updated['draft_version']}",
-                           payload={"template": template, "revision": updated["draft_version"]})
-        return {"id": revise, "action_state": "PENDING_REVIEW", "replay": False}
-    draft = await db.fetchval("""
-        INSERT INTO linkedin_approvals(linkedin_lead_id,draft_message,ai_rationale,action_type,
-          action_state,draft_version,draft_digest,created_at)
-        VALUES($1,$2,$3,$4,'PENDING_REVIEW',1,$5,NOW()) RETURNING id""",
-        lead_id, text, rationale, action, content_digest(text))
+        draft_id, version = revise, updated["draft_version"]
+    else:
+        draft_id = await db.fetchval("""
+            INSERT INTO linkedin_approvals(linkedin_lead_id,draft_message,ai_rationale,action_type,
+              action_state,draft_version,draft_digest,created_at,approved,final_message,final_digest,
+              approved_at,approved_by,approved_by_uuid)
+            VALUES($1,$2,$3,$4,$5,1,$6,NOW(),$7,$8,$9,CASE WHEN $7 THEN NOW() ELSE NULL END,
+              CASE WHEN $7 THEN 'PO_POLICY_AB' ELSE NULL END,CASE WHEN $7 THEN $10::uuid ELSE NULL END)
+            RETURNING id""",
+            lead_id, text, rationale, action,
+            "AWAITING_MANUAL_ACTION" if auto_invite else "PENDING_REVIEW",
+            digest, auto_invite, text if auto_invite else None, digest if auto_invite else None, ACTOR)
+        version = 1
     await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="PROPOSED", source="AI",
-                       verification_status="NOT_APPLICABLE", approval_id=draft,
-                       idempotency_key=f"approval:{draft}:proposed:v1",
+                       verification_status="NOT_APPLICABLE", approval_id=draft_id,
+                       idempotency_key=f"approval:{draft_id}:proposed:v{version}",
                        payload={"evidence_id": str(evidence) if evidence else None, "template": template})
-    return {"id": draft, "action_state": "PENDING_REVIEW", "replay": False}
+    if auto_invite:
+        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="APPROVED", source="AI",
+                           verification_status="NOT_APPLICABLE", approval_id=draft_id,
+                           idempotency_key=f"approval:{draft_id}:approved",
+                           payload={"final_digest": digest, "policy": "PO_PREAPPROVED_AB"})
+        await record_event(db, lead_id=lead_id, actor_id=ACTOR, event_type="AWAITING_MANUAL_ACTION", source="AI",
+                           verification_status="NOT_APPLICABLE", approval_id=draft_id,
+                           idempotency_key=f"approval:{draft_id}:awaiting-manual", payload={})
+        await transition_lifecycle(db, lead_id=lead_id, dimension="manual_action",
+                                   new_state="AWAITING_MANUAL_ACTION", authority="SYSTEM")
+    state = "AWAITING_MANUAL_ACTION" if auto_invite else "PENDING_REVIEW"
+    return {"id": draft_id, "action_state": state, "approved": auto_invite, "replay": False}
 
 
 
@@ -334,10 +361,14 @@ async def professionals(db=Depends(get_db), access=Depends(require_linkedin_edit
         SELECT l.id,l.full_name,l.company,l.pack_candidate,l.linkedin_url,l.title,
                l.score_breakdown->>'source' AS origin,l.score_breakdown->>'person' AS person_ref,
                l.score_breakdown->>'organization' AS org_ref,l.score_breakdown->>'size' AS employees,
-               s.manual_action_status,s.relationship_status
+               s.manual_action_status,s.relationship_status,a.id AS approval_id
         FROM linkedin_leads l
         JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        LEFT JOIN LATERAL (
+            SELECT id FROM linkedin_approvals WHERE linkedin_lead_id=l.id AND action_type='INVITE'
+            ORDER BY created_at DESC LIMIT 1
+        ) a ON TRUE
         WHERE b.actor_identity IN ($1,'service:discovery416') AND b.idempotency_key='pilot416-'||l.pack_candidate
         ORDER BY l.pack_candidate""", f"human:{access.subject}")]
 

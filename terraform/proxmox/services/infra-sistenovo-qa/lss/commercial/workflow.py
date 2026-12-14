@@ -104,7 +104,7 @@ return [{json:{template:$input.first().json.template_name,lead_id:lead.id,
     nodes[23]["parameters"]["method"] = "POST"
     code(24, """const result=$input.first().json;
 if (!result.id || !result.action_state) throw Error('Missing proposal receipt');
-return [{json:{...result,manual_only:true}}];""")
+return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
     for i in [39,40,41]:
         nodes[i]["disabled"] = True
     chain(1,5,38,3,7,9,10,12,36,14,42,37,47,18,20,33,51,43,44,45,46,48,49,50,21,34,35,23,24,15,7)
@@ -129,8 +129,8 @@ return [{json:{...result,manual_only:true}}];""")
         11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
         17:"## Descubrimiento\nSelección automática CRM con consentimiento e importación manual. Wikidata desactivado. Sin scraping.",
-        25:"## Revisión humana\nAprobación de contenido exacto; n8n nunca envía invitaciones.",
-        27:"## Contacto asistido\nChromium/Playwright: Abrir perfil → Copiar → Conectar → Añadir nota → Enviar. No contactar perfiles de prueba.",
+        25:"## Invitación A/B preaprobada\nPolítica PO 14/12/2026: plantilla A/B/C de invitación queda aprobada automáticamente y lista para Playwright.",
+        27:"## Cola Playwright\nRunner visible: Abrir perfil → More → Connect → Add a note → Send → verificar Pendiente → actualizar CRM. Máx. 10/día y 50/semana L–V.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."
     }.items():
         nodes[i]["parameters"]["content"] = text

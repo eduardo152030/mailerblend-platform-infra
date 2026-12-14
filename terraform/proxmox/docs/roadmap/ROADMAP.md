@@ -1,3 +1,7 @@
+## Fase 7 · #416 · 14/12/2026 · Preaprobación A/B y runner Playwright · IN PROGRESS
+
+[PR #430](https://github.com/eduardo152030/mailerblend-platform-infra/pull/430) · Las invitaciones iniciales A/B/C quedan preaprobadas automáticamente por política del PO. `attended_send.py --queue --watch --confirm-send` procesa la cola del CRM en un navegador visible (`Abrir perfil → More → Connect → Add a note → Send → verificar Pendiente → actualizar CRM`), respetando 10/día y 50/semana L–V sin flags anti-detección. La sesión `acc1` de CT620 fue invalidada por LinkedIn (eliminación de `li_at` a las 20:45 UTC); el login personal se realiza una vez en la ventana del runner (`--login-first`). Producción sin cambios.
+
 ## Fase 7 · #416 · 14/12/2026 · Piloto real preparado en QA (PR #430) · IN PROGRESS
 
 [PR #430](https://github.com/eduardo152030/mailerblend-platform-infra/pull/430) · Corregido en QA el reporte falso de Marisa Almazor (vuelve a `AWAITING_MANUAL_ACTION` y `eligible=true`). Los tres profesionales reales (Carlos, Marisa, Yago) tienen invitación aprobada y cupo 0/10 diario y 0/50 semanal (lunes a viernes, hora Madrid). La sesión automatizada de CT620 sin anti-detección recibe `/authwall` de LinkedIn; no se evade. Se añade `attended_send.py` (navegador visible supervisado, reutilizando selectores históricos y verificando estado Pendiente). Ningún envío registrado sin evidencia real. Producción sin cambios.

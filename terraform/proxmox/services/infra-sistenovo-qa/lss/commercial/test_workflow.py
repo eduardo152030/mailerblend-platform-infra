@@ -55,7 +55,7 @@ class TestCommercial(unittest.TestCase):
         self.assertEqual(w["nodes"][38]["name"], "Init Invite Budget")
         self.assertIn("x.invites.cap !== 10", w["nodes"][38]["parameters"]["jsCode"])
         self.assertIn("10 solicitudes/día en total", by_name["🛡️ Rate Limits"]["parameters"]["content"])
-        self.assertIn("Conectar → Añadir nota → Enviar", json.dumps(w, ensure_ascii=False))
+        self.assertIn("More → Connect → Add a note → Send", json.dumps(w, ensure_ascii=False))
 
     def test_cost_gate(self):
         w = workflow.build()

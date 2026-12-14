@@ -9,9 +9,14 @@ confirm before clicking Send. Returns success only when LinkedIn shows Pending.
 import argparse
 from hashlib import sha256
 import json
+import os
 import re
 import sys
+import time
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from uuid import uuid4
 
 CONNECT_SELECTORS = (
     'button[aria-label*="Invite"][aria-label*="to connect"]',
@@ -26,6 +31,18 @@ NOTE_SELECTORS = (
     'button[aria-label*="Añadir una nota"]',
     'button:has-text("Add a note")',
     'button:has-text("Añadir nota")',
+)
+MORE_SELECTORS = (
+    '.pvs-profile-actions button:has-text("More")',
+    '.pvs-profile-actions button:has-text("Más")',
+    '.pvs-profile-actions button[aria-label*="More actions"]',
+    '.pvs-profile-actions button[aria-label*="Más acciones"]',
+)
+MORE_CONNECT_SELECTORS = (
+    '.artdeco-dropdown__content button:has-text("Connect")',
+    '.artdeco-dropdown__content button:has-text("Conectar")',
+    '[role="menuitem"]:has-text("Connect")',
+    '[role="menuitem"]:has-text("Conectar")',
 )
 TEXTAREA_SELECTORS = ('textarea[name="message"]', 'textarea[id*="custom-message"]', '#custom-message')
 PENDING_RE = re.compile(r"pendiente|pending", re.I)
@@ -75,75 +92,158 @@ def is_pending(page) -> bool:
     return False
 
 
+def prepare_invitation(page, url: str, message: str) -> dict:
+    page.goto(url, wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_timeout(1500)
+    if "/login" in page.url or "/authwall" in page.url:
+        return {"sent": False, "reason": "login_required"}
+    if not on_profile(page, url):
+        return {"sent": False, "reason": "unexpected_profile_redirect"}
+    if is_pending(page):
+        return {"sent": False, "already_pending": True}
+    connect = first_visible(page, CONNECT_SELECTORS)
+    if not connect:
+        more = first_visible(page, MORE_SELECTORS)
+        if more:
+            more.click()
+            page.wait_for_timeout(400)
+            connect = first_visible(page, MORE_CONNECT_SELECTORS)
+    if not connect:
+        return {"sent": False, "reason": "connect_unavailable"}
+    connect.click()
+    note = first_visible(page, NOTE_SELECTORS)
+    if not note:
+        return {"sent": False, "reason": "add_note_unavailable"}
+    note.click()
+    box = first_visible(page, TEXTAREA_SELECTORS)
+    if not box:
+        return {"sent": False, "reason": "note_box_missing"}
+    box.fill(message)
+    if box.input_value().strip() != message:
+        return {"sent": False, "reason": "note_mismatch"}
+    return {"prepared": True}
+
+
+def confirm_operator_send(page, url: str, confirm_send: bool, timeout_s: int = 180) -> dict:
+    if confirm_send:
+        send = first_visible(page, (
+            'button[aria-label*="Send invitation"]', 'button[aria-label*="Enviar invitación"]',
+            'button[aria-label*="Send now"]', 'button[aria-label*="Enviar ahora"]',
+            '.artdeco-modal button:has-text("Send")', '.artdeco-modal button:has-text("Enviar")',
+        ))
+        if not send:
+            return {"sent": False, "reason": "send_button_missing"}
+        send.click()
+    else:
+        sys.stderr.write("Revisa y pulsa Enviar en la ventana visible; se verificará Pendiente automáticamente (o Enter para comprobar).\n")
+        sys.stderr.flush()
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if on_profile(page, url) and is_pending(page):
+            return {"sent": True, "already_pending": False}
+        if not confirm_send and sys.stdin.isatty():
+            import select
+            if select.select([sys.stdin], [], [], 1.0)[0]:
+                sys.stdin.readline()
+                break
+        page.wait_for_timeout(1000)
+    if not on_profile(page, url) or not is_pending(page):
+        return {"sent": False, "reason": "pending_not_verified"}
+    return {"sent": True, "already_pending": False}
+
+
+def crm_api(api_base: str, token: str, method: str, path: str, body: dict | None = None) -> dict:
+    req = Request(api_base.rstrip("/") + path, method=method,
+                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+                  data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urlopen(req, timeout=20) as resp:
+            return json.loads(resp.read() or b"{}")
+    except HTTPError as exc:
+        raise RuntimeError(f"CRM API {method} {path} -> HTTP {exc.code}") from None
+
+
 def run(url: str, message: str, session_dir: str | None, confirm_send: bool) -> dict:
     from playwright.sync_api import sync_playwright
-
     with sync_playwright() as pw:
-        if session_dir:
-            context = pw.chromium.launch_persistent_context(session_dir, headless=False)
-            browser = None
-        else:
-            browser = pw.chromium.launch(headless=False)
-            context = browser.new_context()
+        browser = pw.chromium.launch(headless=False)
+        context = browser.new_context()
         page = context.new_page()
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=45000)
-            page.wait_for_timeout(1500)
-            if "/login" in page.url or "/authwall" in page.url:
-                return {"sent": False, "reason": "login_required"}
-            if not on_profile(page, url):
-                return {"sent": False, "reason": "unexpected_profile_redirect"}
-            if is_pending(page):
-                return {"sent": False, "already_pending": True}
-            connect = first_visible(page, CONNECT_SELECTORS)
-            if not connect:
-                return {"sent": False, "reason": "connect_unavailable"}
-            connect.click()
-            note = first_visible(page, NOTE_SELECTORS)
-            if not note:
-                return {"sent": False, "reason": "add_note_unavailable"}
-            note.click()
-            box = first_visible(page, TEXTAREA_SELECTORS)
-            if not box:
-                return {"sent": False, "reason": "note_box_missing"}
-            box.fill(message)
-            if box.input_value().strip() != message:
-                return {"sent": False, "reason": "note_mismatch"}
-            if not confirm_send:
-                sys.stderr.write("Revisa destinatario y nota en el navegador. Pulsa Enviar allí y confirma aquí (Enter) para verificar.\n")
-                sys.stderr.flush()
-                input()
-                if not on_profile(page, url) or not is_pending(page):
-                    return {"sent": False, "reason": "pending_not_verified"}
-                return {"sent": True, "already_pending": False}
-            send = first_visible(page, (
-                'button[aria-label*="Send invitation"]',
-                'button[aria-label*="Enviar invitación"]',
-                'button[aria-label*="Send now"]',
-                'button[aria-label*="Enviar ahora"]',
-                '.artdeco-modal button:has-text("Send")',
-                '.artdeco-modal button:has-text("Enviar")',
-            ))
-            if not send:
-                return {"sent": False, "reason": "send_button_missing"}
-            send.click()
-            page.wait_for_timeout(2000)
-            if not on_profile(page, url) or not is_pending(page):
-                return {"sent": False, "reason": "pending_not_verified"}
-            return {"sent": True, "already_pending": False}
+            prepared = prepare_invitation(page, url, message)
+            if not prepared.get("prepared"):
+                return prepared
+            return confirm_operator_send(page, url, confirm_send)
         finally:
-            if browser:
-                browser.close()
-            else:
-                context.close()
+            browser.close()
+
+
+def run_queue(api_base: str, token: str, session_dir: str | None, confirm_send: bool, limit: int) -> list[dict]:
+    from playwright.sync_api import sync_playwright
+    leads = crm_api(api_base, token, "GET", "/api/v1/linkedin-sourcing/manual-pilot")
+    results = []
+    with sync_playwright() as pw:
+        context = pw.chromium.launch_persistent_context(session_dir, headless=False) if session_dir else pw.chromium.launch(headless=False)
+        page = context.new_page()
+        try:
+            for lead in leads[:limit]:
+                if lead.get("manual_action_status") != "AWAITING_MANUAL_ACTION" or not lead.get("approval_id"):
+                    continue
+                pre = crm_api(api_base, token, "GET", f"/api/v1/linkedin-sourcing/manual-pilot/ready/{lead['approval_id']}")
+                url, message = validate_preflight(pre)
+                prepared = prepare_invitation(page, url, message)
+                if not prepared.get("prepared"):
+                    results.append({"lead_id": lead["id"], **prepared})
+                    continue
+                outcome = confirm_operator_send(page, url, confirm_send)
+                if outcome.get("sent"):
+                    outcome["crm"] = crm_api(api_base, token, "POST", "/api/v1/linkedin-sourcing/actions/user-reported", {
+                        "linkedin_lead_id": lead["id"], "approval_id": lead["approval_id"],
+                        "idempotency_key": f"approval:{lead['approval_id']}:user-reported:{uuid4()}",
+                        "correlation_id": str(uuid4()),
+                        "notes": "Envío asistido supervisado; estado Pendiente verificado en LinkedIn.",
+                    })
+                results.append({"lead_id": lead["id"], **outcome})
+        finally:
+            context.close()
+    return results
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--preflight", required=True, help="Path to CRM preflight JSON")
+    parser.add_argument("--preflight", help="Path to CRM preflight JSON")
+    parser.add_argument("--queue", action="store_true", help="Process approved invitations from CRM QA")
+    parser.add_argument("--api-base", default=os.getenv("CRM_QA_API_BASE", "https://qa-lss.mailerblend.com"))
     parser.add_argument("--session-dir", help="Existing Chromium profile directory")
     parser.add_argument("--confirm-send", action="store_true", help="Click Send after operator review")
+    parser.add_argument("--login-first", action="store_true", help="Open LinkedIn login in the visible window before the queue")
+    parser.add_argument("--watch", action="store_true", help="Keep polling the CRM queue every 15s after running n8n")
+    parser.add_argument("--limit", type=int, default=3)
     args = parser.parse_args()
+    if args.queue:
+        token = os.environ.get("CRM_QA_TOKEN")
+        if not token:
+            raise SystemExit("CRM_QA_TOKEN is required for --queue")
+        if args.login_first and args.session_dir:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                ctx = pw.chromium.launch_persistent_context(args.session_dir, headless=False)
+                pg = ctx.new_page()
+                pg.goto("https://www.linkedin.com/login")
+                sys.stderr.write("Inicia sesión personalmente en la ventana abierta y pulsa Enter aquí.\n")
+                sys.stderr.flush()
+                if sys.stdin.isatty():
+                    input()
+                ctx.close()
+        while True:
+            results = run_queue(args.api_base, token, args.session_dir, args.confirm_send, args.limit)
+            print(json.dumps(results), flush=True)
+            if not args.watch:
+                break
+            time.sleep(15)
+        return
+    if not args.preflight:
+        raise SystemExit("Either --preflight or --queue is required")
     with open(args.preflight, encoding="utf-8") as handle:
         url, message = validate_preflight(json.load(handle))
     print(json.dumps(run(url, message, args.session_dir, args.confirm_send)))
