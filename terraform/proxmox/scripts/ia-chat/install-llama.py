@@ -12,15 +12,24 @@ for alias, profile in tuning.items():
  params = [key.replace('_','-') + ' = ' + str(profile[key])
            for key in ('threads','threads_batch','batch_size','ubatch_size')]
  ini=ini.replace(header, '\n'.join([header]+params))
-def reconcile(path,text):
+def differs(path,text):
  existing=subprocess.run(['pct','exec','630','--','cat',path],text=True,capture_output=True)
- if existing.returncode==0 and existing.stdout==text:return False
- run('pct','exec','630','--','tee',path,input=text);return True
-changed_ini=reconcile('/etc/llama/models.ini',ini)
-changed_unit=reconcile('/etc/systemd/system/llama-server.service',(root/'llama-server.service').read_text())
+ return existing.returncode != 0 or existing.stdout != text
+preset='/etc/llama/models.ini'
+unit='/etc/systemd/system/llama-server.service'
+service=(root/'llama-server.service').read_text()
+changed_ini=differs(preset,ini)
+changed_unit=differs(unit,service)
+active=subprocess.run(['pct','exec','630','--','systemctl','is-active','--quiet','llama-server']).returncode==0
+if os.getenv('IA_GUARD_MEMORY') and (changed_ini or changed_unit or not active):
+ available=next(int(line.split()[1]) for line in pathlib.Path('/proc/meminfo').read_text().splitlines()
+                if line.startswith('MemAvailable:'))
+ if available < 22020096:
+  raise SystemExit('HALT host MemAvailable < 21 GiB')
+if changed_ini:run('pct','exec','630','--','tee',preset,input=ini)
+if changed_unit:run('pct','exec','630','--','tee',unit,input=service)
 if changed_unit:run('pct','exec','630','--','systemctl','daemon-reload')
 enabled=subprocess.run(['pct','exec','630','--','systemctl','is-enabled','--quiet','llama-server']).returncode==0
-active=subprocess.run(['pct','exec','630','--','systemctl','is-active','--quiet','llama-server']).returncode==0
 if not enabled:run('pct','exec','630','--','systemctl','enable','llama-server')
 if not active:run('pct','exec','630','--','systemctl','start','llama-server')
 elif changed_ini or changed_unit:run('pct','exec','630','--','systemctl','restart','llama-server')

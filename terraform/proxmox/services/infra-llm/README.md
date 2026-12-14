@@ -7,7 +7,7 @@ Terraform: `svc["infra-llm"]`, declaración `inventory/services/infra-llm.yml`.
 
 DHCP observado192.168.1.67, MAC BC:24:11:6F:79:36. Reservar en router antes de
 confiar en persistencia de IP. API `http://192.168.1.67:8080/v1`, clave600 en
-`/etc/llama/api.key`. El router precarga únicamente `gemma-4-e4b` para texto.
+`/etc/llama/api.key`. El router precarga únicamente `gemma-4-e4b` para texto e imágenes.
 El GGUF de /root/models usa la plantilla incorporada. Contexto 16384 en dos slots,
 reposo 3600 s. El volumen /models conserva los pesos anteriores para reversión.
 Véanse [plan y mediciones](../../docs/roadmap/IA-CHAT-E4B.md).

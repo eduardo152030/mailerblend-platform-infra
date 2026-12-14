@@ -42,12 +42,12 @@ relajar AppArmor. Ejecutar bootstrap SSH con `--config ... --node pve --execute`
 
 1. Alta mediante plan Terraform limitado a esos dos CT, revisar antes de aplicar.
 2. Excepción631: ejecutar en PVE `apparmor-631.py` solo bajo autorización registrada.
-3. En CT630 compilar con `build-llama.sh` y verificar el [GGUF local](../../docs/roadmap/IA-CHAT-E4B.md). `download-models.py` corresponde al catálogo histórico.
+3. En CT630 compilar con `build-llama.sh` y disponer de Python 3, curl y certificados CA. `download-models.py` corresponde al catálogo histórico.
 4. En631: `install-webui.sh`; copiar Compose, CSS y plantilla SearXNG a/opt/ia-chat.
    `prepare-secrets.py` enPVE crea las claves600 exclusivamente en630/631.
 5. `bench.py` enPVE requiere llama-server detenido y MemAvailable host>=21GiB por
    carga; no repetir resultados válidos. Usa mmap,repack0,b512,ub128.
-6. Ejecutar `scripts/ia-chat/deploy-e4b.sh` desde el repositorio y, con WebUI instalado,
+6. Ejecutar `scripts/ia-chat/deploy-e4b.sh` desde el repositorio para CT630. El script verifica ambos [GGUF](../../docs/roadmap/IA-CHAT-E4B.md) en `/root/models` y descarga los ausentes antes de instalar el preset. Con WebUI instalado,
    `python3 scripts/ia-chat/deploy-webui-e4b.py`. El procedimiento se limita a 630 y 631.
 7. Antes del primer arranque, desde/opt/ia-chat usar
    `docker compose run --rm -T --no-deps --entrypoint python open-webui - < precache-auxiliary.py`.
