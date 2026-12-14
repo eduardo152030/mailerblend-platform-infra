@@ -1,3 +1,13 @@
+## Fase 7 · [Paridad n8n #416](https://github.com/eduardo152030/mailerblend-platform-infra/issues/416) · IN PROGRESS
+
+13 de diciembre de 2026 (Europe/Madrid). [Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).
+[PR #419](https://github.com/eduardo152030/mailerblend-platform-infra/pull/419).
+CT637 lss-416.2 operativo para ensayo manual con mocks. Ejecución 11 con tres
+packs y lotes CRM, Human Reminders con dos entregas aisladas, rollback Research
+e idempotencia comprobados. E2E histórico 10 preservado. El relay E4B real
+acepta únicamente GUARDIAN bajo ventana. Pendiente autonomía IA de tres packs.
+Producción en lectura. Ver el plan para versiones y pruebas.
+
 ## Fase 7 · [Gemma E4B](IA-CHAT-E4B.md) · 13/12/2026 · IN PROGRESS
 
 CT630 y CT631 aplicados con autorización del propietario. Solo texto, dos pruebas finales de 50,47 y 50,68 s. Pendientes revisión, UAT y adopción separada en LSS QA.
@@ -2154,3 +2164,12 @@ y autenticación compuesta PASS. El mensaje llegó a correo no deseado
 de referencias legadas se completó en solo lectura. El relay sigue con la
 configuración aceptada.
 [Plan y evidencia](planes/CT632-SENDER-TRANSLATION-PLAN.md).
+
+## Fase 7 · LSS Research E4B autónomo en QA · REAL_INFERENCE_E2E_PASS
+
+13/12/2026 Europe/Madrid. Research completó en CT637 la ejecución 21 con
+Gemma E4B real en GUARDIAN, MOTOR y FORTALEZA, evidencia persistida en CRM y
+verificación visual. Se activó el ingreso compartido de CT630 y el broker
+mTLS con cierre seguro; producción no modificada. La paridad completa sigue
+`QA_FUNCTIONAL_PARITY_BLOCKED` por diferencias de componentes y esquema.
+[Plan](planes/LSS-PRODUCTION-QA-PARITY-PLAN.md).

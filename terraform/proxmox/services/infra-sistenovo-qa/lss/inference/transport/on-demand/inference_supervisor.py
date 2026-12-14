@@ -93,7 +93,7 @@ class Model:
         if payload is not None:
             headers["Content-Type"] = "application/json"
             payload = json.dumps(payload).encode()
-        with self.opener.open(Request("http://127.0.0.1:8080" + route, payload, headers), timeout=5) as response:
+        with self.opener.open(Request("http://127.0.0.1:8081" + route, payload, headers), timeout=5) as response:
             return json.loads(response.read(common["MAX_REPLY"] + 1))
 
     def status(self):
@@ -279,11 +279,11 @@ class Handler(socketserver.StreamRequestHandler):
                 if len(raw) > common["MAX_BODY"] + 1 or not raw.endswith(b"\n"):
                     raise Reject(400, "invalid_supervisor_body")
                 body = json.loads(raw)
-            if self.server.queue is None:
+            if self.server.queue is not None and "operation" in body:
+                result = job_command(self.server.queue, body, int(time.time()))
+            else:
                 evidence = common["validate_evidence"](body)
                 result = self.server.supervisor.execute(evidence)
-            else:
-                result = job_command(self.server.queue, body, int(time.time()))
             payload = {"status": 200, "body": result}
         except Reject as error:
             payload = {"status": error.status, "body": {"error": error.code}}

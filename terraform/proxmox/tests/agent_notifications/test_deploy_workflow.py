@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import pathlib
@@ -14,6 +15,7 @@ WORKFLOW = ROOT / "services/infra-pulpo/workflows/AI Agent Notifications - EVA T
 
 class Handler(BaseHTTPRequestHandler):
     calls = []
+    stored = None
 
     def log_message(self, *args):
         pass
@@ -29,14 +31,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         type(self).calls.append(("GET", self.path))
         if self.path.startswith("/api/v1/workflows/existing"):
-            return self.reply(json.loads(WORKFLOW.read_text()))
+            return self.reply(self.stored or json.loads(WORKFLOW.read_text()))
         if "cursor=cursor1" in self.path:
             return self.reply({"data": [{"id": "existing", "name": "AI Agent Notifications - EVA Telegram"}], "nextCursor": None})
         return self.reply({"data": [], "nextCursor": "cursor1"})
 
     def do_PUT(self):
         type(self).calls.append(("PUT", self.path))
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        type(self).stored = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         return self.reply({"id": "existing", "name": "AI Agent Notifications - EVA Telegram", "active": False})
 
     def do_POST(self):
@@ -47,6 +49,7 @@ class Handler(BaseHTTPRequestHandler):
 class DeploymentTests(unittest.TestCase):
     def test_paginated_update_put_backup_and_safe_deactivation(self):
         Handler.calls = []
+        Handler.stored = None
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         import tempfile
@@ -58,11 +61,19 @@ class DeploymentTests(unittest.TestCase):
             })
             result = subprocess.run(["python3", str(SCRIPT), str(WORKFLOW), "--backup-dir", directory],
                                     env=env, text=True, capture_output=True, timeout=20)
+            command = ["python3", str(SCRIPT), str(WORKFLOW), "--backup-dir", directory,
+                       "--workflow-id", "existing", "--sha256", hashlib.sha256(WORKFLOW.read_bytes()).hexdigest()]
+            retry = subprocess.run(command, env=env, text=True, capture_output=True, timeout=20)
+            command[-1] = "0" * 64
+            rejected = subprocess.run(command, env=env, text=True, capture_output=True, timeout=20)
             server.shutdown()
             server.server_close()
             self.assertEqual(0, result.returncode, result.stderr)
             methods = [method for method, _ in Handler.calls]
-            self.assertIn("PUT", methods)
+            self.assertEqual(0, retry.returncode, retry.stderr)
+            self.assertIn("digest mismatch", rejected.stderr)
+            self.assertEqual(1, methods.count("PUT"))
+            self.assertNotIn("POST", methods)
             self.assertNotIn("PATCH", methods)
             self.assertTrue(any("cursor=cursor1" in path for _, path in Handler.calls))
             backup = next(pathlib.Path(directory).glob("*.json"))

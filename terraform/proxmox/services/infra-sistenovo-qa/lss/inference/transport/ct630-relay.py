@@ -81,19 +81,46 @@ def read_request(stream, token):
         raise Reject(400, "invalid_json") from None
 
 
-SYNTHETIC_EVIDENCE = {
+SYNTHETIC_GUARDIAN = {
     "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-001",
     "company": "Clinica Sintetica Uno", "rating": 4.8, "review_count": 42,
     "signal_hash": "026a080ea29b1872",
 }
 
+SYNTHETIC_MOTOR = {
+    "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-002",
+    "company": "Taller Sintetico Dos", "rating": 4.8, "review_count": 42,
+    "signal_hash": "a9dc54886c4540e1",
+}
+
+SYNTHETIC_FORTALEZA = {
+    "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-003",
+    "company": "Consultora Sintetica Tres", "rating": 4.8, "review_count": 42,
+    "signal_hash": "2757088d62cc5009",
+}
+
+SYNTHETIC_EVIDENCE = SYNTHETIC_GUARDIAN
+
+FIXTURES = {
+    "synthetic-guardian": SYNTHETIC_GUARDIAN,
+    "synthetic-motor": SYNTHETIC_MOTOR,
+    "synthetic-fortaleza": SYNTHETIC_FORTALEZA,
+}
+
 
 def validate_evidence(body):
-    if (not isinstance(body, dict) or set(body) != {"fixture", "evidence"}
-            or body["fixture"] != "synthetic-guardian" or body["evidence"] != SYNTHETIC_EVIDENCE
-            or type(body["evidence"]["review_count"]) is not int):
+    if not isinstance(body, dict) or set(body) != {"fixture", "evidence"}:
         raise Reject(422, "invalid_evidence")
-    return body["evidence"]
+    fixture = body["fixture"]
+    if not isinstance(fixture, str) or fixture not in FIXTURES:
+        raise Reject(422, "invalid_evidence")
+    expected = FIXTURES[fixture]
+    evidence = body["evidence"]
+    if (not isinstance(evidence, dict) or set(evidence) != set(expected)
+            or any(evidence[key] != value for key, value in expected.items())
+            or type(evidence["review_count"]) is not int):
+        raise Reject(422, "invalid_evidence")
+    return evidence
 
 
 def require_guarded_window(window, now):
@@ -110,7 +137,7 @@ def require_guarded_window(window, now):
 
 
 def require_warm_model(opener, authorization, *, allow_sleeping=False):
-    request = Request("http://127.0.0.1:8080/v1/models",
+    request = Request("http://127.0.0.1:8081/v1/models",
                       headers={"Authorization": authorization})
     try:
         with opener.open(request, timeout=5) as response:
@@ -140,7 +167,7 @@ def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT, allow_sleeping=Fal
     authorization = "Bearer " + upstream_key
     opener = build_opener(ProxyHandler({}), NoRedirect())
     require_warm_model(opener, authorization, allow_sleeping=allow_sleeping)
-    request = Request("http://127.0.0.1:8080" + PATH + "?autoload=false", json.dumps(payload).encode(),
+    request = Request("http://127.0.0.1:8081" + PATH + "?autoload=false", json.dumps(payload).encode(),
                       {"Content-Type": "application/json", "Authorization": authorization})
     start = time.monotonic()
     try:
@@ -171,7 +198,7 @@ def infer(evidence, prompt, upstream_key, *, timeout=TIMEOUT, allow_sleeping=Fal
 def call_supervisor(body):
     request = json.dumps(body).encode()
     with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(8)
+        connection.settimeout(TIMEOUT + 30)
         connection.connect("/run/lss-inference-supervisor.sock")
         connection.sendall(request + b"\n")
         with connection.makefile("rb") as stream:
@@ -208,7 +235,7 @@ def inference_alarm(_sig, _frame):
 
 def main():
     signal.signal(signal.SIGALRM, alarm)
-    signal.alarm(12)
+    signal.alarm(TIMEOUT + 30)
     try:
         body = read_request(sys.stdin.buffer, (BASE / "qa-token").read_bytes().strip())
         if (BASE / "on-demand-enabled").is_file():
@@ -216,7 +243,7 @@ def main():
             return
         evidence = validate_evidence(body)
         signal.signal(signal.SIGALRM, inference_alarm)
-        signal.alarm(TIMEOUT + 15)
+        signal.alarm(TIMEOUT + 30)
         with (BASE / "inference.lock").open("a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

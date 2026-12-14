@@ -18,6 +18,19 @@ EVIDENCE = {
     "signal_hash": "026a080ea29b1872", "company": "Clinica Sintetica Uno", "rating": 4.8,
     "review_count": 42,
 }
+
+MOTOR_EVIDENCE = {
+    "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-002",
+    "signal_hash": "a9dc54886c4540e1", "company": "Taller Sintetico Dos", "rating": 4.8,
+    "review_count": 42,
+}
+
+FORTALEZA_EVIDENCE = {
+    "id": "places-001", "provider": "QA_PLACES_MOCK", "place_id": "synthetic-place-003",
+    "signal_hash": "2757088d62cc5009", "company": "Consultora Sintetica Tres", "rating": 4.8,
+    "review_count": 42,
+}
+
 OUTPUT = {"evidence_ids": ["places-001"], "hypothesis": "REPUTATION_REVIEW",
           "pack": None, "draft": None}
 
@@ -28,8 +41,10 @@ class Response(io.BytesIO):
 
 
 class TransportTests(unittest.TestCase):
-    def request(self, target="/v1/chat/completions", token="synthetic", extra=b""):
-        body = json.dumps({"fixture": "synthetic-guardian", "evidence": EVIDENCE}).encode()
+    def request(self, target="/v1/chat/completions", token="synthetic", extra=b"", fixture="synthetic-guardian", evidence=None):
+        if evidence is None:
+            evidence = EVIDENCE
+        body = json.dumps({"fixture": fixture, "evidence": evidence}).encode()
         lines = (f"POST {target} HTTP/1.0\r\nAuthorization: Bearer {token}\r\n"
                  f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n").encode()
         return io.BytesIO(lines + extra + b"\r\n" + body)
@@ -49,6 +64,75 @@ class TransportTests(unittest.TestCase):
                        {"review_count": 43}, {"signal_hash": "0000000000000000"}):
             with self.assertRaises(relay.Reject):
                 relay.validate_evidence({**data, "evidence": {**EVIDENCE, **forged}})
+
+    def test_accepts_all_three_synthetic_fixtures(self):
+        for fixture_name, expected in (
+            ("synthetic-guardian", EVIDENCE),
+            ("synthetic-motor", MOTOR_EVIDENCE),
+            ("synthetic-fortaleza", FORTALEZA_EVIDENCE),
+        ):
+            with self.subTest(fixture=fixture_name):
+                data = relay.read_request(self.request(fixture=fixture_name, evidence=expected), b"synthetic")
+                self.assertEqual(relay.validate_evidence(data), expected)
+
+    def test_rejects_cross_fixture_evidence(self):
+        for fixture_name, wrong_evidence in (
+            ("synthetic-guardian", MOTOR_EVIDENCE),
+            ("synthetic-motor", EVIDENCE),
+            ("synthetic-motor", FORTALEZA_EVIDENCE),
+            ("synthetic-fortaleza", EVIDENCE),
+            ("synthetic-fortaleza", MOTOR_EVIDENCE),
+        ):
+            with self.subTest(fixture=fixture_name):
+                body = {"fixture": fixture_name, "evidence": wrong_evidence}
+                with self.assertRaises(relay.Reject) as result:
+                    relay.validate_evidence(body)
+                self.assertEqual(result.exception.status, 422)
+
+    def test_rejects_unknown_fixture(self):
+        for unknown in ("synthetic-unknown", "guardian", "", None, 123):
+            with self.subTest(fixture=unknown):
+                body = {"fixture": unknown, "evidence": EVIDENCE}
+                with self.assertRaises(relay.Reject) as result:
+                    relay.validate_evidence(body)
+                self.assertEqual(result.exception.status, 422)
+
+    def test_rejects_arbitrary_or_tampered_evidence(self):
+        for tampered in (
+            {"id": "places-002"},
+            {"provider": "OTHER_PROVIDER"},
+            {"place_id": "wrong-place"},
+            {"company": "Wrong Company"},
+            {"rating": 5.0},
+            {"review_count": 100},
+            {"signal_hash": "ffffffffffffffff"},
+        ):
+            with self.subTest(tampered=tampered):
+                body = {"fixture": "synthetic-guardian", "evidence": {**EVIDENCE, **tampered}}
+                with self.assertRaises(relay.Reject) as result:
+                    relay.validate_evidence(body)
+                self.assertEqual(result.exception.status, 422)
+
+    def test_rejects_missing_or_extra_fields(self):
+        missing = {k: v for k, v in EVIDENCE.items() if k != "signal_hash"}
+        with self.assertRaises(relay.Reject):
+            relay.validate_evidence({"fixture": "synthetic-guardian", "evidence": missing})
+        extra = {**EVIDENCE, "extra_field": "not_allowed"}
+        with self.assertRaises(relay.Reject):
+            relay.validate_evidence({"fixture": "synthetic-guardian", "evidence": extra})
+
+    def test_rejects_non_integer_review_count(self):
+        for bad_type in (42.0, "42", True, None):
+            with self.subTest(review_count=bad_type):
+                evidence = {**EVIDENCE, "review_count": bad_type}
+                body = {"fixture": "synthetic-guardian", "evidence": evidence}
+                with self.assertRaises(relay.Reject) as result:
+                    relay.validate_evidence(body)
+                self.assertEqual(result.exception.status, 422)
+
+    def test_synthetic_evidence_alias_is_guardian(self):
+        self.assertIs(relay.SYNTHETIC_EVIDENCE, relay.SYNTHETIC_GUARDIAN)
+        self.assertEqual(relay.SYNTHETIC_EVIDENCE["place_id"], "synthetic-place-001")
 
     def test_expired_or_unsafe_guarded_window_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -88,7 +172,7 @@ class TransportTests(unittest.TestCase):
                         relay.infer(EVIDENCE, "synthetic prompt", "synthetic token")
                     self.assertEqual(result.exception.status, 502)
             request = open_request.call_args.args[0]
-            self.assertEqual(request.full_url, "http://127.0.0.1:8080/v1/chat/completions?autoload=false")
+            self.assertEqual(request.full_url, "http://127.0.0.1:8081/v1/chat/completions?autoload=false")
             self.assertEqual(json.loads(request.data)["model"], relay.MODEL)
 
     def test_guarded_supervisor_can_wake_only_an_existing_model(self):

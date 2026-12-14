@@ -19,7 +19,11 @@
     "on-demand/inference_queue.py": "/opt/lss-inference-supervisor/transport/on-demand/inference_queue.py",
     "on-demand/provider_contract.py": "/opt/lss-inference-supervisor/transport/on-demand/provider_contract.py",
     "on-demand/providers-v1.json": "/opt/lss-inference-supervisor/transport/on-demand/providers-v1.json",
-    "on-demand/shared_admission.py": "/opt/lss-inference-supervisor/transport/on-demand/shared_admission.py"
+    "on-demand/shared_admission.py": "/opt/lss-inference-supervisor/transport/on-demand/shared_admission.py",
+    "on-demand/shared_ingress.py": "/opt/lss-inference-supervisor/transport/on-demand/shared_ingress.py",
+    "on-demand/shared_ingress_server.py": "/opt/lss-inference-supervisor/transport/on-demand/shared_ingress_server.py",
+    "on-demand/lss-shared-ingress.service": "/etc/systemd/system/lss-shared-ingress.service",
+    "on-demand/llama-server-loopback.conf": "/etc/systemd/system/llama-server.service.d/loopback.conf"
   },
   "ct630_supervisor_read_only_copies": {
     "ct630-relay.py": "/opt/lss-inference-supervisor/transport/ct630-relay.py",
