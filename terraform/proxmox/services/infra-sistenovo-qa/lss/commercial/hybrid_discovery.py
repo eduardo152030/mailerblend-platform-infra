@@ -4,15 +4,18 @@ Runs on the CT637 host (--refresh) because Docker networks are egress-isolated.
 No LinkedIn requests, no scraping of restricted pages, conservative daily caps.
 """
 import datetime
+import fcntl
 import html
 import json
+import os
 from pathlib import Path
 import re
 import socket
 import subprocess
+from zoneinfo import ZoneInfo
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
 PLACES_URL = "https://places.googleapis.com/v1/places:searchText"
@@ -32,7 +35,27 @@ SECTORS = {
     "MOTOR": ("agencia", "marketing", "publicidad", "servicios", "software"),
     "FORTALEZA": ("logística", "logistica", "industria", "industrial", "ecommerce"),
 }
-LINKEDIN_RE = re.compile(r"https?://(?:[a-z]{2,3}\.)?linkedin\.com/in/([a-zA-Z0-9._%~-]{2,100})")
+LINKEDIN_RE = re.compile(r"^/in/([a-zA-Z0-9._%~-]{2,100})/?$")
+MADRID = ZoneInfo("Europe/Madrid")
+
+
+def _parse_linkedin(url: str) -> str | None:
+    try:
+        parts = urlsplit((url or "").split("?")[0])
+    except ValueError:
+        return None
+    if parts.scheme != "https" or not parts.hostname or not (parts.hostname == "linkedin.com" or parts.hostname.endswith(".linkedin.com")):
+        return None
+    m = LINKEDIN_RE.match(parts.path)
+    return m.group(1).lower() if m else None
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = build_opener(_NoRedirect)
 
 
 def _http_json(url: str, headers: dict, body: dict | None = None, params: dict | None = None) -> dict | None:
@@ -41,28 +64,30 @@ def _http_json(url: str, headers: dict, body: dict | None = None, params: dict |
     req = Request(url, method="POST" if body is not None else "GET",
                   headers=headers, data=json.dumps(body).encode() if body is not None else None)
     try:
-        with urlopen(req, timeout=15) as resp:
+        with _OPENER.open(req, timeout=15) as resp:
             return json.loads(resp.read()) if resp.status == 200 else None
     except (HTTPError, URLError, ValueError, TimeoutError):
         return None
 
 
 def _reserve(provider: str, key: str) -> bool:
-    folder = LEDGER_ROOT / datetime.date.today().isoformat()
+    folder = LEDGER_ROOT / datetime.datetime.now(MADRID).date().isoformat()
     folder.mkdir(parents=True, exist_ok=True)
     cap = MAX_BRAVE_PER_DAY if provider == "brave" else MAX_PLACES_PER_DAY
-    if len(list(folder.glob(f"{provider}-*.json"))) >= cap:
-        return False
-    try:
-        with (folder / f"{provider}-{key}.json").open("x", encoding="utf-8") as handle:
-            json.dump({"state": "reserved"}, handle)
-        return True
-    except FileExistsError:
-        return False
+    with (folder / ".lock").open("a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if len(list(folder.glob(f"{provider}-*.json"))) >= cap:
+            return False
+        try:
+            with (folder / f"{provider}-{key}.json").open("x", encoding="utf-8") as handle:
+                json.dump({"state": "reserved"}, handle)
+            return True
+        except FileExistsError:
+            return False
 
 
 def _cached(provider: str, key: str):
-    path = LEDGER_ROOT / datetime.date.today().isoformat() / f"{provider}-{key}.json"
+    path = LEDGER_ROOT / datetime.datetime.now(MADRID).date().isoformat() / f"{provider}-{key}.json"
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("state") == "ok":
@@ -71,35 +96,37 @@ def _cached(provider: str, key: str):
 
 
 def _finish(provider: str, key: str, payload) -> None:
-    path = LEDGER_ROOT / datetime.date.today().isoformat() / f"{provider}-{key}.json"
-    path.write_text(json.dumps({"state": "ok", "payload": payload}, ensure_ascii=False), encoding="utf-8")
+    path = LEDGER_ROOT / datetime.datetime.now(MADRID).date().isoformat() / f"{provider}-{key}.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"state": "ok", "payload": payload}, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
 
 
-def brave_search(query: str, api_key: str, count: int = 5) -> list[dict]:
+def brave_search(query: str, api_key: str, count: int = 5) -> tuple[list[dict], bool]:
     import hashlib
     query = query.strip()[:200]
     if not query:
-        return []
+        return [], False
     safe = re.sub(r'[^a-zA-Z0-9áéíóúñüç .,()":-]', "_", query)[:70] + "-" + hashlib.sha256(query.encode()).hexdigest()[:10]
     cached = _cached("brave", safe)
     if cached is not None:
-        return cached
+        return cached, False
     if not _reserve("brave", safe):
-        return []
+        return [], False
     data = _http_json(BRAVE_URL, {"X-Subscription-Token": api_key, "Accept": "application/json"},
                       params={"q": query, "count": count, "country": "es", "search_lang": "es"})
     rows = (data or {}).get("web", {}).get("results", [])[:count]
     if data is not None:
         _finish("brave", safe, rows)
-    return rows
+    return rows, True
 
 
-def places_search(pack: str, api_key: str) -> list[dict]:
+def places_search(pack: str, api_key: str) -> tuple[list[dict], bool]:
     cached = _cached("places", pack)
     if cached is not None:
-        return cached
+        return cached, False
     if not _reserve("places", pack):
-        return []
+        return [], False
     data = _http_json(PLACES_URL, {
         "X-Goog-Api-Key": api_key, "Content-Type": "application/json",
         "X-Goog-FieldMask": "places.id,places.displayName,places.websiteUri,places.businessStatus,places.formattedAddress",
@@ -107,7 +134,7 @@ def places_search(pack: str, api_key: str) -> list[dict]:
     places = (data or {}).get("places", [])[:5]
     if data is not None:
         _finish("places", pack, places)
-    return places
+    return places, True
 
 
 def _norm(text: str) -> str:
@@ -152,11 +179,9 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
     sectors = [s for s in SECTORS[pack] if _norm(s) in q_norm] or list(SECTORS[pack])
     results = []
     for row in brave_rows:
-        url = row.get("url", "").split("?")[0].rstrip("/")
-        li = LINKEDIN_RE.search(url)
-        if not li:
+        slug = _parse_linkedin(row.get("url", ""))
+        if not slug:
             continue
-        slug = li.group(1).lower()
         if slug.startswith(("lss-", "eo-barcelona", "founder-ceo", "siccomunicacio")):
             continue
         title = html.unescape(row.get("title", ""))
@@ -200,36 +225,42 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
 
 
 def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None) -> tuple[list[dict], dict]:
-    metrics = {"brave_queries": 0, "places_calls": 0}
+    metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0}
     queries = {
         "GUARDIAN": 'site:linkedin.com/in "socia fundadora" abogados Barcelona',
         "MOTOR": 'site:linkedin.com/in "fundador" "agencia de marketing" Barcelona',
         "FORTALEZA": 'site:linkedin.com/in "director" "logística" Barcelona',
     }
-    rows = brave_search(queries[pack], brave_key, count=10)
-    metrics["brave_queries"] += 1
+    rows, external = brave_search(queries[pack], brave_key, count=10)
+    metrics["brave_queries" if external else "cache_hits"] += 1
     candidates = extract_candidates(pack, query, rows)
     if not candidates:
-        # Sector/location match may lack the role in the LinkedIn snippet; verify role on the web.
+        # Sector/location match may lack the role in the LinkedIn snippet; verify identity + role on the web.
         relaxed = extract_candidates(pack, "", rows, require_location=False)
         for cand in relaxed[:2]:
-            ver = brave_search(f'"{cand["full_name"]}" "{cand["company"]}" Barcelona (CEO OR fundador OR gerente)', brave_key, count=3)
-            metrics["brave_queries"] += 1
-            merged = extract_candidates(pack, query, [dict(r, url=cand["linkedin_url"], title=cand["full_name"] + " - " + r.get("title", "")) for r in ver])
-            if merged:
-                merged[0]["corporate_url"] = ver[0]["url"] if ver else ""
-                candidates.extend(merged)
+            ver, ext = brave_search(f'"{cand["full_name"]}" "{cand["company"]}" Barcelona (CEO OR fundador OR gerente)', brave_key, count=3)
+            metrics["brave_queries" if ext else "cache_hits"] += 1
+            tokens = [t for t in _norm(cand["full_name"]).split() if len(t) > 2][:2]
+            matched = [r for r in ver if all(t in _norm(r.get("title", "") + " " + r.get("description", "")) for t in tokens)]
+            for r in matched:
+                leader = extract_leader(pack, cand["company"], r.get("title", "") + " " + r.get("description", ""))
+                if not leader:
+                    continue
+                verified = extract_candidates(pack, query, [dict(r, url=cand["linkedin_url"], title=leader[0] + " - " + leader[1] + " - " + cand["company"])])
+                for item in verified:
+                    item["corporate_url"] = r["url"]
+                candidates.extend(verified)
     if candidates:
         return candidates[:3], metrics
-    places = places_search(pack, google_key) if google_key else []
-    metrics["places_calls"] += 1 if google_key else 0
+    places, ext = places_search(pack, google_key) if google_key else ([], False)
+    metrics["places_calls" if ext else "cache_hits"] += 1 if google_key else 0
     for place in places[:3]:
         cname = place.get("displayName", {}).get("text", "")
         site = urlsplit(place.get("websiteUri", ""))
         if not cname or not site.hostname or "facebook" in site.hostname:
             continue
-        extra = brave_search(f'site:linkedin.com/in "{cname.split("|")[0].strip()}" Barcelona', brave_key, count=3)
-        metrics["brave_queries"] += 1
+        extra, ext = brave_search(f'site:linkedin.com/in "{cname.split("|")[0].strip()}" Barcelona', brave_key, count=3)
+        metrics["brave_queries" if ext else "cache_hits"] += 1
         candidates.extend(extract_candidates(pack, query, extra))
         if candidates:
             break
@@ -261,7 +292,9 @@ def refresh_host() -> None:
         candidates, metrics = discover_pack(pack, query, brave_key, google_key)
         payload = {"pack": pack, "query": query, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
-        (CACHE_DIR / f"{pack}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        tmp = CACHE_DIR / f"{pack}.json.tmp"
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, CACHE_DIR / f"{pack}.json")
         summary.append({"pack": pack, "candidates": len(candidates), **metrics})
     print(json.dumps(summary))
 

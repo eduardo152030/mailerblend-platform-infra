@@ -11,6 +11,7 @@ base=$PWD/source/terraform/proxmox/services/infra-sistenovo-qa/lss
 compose=(docker compose --env-file "$PWD/lss-integrated.env" -p lss-integrated-qa -f "$base/compose.yml" -f "$base/private-https/compose.yml" -f "$base/inference/transport/compose.yml")
 test "$(docker inspect "$api" --format '{{.Image}}')" = sha256:c22d24276a98cf120c3df2598c16d8a704b24797623389f00dd139e29bdc8cd7
 if [[ ${1:-} == --rollback ]]; then
+  systemctl disable --now lss-hybrid-discovery.timer 2>/dev/null || true
   "${compose[@]}" up -d --no-deps --pull never --wait crm-api
   exit
 fi

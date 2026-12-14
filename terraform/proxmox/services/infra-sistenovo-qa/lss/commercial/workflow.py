@@ -124,9 +124,19 @@ return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
     links[gate["name"]]["main"].append([{"node": status["name"], "type": "main", "index": 0}])
     hybrid = deepcopy(nodes[10])
     hybrid.update(name="Hybrid Discovery", position=[1120, -400], id="b1c3d5e7-9f21-4a6b-8c3d-2e4f6a8b0c1d")
+    occupied = deepcopy(gate)
+    occupied.update(name="Pilot Slot Occupied?", position=[1040, -400], id="c2d4e6f8-0a32-4b7c-9d4e-3f5a7b9c1d2e")
+    cond = deepcopy(occupied["parameters"]["conditions"]["conditions"][0])
+    cond.update(leftValue="={{ $json.state !== 'WAITING_FOR_PROFILE' }}", id="f730b3b4-2c94-4e6a-9b8c-5d7e9f1a3b5c")
+    occupied["parameters"]["conditions"]["conditions"] = [cond]
+    nodes.append(occupied)
     nodes.append(hybrid)
     request(len(nodes) - 1, "=" + BASE + "hybrid-discover/{{ $json.pack }}")
-    chain(53, len(nodes) - 1, 15)
+    nodes[-1]["parameters"]["method"] = "POST"
+    chain(53, len(nodes) - 2)
+    links[occupied["name"]] = {"main": []}
+    links[occupied["name"]]["main"] = [[{"node": hybrid["name"], "type": "main", "index": 0}], [{"node": nodes[15]["name"], "type": "main", "index": 0}]]
+    chain(len(nodes) - 1, 15)
     for i, text in {
         0:"## QA · Tres packs\nFuentes autorizadas → selección y borrador → envío asistido → aceptación → investigación. Piloto CRM o prueba sintética.",
         6:"## Límites CRM\nMáx. 10 solicitudes/día en total entre GUARDIAN, MOTOR y FORTALEZA. Sin investigación antes de aceptar.",

@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 import hybrid_discovery
 
 
@@ -24,3 +25,18 @@ class HybridDiscoveryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class StrictValidationTest(unittest.TestCase):
+    def test_rejects_embedded_or_http_linkedin_urls(self):
+        self.assertIsNone(hybrid_discovery._parse_linkedin("http://linkedin.com/in/test-user"))
+        self.assertIsNone(hybrid_discovery._parse_linkedin("https://evil.example/?next=https://linkedin.com/in/test-user"))
+        self.assertIsNone(hybrid_discovery._parse_linkedin("https://linkedin.com/company/test-co"))
+        self.assertEqual(hybrid_discovery._parse_linkedin("https://es.linkedin.com/in/test-user/"), "test-user")
+
+    def test_secondary_verification_rejects_different_person(self):
+        with unittest.mock.patch.object(hybrid_discovery, "brave_search", side_effect=[
+            ([{"url": "https://www.linkedin.com/in/ana-perez", "title": "Ana Pérez - Agencia Demo | LinkedIn", "description": "Barcelona"}], False),
+            ([{"url": "https://example.com/other", "title": "Otra Persona - CEO | LinkedIn", "description": "Barcelona"}], False),
+        ]), unittest.mock.patch.object(hybrid_discovery, "places_search", return_value=([], False)):
+            found, _ = hybrid_discovery.discover_pack("MOTOR", "q", "k", None)
+        self.assertEqual(found, [])
