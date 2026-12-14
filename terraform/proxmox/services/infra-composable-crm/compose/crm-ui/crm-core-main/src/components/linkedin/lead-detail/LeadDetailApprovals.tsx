@@ -169,7 +169,7 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
 
       {selected.approved && (
         <div className="space-y-3 rounded-md border p-3">
-          <p className="text-xs font-medium">La aprobación está lista para una acción humana, no para envío automático.</p>
+          <p className="text-xs font-medium">Acción asistida Chromium/Playwright: Abrir perfil → Copiar → Conectar → Añadir nota → Enviar (máx. 10/día en total entre packs).</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" disabled={busy} onClick={copyApproved}>
               <Copy size={14} className="mr-1" /> {copied ? "Texto copiado" : "Copiar texto aprobado"}
@@ -177,7 +177,7 @@ export default function LeadDetailApprovals({ lead, approvals }: Props) {
             {profile && (
               <Button size="sm" variant="outline" asChild>
                 <a href={profile} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={14} className="mr-1" /> Abrir perfil para actuar manualmente
+                  <ExternalLink size={14} className="mr-1" /> Abrir perfil
                 </a>
               </Button>
             )}

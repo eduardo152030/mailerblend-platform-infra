@@ -1,10 +1,14 @@
 # Security and operational risks
 
-> **Approved control, not implemented evidence:** PO-DECISION-03 prohibits all
-> automatic LinkedIn outreach, unauthorized browser research, anti-detection and
-> external-outreach retries. AS-IS risks below remain open until #230/#231/#238
-> and dependent gates pass. CT620 retains authorized enrichment only; n8n retains
-> internal research/draft/reminder orchestration. See ADR-003.
+> **Approved control, not implemented evidence:** PO-DECISION-03 (amended 2026-12-14)
+> prohibits unattended/background LinkedIn outreach, unauthorized browser research,
+> anti-detection and external-outreach retries. Only attended Chromium/Playwright
+> execution from approved CRM drafts is allowed, capped at 10 requests/day shared
+> across GUARDIAN, MOTOR and FORTALEZA (an internal commercial decision, not a
+> LinkedIn limit), with research and messages gated on valid acceptance. AS-IS risks
+> below remain open until #230/#231/#238 and dependent gates pass. CT620 retains
+> authorized enrichment only; n8n retains discovery/draft/post-acceptance research
+> and reminder orchestration. See ADR-003.
 
 **Assessment date:** 2026-12-03. Severity reflects production readiness, not a
 claim that exploitation occurred. No secret values or personal lead rows were read.

@@ -1,3 +1,7 @@
+## Fase 7 · #416 · 14/12/2026 · Política comercial ADR-003 · IN PROGRESS
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · ADR-003 actualizado por decisión del PO: máximo interno de **10 solicitudes de conexión al día en total** compartido entre GUARDIAN, MOTOR y FORTALEZA (no es un límite oficial de LinkedIn), envío asistido con Chromium/Playwright desde la ficha CRM (`Abrir perfil → Copiar → Conectar → Añadir nota → Enviar`), mensajes posteriores e investigación completa solo tras aceptación válida. Configuración de CRM/QA y documentación alineadas; tests locales de workflow (7/7) y UI (5/5) OK. Sin despliegue ni cambios en producción.
+
 ## Fase 7 · #416 · 14/12/2026 · Fases comerciales 1 y 2 · IN PROGRESS
 
 [PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · [Estrategia aprobada](https://infra-doc.mailerblend.com/doc/sistenovo-estrategia-comercial-y-mensajes-aprobados-para-linkedin-wvwJrTvFNN). CT637 b145d702. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing) → Profesionales, seleccionar pack, abrir la búsqueda en LinkedIn y comprobar manualmente cargo, empresa y encaje. B predeterminada. C exige confirmar que es empresario/a de Barcelona. Un perfil por pack. El CRM crea el borrador al guardar. No registrar actividad ficticia.

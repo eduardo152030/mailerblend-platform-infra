@@ -129,12 +129,14 @@ async def get_current_status(
     - ¿Puede enviar más?
     """
     # Obtener caps globales
+    # Límite comercial interno: 10 solicitudes/día en total entre GUARDIAN, MOTOR y FORTALEZA.
+    # No es un límite oficial de LinkedIn ni una autorización para automatizar su plataforma.
     daily_invites_cap = await conn.fetchval(
         """
         SELECT limit_value FROM linkedin_rate_limits
         WHERE limit_type = 'DAILY_INVITES_GLOBAL' AND is_active = TRUE
         """
-    ) or 20
+    ) or 10
     
     daily_messages_cap = await conn.fetchval(
         """

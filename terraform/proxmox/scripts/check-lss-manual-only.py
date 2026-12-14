@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Reject prohibited LinkedIn effects in versioned n8n JSON definitions."""
+"""Reject unattended/prohibited LinkedIn effects in versioned n8n JSON definitions.
+
+Attended Chromium/Playwright outreach happens in the CRM workspace (ADR-003);
+n8n workflows must never invoke login/search/invite/check or anti-detection.
+"""
 import argparse
 import json
 from pathlib import Path
@@ -51,7 +55,7 @@ def main():
             failed = True
             print(f"{path}: prohibited LinkedIn effects: {', '.join(found)}")
         else:
-            print(f"{path}: manual-only policy PASS")
+            print(f"{path}: attended-outreach n8n policy PASS")
     raise SystemExit(1 if failed else 0)
 
 

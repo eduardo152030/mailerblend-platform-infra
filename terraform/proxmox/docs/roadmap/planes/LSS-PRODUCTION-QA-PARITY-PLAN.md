@@ -800,3 +800,32 @@ Inicio `4863141f70ba1a7e948fad8d9fc9a92b78ec2926` en `/tmp/lss416-commercial`.
   nuevos profesionales (p. ej. LinkedIn Talent/Sales Navigator partner API,
   búsqueda pública indexada con verificación humana, o selección manual asistida)
   y registro manual de las 3 solicitudes por parte del PO.
+
+#### #416 · PR #429 · revisión 06 · política comercial ADR-003 (10/día y envío asistido) · 14/12/2026
+
+Inicio `eb2122723e3c0461ef37f67c7b77210fb0164f99` en `/tmp/lss416-commercial`,
+rama `ops/lss-416-commercial`. Sin cambios en producción (CT618/619/620).
+
+- **Decisión PO (2026-12-14):** respeto y adhesión a las políticas de LinkedIn
+  (anti-detección, scraping no autorizado y envío desatendido siguen prohibidos).
+  Máximo interno de **10 solicitudes de conexión al día en total**, compartido
+  entre GUARDIAN, MOTOR y FORTALEZA (`DAILY_INVITES_GLOBAL=10`); es una decisión
+  comercial interna, no un límite oficial de LinkedIn ni autorización para
+  automatizar su plataforma. El workflow automatiza descubrimiento con fuentes
+  autorizadas, selección/deduplicación y preparación de invitaciones. La acción
+  de contacto usa la integración asistida de navegador Chromium/Playwright desde
+  la ficha CRM: **Abrir perfil → Copiar → Conectar → Añadir nota → Enviar**.
+  Mensajes posteriores e investigación comercial completa solo tras aceptación válida.
+- **Artefactos actualizados:** `LSS-ADR-003-HUMAN-OUTREACH.md`,
+  `PRODUCT-REQUIREMENTS.md`, `ARCHITECTURE.md`, `EXECUTIVE-STATUS.md`, `README.md`,
+  `AGENT-HANDOFF.md`, `PRODUCTION-ACCEPTANCE-MATRIX.md`, `SECURITY-AND-RISKS.md`,
+  `linkedin_rate_limits.py` (fallback 20→10), esquema 10 y `seed.sql` de QA
+  (idempotente), `workflow.py` (valida `cap===10` y notas del lienzo),
+  `ManualPilot.tsx` y `LeadDetailApprovals.tsx` (enlace `Abrir perfil` y guía
+  asistida), `check-lss-manual-only.py` y `infra-excraper/SECURITY.md`.
+- **Validación local:** `test_workflow.py` 7/7 OK (incluye `test_shared_daily_invite_cap`);
+  Vitest `LeadDetailApprovals.test.tsx` 5/5 OK; `py_compile` OK.
+  `test_lss_worker_security.py` no se ejecutó en WSL por falta de `flask` en el
+  Python del host (sin cambios en `signals_worker.py`).
+- **Pendiente:** despliegue QA CT637 autorizado, UAT, revisión independiente y
+  fuente de profesionales reales autorizada. Producción intacta.

@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS linkedin_rate_limits (
 
 -- Insertar límites por defecto (perfil BAJO PERFIL)
 INSERT INTO linkedin_rate_limits (limit_type, limit_value, description) VALUES
-    ('DAILY_INVITES_GLOBAL', 20, 'Máximo de invitaciones por día (perfil bajo: 15-25)'),
+    ('DAILY_INVITES_GLOBAL', 10, 'Máximo interno diario de solicitudes compartido entre GUARDIAN, MOTOR y FORTALEZA (no es un límite oficial de LinkedIn)'),
     ('DAILY_MESSAGES_GLOBAL', 50, 'Máximo de mensajes por día'),
     ('HOURLY_PROFILE_VIEWS', 15, 'Máximo de perfiles vistos por hora'),
     ('MAX_CONCURRENT_CONVERSATIONS', 5, 'Máximo de conversaciones activas simultáneas'),

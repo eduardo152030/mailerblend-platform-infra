@@ -41,8 +41,8 @@ def build(profile=qa.QA_E4B, packs="GUARDIAN,MOTOR,FORTALEZA"):
         nodes.append(dict(r[j], position=[x, y]))
     request(5, BASE + "limits")
     code(38, """const x=$input.first().json;
-if (!Number.isInteger(x.invites?.remaining)) throw Error('CRM limits unavailable');
-return [{json:{remaining:x.invites.remaining,manual_only:true}}];""")
+if (!Number.isInteger(x.invites?.remaining) || x.invites.cap !== 10) throw Error('CRM shared 10/day invite cap required');
+return [{json:{remaining:x.invites.remaining,daily_cap:x.invites.cap,manual_only:true}}];""")
     code(9, "return $input.all();")
     request(10, "=" + BASE + "context/{{ $json.pack }}")
     code(12, """const {query,pack,title,pilot}=$input.first().json;
@@ -124,13 +124,13 @@ return [{json:{...result,manual_only:true}}];""")
     links[gate["name"]]["main"].append([{"node": status["name"], "type": "main", "index": 0}])
     chain(53, 15)
     for i, text in {
-        0:"## QA · Tres packs\nPersona QA → invitación manual → aceptación → investigación. Piloto CRM o prueba sintética. Sin envíos.",
-        6:"## Límites CRM\nSin investigación antes de aceptar.",
+        0:"## QA · Tres packs\nFuentes autorizadas → selección y borrador → envío asistido → aceptación → investigación. Piloto CRM o prueba sintética.",
+        6:"## Límites CRM\nMáx. 10 solicitudes/día en total entre GUARDIAN, MOTOR y FORTALEZA. Sin investigación antes de aceptar.",
         11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
         17:"## Descubrimiento\nSelección automática CRM con consentimiento e importación manual. Wikidata desactivado. Sin scraping.",
-        25:"## Revisión humana\nNinguna invitación automática.",
-        27:"## Contacto manual\nNo contactar a los perfiles de prueba.",
+        25:"## Revisión humana\nAprobación de contenido exacto; n8n nunca envía invitaciones.",
+        27:"## Contacto asistido\nChromium/Playwright: Abrir perfil → Copiar → Conectar → Añadir nota → Enviar. No contactar perfiles de prueba.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."
     }.items():
         nodes[i]["parameters"]["content"] = text

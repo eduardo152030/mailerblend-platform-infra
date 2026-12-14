@@ -5,6 +5,13 @@ END $$;
 
 UPDATE linkedin_knowledge_base SET is_active=false WHERE subcategory='SYNTHETIC_QA' AND is_active
  AND title IN ('Synthetic GUARDIAN knowledge','Synthetic MOTOR knowledge','Synthetic FORTALEZA knowledge');
+-- Decisión PO 2026-12-14 (ADR-003): máximo interno de 10 solicitudes/día en total
+-- compartido entre GUARDIAN, MOTOR y FORTALEZA. No es un límite oficial de LinkedIn.
+INSERT INTO linkedin_rate_limits(limit_type,limit_value,description,is_active)
+VALUES ('DAILY_INVITES_GLOBAL',10,'Máximo interno diario de solicitudes compartido entre GUARDIAN, MOTOR y FORTALEZA (no es un límite oficial de LinkedIn)',true)
+ON CONFLICT (limit_type) DO UPDATE SET limit_value=excluded.limit_value,description=excluded.description,is_active=true,updated_at=now()
+WHERE (linkedin_rate_limits.limit_value,linkedin_rate_limits.description,linkedin_rate_limits.is_active)
+IS DISTINCT FROM (excluded.limit_value,excluded.description,true);
 CREATE TEMP TABLE strategy(pack text,category text,title text,content jsonb) ON COMMIT DROP;
 INSERT INTO strategy VALUES ('GUARDIAN','SERVICES','El Guardián · Soporte operativo y continuidad','{"tagline": "Pyme sin IT interno", "pricing": "500–800 €/mes", "what_includes": ["Mantenimiento preventivo y revisión de hasta cinco equipos al mes", "Continuidad del software de terceros e incidencias críticas", "Altas técnicas e inventario"], "what_NOT_includes": ["Reparaciones físicas", "Formación funcional", "Visitas ilimitadas"]}'),
 ('GUARDIAN','ICP_DEFINITION','GUARDIAN · Pyme sin IT interno','{"company_profile": {"size": "1–10 empleados, 5–15 equipos", "revenue": "150.000–600.000 €/año"}, "decision_maker": {"title": "Gerencia o propietario"}, "trigger_symptoms": ["Altas de empleados", "Interrupciones de herramientas de trabajo"]}'),

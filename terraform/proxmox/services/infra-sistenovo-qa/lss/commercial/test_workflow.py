@@ -49,6 +49,14 @@ class TestCommercial(unittest.TestCase):
         self.assertIn("item.lead_id!==lead.crm_id", w["nodes"][20]["parameters"]["jsCode"])
         self.assertIn("/service/people/", w["nodes"][42]["parameters"]["url"])
 
+    def test_shared_daily_invite_cap(self):
+        w = workflow.build()
+        by_name = {n["name"]: n for n in w["nodes"]}
+        self.assertEqual(w["nodes"][38]["name"], "Init Invite Budget")
+        self.assertIn("x.invites.cap !== 10", w["nodes"][38]["parameters"]["jsCode"])
+        self.assertIn("10 solicitudes/día en total", by_name["🛡️ Rate Limits"]["parameters"]["content"])
+        self.assertIn("Conectar → Añadir nota → Enviar", json.dumps(w, ensure_ascii=False))
+
     def test_cost_gate(self):
         w = workflow.build()
         edges = w["connections"]

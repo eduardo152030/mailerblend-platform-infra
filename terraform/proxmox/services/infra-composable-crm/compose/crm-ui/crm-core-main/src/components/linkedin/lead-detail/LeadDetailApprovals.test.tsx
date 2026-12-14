@@ -70,7 +70,7 @@ describe("human approval workspace", () => {
     expect(await screen.findByText("AWAITING_MANUAL_ACTION.", { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Copiar texto aprobado" }));
     await waitFor(() => expect(clipboard).toHaveBeenCalledWith("Exact edited synthetic text"));
-    const profile = screen.getByRole("link", { name: "Abrir perfil para actuar manualmente" });
+    const profile = screen.getByRole("link", { name: "Abrir perfil" });
     expect(profile).toHaveAttribute("href", lead.linkedin_url);
     expect(profile).toHaveAttribute("rel", "noopener noreferrer");
     fireEvent.click(screen.getByRole("button", { name: "Registrar acción realizada" }));

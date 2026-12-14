@@ -39,7 +39,7 @@ export default function ManualPilot() {
       href="https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1">3 PACKS en n8n QA</a> para buscar y preparar una invitación por pack.</p>
     <Button variant="outline" disabled={list.isFetching} onClick={() => list.refetch()}>Actualizar resultados</Button>
     <p>Antes de aprobar, comprueba el cargo, el perfil y el encaje de la empresa. Las referencias públicas pueden estar desactualizadas.</p>
-    <p>Abre <a className="underline" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener noreferrer">tu LinkedIn</a> y comprueba la cuenta activa. El CRM no accede a tu sesión.</p>
+    <p>Abre <a className="underline" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener noreferrer">tu LinkedIn</a> y comprueba la cuenta activa. Respetamos las políticas de LinkedIn: el máximo interno es de <strong>10 solicitudes al día en total</strong> entre GUARDIAN, MOTOR y FORTALEZA (no es un límite oficial de LinkedIn).</p>
     {available.length > 0 && <details><summary className="cursor-pointer">Alta manual opcional</summary><form key={current} className="space-y-3 rounded-lg border p-4"
       onSubmit={event => {
         event.preventDefault();
@@ -72,8 +72,8 @@ export default function ManualPilot() {
       <Button disabled={!checked || add.isPending}>Guardar y revisar borrador</Button>
       {add.isError && <p role="alert">No se pudo guardar. Revisa el enlace /in/, el pack, los límites y si el perfil ya existe.</p>}
     </form></details>}
-    <p>En Approvals, aprueba y copia el texto. Envía la invitación personalmente en LinkedIn y registra el envío. Solo cuando veas la aceptación, confírmala en Overview.</p>
-    <p className="text-sm text-muted-foreground">Son declaraciones humanas sin verificación automática de LinkedIn. La investigación externa está pendiente.</p>
+    <p>En Approvals, aprueba y copia el texto. Con la integración asistida Chromium/Playwright: pulsa <strong>Abrir perfil</strong> en la ficha, pulsa <strong>Copiar</strong> y pégalo en LinkedIn → <strong>Conectar → Añadir nota → Enviar</strong>. Registra el envío y confirma en Overview solo cuando veas la aceptación.</p>
+    <p className="text-sm text-muted-foreground">Son declaraciones humanas sin verificación automática de LinkedIn. Los mensajes posteriores y la investigación comercial completa comienzan solo tras una aceptación válida.</p>
     {list.data.map(row => <div key={row.id} className="flex items-center justify-between rounded border p-3">
       <div>{row.pack_candidate} · {row.full_name} · {row.company}
         <p>{row.title} · {row.origin || "Manual"} · {row.employees ? row.employees + " empleados" : "Tamaño por confirmar"}</p>

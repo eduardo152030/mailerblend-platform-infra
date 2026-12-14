@@ -1,8 +1,9 @@
 # LinkedIn Stealth Sourcing — audit
 
-> **PO reconciliation 2026-12-03:** the approved product is a Sistenovo AI-assisted
-> research and commercial decision-support system with **human-controlled manual
-> outreach**. AS-IS findings below remain historical evidence, not target design.
+> **PO reconciliation 2026-12-03 / 2026-12-14:** the approved product is a Sistenovo AI-assisted
+> research and commercial decision-support system with **human-supervised attended
+> Chromium/Playwright outreach** (max 10 requests/day shared across packs; research and
+> messages only after acceptance). AS-IS findings below remain historical evidence, not target design.
 > See [Product Requirements](PRODUCT-REQUIREMENTS.md) and
 > [ADR-003](adr/LSS-ADR-003-HUMAN-OUTREACH.md).
 
@@ -16,11 +17,11 @@
 
 The approved mission is:
 
-> LinkedIn Stealth Sourcing helps Sistenovo identify, research, qualify and convert relevant B2B commercial opportunities through AI-assisted intelligence, explainable scoring, contextual message preparation and human-controlled outreach.
+> LinkedIn Stealth Sourcing helps Sistenovo identify, research, qualify and convert relevant B2B commercial opportunities through AI-assisted intelligence, explainable scoring, contextual message preparation and human-supervised attended outreach.
 
 The operating principle is **AI researches and proposes. Humans review, approve
-and execute commercial outreach.** The original research/qualification mission is
-historical context; automatic LinkedIn invitations/messages and unauthorized
+and supervise attended commercial outreach.** The original research/qualification mission is
+historical context; unattended LinkedIn invitations/messages and unauthorized
 browser research are explicitly outside the target. Detailed requirements are in
 [PRODUCT-REQUIREMENTS.md](PRODUCT-REQUIREMENTS.md).
 

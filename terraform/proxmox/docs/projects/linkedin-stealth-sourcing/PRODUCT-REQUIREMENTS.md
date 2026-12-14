@@ -5,12 +5,21 @@ Historical observations remain in the original audit documents.
 
 ## Approved mission
 
-> LinkedIn Stealth Sourcing helps Sistenovo identify, research, qualify and convert relevant B2B commercial opportunities through AI-assisted intelligence, explainable scoring, contextual message preparation and human-controlled outreach.
+> LinkedIn Stealth Sourcing helps Sistenovo identify, research, qualify and convert relevant B2B commercial opportunities through AI-assisted intelligence, explainable scoring, contextual message preparation and human-supervised attended outreach.
 >
-> AI researches and proposes. Humans review, approve and execute commercial outreach.
+> AI researches and proposes. Humans review, approve and supervise commercial outreach through the attended Chromium/Playwright browser integration.
 
 This is a decision-support assistant, not an autonomous LinkedIn bot. The original
 mission remains historical context.
+
+### Outreach policy (amended 2026-12-14)
+
+- We respect and adhere to LinkedIn's policies; anti-detection, unauthorized scraping and unattended/background outreach remain prohibited.
+- The workflow automates discovery via authorized sources (consented CRM contacts or authorized manual import), selection/deduplication of relevant professionals, and invitation preparation.
+- Internal commercial cap: **10 connection requests per day in total**, shared across GUARDIAN, MOTOR and FORTALEZA (`DAILY_INVITES_GLOBAL=10`). This is an internal commercial decision, not an official LinkedIn limit and not an authorization to automate LinkedIn's platform.
+- Attended outreach from the CRM lead card via Chromium/Playwright: **Abrir perfil → Copiar → pegar en LinkedIn → Conectar → Añadir nota → Enviar**.
+- Subsequent messages are sent only to professionals who accepted the connection request; complete commercial research starts only after valid acceptance.
+- Duplicates, irrelevant contacts and unwanted communications are excluded.
 
 ## Commercial source boundary
 
@@ -133,7 +142,7 @@ map explicitly during #200/#227; no blind enum additions or historical rewrite.
 | 7 | CRM persistence — PostgreSQL/API | Lead/evidence/classification/score versions → committed current state + history | Atomic service transaction with actor/import/job keys | Rollback or recoverable saga; no external-action attempt created | Import/enrichment writes no invite history; #195/#199/#203 |
 | 8 | AI commercial proposal — authorized AI/n8n | Evidence, pack, Sistenovo template → draft + rationale | Service can propose only; no approval/dispatch permission | Missing variables block rendering; provider failure leaves retryable draft job | Sourced, editable, no invented claims; #218/#219/#226 |
 | 9 | Human review/edit/approval — React CRM | Draft → final content version + approval/rejection | Authenticated human editor/admin; approval binds JWT subject and content hash | Edit/replay/stale version invalidates approval; decision atomic | Approved means manual-action ready only; #201/#206 |
-| 10 | Manual commercial outreach — human outside automation | Approved text + LinkedIn profile link → human copy/browser action | Human executes; application must not control LinkedIn | No automated send/retry; closing browser loses no CRM draft | Zero provider calls from app; #206/#231/#238 |
+| 10 | Attended commercial outreach — human + Chromium/Playwright | Approved text + LinkedIn profile link → Abrir perfil → Copiar → Conectar → Añadir nota → Enviar | Human approves exact content and supervises the attended browser session; max 10 invites/day shared across packs | No unattended send/retry; closing browser loses no CRM draft | Zero unattended sends; #206/#231/#238/#416 |
 | 11 | User-reported action recording — CRM UI/API | Human report + occurred time → action event | JWT human; matching lead/approval required | Duplicate report idempotent; `USER_REPORTED/UNVERIFIED`, corrections append events | Never displayed as provider-verified; #203/#207 |
 | 12 | Conversation management — CRM UI/API | Manual/authorized messages/replies → timeline + provenance | Editor records; service cannot fabricate SENT/RECEIVED | Manual notes and verified events separate; replay safe | Draft/report/provider evidence distinct; #196/#207 |
 | 13 | Lead qualification — CRM/human | Conversation/evidence → QUALIFIED/DISQUALIFIED + next action | Human decision with role/rationale | Illegal transitions rejected; suppression blocks future proposals | State matrix and reminder tests; #200/#227/#233 |
@@ -148,7 +157,9 @@ map explicitly during #200/#227; no blind enum additions or historical rewrite.
   automatic outreach.
 - Draft approval, manual execution, user-reported action and external verification
   are different events and actors.
-- n8n can automate internal research, enrichment, qualification, drafts and reminders,
-  never LinkedIn invitations/messages or browser interaction.
+- n8n can automate authorized-source discovery, selection, invitation drafts,
+  post-acceptance research/enrichment, qualification and reminders, never
+  unattended LinkedIn invitations/messages or background browser interaction.
+- Complete commercial research and subsequent messages start only after valid acceptance.
 - Every failure before manual action leaves a recoverable proposal; every failure
   while recording a report is idempotent and never changes evidence provenance.
