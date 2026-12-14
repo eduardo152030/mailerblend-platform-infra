@@ -2,13 +2,24 @@
 Router: LinkedIn Rate Limits
 Configuración de límites globales editables desde UI
 """
+from datetime import datetime, time, timedelta, timezone
 from fastapi import APIRouter, Depends, Query, HTTPException
 from typing import Optional, Dict, Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 from asyncpg import Connection
 from pydantic import BaseModel
 
 from app.db import get_db
+
+MADRID_TZ = ZoneInfo("Europe/Madrid")
+
+
+def madrid_day_bounds_utc(now: datetime | None = None) -> tuple[datetime, datetime]:
+    """Inicio y fin [start, end) del día civil en Europe/Madrid expresados en UTC."""
+    local_now = (now or datetime.now(MADRID_TZ)).astimezone(MADRID_TZ)
+    start = datetime.combine(local_now.date(), time.min, tzinfo=MADRID_TZ)
+    return start.astimezone(timezone.utc), (start + timedelta(days=1)).astimezone(timezone.utc)
 
 
 router = APIRouter(
@@ -145,23 +156,28 @@ async def get_current_status(
         """
     ) or 50
     
-    # Contar actividad hoy
+    # Contar actividad del día civil Europe/Madrid (independiente de la TZ de sesión UTC)
+    day_start, day_end = madrid_day_bounds_utc()
     invites_today = await conn.fetchval(
         """
         SELECT COUNT(*)::int FROM linkedin_activity_log
         WHERE activity_type = 'INVITE'
-          AND executed_at >= CURRENT_DATE
-          AND executed_at < CURRENT_DATE + INTERVAL '1 day'
-        """
+          AND executed_at >= $1
+          AND executed_at < $2
+        """,
+        day_start,
+        day_end
     ) or 0
     
     messages_today = await conn.fetchval(
         """
         SELECT COUNT(*)::int FROM linkedin_activity_log
         WHERE activity_type = 'MESSAGE'
-          AND executed_at >= CURRENT_DATE
-          AND executed_at < CURRENT_DATE + INTERVAL '1 day'
-        """
+          AND executed_at >= $1
+          AND executed_at < $2
+        """,
+        day_start,
+        day_end
     ) or 0
     
     # ¿Hay cooldown activo?

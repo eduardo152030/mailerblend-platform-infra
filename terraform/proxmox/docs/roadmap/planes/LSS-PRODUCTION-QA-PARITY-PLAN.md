@@ -829,3 +829,25 @@ rama `ops/lss-416-commercial`. Sin cambios en producción (CT618/619/620).
   Python del host (sin cambios en `signals_worker.py`).
 - **Pendiente:** despliegue QA CT637 autorizado, UAT, revisión independiente y
   fuente de profesionales reales autorizada. Producción intacta.
+
+##### Revisión 06 · despliegue QA CT637 y verificación funcional · 14/12/2026
+
+- **Despliegue QA autorizado por el PO:** `deploy.sh` aplicó `seed.sql` con respaldo
+  `/opt/lss-qa/backups/commercial-sshqyz` y copia previa
+  `/opt/lss-qa/commercial-pre-adr003-20261214T193846`. Contenedores `crm-api` y
+  `crm-ui` recreados y `healthy`. Workflow `Lss3Packs416v1` actualizado y
+  **inactivo** (`UPDATED_INACTIVE`, respaldo `Lss3Packs416v1-8de2ej4o.json`),
+  listo para las pruebas manuales del propietario. Réplica histórica intacta.
+- **Límite global compartido y zona horaria:** `DAILY_INVITES_GLOBAL=10` en
+  `lss_crm_qa`. Se detectó que PostgreSQL usa `UTC` (`CURRENT_DATE`), por lo que
+  se corrigió `linkedin_rate_limits.py` con `madrid_day_bounds_utc()` para que el
+  conteo diario siga el día civil de `Europe/Madrid` (incluye CET/CEST).
+- **Pruebas en CT637 (todas con rollback, sin residuos):**
+  `check-discovery.sh` PASS; 3/3 tests unitarios `test_linkedin_rate_limits.py` OK;
+  límite global compartido GUARDIAN+MOTOR+FORTALEZA (7 enviadas → 3 restantes;
+  10 enviadas → 0 restantes y `can_send=false`; actividad de ayer excluida);
+  circuito sintético `PENDING_REVIEW → approve → AWAITING_MANUAL_ACTION →
+  USER_REPORTED_SENT/UNVERIFIED (investigación bloqueada) → ACCEPTED →
+  research_allowed=true → borrador MESSAGE OK`. Plazas reales MOTOR/FORTALEZA
+  (`AWAITING_MANUAL_ACTION`) y GUARDIAN (`WAITING_FOR_PROFILE`) conservadas.
+- **Producción:** CT618/619/620 sin cambios.

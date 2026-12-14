@@ -1,3 +1,7 @@
+## Fase 7 · #416 · 14/12/2026 · QA_DEPLOYED — READY_FOR_OWNER_TESTING
+
+[PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · Desplegado en CT637 QA: `DAILY_INVITES_GLOBAL=10` global compartido entre GUARDIAN, MOTOR y FORTALEZA con reinicio por día civil `Europe/Madrid`. Workflow `Lss3Packs416v1` actualizado e inactivo; CRM UI y API `healthy`. Verificado circuito completo y bloqueo de investigación/mensajes hasta aceptación válida. Producción sin cambios.
+
 ## Fase 7 · #416 · 14/12/2026 · Política comercial ADR-003 · IN PROGRESS
 
 [PR #429](https://github.com/eduardo152030/mailerblend-platform-infra/pull/429) · ADR-003 actualizado por decisión del PO: máximo interno de **10 solicitudes de conexión al día en total** compartido entre GUARDIAN, MOTOR y FORTALEZA (no es un límite oficial de LinkedIn), envío asistido con Chromium/Playwright desde la ficha CRM (`Abrir perfil → Copiar → Conectar → Añadir nota → Enviar`), mensajes posteriores e investigación completa solo tras aceptación válida. Configuración de CRM/QA y documentación alineadas; tests locales de workflow (7/7) y UI (5/5) OK. Sin despliegue ni cambios en producción.
