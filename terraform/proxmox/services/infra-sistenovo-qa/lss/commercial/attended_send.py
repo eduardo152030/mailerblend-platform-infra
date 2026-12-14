@@ -94,7 +94,7 @@ def on_profile(page, url: str) -> bool:
 def is_pending(page, url: str) -> bool:
     if not on_profile(page, url):
         return False
-    for button in page.locator("main .pvs-profile-actions button, main section:first-of-type button").all():
+    for button in page.locator("main .pvs-profile-actions button, main > section:first-child button").all():
         if button.is_visible() and PENDING_RE.search(button.inner_text() or ""):
             return True
     h1 = (page.locator("h1").first.inner_text() or "").strip()
@@ -103,7 +103,7 @@ def is_pending(page, url: str) -> bool:
         return False
     for toast in page.locator("text=/Invitation sent to|Invitación enviada a/i").all():
         text = toast.inner_text() or ""
-        if toast.is_visible() and any(t.lower() in text.lower() for t in name_tokens):
+        if toast.is_visible() and any(re.search(r"\b" + re.escape(t) + r"\b", text, re.I) for t in name_tokens):
             return True
     return False
 
@@ -115,7 +115,7 @@ def prepare_invitation(page, url: str, message: str) -> dict:
         return {"sent": False, "reason": "login_required"}
     if not on_profile(page, url):
         return {"sent": False, "reason": "unexpected_profile_redirect"}
-    if is_pending(page):
+    if is_pending(page, url):
         return {"sent": False, "already_pending": True}
     connect = first_visible(page, CONNECT_SELECTORS)
     if not connect:

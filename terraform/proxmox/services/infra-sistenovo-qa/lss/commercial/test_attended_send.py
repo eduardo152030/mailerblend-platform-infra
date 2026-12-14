@@ -32,18 +32,20 @@ class AttendedSendTest(unittest.TestCase):
 
     def test_contenteditable_note_and_recipient_correlated_toast(self):
         html = """<html><head><meta charset="utf-8"></head><body><h1>Yago D.</h1><main>
-        <div id="m">
+        <button class="connect-btn" aria-label="Conectar con Yago" onclick="document.getElementById('m').style.display='block'">Conectar</button>
+        <div id="m" style="display:none">
+        <a class="note-btn">Add a note</a>
         <div id="ed" contenteditable="true" class="tiptap" style="min-height:20px"></div>
         </div></main><div id="toast" style="display:none">Invitation sent to Yago</div>
-        <div id="other-toast">Invitation sent to Someone Else</div></body></html>"""
+        <div id="other-toast">Invitation sent to Mariana</div></body></html>"""
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             page = browser.new_page()
             target = "https://www.linkedin.com/in/yago"
             page.route(target, lambda route: route.fulfill(body=html, content_type="text/html"))
             page.goto(target)
+            self.assertEqual(attended_send.prepare_invitation(page, target, "Hola Yago"), {"prepared": True})
             ed = attended_send.first_visible(page, attended_send.TEXTAREA_SELECTORS)
-            ed.fill("Hola Yago")
             self.assertEqual(ed.inner_text(), "Hola Yago")
             self.assertFalse(attended_send.is_pending(page, target))
             page.locator("#other-toast").evaluate("e => e.style.display='block'")
