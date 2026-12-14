@@ -772,3 +772,31 @@ KIMI_MOONSHOT_AI retoma la supervisión y ejecución directa.
   anti-detección prohibido por ADR-003 y escribe capturas en producción).
 - Pendientes: revisión independiente del nuevo SHA, fuente de profesionales
   reales autorizada compatible con ADR-003, UAT y aceptación real.
+
+#### #416 · PR #429 · revisión 05 · vigencia de sesión, bloqueo de fuente y ejecución n8n · 14/12/2026
+
+Inicio `4863141f70ba1a7e948fad8d9fc9a92b78ec2926` en `/tmp/lss416-commercial`.
+
+- **Vigencia de sesión CT620 (operación permitida, solo lectura):** inspección
+  de metadatos de caducidad en SQLite (`mode=ro&immutable=1`, sin leer valores
+  ni `encrypted_value`). `li_at` expira `2027-02-18T22:32:42Z`; `JSESSIONID` y
+  `liap` expiraron `2026-05-19`. La última búsqueda real fue el 03/03/2026.
+  No se ejecutó Chromium en producción ni se exportaron cookies.
+- **Bloqueo explícito de captación automática real:** LinkedIn no ofrece en su
+  API pública búsqueda general de personas ni envío de solicitudes de conexión.
+  El único worker automatizado existente (CT620 `/search/people`) usa
+  `--disable-blink-features=AutomationControlled` y scraping de navegador,
+  prohibidos por ADR-003. No hay credenciales de Google PSE/Brave/Bing/SerpAPI
+  en LSS QA. Por tanto, la captación automática de nuevos profesionales reales
+  queda **BLOCKED** (no se declara PASS).
+- **Workflow canónico n8n QA:** actualizada la nota del lienzo (Wikidata
+  desactivado por defecto) mediante `workflow.py --apply` con backup
+  `Lss3Packs416v1-xts_5m7d.json`, manteniendo el flujo inactivo. Ejecutado en
+  Chromium/Playwright sin fixture activa: ejecución `#35` (`Succeeded`, 338 ms),
+  `Synthetic QA?` → `CRM pilot status` para los 3 packs. `MOTOR` y `FORTALEZA`
+  rejugaron idempotentemente `PENDING_REVIEW`; `GUARDIAN` quedó en
+  `WAITING_FOR_PROFILE`. Cero llamadas a Places, PageSpeed, Gemma o LinkedIn.
+- **Pendiente para E2E con 3 invitaciones reales:** fuente autorizada de
+  nuevos profesionales (p. ej. LinkedIn Talent/Sales Navigator partner API,
+  búsqueda pública indexada con verificación humana, o selección manual asistida)
+  y registro manual de las 3 solicitudes por parte del PO.

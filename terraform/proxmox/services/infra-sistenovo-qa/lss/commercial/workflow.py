@@ -128,7 +128,7 @@ return [{json:{...result,manual_only:true}}];""")
         6:"## Límites CRM\nSin investigación antes de aceptar.",
         11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
-        17:"## Descubrimiento\nSelección automática CRM y Wikidata. Sin scraping.",
+        17:"## Descubrimiento\nSelección automática CRM con consentimiento e importación manual. Wikidata desactivado. Sin scraping.",
         25:"## Revisión humana\nNinguna invitación automática.",
         27:"## Contacto manual\nNo contactar a los perfiles de prueba.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."
