@@ -1,3 +1,4 @@
+import LeadQualification from "./lead-detail/LeadQualification";
 import type { SourcingLead } from "@/lib/linkedin-contracts";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -64,6 +65,7 @@ export default function LSSLeadDetail({ lead, onClose }: { lead: SourcingLead; o
 
               <div className="flex-1 overflow-y-auto p-6">
                 <TabsContent value="overview" className="mt-0">
+                  {snap?.research_evidence?.length ? <LeadQualification key={lead.id} id={lead.id} /> : null}
                   <LeadDetailOverview
                     lead={leadData}
                     attempts={attempts}

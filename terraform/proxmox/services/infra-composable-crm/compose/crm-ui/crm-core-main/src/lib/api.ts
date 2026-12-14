@@ -360,3 +360,20 @@ export const linkedinSourcing = {
       request<Record<string, unknown>>(`/linkedin-sourcing/invite-templates/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   },
 };
+
+export type LssLifecycle = {
+  version: number;
+  qualification_status: "UNQUALIFIED" | "QUALIFIED" | "DISQUALIFIED";
+  relationship_status: "NONE" | "ACCEPTED" | "REPLIED";
+  manual_action_status: string;
+};
+
+export const lssLifecycle = {
+  get: (id: string) => request<LssLifecycle>(`/linkedin-sourcing/lifecycle/${id}`),
+  decide: (id: string, version: number, dimension: "relationship" | "qualification", state: string) =>
+    request<LssLifecycle>(`/linkedin-sourcing/lifecycle/${id}/transitions`, {
+      method: "POST",
+      body: JSON.stringify({ dimension, new_state: state, expected_version: version,
+        idempotency_key: `lss-${id}-${version}-${dimension}-${state}` }),
+    }),
+};
