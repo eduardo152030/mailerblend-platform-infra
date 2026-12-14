@@ -1,0 +1,7 @@
+services:
+  crm-api:
+    labels:
+      lss.commercial: ${COMMERCIAL_REVISION:?}
+    volumes:
+      - /opt/lss-qa/commercial/commercial.py:/app/commercial.py:ro
+    command: ["python", "-m", "uvicorn", "commercial:app", "--host=0.0.0.0", "--port=8080"]

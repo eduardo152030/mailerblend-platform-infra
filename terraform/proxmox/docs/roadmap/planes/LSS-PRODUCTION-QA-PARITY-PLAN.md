@@ -659,3 +659,60 @@ Rollback mediante archivo exclusivo de la nueva réplica tras verificar ID.
 No se ejecutó el circuito comercial. La credencial de importación de servicio
 no acredita permisos de editor en las rutas históricas. Quedan pendientes
 la revisión visual, los contratos y la aceptación del PO. Sin cambios en PROD.
+
+### 14/12/2026 · Fase 7 · #416 · Circuito comercial IN PROGRESS
+
+PO acepta el canvas #428 y solicita E2E QA, Outline y cierre EVA. Codex
+`ops/lss-416-commercial`, worktree `/tmp/lss416-commercial`, base
+`f46367876f4e477d00e279320fd0b5444a86fba5`, ronda implementation.
+Alcance exclusivo LSS QA, contratos CRM y workflow existente, coordinación
+en roadmap. Producción solo lectura. Sin contactos ni actividad simulada.
+
+Incluye el control humano de cualificación en CRM UI (api.ts y detalle
+LinkedIn), sin cambiar las transiciones ni permisos. El PO autoriza detener
+únicamente Open WebUI CT631 hasta indicación del PO o fin de su validación.
+
+Extensión PO · Barcelona. Hasta tres Text Search reales con la cuenta de
+CT620, una por pack sobre términos Maps de la KB, sin Details, PageSpeed,
+reintentos ni contacto. No copiar datos personales. Registrar consumo
+antes de cada solicitud y separar empresas de identidades LinkedIn.
+
+### Reanudación Google Cloud · 14/12/2026 · #416
+
+Base b569d05ed2e086c34c249e3302bd3d28457b736e. El PO autoriza validar
+GUARDIAN, FORTALEZA y MOTOR con las nuevas credenciales QA y preparar la
+compatibilidad de CT620 sin despliegue. Una consulta Places New y una
+medición PageSpeed como máximo por pack. Sin reintentos, contacto, cambios
+de producción ni arranque de CT631. Kimi coordina MCA para IaC de permisos.
+
+### Corrección del orden comercial · #416
+
+Confirmado el diseño persona → empresa. Recuperar primero la identidad
+del profesional de QA por consulta del pack, validar importación y solo
+entonces enriquecer. Límite de una persona por pack. Las pruebas aisladas
+no autorizan recolectar perfiles ni enviar invitaciones (ADR-003).
+
+Corrección de coste solicitada por PO. Outline §5 sitúa investigación
+después de aceptar la conexión. Consulta CT619 de solo lectura al flujo
+archivado 4C4d7KFmUd5md3J5 encontró status=NEW, places_place_id=null,
+limit=10. En QA distinguir aprobación, envío declarado y aceptación real.
+
+[Operación y reversión QA](../../../services/infra-sistenovo-qa/lss/commercial/README.md).
+Ejecución 25 dio 401 por mezclar el token de servicio con la API de usuario.
+Se usan rutas QA acotadas. El editor consultaba /healthz fuera de /n8n/,
+corregido en el proxy. Tras el rechazo de capacidad en 26, el PO autorizó
+parar Open WebUI CT631. Sigue parado. Ejecución 27 simulada, 28–30 con
+Gemma real sobre entradas sintéticas. La 30 verificó importación previa.
+La 31 probó el filtro definitivo en el editor para tres relaciones NONE.
+No se ejecutaron Places ni Gemma. CRM QA conserva una propuesta pendiente
+por pack. Chromium verificó las tres fichas. Ninguna invitación enviada.
+El flujo sigue inactivo. UAT y E2E comercial BLOCKED.
+
+Piloto separado de Google en CT637 con nuevas claves. Tres búsquedas
+correctas y tres mediciones móviles, GUARDIAN 90, MOTOR 59 y FORTALEZA
+HTTP 400 sin reintento. Sin costes verificados. No se asignaron negocios a
+perfiles ni se importó contenido de Google Maps. Retirado el temporal de
+WSL tras verificar archivos privados. La configuración de restricciones
+de Google Cloud y las credenciales de producción no se han probado.
+Próximo paso, habilitar una fuente de personas aprobada y validar la rama
+posterior a una aceptación real sin simular hechos ni consumir cuota nueva.

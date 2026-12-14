@@ -1,0 +1,4 @@
+services:
+  crm-ui:
+    volumes:
+      - /opt/lss-qa/commercial/ui-${UI_REVISION:?}:/usr/share/nginx/html:ro
