@@ -67,7 +67,20 @@ def public_rows(bindings):
                    source="WIKIDATA", person=person, organization=company)
 
 
-def refresh():
+def provider_status():
+    return {
+        "primary": "CRM_CONSENTED",
+        "manual_import": "ENABLED",
+        "wikidata": "DISABLED_BY_DEFAULT",
+        "linkedin_browser_scraping": "DISABLED_ADR003",
+        "enrichment_before_acceptance": "BLOCKED",
+    }
+
+
+def refresh(allow_wikidata=False):
+    if not allow_wikidata:
+        print(json.dumps(provider_status(), sort_keys=True))
+        return
     import requests
     if socket.gethostname() != "infra-sistenovo-qa":
         raise SystemExit("CT637 only")
@@ -121,4 +134,13 @@ asyncio.run(load())"""
 
 
 if __name__ == "__main__":
-    refresh()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--status", action="store_true", help="Report provider policy without network calls")
+    group.add_argument("--allow-wikidata", action="store_true", help="Explicit opt-in to secondary Wikidata catalog refresh")
+    args = parser.parse_args()
+    if args.allow_wikidata:
+        refresh(allow_wikidata=True)
+    else:
+        refresh(allow_wikidata=False)

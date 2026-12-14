@@ -26,7 +26,10 @@ if ! "${compose[@]}" -f "$dir/compose.yml" up -d --pull never --no-deps --wait -
   exit 1
 fi
 docker exec "$api" python -c "import urllib.request,json; assert '/v1/linkedin-sourcing/service/limits' in json.load(urllib.request.urlopen('http://localhost:8080/openapi.json'))['paths']"
-# Refresh only on explicit commercial QA release, never during ordinary fixture deployments.
+# Wikidata is disabled by default (PO decision). --discover reports policy only;
+# --discover-wikidata is an explicit opt-in for the secondary public catalog.
 if [[ ${1:-} == --discover ]]; then
-  python3 "$dir/discovery.py"
+  python3 "$dir/discovery.py" --status
+elif [[ ${1:-} == --discover-wikidata ]]; then
+  python3 "$dir/discovery.py" --allow-wikidata
 fi

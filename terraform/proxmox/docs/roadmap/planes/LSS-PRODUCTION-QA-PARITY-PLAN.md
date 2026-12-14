@@ -737,3 +737,38 @@ Fase 2 parcial. Workflow Lss3Packs416v1 actualizado, inactivo y verificado por l
 
 ### #416 · PR #429 · revisión 03
 Inicio c36dd756b3f256341ae038661209b8f5b11453b5 en /tmp/lss416-commercial, ops/lss-416-commercial. Descubrimiento automático por pack desde referencias autorizadas, piloto limitado a un perfil por pack y fixtures QA aisladas. Sin automatización web de LinkedIn.
+
+#### #416 · PR #429 · revisión 04 · continuidad Kimi · 14/12/2026
+
+Inicio `e618821bb4612f328d00ee4beabf9d91b9791c44` en `/tmp/lss416-commercial`,
+rama `ops/lss-416-commercial`. Codex agotó su crédito durante la revisión 03;
+KIMI_MOONSHOT_AI retoma la supervisión y ejecución directa.
+
+- Recuperados los cambios locales sin commit de Codex: `exclusions()` con
+  URL canónica en `commercial.py` y prueba transaccional con tabla temporal
+  en `check-discovery.sh`.
+- Decisión PO aplicada: Wikidata queda **desactivado por defecto**
+  (`discovery.py --status` solo informa de política sin llamadas externas;
+  `--allow-wikidata` / `deploy.sh --discover-wikidata` quedan como opt-in
+  secundario). Descubrimiento automático primario: `CRM_CONSENTED` con
+  consentimiento GDPR+marketing y `MANUAL_IMPORT`.
+- Validación local: 6/6 tests `test_workflow` OK; `py_compile` OK.
+- Despliegue solo QA CT637 con backup `commercial-Qi1BFZ` y copia de archivos
+  `commercial-pre-kimi-20261214T190416`. `deploy.sh --discover` informó
+  `WIKIDATA DISABLED_BY_DEFAULT` y `enrichment_before_acceptance BLOCKED`.
+  `check-discovery.sh` PASS (exclusiones por alias de URL, deduplicación,
+  borrador C, stale query, replay y rollback sin ocupar GUARDIAN).
+- Chromium/Playwright (WSL) verificó CRM QA: login, Configuración con los 3
+  packs KB, Profesionales 2/3 ocupadas (`MOTOR` y `FORTALEZA` en
+  `PENDING_REVIEW` bajo control humano), GUARDIAN libre y borrador B editable
+  con `Aprobar contenido exacto`. En n8n QA (`Lss3Packs416v1`, inactivo)
+  verificó los nodos `CRM pilot status`, `Synthetic QA?`,
+  `Connection accepted?`, `Enrich with Places` y `Analyze Evidence with CT630`.
+  No se pulsó Execute workflow ni se consumió Gemma/Google.
+- CT620 auditado en solo lectura: `linkedin-worker` healthy con imagen
+  Playwright `v1.41.0-jammy`, sesión `/app/sessions/acc1/Default` presente
+  (feb 2026; última búsqueda mar 2026), `has_credentials: true`. No se
+  extrajeron cookies ni se probaron `/login` o `/search/people` (usa flag
+  anti-detección prohibido por ADR-003 y escribe capturas en producción).
+- Pendientes: revisión independiente del nuevo SHA, fuente de profesionales
+  reales autorizada compatible con ADR-003, UAT y aceptación real.

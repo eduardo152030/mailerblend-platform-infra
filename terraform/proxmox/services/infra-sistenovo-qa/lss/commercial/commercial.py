@@ -198,6 +198,19 @@ async def pilot_status(pack: Pack, db=Depends(get_db)):
                 reported=row["manual_action_status"], manual_only=True)
 
 
+async def exclusions(db):
+    blocked = set()
+    for row in await db.fetch("""
+        SELECT linkedin_url FROM contactos WHERE linkedin_url IS NOT NULL AND
+          (estado IS DISTINCT FROM 'ACTIVO' OR marketing_consent IS NOT TRUE OR gdpr_consent IS NOT TRUE)
+    """):
+        try:
+            blocked.add(canonical_linkedin_url(row["linkedin_url"].strip()))
+        except ValueError:
+            continue
+    return blocked
+
+
 async def candidates(pack, query, db):
     rows = await db.fetch("""
         SELECT nombre AS full_name,company_name AS company,cargo AS title,industry,
@@ -230,6 +243,7 @@ async def discover(pack: Pack, query: str, db=Depends(get_db)):
         if await db.fetchval("SELECT EXISTS(SELECT FROM linkedin_import_batches WHERE idempotency_key=$1)", key):
             return await pilot_status(pack, db)
         await check_budget(db)
+        blocked = await exclusions(db)
         async for row in candidates(pack, query, db):
             if not all(isinstance(row.get(k), str) and row[k].strip() and row[k].isprintable()
                        and len(row[k]) <= 100 and not set("{}<>").intersection(row[k])
@@ -243,9 +257,8 @@ async def discover(pack: Pack, query: str, db=Depends(get_db)):
                 continue
             if url.endswith(('/.', '/..')) or '/lss-research-synthetic-' in url:
                 continue
-            if await db.fetchval("""SELECT EXISTS(SELECT FROM linkedin_leads WHERE canonical_url=$1)
-                    OR EXISTS(SELECT FROM contactos WHERE lower(split_part(rtrim(linkedin_url,'/'),'?',1))=$1
-                        AND (estado<>'ACTIVO' OR marketing_consent IS NOT TRUE OR gdpr_consent IS NOT TRUE))""", url):
+            if url in blocked or await db.fetchval(
+                    "SELECT EXISTS(SELECT FROM linkedin_leads WHERE canonical_url=$1)", url):
                 continue
             owner = row["source"] == "CRM" and normalize(row["title"]) in ("fundador", "fundadora")
             variant = "C" if owner else "B"
@@ -328,6 +341,8 @@ async def add_professional(person: Professional, db=Depends(get_db), access=Depe
             or not all(0 < len(v) <= 100 and v.isprintable() and not set('{}').intersection(v)
                        for v in (name, company))):
         raise HTTPException(400, "Confirm profile and check name and company")
+    if url in await exclusions(db):
+        raise HTTPException(409, "Excluded contact")
     title = person.title.strip()
     if not title or not title.isprintable() or len(title) > 100:
         raise HTTPException(400, "Check professional role")

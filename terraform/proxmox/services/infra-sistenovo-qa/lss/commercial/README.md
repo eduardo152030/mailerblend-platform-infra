@@ -3,23 +3,15 @@
 El artefacto deriva en memoria de los JSON de #428 y #419. No se guarda
 una copia con credenciales en Git. La programación queda desactivada.
 
-1. Abrir [3 PACKS](https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1)
-   y pulsar **Execute workflow**. Si hay altas en Profesionales, n8n consulta solo el estado de cada pack y espera perfiles para los huecos. Sin altas identifica una persona
-   sintética existente por pack y comprueba su ID al reimportar. No descubre
-   personas reales. Se rechazan registros ausentes, ambiguos o sin empresa.
-2. En [CRM QA](https://qa-lss.mailerblend.com/linkedin-sourcing), seleccionar
-   el módulo LinkedIn, **Leads Pipeline** y abrir con doble clic una ficha
-   LSS Research. **Approvals** muestra el borrador y permite revisarlo.
-   No abrir perfiles de prueba ni declarar envíos o aceptaciones ficticios.
-3. Una aprobación deja la invitación pendiente de actuación humana.
-   El usuario registra un envío solo cuando realmente lo ha hecho.
-   El estado de relación y el evento de aceptación deben coincidir. Sin
-   aceptación se omiten Places, PageSpeed e IA. La ruta posterior del
-   workflow usa Places sintético y Gemma real con contrato limitado a
-   fixtures. Se separan INVITE y MESSAGE. No existe envío automático.
-4. Si el contacto ya tiene borrador, se respeta su contenido y decisión.
-   Solo los borradores sintéticos QA416 pendientes pasan a una nueva versión B con evento de revisión.
-   Una respuesta real habilita la cualificación humana en Overview.
+1. Abrir [3 PACKS](https://qa-n8n.mailerblend.com/n8n/workflow/Lss3Packs416v1). **Execute workflow crea altas reales y borradores en QA** salvo que una fixture explícita esté activa. El nodo CRM pilot status hace POST a people por pack y aplica la consulta vigente. El GET queda reservado a fixtures. No hay envío ni programación automática.
+2. En [Profesionales](https://qa-lss.mailerblend.com/linkedin-sourcing) actualizar resultados y comprobar identidad, cargo, empresa, tamaño y fuentes. Las referencias de Wikidata no prueban que el cargo siga vigente. El tamaño desconocido queda pendiente de revisión. La puntuación mide campos compatibles, no probabilidad de compra.
+3. En Approvals revisar, editar y aprobar personalmente. La aprobación habilita copiar y abrir el perfil. Registrar únicamente envíos y aceptaciones reales. Cada plaza queda reservada por pack, incluso al reejecutar. Los registros sin encaje quedan vacantes. La investigación real de profesionales sigue pendiente.
+
+## Fuentes del piloto
+
+El CRM consulta contactos activos con ambos consentimientos. Un contacto excluido veta la misma URL normalizada en cualquier fuente. Las [referencias de Wikidata](https://www.wikidata.org/wiki/Property:P6634) utilizan [datos estructurados CC0](https://www.wikidata.org/wiki/Wikidata:Licensing). El descubrimiento automático primario usa los contactos activos del CRM con consentimiento GDPR y marketing (`CRM_CONSENTED`), más la importación manual/autorizada (`MANUAL_IMPORT`). Wikidata queda **desactivado por defecto** por decisión del PO: `bash deploy.sh --discover` o `python3 discovery.py --status` solo informan de la política sin llamadas externas; `python3 discovery.py --allow-wikidata` (o `bash deploy.sh --discover-wikidata`) es un opt-in explícito y secundario. La salida de los contenedores sigue aislada. El catálogo conserva como máximo una referencia por pack y se ignoran entradas de más de siete días. La actualización del catálogo externo es operativa, sin cron. No se consultan perfiles ni sesiones de LinkedIn.
+
+Para probar la rama sintética usar `bash fixture.sh positive` (GUARDIAN aceptado) o `bash fixture.sh negative` (ninguna aceptación), ejecutar el mismo workflow y terminar con `bash fixture.sh off`. Coordinar el uso exclusivo de QA mientras la fixture esté activa. La selección de modo es global y caduca en 15 minutos. Sin fixture vigente se vuelve al piloto real. Las fixtures no registran eventos comerciales. La positiva puede consumir Gemma bajo demanda con Places simulado. No contactar fichas sintéticas. Para comprobar exclusiones y duplicados usar `bash check-discovery.sh` antes de ocupar GUARDIAN. La prueba aísla contactos en una tabla temporal y revierte la transacción.
 
 ## Operación restringida a QA
 
@@ -58,21 +50,3 @@ La clave de producción nunca se transmite a QA. No publicar archivos .env
 ni copias del editor. Usar solo identificadores de lugar para la referencia
 persistente de Maps. Las métricas de rendimiento proceden de Lighthouse.
 No usar contenido de Maps para redactar mensajes ni para deducir personas.
-
-Pendientes de #416 son el contrato de
-inferencia para datos no sintéticos, la aceptación verificable y la UAT.
-No asociar las empresas del piloto con personas sintéticas.
-
-## Piloto humano en CT637
-
-Profesionales → elegir pack → buscar en LinkedIn y verificar en tu navegador cargo, empresa y encaje → guardar un
-perfil /in/ comprobado por pack → Approvals → revisar y aprobar → copiar y
-abrir el perfil. Tras el envío personal registrar la acción. En Overview
-confirmar la aceptación únicamente al verla en LinkedIn. El alta usa el
-importador autenticado y el generador de borradores del workflow en una
-transacción. La ejecución de n8n sigue aislada con sus datos sintéticos.
-La aceptación humana no certifica entrega externa ni lanza investigación
-real. El presupuesto anterior está cerrado. FORTALEZA solo conserva HTTP
-400 sin motivo, no repetir la consulta para diagnosticarlo.
-
-B es la presentación predeterminada. Seleccionar C solo para un empresario de Barcelona confirmado. El alta crea el borrador en CRM. El nodo CRM pilot status solo consulta el estado y no contacta a la persona. Las instrucciones y ejemplos posteriores a aceptación de VALUE_PROPS no autorizan inferencia real.
