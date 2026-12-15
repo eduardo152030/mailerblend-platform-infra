@@ -152,7 +152,7 @@ def places_search(criteria: dict, api_key: str, expand_locations: bool = False) 
     if cached is not None:
         return cached, False, term
     if not _reserve("places", term):
-        return [], False, term
+        return [], None, term
     data = _http_json(PLACES_URL, {
         "X-Goog-Api-Key": api_key, "Content-Type": "application/json",
         "X-Goog-FieldMask": "places.id,places.displayName,places.websiteUri,places.businessStatus,places.formattedAddress",
@@ -223,7 +223,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             continue
         combined = _norm(title + " " + desc)
         head_role = _norm(parts[1]).replace("direccion de ", "director de ").replace("direccion general", "director general") if len(parts) >= 2 else ""
-        if head_role and re.match(r"^(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa]|adjunt[oa]|ayudante)\b", head_role):
+        if head_role and re.match(r"^(?:executive\s+)?(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa]|adjunt[oa]|ayudante)\b", head_role):
             continue
         if head_role.startswith(("ex ", "former ", "antiguo ", "ex-")):
             continue
@@ -252,7 +252,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
                             "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
         sector_vocab |= {w for sec in criteria["sectors"] for w in _norm(sec).split()}
@@ -316,6 +316,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
     plan = plan[:(max(6, 18 // max(1, pack_count)) if replenish else 3)]
     executed = []
     by_url = {}
+    url_queries = {}
     places_done = False
     for bq in plan:
         if len(by_url) >= 10:
@@ -348,8 +349,9 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                         item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
                                     corporate_url=pweb if pweb.startswith("https://") else "")
                         if u in by_url:
-                            by_url[u].update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
-                                             corporate_url=item["corporate_url"], corroborations=by_url[u].get("corroborations", 1) + 1)
+                            if _company_matches(by_url[u]["company"], cname, pweb):
+                                by_url[u].update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
+                                                 corporate_url=item["corporate_url"], corroborations=by_url[u].get("corroborations", 1) + 1)
                         else:
                             by_url[u] = item
             continue
@@ -360,9 +362,11 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
         for item in extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations):
             u = item["linkedin_url"]
             if u in by_url:
-                if _norm(by_url[u]["company"]) == _norm(item["company"]):
+                if _norm(by_url[u]["company"]) == _norm(item["company"]) and bq not in url_queries.get(u, set()):
+                    url_queries.setdefault(u, set()).add(bq)
                     by_url[u]["corroborations"] = by_url[u].get("corroborations", 1) + 1
             else:
+                url_queries[u] = {bq}
                 by_url[u] = item
     candidates = list(by_url.values())
     _record_queries(executed)
@@ -418,14 +422,14 @@ def refresh_host() -> None:
         item = json.loads(line)
         pack, query = item["pack"], item["query"]
         candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand, replenish=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")), pack_count=len(rows.splitlines()))
+        criteria_hash = hashlib.sha256((query + "|" + (item.get("icp_roles") or "")).encode()).hexdigest()[:16]
         prev_file = CACHE_DIR / f"{pack}.json"
         if not candidates and prev_file.exists():
             prev = json.loads(prev_file.read_text(encoding="utf-8"))
-            if prev.get("query") == query and bool(prev.get("expand_locations")) == expand:
+            if prev.get("query") == query and prev.get("criteria_hash") == criteria_hash and bool(prev.get("expand_locations")) == expand:
                 summary.append({"pack": pack, "candidates": 0, "preserved_previous_cache": True, **metrics})
                 continue
         import hashlib
-        criteria_hash = hashlib.sha256((query + "|" + (item.get("icp_roles") or "")).encode()).hexdigest()[:16]
         payload = {"pack": pack, "query": query, "criteria_hash": criteria_hash, "expand_locations": expand, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"

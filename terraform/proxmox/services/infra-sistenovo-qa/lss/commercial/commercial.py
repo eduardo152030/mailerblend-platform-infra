@@ -605,7 +605,8 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 continue
             eff_loc = (re.findall(r'"([^"]+)"$', row.get("effective_query", "")) or [None])[0]
             match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
-            if eff_loc and eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida"):
+            if eff_loc and (eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida")
+                            or (eff_loc.casefold() != "barcelona" and not cached.get("expand_locations"))):
                 continue
             if normalize(row["title"]) in ("propietario", "propietaria", "direccion general", "gerencia"):
                 role_grp, rest = re.split(r"\s+and\s+", match_query, maxsplit=1, flags=re.I)
