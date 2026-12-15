@@ -29,3 +29,22 @@ class EnrichmentWorkflowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GraphReachabilityTest(unittest.TestCase):
+    def test_all_nodes_reachable_from_schedule(self):
+        from collections import deque
+        replica = json.loads(REPLICA.read_text())
+        with patch.object(ew, "ROOT", REPLICA.parent), patch.object(ew.qa, "QA", {"PLACES_URL": "x"}):
+            w = ew.build()
+        seen = set()
+        q = deque([w["nodes"][0]["name"]])
+        while q:
+            cur = q.popleft()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            for out in w["connections"].get(cur, {}).get("main", []):
+                for edge in out:
+                    q.append(edge["node"])
+        self.assertEqual(seen, {n["name"] for n in w["nodes"]})

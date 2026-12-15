@@ -49,6 +49,6 @@ def is_disinterest(text: str) -> bool:
 
 def has_buying_intent(text: str) -> bool:
     norm = _norm(text)
-    if is_disinterest(text) or re.search(r"\b(no quiero|no necesitamos|no nos hace falta|pasamos de|sin reunion)", norm):
+    if is_disinterest(text) or re.search(r"\b(no quiero|no necesitamos|no nos hace falta|pasamos de|sin reunion)\b", norm):
         return False
     return any(re.search(p, norm) for p in BUYING_INTENT_PATTERNS)

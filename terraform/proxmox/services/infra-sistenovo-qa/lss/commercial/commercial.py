@@ -740,7 +740,7 @@ async def conversation_check(payload: ConversationCheck, db=Depends(get_db)):
 async def conversation_queue(db=Depends(get_db)):
     """Accepted leads awaiting reply/follow-up, independent of research_depth."""
     rows = await db.fetch(f"""
-        SELECT DISTINCT l.id AS lead_id, l.pack_candidate AS pack,
+        SELECT l.id AS lead_id, l.pack_candidate AS pack,
                (SELECT c.message_text FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id
                 AND c.direction='INBOUND' ORDER BY c.sent_at DESC LIMIT 1) AS last_inbound,
                (SELECT max(c.sent_at) FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id) AS last_sent_at
@@ -803,6 +803,11 @@ async def save_conversation_draft(payload: ConversationDraft, db=Depends(get_db)
         WHERE l.id=$1 AND {_ACCEPTED_SQL}""", payload.lead_id)
     if not row:
         raise HTTPException(409, "Draft requires a verified acceptance")
+    last_in = await db.fetchval("SELECT max(sent_at) FROM linkedin_conversations WHERE linkedin_lead_id=$1 AND direction='INBOUND'", payload.lead_id)
+    idem = f"reply:{payload.lead_id}:{last_in.isoformat() if last_in else 'none'}"
+    existing = await db.fetchval("SELECT id FROM linkedin_activity_log WHERE activity_type='CONVERSATION_DRAFT_PREPARED' AND metadata->>'idempotency_key'=$1", idem)
+    if existing:
+        return {"approval_id": None, "action_state": "AWAITING_MANUAL_ACTION", "sent": False, "replay": True}
     rec = await db.fetchrow("""
         INSERT INTO linkedin_approvals(linkedin_lead_id,action_type,draft_message,draft_digest,
                                        approved,action_state,ai_rationale)
@@ -811,7 +816,7 @@ async def save_conversation_draft(payload: ConversationDraft, db=Depends(get_db)
     await db.execute("""
         INSERT INTO linkedin_activity_log(activity_type,metadata,risk_level,cooldown_triggered)
         VALUES('CONVERSATION_DRAFT_PREPARED',$1::text::jsonb,'LOW',false)""",
-        json.dumps({"lead_id": str(payload.lead_id), "approval_id": str(rec["id"]), "intent": payload.intent}))
+        json.dumps({"lead_id": str(payload.lead_id), "approval_id": str(rec["id"]), "intent": payload.intent, "idempotency_key": idem}))
     return {"approval_id": str(rec["id"]), "action_state": "AWAITING_MANUAL_ACTION", "sent": False}
 
 

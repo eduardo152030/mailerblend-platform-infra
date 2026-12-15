@@ -31,7 +31,7 @@ def build(profile: dict | None = None) -> dict:
 
     def code(name: str, js: str):
         nodes.append({"name": name, "type": "n8n-nodes-base.code", "typeVersion": 2,
-                      "position": [0, 0], "id": name.lower().replace(" ", "-"), "parameters": {"jsCode": js}})
+                      "position": [0, 0], "id": name.lower().replace(" ", "-"), "parameters": {"mode": "runOnceForEachItem", "jsCode": js}})
 
     def split(name: str):
         nodes.append({"name": name, "type": "n8n-nodes-base.splitOut", "typeVersion": 1,
@@ -67,6 +67,7 @@ return [{json:{lead_id:lead.lead_id,lead,evidence:{places,pagespeed:psi,company:
          "={{ JSON.stringify({lead_id:$json.lead_id,evidence:$json.evidence}) }}", timeout=435000)
     code("Build Research & Draft Request", r"""const lead=$('Split New Acceptances').item.json;
 if (!lead.accepted_at) throw Error('Acceptance required');
+if (!draft || draft.length < 20 || /\{nombre\}/.test(draft)) throw Error('Personalized draft required');
 const req={evidence_type:'COMMERCIAL_RESEARCH',evidence_id:$json.place_id||lead.lead_id,signal_hash:$json.signal_hash||lead.lead_id,
  provider:$json.provider||'QA_PLACES_MOCK',model:$json.model||'gemma-4-e4b',qualification_hypothesis:$json.analysis?.hypothesis||'pending_verification',
  draft:$json.analysis?.draft||lead.example_message,evidence_payload:{analysis:$json.analysis||null,kb_instructions:lead.instructions||null}};
@@ -90,6 +91,7 @@ return [{json:{lead_id:ctx.lead_id,intent:$json.intent||'GENERAL',draft_message:
     links["Schedule 09-11 & 15-18 Madrid"] = {"main": [[{"node": "Get Enrichment Queue", "type": "main", "index": 0},
                                                       {"node": "Get Active Conversations", "type": "main", "index": 0}]]}
     chain("Get Enrichment Queue", "Split New Acceptances", "Merge Queues")
+    chain("Get Active Conversations", "Split Active Conversations")
     links["Split Active Conversations"] = {"main": [[{"node": "Merge Queues", "type": "main", "index": 1}]]}
     links["Merge Queues"] = {"main": [[{"node": "Is New Acceptance?", "type": "main", "index": 0}]]}
     links["Is New Acceptance?"] = {"main": [[{"node": "Enrich with Places", "type": "main", "index": 0}],
