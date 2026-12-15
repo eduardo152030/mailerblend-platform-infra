@@ -95,5 +95,5 @@ class TestCommercial(unittest.TestCase):
         row = dict(title="CEO", industry="Servicios", size=12)
         self.assertTrue(discovery.matches("MOTOR", q, row))
         self.assertFalse(discovery.matches("MOTOR", q, dict(row, size=30)))
-        self.assertFalse(discovery.matches("MOTOR", q.replace('Barcelona','Madrid'), row))
+        self.assertTrue(discovery.matches("MOTOR", q.replace('Barcelona','Girona'), row))
         self.assertFalse(discovery.matches("MOTOR", q, dict(row, title="Sales")))

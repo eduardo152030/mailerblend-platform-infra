@@ -28,7 +28,7 @@ def normalize(text):
 
 def matches(pack, query, row):
     parts = normalize(query).split(" and ")
-    if len(parts) != 3 or parts[-1] != "barcelona":
+    if len(parts) != 3 or not parts[-1]:
         return False
     roles, sectors = [group.replace('"', '').strip('()').split(' or ') for group in parts[:2]]
     role = normalize(row["title"])

@@ -54,3 +54,15 @@ class KbParsingTest(unittest.TestCase):
     def test_rejects_sector_names_as_company(self):
         for bad in ("Clínica", "Despacho", "Abogados", "Logística", "Agencia", "CEO"):
             self.assertIsNone(hybrid_discovery._valid_company(bad), bad)
+
+
+class RegressionCodexTest(unittest.TestCase):
+    def test_assistant_to_ceo_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Asistente del CEO - Agencia de Marketing | LinkedIn",
+                 "description": "Agencia de marketing en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (agencia) AND Barcelona", rows), [])
+
+    def test_girona_expansion_accepted_by_matches(self):
+        from discovery import matches
+        row = {"title": "Gerente", "industry": "logística", "size": None}
+        self.assertTrue(matches("FORTALEZA", "(CEO OR gerente) AND (logística) AND Girona", row))

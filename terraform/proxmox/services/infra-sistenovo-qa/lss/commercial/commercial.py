@@ -552,6 +552,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         if not ctx["pilot"]:
             raise HTTPException(409, "Synthetic QA mode does not use hybrid discovery")
         daily_cap = min(50, max(1, int(os.getenv("LSS_HYBRID_DAILY_DISCOVERY_CAP", "3"))))
+        replenish_cap = min(50, max(daily_cap, int(os.getenv("LSS_HYBRID_REPLENISH_DAILY_CAP", "10"))))
         today = datetime.datetime.now(ZoneInfo("Europe/Madrid")).date().isoformat()
         day_start = datetime.datetime.fromisoformat(today).replace(tzinfo=ZoneInfo("Europe/Madrid")).astimezone(datetime.timezone.utc)
         created_today = await db.fetchval("""
@@ -569,9 +570,10 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         target_reserve = int(os.getenv("LSS_RESERVE_TARGET", "100"))
         if reserve >= target_reserve:
             return {"pack": pack, "state": "RESERVE_TARGET_REACHED", "reserve": reserve, "target_reserve": target_reserve}
-        if created_today >= daily_cap:
+        effective_cap = replenish_cap if reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")) else daily_cap
+        if created_today >= effective_cap:
             return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today,
-                    "daily_cap": daily_cap, "reserve": reserve, "target_reserve": target_reserve,
+                    "daily_cap": effective_cap, "reserve": reserve, "target_reserve": target_reserve,
                     "needs_replenishment": reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")),
                     "expand_locations": reserve < int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20"))}
         cache_file = Path(f"/run/discovery-cache/{pack}.json")
@@ -615,9 +617,12 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
                         linkedin_url=url, pack_candidate=pack, segment="S416_" + variant)
             scored = _calculate_lead_score(data, pack)
+            if scored.get("score", 0) < 50:
+                continue
             breakdown = dict(scored.get("breakdown") or {}, discovery="hybrid", source=row["source"],
                              query=ctx["query"], effective_query=row.get("effective_query", ""),
-                             place_id=row.get("place_id"), corporate_url=row["corporate_url"],
+                             place_id=row.get("place_id"), corporate_url=row.get("corporate_url", ""),
+                             replenishment_mode=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")),
                              brave_queries=metrics.get("brave_queries", 0),
                              places_calls=metrics.get("places_calls", 0), verified_at=today)
             receipt = await run_import(db, leads=[data], auto_classify=False,
@@ -628,7 +633,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 continue
             item = dict(data, id=UUID(receipt["imported_ids"][0]), pack=pack)
             await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}",
-                                provenance=f"Hybrid · Brave Search + Google Places · {row['corporate_url'] or 'web pública'}")
+                                provenance=f"Hybrid · Brave Search + Google Places · {row.get('corporate_url') or 'web pública'}")
             return {"pack": pack, "state": "DISCOVERED", "lead_id": str(item["id"]), "variant": variant,
                     "source": row["source"], "metrics": metrics, "reserve": reserve + 1, "target_reserve": target_reserve,
                     "needs_replenishment": (reserve + 1) < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}
