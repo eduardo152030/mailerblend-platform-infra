@@ -91,10 +91,10 @@ def _http_json(url: str, headers: dict, body: dict | None = None, params: dict |
         return None
 
 
-def _reserve(provider: str, key: str) -> bool:
+def _reserve(provider: str, key: str, subcap: int | None = None) -> bool:
     folder = LEDGER_ROOT / datetime.datetime.now(MADRID).date().isoformat()
     folder.mkdir(parents=True, exist_ok=True)
-    cap = MAX_BRAVE_PER_DAY if provider == "brave" else MAX_PLACES_PER_DAY
+    cap = min(subcap or MAX_BRAVE_PER_DAY, MAX_BRAVE_PER_DAY) if provider == "brave" else MAX_PLACES_PER_DAY
     with (folder / ".lock").open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if len(list(folder.glob(f"{provider}-*.json"))) >= cap:
@@ -123,7 +123,7 @@ def _finish(provider: str, key: str, payload) -> None:
     os.replace(tmp, path)
 
 
-def brave_search(query: str, api_key: str, count: int = 5) -> tuple[list[dict], bool]:
+def brave_search(query: str, api_key: str, count: int = 5, subcap: int | None = None) -> tuple[list[dict], bool | None]:
     import hashlib
     query = query.strip()[:200]
     if not query:
@@ -132,7 +132,7 @@ def brave_search(query: str, api_key: str, count: int = 5) -> tuple[list[dict], 
     cached = _cached("brave", safe)
     if cached is not None:
         return cached, False
-    if not _reserve("brave", safe):
+    if not _reserve("brave", safe, subcap=subcap):
         return [], None
     data = _http_json(BRAVE_URL, {"X-Subscription-Token": api_key, "Accept": "application/json"},
                       params={"q": query, "count": count, "country": "es", "search_lang": "es"})
@@ -220,7 +220,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not name or _norm(name.split()[0]) in {"el", "la", "los", "las", "nuestro", "nuestra", "equipo", "abogada", "ceo", "founder"}:
             continue
         combined = _norm(title + " " + desc)
-        head_role = _norm(parts[1]) if len(parts) >= 2 else ""
+        head_role = _norm(parts[1]).replace("direccion de ", "director de ").replace("direccion general", "director general") if len(parts) >= 2 else ""
         if head_role and re.match(r"^(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa]|adjunt[oa]|ayudante)\b", head_role):
             continue
         if head_role.startswith(("ex ", "former ", "antiguo ", "ex-")):
@@ -234,12 +234,11 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not role:
             continue
         synonyms = {
-            "GUARDIAN": [("abogados", ("abogados", "advocats", "legal", "abogada", "bufete")), ("despacho", ("despacho", "bufete")), ("clínica", ("clinica", "clínica"))],
+            "GUARDIAN": [("abogados", ("abogados", "advocats", "legal", "abogada", "bufete")), ("despacho", ("despacho", "bufete")), ("clínica", ("clinica", "clínica")), ("pyme", ("pyme", "pymes", "empresa"))],
             "MOTOR": [("agencia", ("agencia", "marketing", "comunicacio", "comunicación", "media", "digital")), ("servicios", ("servicios", "consulting", "consultoria"))],
             "FORTALEZA": [("logística", ("logistica", "logística", "logistics", "fulfillment")), ("industria", ("industria", "industrial"))],
         }
         sector = next((s for s in sectors if _norm(s) in combined), None) or next(
-            (s for s in sectors if s not in ("servicios", "agencia") and _norm(s) in combined), None) or next(
             (label for label, words in synonyms.get(pack, []) if any(_norm(w) in combined for w in words)), None)
         if not sector:
             continue
@@ -251,14 +250,14 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
                             "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
         if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in _norm(company).split()):
             continue
         slug_tokens = set(re.split(r"[._%-]+", _norm(slug)))
         name_tokens = [t for t in _norm(name).split() if len(t) > 2]
-        if not name_tokens or sum(1 for t in name_tokens if t in slug_tokens) < min(2, len(name_tokens)):
+        if not name_tokens or _norm(name).split()[0] not in slug_tokens or sum(1 for t in name_tokens if t in slug_tokens) < min(2, len(name_tokens)):
             continue
         results.append({
             "full_name": name, "title": role.capitalize(), "company": company,
@@ -305,7 +304,7 @@ def _company_matches(candidate_company: str, place_name: str, place_url: str) ->
     return cc == pn or (len(domain) >= 4 and domain == cc.replace(" ", ""))
 
 
-def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
+def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,  # noqa: C901
                   icp_roles: str = "", expand_locations: bool = False, replenish: bool = False, pack_count: int = 3) -> tuple[list[dict], dict]:
     """KB-driven rotation of Brave queries complemented with Google Places company lookups."""
     criteria = parse_kb_criteria(pack, query, icp_roles)
@@ -337,7 +336,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                 if not cname or not site.hostname or any(b in site.hostname for b in ("facebook", "instagram", "google")):
                     continue
                 lq = f'site:linkedin.com/in "{cname}" "{loc_part}"'
-                extra, ext = brave_search(lq, brave_key, count=3)
+                extra, ext = brave_search(lq, brave_key, count=3, subcap=max(4, MAX_BRAVE_PER_DAY // max(1, pack_count)))
                 if ext:
                     executed.append(lq)
                 metrics["brave_queries" if ext else "cache_hits"] += 1
@@ -350,7 +349,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                 if candidates:
                     break
             continue
-        rows, ext = brave_search(bq, brave_key, count=10)
+        rows, ext = brave_search(bq, brave_key, count=10, subcap=max(4, MAX_BRAVE_PER_DAY // max(1, pack_count)))
         if ext:
             executed.append(bq)
         metrics["brave_queries" if ext is True else ("quota_rejected" if ext is None else "cache_hits")] += 1

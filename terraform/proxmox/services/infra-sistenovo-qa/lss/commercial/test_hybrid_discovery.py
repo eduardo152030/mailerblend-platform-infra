@@ -132,3 +132,18 @@ class RegressionRound10Test(unittest.TestCase):
         for title in ("Ana Pérez - Adjunta al CEO - Acme | LinkedIn", "Ana Pérez - CEO - Servicios de limpieza | LinkedIn"):
             rows = [{"url": "https://linkedin.com/in/ana-perez", "title": title, "description": "Agencia en Barcelona"}]
             self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", q, rows), [], title)
+
+
+class RegressionRound13Test(unittest.TestCase):
+    def test_surname_only_slug_and_direccion_de_operaciones(self):
+        rows = [{"url": "https://linkedin.com/in/juan-perez", "title": "Li Pérez - CEO - Acme | LinkedIn", "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+        ok = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Dirección de operaciones - Acme | LinkedIn", "description": "Agencia en Barcelona"}]
+        found = hybrid_discovery.extract_candidates("MOTOR", '(CEO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona', ok)
+        self.assertEqual(len(found), 1)
+        from discovery import matches
+        self.assertTrue(matches("MOTOR", '(CEO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona', found[0]))
+
+    def test_servicios_de_ingenieria_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Servicios de ingeniería | LinkedIn", "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])

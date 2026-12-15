@@ -625,6 +625,8 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 continue
             if row.get("corporate_url") and not str(row["corporate_url"]).startswith("https://"):
                 continue
+            if not row.get("corporate_url") and not row.get("place_id"):
+                continue
             variant = "C" if normalize(row["title"]) in ("fundador", "fundadora", "socio", "socia") else "B"
             data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
                         linkedin_url=url, pack_candidate=pack, segment="S416_" + variant)
