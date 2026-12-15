@@ -564,7 +564,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
               AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
               AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
               AND NOT EXISTS (SELECT FROM contactos ct WHERE ct.linkedin_url IS NOT NULL
-                  AND lower(rtrim(regexp_replace(ct.linkedin_url, '^https?://(www\.)?([a-z]{2,3}\.)?linkedin\.com', 'https://linkedin.com'), '/')) = l.canonical_url
+                  AND substring(lower(ct.linkedin_url) from '/in/([a-z0-9._~-]+)') = substring(l.canonical_url from '/in/([a-z0-9._~-]+)')
                   AND (ct.estado IS DISTINCT FROM 'ACTIVO' OR ct.marketing_consent IS NOT TRUE OR ct.gdpr_consent IS NOT TRUE))
               AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
                   AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')

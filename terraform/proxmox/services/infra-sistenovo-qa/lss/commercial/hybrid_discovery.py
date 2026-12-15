@@ -134,7 +134,7 @@ def brave_search(query: str, api_key: str, count: int = 5) -> tuple[list[dict], 
     if cached is not None:
         return cached, False
     if not _reserve("brave", safe):
-        return [], False
+        return [], None
     data = _http_json(BRAVE_URL, {"X-Subscription-Token": api_key, "Accept": "application/json"},
                       params={"q": query, "count": count, "country": "es", "search_lang": "es"})
     rows = (data or {}).get("web", {}).get("results", [])[:count]
@@ -225,8 +225,12 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if head_role and re.match(r"^(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa])\b", head_role):
             continue
         ordered_roles = sorted(roles, key=lambda r: len(_norm(r)), reverse=True)
-        role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None) or next(
-            (r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
+        role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None)
+        if not role and len(parts) >= 2 and _valid_company(parts[1]):
+            # Title states a different job (e.g. 'Comercial') at a company; a role mention in the description is not theirs.
+            continue
+        if not role:
+            role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
         if not role:
             continue
         synonyms = {
@@ -246,7 +250,8 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        if not company or _norm(company) in {_norm(x) for x in criteria["sectors"]}:
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal"}
+        if not company or _norm(company) in {_norm(x) for x in criteria["sectors"]} or all(w in sector_vocab for w in _norm(company).split()):
             continue
         results.append({
             "full_name": name, "title": role.capitalize(), "company": company,
@@ -257,11 +262,11 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
     return results
 
 
-def _query_rotation(criteria: dict, expand_locations: bool) -> list[str]:
+def _query_rotation(criteria: dict, expand_locations: bool, limit: int = 6) -> list[str]:
     """Build dynamic Brave + Places queries from KB, least-recently-used first."""
     short_roles = [f'"{r}"' if len(r.split()) > 1 else r for r in criteria["roles"]] or ["CEO"]
     sectors = criteria["sectors"] or ["servicios"]
-    locations = [criteria["location"]] if not expand_locations else ["Barcelona", "Girona", "Tarragona", "Lleida"]
+    locations = [criteria["location"]] if not expand_locations else list(dict.fromkeys([criteria["location"], "Girona", "Tarragona", "Lleida"]))
     history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
     last_used = {h["query"]: h["executed_at"] for h in history[-500:]}
     plan = []
@@ -271,7 +276,7 @@ def _query_rotation(criteria: dict, expand_locations: bool) -> list[str]:
             for role in short_roles:
                 plan.append(f'site:linkedin.com/in {role} "{sector}" "{loc}"')
     plan.sort(key=lambda q: last_used.get(q, ""))
-    return plan[:6]
+    return plan[:limit]
 
 
 def _record_queries(queries: list[str]) -> None:
@@ -290,15 +295,16 @@ def _company_matches(candidate_company: str, place_name: str, place_url: str) ->
     cc, pn = _clean(candidate_company), _clean(place_name)
     domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
     generic = {"digital", "marketing", "logistica", "logistics", "consulting", "group", "grupo", "abogados", "legal", "media", "consultoria"}
-    return cc == pn or (len(domain) >= 4 and domain not in generic and domain in {_clean(w) for w in candidate_company.split()})
+    first = next((_clean(w) for w in candidate_company.split() if _clean(w) not in generic), "")
+    return cc == pn or (len(domain) >= 4 and domain == first)
 
 
 def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
-                  icp_roles: str = "", expand_locations: bool = False) -> tuple[list[dict], dict]:
+                  icp_roles: str = "", expand_locations: bool = False, replenish: bool = False) -> tuple[list[dict], dict]:
     """KB-driven rotation of Brave queries complemented with Google Places company lookups."""
     criteria = parse_kb_criteria(pack, query, icp_roles)
     metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0}
-    plan = _query_rotation(criteria, expand_locations)
+    plan = _query_rotation(criteria, expand_locations, limit=12 if replenish else 6)
     executed = []
     candidates = []
     places_done = False
@@ -372,7 +378,7 @@ def refresh_host() -> None:
                  AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
                  AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
               AND NOT EXISTS (SELECT FROM contactos ct WHERE ct.linkedin_url IS NOT NULL
-                  AND lower(rtrim(regexp_replace(ct.linkedin_url, '^https?://(www\.)?([a-z]{2,3}\.)?linkedin\.com', 'https://linkedin.com'), '/')) = l.canonical_url
+                  AND substring(lower(ct.linkedin_url) from '/in/([a-z0-9._~-]+)') = substring(l.canonical_url from '/in/([a-z0-9._~-]+)')
                   AND (ct.estado IS DISTINCT FROM 'ACTIVO' OR ct.marketing_consent IS NOT TRUE OR ct.gdpr_consent IS NOT TRUE))
                  AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
                      AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
@@ -388,7 +394,7 @@ def refresh_host() -> None:
     for line in rows.splitlines():
         item = json.loads(line)
         pack, query = item["pack"], item["query"]
-        candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand)
+        candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand, replenish=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")))
         payload = {"pack": pack, "query": query, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"
