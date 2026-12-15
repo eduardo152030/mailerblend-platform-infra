@@ -1,3 +1,7 @@
+## Fase 7 · #433 / #416 · 15/12/2026 · Validación integral QA Fase 1 · READY_FOR_ACTIVATION (merge pendiente Codex 19/12)
+
+Workflow `Lss3Packs416v1` persistido en CT637 QA (inactivo) con Schedule `0 9 * * 1-5` (L–V 09:00 Europe/Madrid), nodos `Pilot Slot Occupied?` y `Hybrid Discovery` (`POST`, `onError=continueRegularOutput`) y nodos de envío automático deshabilitados. Verificado `/limits` (0/10 diario, 3/50 semanal) y `/attended-queue` con los 3 nuevos profesionales híbridos preaprobados (Elisa GUARDIAN, Joan MOTOR, Xavier FORTALEZA). Timer `lss-hybrid-discovery.timer` activo en CT637 (12 Brave/día, 3 Places/día), independiente de WSL. Codex sin cuota semanal hasta el 19/12 a las 09:01 AM; PR #434 abierto y MERGEABLE sin fusionar por regla 06.
+
 ## Fase 7 · #433 / #416 · 15/12/2026 · Descubrimiento híbrido Brave + Places · IN PROGRESS
 
 [Plan](planes/LSS-HYBRID-DISCOVERY-PLAN.md) · Brave Search API configurada en CT637 QA (`/opt/lss-qa/brave.env` 0600, temporal WSL eliminado). Nodo `Hybrid Discovery` añadido a `Lss3Packs416v1` y refresco automático cada 6 h (`lss-hybrid-discovery.timer`). Piloto automático de 3 nuevos profesionales reales (1 GUARDIAN, 1 MOTOR, 1 FORTALEZA) importados en CRM QA con plantilla A/B/C preaprobada y 0 envíos nuevos; Marisa, Yago y Carlos intactos. Coste marginal 0,00 € dentro de la capa gratuita. Producción sin cambios.
