@@ -173,7 +173,10 @@ class RefreshHostTest(unittest.TestCase):
                  json.dumps({"pack": "MOTOR", "query": "(CEO) AND (agencia) AND Barcelona", "icp_roles": "Gerencia"}) + "\n",
                  "1\n"]), \
              unittest.mock.patch.object(hybrid_discovery, "discover_pack", return_value=([], {})), \
-             unittest.mock.patch.object(hybrid_discovery, "CACHE_DIR", Path(tempfile.mkdtemp())):
+             unittest.mock.patch.object(hybrid_discovery.Path, "exists", return_value=False), \
+             unittest.mock.patch.object(hybrid_discovery.Path, "mkdir"), \
+             unittest.mock.patch.object(hybrid_discovery.Path, "write_text"), \
+             unittest.mock.patch.object(hybrid_discovery.os, "replace"):
             with unittest.mock.patch("sys.stdout", new=io.StringIO()):
                 hybrid_discovery.refresh_host()
 

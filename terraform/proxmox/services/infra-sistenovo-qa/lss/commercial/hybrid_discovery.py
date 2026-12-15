@@ -263,7 +263,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         for sec in criteria["sectors"]:
             for w in _norm(sec).split():
                 sector_vocab.update({w, w + "s", re.sub(r"s$", "", w)})
-        if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in _norm(company).split()):
+        if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in re.split(r"[\s/]+", _norm(company))):
             continue
         slug_tokens = set(re.split(r"[._%-]+", _norm(slug)))
         name_tokens = [t for t in _norm(name).split() if len(t) > 2]
