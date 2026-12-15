@@ -222,8 +222,7 @@ class EvaDispatchTest(unittest.TestCase):
             def __exit__(self, *a): pass
             def read(self): return json.dumps({"notification": {"notification_id": "n-1"}}).encode()
         with unittest.mock.patch.object(hybrid_discovery.subprocess, "check_output", side_effect=[
-                'AGENT_NOTIFICATIONS_AGENT_KEYS={"mac-ai": "secret-qa"}
-',
+                'AGENT_NOTIFICATIONS_AGENT_KEYS={"mac-ai": "secret-qa"}\n',
                 json.dumps({"id": "11111111-1111-1111-1111-111111111111", "lead_id": "l-1", "intent": "BUYING_INTENT"}) + "\n"]), \
              unittest.mock.patch.object(hybrid_discovery._OPENER, "open", return_value=Resp()), \
              unittest.mock.patch.object(hybrid_discovery.subprocess, "run", side_effect=lambda *a, **k: calls.append((a, k))):
