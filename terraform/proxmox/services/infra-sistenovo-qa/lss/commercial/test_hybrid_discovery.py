@@ -85,3 +85,16 @@ class MultiwordRoleTest(unittest.TestCase):
                  "description": "Agencia de servicios en Barcelona"}]
         found = hybrid_discovery.extract_candidates("MOTOR", '(CEO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona', rows)
         self.assertEqual(found[0]["title"], "Director de operaciones")
+
+
+class RegressionRound6Test(unittest.TestCase):
+    def test_company_with_ceo_in_name_and_ex_ceo_rejected(self):
+        q = '(CEO) AND (agencia OR servicios OR marketing) AND Barcelona'
+        for title in ("Ana Pérez - Comercial - CEO Consulting | LinkedIn", "Ana Pérez - Ex CEO - Acme | LinkedIn"):
+            rows = [{"url": "https://linkedin.com/in/ana-perez", "title": title, "description": "Agencia en Barcelona"}]
+            self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", q, rows), [], title)
+
+    def test_compound_sector_company_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Agencia de publicidad | LinkedIn",
+                 "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (agencia) AND Barcelona", rows), [])

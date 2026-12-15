@@ -224,13 +224,14 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         head_role = _norm(parts[1]) if len(parts) >= 2 else ""
         if head_role and re.match(r"^(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa])\b", head_role):
             continue
+        if head_role.startswith(("ex ", "former ", "antiguo ", "ex-")):
+            continue
         ordered_roles = sorted(roles, key=lambda r: len(_norm(r)), reverse=True)
-        role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None)
-        if not role and len(parts) >= 2 and _valid_company(parts[1]):
-            # Title states a different job (e.g. 'Comercial') at a company; a role mention in the description is not theirs.
+        role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", head_role)), None)
+        if not role and len(parts) >= 2:
             continue
         if not role:
-            role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
+            role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(desc))), None)
         if not role:
             continue
         synonyms = {
@@ -250,7 +251,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "consulting", "group", "grupo"}
         if not company or _norm(company) in {_norm(x) for x in criteria["sectors"]} or all(w in sector_vocab for w in _norm(company).split()):
             continue
         results.append({
@@ -309,13 +310,15 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
     candidates = []
     places_done = False
     for bq in plan:
-        if candidates:
+        if len(candidates) >= 10:
             break
         if bq.startswith("places:"):
             if places_done or not google_key:
                 continue
             places_done = True
-            sector_part, _, loc_part = bq[len("places:"):].partition(" ")
+            term = bq[len("places:"):]
+            sector_part = next((sec for sec in criteria["sectors"] if term.startswith(sec + " ")), term.rsplit(" ", 1)[0])
+            loc_part = term[len(sector_part) + 1:]
             places, ext, _ = places_search({"sectors": [sector_part], "location": loc_part}, google_key)
             if ext:
                 executed.append(bq)
@@ -345,7 +348,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
         metrics["brave_queries" if ext else "cache_hits"] += 1
         candidates = extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations)
     _record_queries(executed)
-    return candidates[:3], metrics
+    return candidates[:10], metrics
 
 
 def _read_env(path: str) -> dict:
@@ -395,7 +398,7 @@ def refresh_host() -> None:
         item = json.loads(line)
         pack, query = item["pack"], item["query"]
         candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand, replenish=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")))
-        payload = {"pack": pack, "query": query, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        payload = {"pack": pack, "query": query, "expand_locations": expand, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")

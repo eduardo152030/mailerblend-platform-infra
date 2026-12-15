@@ -588,6 +588,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             raise HTTPException(503, "Invalid hybrid discovery cache") from None
         now_utc = datetime.datetime.now(datetime.timezone.utc)
         if (cached.get("pack") != pack or cached.get("query") != ctx["query"]
+                or (cached.get("expand_locations") and reserve >= int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20")))
                 or not isinstance(cached.get("candidates"), list) or not isinstance(cached.get("metrics"), dict)
                 or refreshed.tzinfo is None
                 or not datetime.timedelta(0) <= now_utc - refreshed.astimezone(datetime.timezone.utc) <= datetime.timedelta(hours=48)):
