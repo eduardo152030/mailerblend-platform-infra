@@ -19,3 +19,5 @@ PASS local con v3.12.0 para reposo, fallo durante uso, recuperación, CT630
 y catálogo sin etiqueta. El inventario reproduce el destino de WebUI.
 Publicar primero las reglas y después el catálogo de destinos. La falta de
 etiqueta conserva CRITICAL. Verificar que la sonda sigue presente en CT610.
+
+[PR #436](https://github.com/eduardo152030/mailerblend-platform-infra/pull/436) · pendiente de despliegue.
