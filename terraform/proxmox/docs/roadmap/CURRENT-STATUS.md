@@ -1,3 +1,7 @@
+## Fase 7 · #416 Fase 2 · 15/12/2026 · Lead Enrichment & Conversation · IN PROGRESS
+
+[Plan](planes/LSS-LEAD-ENRICHMENT-CONVERSATION-PLAN.md) · Workflow histórico `2. Lead Enrichment` recuperado y ampliado como `LssLeadEnrich416v1` (inactivo en QA), independiente de Search & Invite. Puerta estricta de aceptación verificada, Places + PageSpeed + Gemma CT630 post-aceptación, borrador con revisión humana, espera mínima 5 min vía `linkedin_conversations`, detección de desinterés e intención de compra con aviso EVA. Sin aceptaciones reales aún (Marisa, Yago y Carlos pendientes). noVNC temporal retirado en CT620. Producción sin cambios.
+
 ## Fase 7 · #433 / #416 · 15/12/2026 · Descubrimiento híbrido Brave + Places · IN PROGRESS
 
 [Plan](planes/LSS-HYBRID-DISCOVERY-PLAN.md) · Brave Search API configurada en CT637 QA (`/opt/lss-qa/brave.env` 0600, temporal WSL eliminado). Nodo `Hybrid Discovery` añadido a `Lss3Packs416v1` y refresco automático cada 6 h (`lss-hybrid-discovery.timer`). Piloto automático de 3 nuevos profesionales reales (1 GUARDIAN, 1 MOTOR, 1 FORTALEZA) importados en CRM QA con plantilla A/B/C preaprobada y 0 envíos nuevos; Marisa, Yago y Carlos intactos. Coste marginal 0,00 € dentro de la capa gratuita. Producción sin cambios.
