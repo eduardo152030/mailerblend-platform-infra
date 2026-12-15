@@ -600,13 +600,16 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         found, metrics = cached.get("candidates", [])[:10], cached.get("metrics", {})
         blocked = await exclusions(db)
         for row in found:
-            if not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k].strip()
-                                                    for k in ("full_name", "title", "company", "industry", "linkedin_url", "source")):
+            if (not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k].strip()
+                                                     for k in ("full_name", "title", "company", "industry", "linkedin_url", "source"))
+                    or not isinstance(row.get("effective_query", ""), str)
+                    or not isinstance(row.get("corroborations", 1), int)):
                 continue
             eff_loc = (re.findall(r'"([^"]+)"$', row.get("effective_query", "")) or [None])[0]
             match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
+            base_loc = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[2].strip().casefold()
             if eff_loc and (eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida")
-                            or (eff_loc.casefold() != "barcelona" and not cached.get("expand_locations"))):
+                            or (eff_loc.casefold() != base_loc and not cached.get("expand_locations"))):
                 continue
             icp_words = [w.strip() for w in re.split(r"[,/]|\s+o\s+", icp_row or "")]
             if any(normalize(w) == normalize(row["title"]) or normalize(w) in normalize(row["title"]) for w in icp_words if len(w) > 2):

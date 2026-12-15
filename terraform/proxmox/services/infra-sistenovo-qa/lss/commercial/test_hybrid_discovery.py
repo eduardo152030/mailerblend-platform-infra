@@ -180,3 +180,16 @@ class RefreshHostTest(unittest.TestCase):
     def test_traduccion_and_asesora_rejected(self):
         rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Asesora del CEO - Servicios de traducción | LinkedIn", "description": "CEO en Barcelona"}]
         self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+
+
+class SingularSectorCompanyTest(unittest.TestCase):
+    def test_restaurante_rejected_for_restaurantes_kb_sector(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Restaurante", "description": "Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) and (restaurantes or servicios) and Barcelona", rows), [])
+
+
+class RegressionRound17Test(unittest.TestCase):
+    def test_office_manager_of_ceo_and_shared_domain_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Responsable de oficina del CEO - Acme | LinkedIn", "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+        self.assertFalse(hybrid_discovery._company_matches("Wordpress", "Beta", "https://wordpress.com/beta"))

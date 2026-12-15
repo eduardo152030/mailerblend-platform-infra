@@ -43,4 +43,7 @@
 - [x] 14 pruebas unitarias locales (`test_hybrid_discovery.py`, `test_workflow.py`, `test_attended_send.py`).
 - [x] Revisión independiente Codex ronda inicial (`2043a653`): CHANGES_REQUESTED con 3 HIGH y 5 MEDIUM.
 - [x] Correcciones `review-01`: método POST explícito, bloqueo `pg_advisory_xact_lock` para el tope diario, verificación estricta de identidad en 2ª consulta, validación de caché (48 h, pack y query) con escritura atómica, nodo condicional `Pilot Slot Occupied?`, rollback del timer, `flock` en ledger y rechazo de redirecciones/URLs no estrictas.
-- [ ] Revisión Codex del SHA corregido y fusión autorizada.
+- [x] Consultas dinámicas Brave + Places derivadas de Knowledge Base (roles, sectores e ICP) con rotación e historial `query-history.json`.
+- [x] Reserva automática de candidatos cualificados: objetivo 100, reposición <50 y expansión a ubicaciones autorizadas de Cataluña <20, respetando el tope diario configurable (`LSS_HYBRID_DAILY_DISCOVERY_CAP`) y separado de los límites de conexión (10/día, 50/semana).
+- [x] Scoring comercial existente (`_calculate_lead_score`, mínimo 50) sin puntuación fija 80; descubrimiento independiente de invitaciones pendientes o cupo agotado.
+- [ ] Veredicto final Codex y fusión autorizada.

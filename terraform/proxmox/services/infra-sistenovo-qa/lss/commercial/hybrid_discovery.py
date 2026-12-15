@@ -229,7 +229,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if head_role.startswith(("ex ", "former ", "antiguo ", "ex-")):
             continue
         ordered_roles = sorted(roles, key=lambda r: len(_norm(r)), reverse=True)
-        role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", head_role)), None)
+        role = next((r for r in ordered_roles if re.match(r"^(?:socia?|fundador(?:a)?|gerente\s+de\s+)?" + re.escape(_norm(r)) + r"\b", head_role)), None)
         if not role and len(parts) >= 2:
             continue
         if not role:
@@ -256,7 +256,9 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables", "traduccion", "traducción"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
                             "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad", "servicios", "servicio")
-        sector_vocab |= {w for sec in criteria["sectors"] for w in _norm(sec).split()}
+        for sec in criteria["sectors"]:
+            for w in _norm(sec).split():
+                sector_vocab.update({w, w + "s", re.sub(r"s$", "", w)})
         if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in _norm(company).split()):
             continue
         slug_tokens = set(re.split(r"[._%-]+", _norm(slug)))
@@ -305,6 +307,9 @@ def _company_matches(candidate_company: str, place_name: str, place_url: str) ->
     cc, pn = _clean(candidate_company), _clean(place_name)
     domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
     generic = {"digital", "marketing", "logistica", "logistics", "consulting", "group", "grupo", "abogados", "legal", "media", "consultoria"}
+    shared = {"wordpress", "wixsite", "weebly", "webnode", "blogspot", "github", "netlify", "vercel"}
+    if domain in shared and cc != pn:
+        return False
     return cc == pn or (len(domain) >= 4 and domain == cc.replace(" ", ""))
 
 
