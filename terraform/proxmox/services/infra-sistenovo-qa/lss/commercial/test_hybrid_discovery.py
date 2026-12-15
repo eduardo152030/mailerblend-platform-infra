@@ -112,3 +112,15 @@ class GenericLocationCompanyTest(unittest.TestCase):
         for company in ("Servicios financieros", "Barcelona"):
             rows = [{"url": "https://linkedin.com/in/ana-perez", "title": f"Ana Pérez - CEO - {company} | LinkedIn", "description": "CEO en Barcelona"}]
             self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [], company)
+
+
+class RegressionRound8Test(unittest.TestCase):
+    def test_servicios_informaticos_and_short_slug_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Servicios informáticos | LinkedIn", "description": "Agencia en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+        short = [{"url": "https://linkedin.com/in/otro-perfil", "title": "Li Wu Ho - CEO - Acme | LinkedIn", "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", short), [])
+
+    def test_matches_rejects_unapproved_city(self):
+        from discovery import matches
+        self.assertFalse(matches("MOTOR", "(CEO) AND (servicios) AND Madrid", {"title": "CEO", "industry": "servicios", "size": 12}))

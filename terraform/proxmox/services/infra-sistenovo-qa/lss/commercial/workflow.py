@@ -118,7 +118,7 @@ return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
     gate["parameters"]["conditions"]["conditions"][0].update(
         leftValue="={{ $json.pilot === false }}", id="e6306aa2-fef4-4487-ac8f-b0115b38f26a")
     status = deepcopy(nodes[10])
-    status.update(name="CRM pilot status", position=[880, -400], id="7beb2ebd-7a82-48bc-809c-08f739ff6fbe")
+    status.update(name="CRM pilot status", position=[880, -400], id="7beb2ebd-7a82-48bc-809c-08f739ff6fbe", onError="continueRegularOutput")
     nodes.extend([gate, status])
     request(53, "=" + BASE + "people/{{ $json.pack }}")
     nodes[53]["parameters"].update(method="POST", sendQuery=True,

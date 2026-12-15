@@ -563,6 +563,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
               AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
               AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
+              AND l.canonical_url NOT LIKE '%/lss-%'
               AND NOT EXISTS (SELECT FROM contactos ct WHERE ct.linkedin_url IS NOT NULL
                   AND substring(lower(ct.linkedin_url) from '/in/([a-z0-9._~-]+)') = substring(l.canonical_url from '/in/([a-z0-9._~-]+)')
                   AND (ct.estado IS DISTINCT FROM 'ACTIVO' OR ct.marketing_consent IS NOT TRUE OR ct.gdpr_consent IS NOT TRUE))
