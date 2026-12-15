@@ -9,7 +9,7 @@ import hybrid_discovery
 from app.linkedin_import import run_import
 from pydantic import BaseModel, StrictBool
 from app.linkedin_identity import canonical_linkedin_url
-from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor
+from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor, _calculate_lead_score
 from typing import Literal
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
@@ -550,16 +550,26 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         ctx = await context(pack, db)
         if not ctx["pilot"]:
             raise HTTPException(409, "Synthetic QA mode does not use hybrid discovery")
-        budget = (await limits(db))["invites"]
-        if not budget["can_send"]:
-            raise HTTPException(409, "Weekly or daily invitation budget exhausted")
+        daily_cap = min(50, max(1, int(os.getenv("LSS_HYBRID_DAILY_DISCOVERY_CAP", "3"))))
         today = datetime.datetime.now(ZoneInfo("Europe/Madrid")).date().isoformat()
         day_start = datetime.datetime.fromisoformat(today).replace(tzinfo=ZoneInfo("Europe/Madrid")).astimezone(datetime.timezone.utc)
         created_today = await db.fetchval("""
             SELECT count(*) FROM linkedin_leads WHERE score_breakdown->>'discovery'='hybrid'
             AND created_at >= $1""", day_start)
-        if created_today >= 3:
-            return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today}
+        reserve = await db.fetchval("""
+            SELECT count(*) FROM linkedin_leads l
+            JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+            WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
+              AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
+              AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                  AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                  AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""")
+        target_reserve = int(os.getenv("LSS_RESERVE_TARGET", "100"))
+        if created_today >= daily_cap:
+            return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today,
+                    "daily_cap": daily_cap, "reserve": reserve, "target_reserve": target_reserve,
+                    "needs_replenishment": reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")),
+                    "expand_locations": reserve < int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20"))}
         cache_file = Path(f"/run/discovery-cache/{pack}.json")
         if not cache_file.exists():
             raise HTTPException(503, "Hybrid discovery cache not refreshed yet")
@@ -593,22 +603,24 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             variant = "C" if normalize(row["title"]) in ("fundador", "fundadora", "socio", "socia") else "B"
             data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
                         linkedin_url=url, pack_candidate=pack, segment="S416_" + variant)
-            score = {"discovery": "hybrid", "source": row["source"], "query": ctx["query"],
-                     "corporate_url": row["corporate_url"], "role": True, "sector": True, "city": True,
-                     "size": row["size"], "brave_queries": metrics.get("brave_queries", 0),
-                     "places_calls": metrics.get("places_calls", 0), "verified_at": today}
+            scored = _calculate_lead_score(data, pack)
+            breakdown = dict(scored.get("breakdown") or {}, discovery="hybrid", source=row["source"],
+                             query=ctx["query"], corporate_url=row["corporate_url"],
+                             brave_queries=metrics.get("brave_queries", 0),
+                             places_calls=metrics.get("places_calls", 0), verified_at=today)
             receipt = await run_import(db, leads=[data], auto_classify=False,
                 idempotency_key=f"hybrid416-{pack}-{today}-{url.rsplit('/', 1)[-1][:40]}",
                 actor_identity="service:hybrid416", auto_classify_pack=lambda _: pack,
-                calculate_score=lambda *_: {"score": 80, "breakdown": score})
+                calculate_score=lambda *_: {"score": scored["score"], "breakdown": breakdown})
             if receipt["duplicates"]:
                 continue
             item = dict(data, id=UUID(receipt["imported_ids"][0]), pack=pack)
             await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}",
                                 provenance=f"Hybrid · Brave Search + Google Places · {row['corporate_url'] or 'web pública'}")
             return {"pack": pack, "state": "DISCOVERED", "lead_id": str(item["id"]), "variant": variant,
-                    "source": row["source"], "metrics": metrics}
-        return {"pack": pack, "state": "NO_MATCH", "candidates_evaluated": len(found), "metrics": metrics}
+                    "source": row["source"], "metrics": metrics, "reserve": reserve + 1, "target_reserve": target_reserve}
+        return {"pack": pack, "state": "NO_MATCH", "candidates_evaluated": len(found), "metrics": metrics,
+                "reserve": reserve, "target_reserve": target_reserve}
 
 
 app.include_router(router)

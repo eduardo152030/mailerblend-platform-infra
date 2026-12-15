@@ -33,10 +33,11 @@ class StrictValidationTest(unittest.TestCase):
         self.assertIsNone(hybrid_discovery._parse_linkedin("https://linkedin.com/company/test-co"))
         self.assertEqual(hybrid_discovery._parse_linkedin("https://es.linkedin.com/in/test-user/"), "test-user")
 
-    def test_secondary_verification_rejects_different_person(self):
-        with unittest.mock.patch.object(hybrid_discovery, "brave_search", side_effect=[
-            ([{"url": "https://www.linkedin.com/in/ana-perez", "title": "Ana Pérez - Agencia Demo | LinkedIn", "description": "Barcelona"}], False),
-            ([{"url": "https://example.com/other", "title": "Otra Persona - CEO | LinkedIn", "description": "Barcelona"}], False),
-        ]), unittest.mock.patch.object(hybrid_discovery, "places_search", return_value=([], False)):
+    def test_rejects_candidate_without_valid_company(self):
+        with unittest.mock.patch.object(hybrid_discovery, "_query_rotation", return_value=["q1"]), \
+             unittest.mock.patch.object(hybrid_discovery, "_record_queries"), \
+             unittest.mock.patch.object(hybrid_discovery, "brave_search", return_value=([
+                 {"url": "https://www.linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO | LinkedIn", "description": "CEO en Barcelona"},
+             ], False)), unittest.mock.patch.object(hybrid_discovery, "places_search", return_value=([], False)):
             found, _ = hybrid_discovery.discover_pack("MOTOR", "q", "k", None)
         self.assertEqual(found, [])
