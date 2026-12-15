@@ -30,9 +30,9 @@ SELECT pack,category,'SISTENOVO_416',title,content,true,95 FROM strategy s WHERE
 (SELECT FROM linkedin_knowledge_base k WHERE k.target_pack=s.pack AND k.category=s.category AND k.subcategory='SISTENOVO_416');
 UPDATE linkedin_queries_kb SET is_active=false WHERE meta->>'source'='lss-synthetic-v1' AND is_active;
 UPDATE linkedin_queries_kb SET is_active=false WHERE meta->>'source'='sistenovo-416' AND is_active
-AND query NOT IN ('(gerente OR fundador OR fundadora OR socio OR socia OR directora) AND (clínica OR despacho OR abogados OR pyme) AND Barcelona',
-'(CEO OR COO OR fundador OR fundadora OR "director de operaciones") AND (agencia OR servicios OR marketing) AND Barcelona',
-'(CEO OR gerente OR director OR "director IT" OR "director de operaciones") AND (logística OR industria OR ecommerce) AND Barcelona');
+AND query IN ('(gerente OR fundador OR directora) AND (clínica OR despacho OR pyme) AND Barcelona',
+'(CEO OR COO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona',
+'(CEO OR gerente OR "director IT") AND (logística OR industria OR ecommerce) AND Barcelona');
 INSERT INTO linkedin_queries_kb(pack,query,query_hash,meta,priority,is_active)
 SELECT pack,q,md5(lower(q)),'{"source":"sistenovo-416"}'::jsonb,95,true
 FROM (VALUES ('GUARDIAN','(gerente OR fundador OR fundadora OR socio OR socia OR directora) AND (clínica OR despacho OR abogados OR pyme) AND Barcelona'),

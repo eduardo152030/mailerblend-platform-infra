@@ -147,3 +147,15 @@ class RegressionRound13Test(unittest.TestCase):
     def test_servicios_de_ingenieria_rejected(self):
         rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Servicios de ingeniería | LinkedIn", "description": "CEO en Barcelona"}]
         self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+
+
+class RegressionRound15Test(unittest.TestCase):
+    def test_arquitectura_and_cross_company_merge_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Servicios de arquitectura | LinkedIn", "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+        self.assertFalse(hybrid_discovery._company_matches("Acme", "Beta", "https://beta.example"))
+
+    def test_plural_kb_sector_accepted(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Solaria | LinkedIn", "description": "CEO de energía renovable en Barcelona"}]
+        found = hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (energías renovables) AND Barcelona", rows)
+        self.assertEqual(len(found), 1)

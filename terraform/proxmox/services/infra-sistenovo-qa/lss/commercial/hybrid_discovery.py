@@ -97,7 +97,7 @@ def _reserve(provider: str, key: str, subcap: int | None = None, pack: str = "")
     cap = min(subcap or MAX_BRAVE_PER_DAY, MAX_BRAVE_PER_DAY) if provider == "brave" else MAX_PLACES_PER_DAY
     with (folder / ".lock").open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if len(list(folder.glob(f"{provider}-*.json"))) >= MAX_BRAVE_PER_DAY:
+        if len(list(folder.glob(f"{provider}-*.json"))) >= (MAX_BRAVE_PER_DAY if provider == "brave" else MAX_PLACES_PER_DAY):
             return False
         if subcap and pack and len(list(folder.glob(f"{provider}-{pack}-*.json"))) >= subcap:
             return False
@@ -209,7 +209,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
     criteria = parse_kb_criteria(pack, query, icp_roles)
     q_norm = _norm(query)
     roles = list(dict.fromkeys([r for r in ROLE_WORDS if _norm(r) in q_norm] + [r for r in criteria["roles"] if _norm(r) != q_norm])) or list(ROLE_WORDS)
-    sectors = [s for s in criteria["sectors"] if _norm(s) in {_norm(x) for vals in (("agencia","marketing","comunicacio","digital","servicios","despacho","abogados","clínica","clinica","consultoría","asesoría","logística","logistica","industria","industrial","ecommerce"),) for x in vals}] or ["agencia", "marketing", "despacho", "logística"]
+    sectors = list(criteria["sectors"]) or ["agencia", "marketing", "despacho", "logística"]
     results = []
     for row in brave_rows:
         slug = _parse_linkedin(row.get("url", ""))
@@ -240,19 +240,19 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             "MOTOR": [("agencia", ("agencia", "marketing", "comunicacio", "comunicación", "media", "digital")), ("servicios", ("servicios", "consulting", "consultoria"))],
             "FORTALEZA": [("logística", ("logistica", "logística", "logistics", "fulfillment")), ("industria", ("industria", "industrial"))],
         }
-        sector = next((s for s in sectors if _norm(s) in combined), None) or next(
+        sector = next((s for s in sectors if _norm(s) in combined or re.sub(r"s\b", "", _norm(s)) in combined), None) or next(
             (label for label, words in synonyms.get(pack, []) if any(_norm(w) in combined for w in words)), None)
         if not sector:
             continue
         q_locs = re.findall(r'"([^"]+)"$', effective_query) if effective_query else []
         location_norm = _norm(q_locs[0] if q_locs else criteria["location"])
-        if require_location and location_norm not in combined and not (expand_locations and ("cataluna" in combined or "catalunya" in combined)):
+        if require_location and location_norm not in combined:
             continue
         company = _valid_company(parts[-1]) if len(parts) >= 3 else None
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
                             "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
         sector_vocab |= {w for sec in criteria["sectors"] for w in _norm(sec).split()}
@@ -344,7 +344,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                 metrics["brave_queries" if ext is True else ("quota_rejected" if ext is None else "cache_hits")] += 1
                 for item in extract_candidates(pack, query, extra, effective_query=lq, icp_roles=icp_roles, expand_locations=expand_locations):
                     u = item["linkedin_url"]
-                    if _company_matches(item["company"], cname, pweb):
+                    if _company_matches(item["company"], cname, pweb) and (u not in by_url or _company_matches(by_url[u]["company"], cname, pweb)):
                         item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
                                     corporate_url=pweb if pweb.startswith("https://") else "")
                         if u in by_url:
@@ -360,7 +360,8 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
         for item in extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations):
             u = item["linkedin_url"]
             if u in by_url:
-                by_url[u]["corroborations"] = by_url[u].get("corroborations", 1) + 1
+                if _norm(by_url[u]["company"]) == _norm(item["company"]):
+                    by_url[u]["corroborations"] = by_url[u].get("corroborations", 1) + 1
             else:
                 by_url[u] = item
     candidates = list(by_url.values())
