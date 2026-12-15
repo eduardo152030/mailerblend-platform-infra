@@ -1,7 +1,6 @@
-## Fase 7 · CT631 · 15/12/2026 · BLOCKED
+## Fase 7 · CT631 · 15/12/2026 · DONE técnico
 
-[WebUI bajo demanda](planes/CT631-WEBUI-PLAN.md). El propietario aprueba conservar la sonda, avisar solo durante uso previsto y mantener CT630 crítico.
-Validación local con promtool 3.12.0 correcta. A las 10:27 CET CT630 respondía HTTP 200 y CT631 seguía en FIRING. Pendientes acceso SSH verificado, inspección de Docker, despliegue acotado y comprobación en CT610.
+[WebUI bajo demanda](planes/CT631-WEBUI-PLAN.md) desplegado en CT610. A las 10:31:50 CET la sonda seguía midiendo el fallo fuera de ventana, sin alerta activa en Prometheus ni Alertmanager. CT630 HTTP 200. Para la próxima ventana publicar expected_active=true antes del uso. PR #436 pendiente de revisión.
 
 ## Fase 7 · #416 · 14/12/2026 · Preaprobación A/B y runner Playwright · IN PROGRESS
 

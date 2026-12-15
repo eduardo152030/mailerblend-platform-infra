@@ -1,3 +1,7 @@
+## Fase 7 · CT631 · 15/12/2026 · DONE técnico
+
+[WebUI bajo demanda](../planes/CT631-WEBUI-PLAN.md) desplegado en CT610. A las 10:31:50 CET la sonda seguía midiendo el fallo fuera de ventana, sin alerta activa en Prometheus ni Alertmanager. CT630 HTTP 200. Para la próxima ventana publicar expected_active=true antes del uso. PR #436 pendiente de revisión.
+
 ## Fase 7 · LSS · integración n8n en QA · IN PROGRESS
 
 5 de diciembre de 2026 (Europe/Madrid). El propietario autorizó la

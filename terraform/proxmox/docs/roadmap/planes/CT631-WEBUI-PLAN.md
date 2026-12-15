@@ -20,4 +20,24 @@ y catálogo sin etiqueta. El inventario reproduce el destino de WebUI.
 Publicar primero las reglas y después el catálogo de destinos. La falta de
 etiqueta conserva CRITICAL. Verificar que la sonda sigue presente en CT610.
 
-[PR #436](https://github.com/eduardo152030/mailerblend-platform-infra/pull/436) · pendiente de despliegue.
+[PR #436](https://github.com/eduardo152030/mailerblend-platform-infra/pull/436) · desplegado, pendiente de revisión.
+
+## Ejecución del 15/12/2026 · Europe/Madrid
+
+Base de la ronda `03e05c5fec70b4b308ebd344898db617e0fdd9fa`.
+WSL2 ejecutaba como jainer. Forzar ese usuario remoto omitía el usuario root
+de los alias. Revisar `ssh -G` y los Include según el [runbook de acceso](../../runbooks/NEW-LXC-PROVISIONING.md).
+Ambos alias heredaban UserKnownHostsFile=/dev/null. Conservar BatchMode=yes
+y StrictHostKeyChecking=yes y seleccionar un almacén verificado por comando.
+Para infra-prom sirvió ~/.ssh/known_hosts. Para infra-webui se usó un fichero
+temporal con la clave pública obtenida por consola PVE estricta tras cotejar
+VMID, nombre e IP. Sin cambios en la configuración SSH del propietario.
+
+Docker registró salida 0 de WebUI el 14/12 a las 11:48:16 CET, sin OOM.
+No se identificó quién lo detuvo. CT610 coincidía con la base del PR.
+Respaldo de reglas y catálogo en `/opt/infra-prom/backup-ct631-XbA4aq9A`.
+Hashes aplicados idénticos al PR, promtool correcto y HUP sin reinicio.
+
+A las 10:31:50 CET ambas reglas estaban sanas. WebUI conservó probe_success=0
+con expected_active=false y dejó de alertar en Prometheus y Alertmanager.
+CT630 mantuvo probe_success=1 y HTTP 200. Sin prueba de recepción en Telegram.
