@@ -390,6 +390,46 @@ def _read_env(path: str) -> dict:
     return dict(line.split("=", 1) for line in file.read_text().splitlines() if "=" in line and not line.startswith("#")) if file.exists() else {}
 
 
+
+
+def dispatch_owner_notifications() -> int:
+    """Deliver pending owner alerts to QA EVA (mac-ai) using the host-local QA credential."""
+    env_raw = subprocess.check_output(["docker", "exec", "agent-notifications-qa-agent-api-1", "env"], text=True)
+    keys = json.loads(next(line.split("=", 1)[1] for line in env_raw.splitlines() if line.startswith("AGENT_NOTIFICATIONS_AGENT_KEYS=")))
+    token = keys.get("mac-ai") or keys.get("automation")
+    if not token:
+        return 0
+    pending = subprocess.check_output([
+        "docker", "exec", "-i", "lss-integrated-qa-crm-postgres-1", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+        "-U", "postgres", "-d", "lss_crm_qa",
+    ], input="""SELECT json_build_object('id',id,'lead_id',metadata->>'lead_id','intent',metadata->>'intent')
+               FROM linkedin_activity_log WHERE activity_type='OWNER_NOTIFICATION_REQUESTED'
+               AND metadata->>'state'='PENDING_EVA' ORDER BY executed_at LIMIT 10""", text=True)
+    delivered = 0
+    for line in pending.splitlines():
+        item = json.loads(line)
+        payload = {"project": "linkedin-stealth-sourcing", "task_id": "lss416-" + item["lead_id"][:8],
+                   "event": "TASK_COMPLETED", "status": "PASS", "title": "Oportunidad comercial LSS QA",
+                   "summary": f"Lead aceptado requiere intervención humana ({item['intent']}). Revisar borrador en CRM QA.",
+                   "idempotency_key": "eva-" + item["id"]}
+        try:
+            with _OPENER.open(Request("http://127.0.0.1:18122/internal/agent-notifications/v1/notifications",
+                                      method="POST", data=json.dumps(payload).encode(),
+                                      headers={"Content-Type": "application/json", "Authorization": "Bearer " + token,
+                                               "X-Agent-Name": "mac-ai"}), timeout=15) as resp:
+                body = json.loads(resp.read())
+            nid = (body.get("notification") or body).get("notification_id", "")
+            subprocess.run([
+                "docker", "exec", "-i", "lss-integrated-qa-crm-postgres-1", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+                "-U", "postgres", "-d", "lss_crm_qa", "-c",
+                f"UPDATE linkedin_activity_log SET metadata=metadata||'{{"state":"DELIVERED_EVA","notification_id":"{nid}"}}'::jsonb WHERE id='{item["id"]}'",
+            ], check=True, stdout=subprocess.DEVNULL)
+            delivered += 1
+        except Exception:
+            continue
+    return delivered
+
+
 def refresh_host() -> None:
     if socket.gethostname() != "infra-sistenovo-qa":
         raise SystemExit("CT637 host only")
@@ -447,6 +487,7 @@ def refresh_host() -> None:
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, CACHE_DIR / f"{pack}.json")
         summary.append({"pack": pack, "candidates": len(candidates), **metrics})
+    summary.append({"eva_dispatched": dispatch_owner_notifications()})
     print(json.dumps(summary))
 
 

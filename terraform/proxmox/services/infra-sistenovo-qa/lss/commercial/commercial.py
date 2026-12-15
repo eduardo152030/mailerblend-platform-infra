@@ -670,11 +670,11 @@ class ConversationCheck(BaseModel):
 _ACCEPTED_SQL = """
     l.accepted_at IS NOT NULL AND s.relationship_status IN ('ACCEPTED','REPLIED')
     AND s.manual_action_status <> 'STOPPED' AND s.qualification_status <> 'DISQUALIFIED'
-    AND l.canonical_url NOT LIKE '%/lss-%' AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%' 
+    AND l.canonical_url NOT LIKE '%/lss-%' AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
     AND EXISTS (
       SELECT FROM linkedin_action_events sent
       JOIN linkedin_action_events acc ON acc.linkedin_lead_id=sent.linkedin_lead_id
-      WHERE sent.linkedin_lead_id=l.id AND sent.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+      WHERE sent.linkedin_lead_id=l.id AND sent.event_type = 'USER_REPORTED_SENT'
         AND sent.source IN ('USER_REPORTED','HUMAN','AUTHORIZED_PROVIDER')
         AND acc.event_type='ACCEPTED' AND acc.source IN ('HUMAN','AUTHORIZED_PROVIDER')
         AND acc.recorded_at >= sent.recorded_at
@@ -746,8 +746,10 @@ async def conversation_queue(db=Depends(get_db)):
                (SELECT max(c.sent_at) FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id) AS last_sent_at
         FROM linkedin_leads l JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
         WHERE {_ACCEPTED_SQL}
-          AND (s.relationship_status='REPLIED' OR EXISTS (
-              SELECT FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id AND c.requires_response IS TRUE))
+          AND EXISTS (
+              SELECT FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id AND c.direction='INBOUND'
+                AND c.sent_at > COALESCE((SELECT max(c2.sent_at) FROM linkedin_conversations c2
+                    WHERE c2.linkedin_lead_id=l.id AND c2.direction='OUTBOUND'), '-infinity'::timestamptz))
         ORDER BY l.id LIMIT 5""")
     items = []
     for r in rows:
