@@ -24,8 +24,7 @@ CACHE_DIR = Path("/opt/lss-qa/commercial/discovery-cache")
 MAX_BRAVE_PER_DAY = 12
 MAX_PLACES_PER_DAY = 3
 MADRID = ZoneInfo("Europe/Madrid")
-CATALONIA_LOCATIONS = ("Barcelona", "L'Hospitalet de Llobregat", "Badalona", "Sant Cugat del Vallès",
-                       "Terrassa", "Sabadell", "Girona", "Tarragona", "Lleida")
+AUTHORIZED_LOCATIONS = {"barcelona", "girona", "tarragona", "lleida"}
 QUERY_HISTORY = LEDGER_ROOT / "query-history.json"
 
 ROLE_WORDS = ("CEO", "COO", "fundador", "fundadora", "socio fundador", "socia fundadora",
@@ -252,7 +251,13 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
         sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "consulting", "group", "grupo"}
-        if not company or _norm(company) in {_norm(x) for x in criteria["sectors"]} or all(w in sector_vocab for w in _norm(company).split()):
+        generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
+                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
+        if not company or _norm(company).startswith(generic_prefixes) or all(w in sector_vocab for w in _norm(company).split()):
+            continue
+        slug_tokens = set(re.split(r"[._%-]+", _norm(slug)))
+        name_tokens = [t for t in _norm(name).split() if len(t) > 2]
+        if sum(1 for t in name_tokens if t in slug_tokens) < min(2, len(name_tokens)):
             continue
         results.append({
             "full_name": name, "title": role.capitalize(), "company": company,
@@ -296,16 +301,16 @@ def _company_matches(candidate_company: str, place_name: str, place_url: str) ->
     cc, pn = _clean(candidate_company), _clean(place_name)
     domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
     generic = {"digital", "marketing", "logistica", "logistics", "consulting", "group", "grupo", "abogados", "legal", "media", "consultoria"}
-    first = next((_clean(w) for w in candidate_company.split() if _clean(w) not in generic), "")
-    return cc == pn or (len(domain) >= 4 and domain == first)
+    return cc == pn or (len(domain) >= 4 and domain == cc.replace(" ", ""))
 
 
 def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
-                  icp_roles: str = "", expand_locations: bool = False, replenish: bool = False) -> tuple[list[dict], dict]:
+                  icp_roles: str = "", expand_locations: bool = False, replenish: bool = False, pack_count: int = 3) -> tuple[list[dict], dict]:
     """KB-driven rotation of Brave queries complemented with Google Places company lookups."""
     criteria = parse_kb_criteria(pack, query, icp_roles)
     metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0}
-    plan = _query_rotation(criteria, expand_locations, limit=12 if replenish else 6)
+    plan = _query_rotation(criteria, expand_locations, limit=max(4, 12 // max(1, pack_count)) if replenish else 4)
+    seen = set()
     executed = []
     candidates = []
     places_done = False
@@ -335,7 +340,8 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                     executed.append(lq)
                 metrics["brave_queries" if ext else "cache_hits"] += 1
                 for item in extract_candidates(pack, query, extra, effective_query=lq, icp_roles=icp_roles):
-                    if _company_matches(item["company"], cname, pweb):
+                    if _company_matches(item["company"], cname, pweb) and item["linkedin_url"] not in seen:
+                        seen.add(item["linkedin_url"])
                         item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
                                     corporate_url=pweb if pweb.startswith("https://") else "")
                         candidates.append(item)
@@ -346,7 +352,10 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
         if ext:
             executed.append(bq)
         metrics["brave_queries" if ext else "cache_hits"] += 1
-        candidates = extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations)
+        for item in extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations):
+            if item["linkedin_url"] not in seen:
+                seen.add(item["linkedin_url"])
+                candidates.append(item)
     _record_queries(executed)
     return candidates[:10], metrics
 
@@ -397,7 +406,10 @@ def refresh_host() -> None:
     for line in rows.splitlines():
         item = json.loads(line)
         pack, query = item["pack"], item["query"]
-        candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand, replenish=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")))
+        candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand, replenish=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")), pack_count=len(rows.splitlines()))
+        if not candidates and (CACHE_DIR / f"{pack}.json").exists():
+            summary.append({"pack": pack, "candidates": 0, "preserved_previous_cache": True, **metrics})
+            continue
         payload = {"pack": pack, "query": query, "expand_locations": expand, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"

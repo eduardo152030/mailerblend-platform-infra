@@ -593,7 +593,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 or refreshed.tzinfo is None
                 or not datetime.timedelta(0) <= now_utc - refreshed.astimezone(datetime.timezone.utc) <= datetime.timedelta(hours=48)):
             raise HTTPException(503, "Stale or mismatched hybrid discovery cache")
-        found, metrics = cached.get("candidates", [])[:5], cached.get("metrics", {})
+        found, metrics = cached.get("candidates", [])[:10], cached.get("metrics", {})
         blocked = await exclusions(db)
         for row in found:
             if not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k].strip()
@@ -601,7 +601,10 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 continue
             eff_loc = (re.findall(r'"([^"]+)"$', row.get("effective_query", "")) or [None])[0]
             match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
-            if not matches(pack, match_query, row):
+            if eff_loc and eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida"):
+                continue
+            icp_ok = normalize(row["title"]) in ("propietario", "propietaria", "director de operaciones", "direccion general", "it")
+            if not matches(pack, match_query, row) and not icp_ok:
                 continue
             try:
                 url = canonical_linkedin_url(row["linkedin_url"])

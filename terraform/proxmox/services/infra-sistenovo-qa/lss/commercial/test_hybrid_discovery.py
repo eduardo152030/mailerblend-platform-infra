@@ -15,7 +15,7 @@ class HybridDiscoveryTest(unittest.TestCase):
     def test_extract_candidates_from_direct_linkedin(self):
         rows = [{
             "url": "https://es.linkedin.com/in/lucia-fernandez-abogada",
-            "title": "Lucía Fernández - Socia Directora en Despacho Ejemplo | LinkedIn",
+            "title": "Lucía Fernández - Socia Directora en Martínez Asociados | LinkedIn",
             "description": "Socia directora de despacho de abogados en Barcelona.",
         }]
         found = hybrid_discovery.extract_candidates("GUARDIAN", "q", rows, {"despachoejemplo.es"})
@@ -98,3 +98,10 @@ class RegressionRound6Test(unittest.TestCase):
         rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Agencia de publicidad | LinkedIn",
                  "description": "CEO en Barcelona"}]
         self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (agencia) AND Barcelona", rows), [])
+
+
+class GenericPrefixCompanyTest(unittest.TestCase):
+    def test_agencia_de_viajes_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Agencia de viajes | LinkedIn",
+                 "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (agencia OR servicios) AND Barcelona", rows), [])
