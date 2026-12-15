@@ -1,11 +1,16 @@
 """QA-only service contract. Human decisions stay on the authenticated CRM UI."""
+import datetime
 import os
+import re
 import json
+from pathlib import Path
+from zoneinfo import ZoneInfo
 from discovery import matches, normalize
+import hybrid_discovery
 from app.linkedin_import import run_import
 from pydantic import BaseModel, StrictBool
 from app.linkedin_identity import canonical_linkedin_url
-from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor
+from app.routers.v1.linkedin_leads import LinkedInImport, import_leads, require_linkedin_editor, _calculate_lead_score
 from typing import Literal
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
@@ -483,7 +488,7 @@ async def attended_queue(limit: int = 3, db=Depends(get_db)):
         JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
         JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
-        WHERE b.idempotency_key LIKE 'pilot416-%'
+        WHERE (b.idempotency_key LIKE 'pilot416-%' OR b.idempotency_key LIKE 'hybrid416-%')
           AND l.canonical_url LIKE 'https://www.linkedin.com/in/%' AND l.canonical_url NOT LIKE '%/lss-%'
           AND p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
           AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
@@ -536,6 +541,124 @@ async def attended_result(result: AttendedResult, db=Depends(get_db)):
         await transition_lifecycle(db, lead_id=approval["linkedin_lead_id"], dimension="manual_action",
                                    new_state="USER_REPORTED_SENT", authority="SYSTEM")
     return {"id": event["id"], "replay": False}
+
+
+@router.post("/hybrid-discover/{pack}")
+async def hybrid_discover(pack: Pack, db=Depends(get_db)):
+    """Bounded hybrid discovery from host-refreshed cache; serialized daily cap, no sends."""
+    async with db.transaction():
+        await db.execute("SELECT pg_advisory_xact_lock(hashtext('hybrid-discover-416'))")
+        ctx = await context(pack, db)
+        if not ctx["pilot"]:
+            raise HTTPException(409, "Synthetic QA mode does not use hybrid discovery")
+        daily_cap = min(50, max(1, int(os.getenv("LSS_HYBRID_DAILY_DISCOVERY_CAP", "3"))))
+        today = datetime.datetime.now(ZoneInfo("Europe/Madrid")).date().isoformat()
+        day_start = datetime.datetime.fromisoformat(today).replace(tzinfo=ZoneInfo("Europe/Madrid")).astimezone(datetime.timezone.utc)
+        created_today = await db.fetchval("""
+            SELECT count(*) FROM linkedin_leads WHERE score_breakdown->>'discovery'='hybrid'
+            AND created_at >= $1""", day_start)
+        reserve = await db.fetchval("""
+            SELECT count(*) FROM linkedin_leads l
+            JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+            WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
+              AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
+              AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
+              AND l.canonical_url NOT LIKE '%/lss-%'
+              AND NOT EXISTS (SELECT FROM contactos ct WHERE ct.linkedin_url IS NOT NULL
+                  AND substring(lower(ct.linkedin_url) from '/in/([a-z0-9._~-]+)') = substring(l.canonical_url from '/in/([a-z0-9._~-]+)')
+                  AND (ct.estado IS DISTINCT FROM 'ACTIVO' OR ct.marketing_consent IS NOT TRUE OR ct.gdpr_consent IS NOT TRUE))
+              AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                  AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                  AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""")
+        target_reserve = int(os.getenv("LSS_RESERVE_TARGET", "100"))
+        if reserve >= target_reserve:
+            return {"pack": pack, "state": "RESERVE_TARGET_REACHED", "reserve": reserve, "target_reserve": target_reserve}
+        effective_cap = daily_cap
+        if created_today >= effective_cap:
+            return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today,
+                    "daily_cap": effective_cap, "reserve": reserve, "target_reserve": target_reserve,
+                    "needs_replenishment": reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")),
+                    "expand_locations": reserve < int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20"))}
+        cache_file = Path(f"/run/discovery-cache/{pack}.json")
+        if not cache_file.exists():
+            raise HTTPException(503, "Hybrid discovery cache not refreshed yet")
+        try:
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            refreshed = datetime.datetime.fromisoformat(cached["refreshed_at"])
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(503, "Invalid hybrid discovery cache") from None
+        now_utc = datetime.datetime.now(datetime.timezone.utc)
+        icp_row = await db.fetchval("SELECT content->'decision_maker'->>'title' FROM linkedin_knowledge_base WHERE target_pack=$1 AND category='ICP_DEFINITION' AND subcategory='SISTENOVO_416' AND is_active LIMIT 1", pack)
+        import hashlib
+        expected_hash = hashlib.sha256((ctx["query"] + "|" + (icp_row or "")).encode()).hexdigest()[:16]
+        if (cached.get("pack") != pack or cached.get("query") != ctx["query"] or cached.get("criteria_hash") != expected_hash
+                or (cached.get("expand_locations") and reserve >= int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20")))
+                or not isinstance(cached.get("candidates"), list) or not isinstance(cached.get("metrics"), dict)
+                or refreshed.tzinfo is None
+                or not datetime.timedelta(0) <= now_utc - refreshed.astimezone(datetime.timezone.utc) <= datetime.timedelta(hours=48)):
+            raise HTTPException(503, "Stale or mismatched hybrid discovery cache")
+        found, metrics = cached.get("candidates", [])[:10], cached.get("metrics", {})
+        blocked = await exclusions(db)
+        for row in found:
+            if (not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k].strip()
+                                                     for k in ("full_name", "title", "company", "industry", "linkedin_url", "source"))
+                    or not isinstance(row.get("effective_query", ""), str)
+                    or not isinstance(row.get("corroborations", 1), int)):
+                continue
+            eff_loc = (re.findall(r'"([^"]+)"$', row.get("effective_query", "")) or [None])[0]
+            match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
+            base_loc = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[2].strip().casefold()
+            if eff_loc and (eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida")
+                            or (eff_loc.casefold() != base_loc and not cached.get("expand_locations"))):
+                continue
+            icp_words = [w.strip() for w in re.split(r"[,/]|\s+o\s+", icp_row or "")]
+            if any(normalize(w) == normalize(row["title"]) or normalize(w) in normalize(row["title"]) for w in icp_words if len(w) > 2):
+                role_grp, rest = re.split(r"\s+and\s+", match_query, maxsplit=1, flags=re.I)
+                match_query = f"({row['title']}) AND {rest}"
+            if not matches(pack, match_query, row):
+                continue
+            try:
+                url = canonical_linkedin_url(row["linkedin_url"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            if url.endswith(("/.", "/..")) or "/lss-" in url or url in blocked:
+                continue
+            if await db.fetchval("SELECT EXISTS(SELECT 1 FROM linkedin_leads WHERE canonical_url=$1)", url):
+                continue
+            if not all(isinstance(row.get(k), str) and 1 < len(row[k].strip()) <= 100 and not set("{}<>").intersection(row[k])
+                       for k in ("full_name", "title", "company", "industry")):
+                continue
+            if row.get("corporate_url") and not str(row["corporate_url"]).startswith("https://"):
+                continue
+            if not row.get("corporate_url") and not row.get("place_id") and row.get("corroborations", 0) < 2:
+                continue
+            variant = "C" if normalize(row["title"]) in ("fundador", "fundadora", "socio", "socia") else "B"
+            data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
+                        linkedin_url=url, pack_candidate=pack, segment="S416_" + variant)
+            scored = _calculate_lead_score(data, pack)
+            if scored.get("score", 0) < 50:
+                continue
+            breakdown = dict(scored.get("breakdown") or {}, discovery="hybrid", source=row["source"], corroborations=row.get("corroborations", 1),
+                             query=ctx["query"], effective_query=row.get("effective_query", ""),
+                             place_id=row.get("place_id"), corporate_url=row.get("corporate_url", ""),
+                             replenishment_mode=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")),
+                             brave_queries=metrics.get("brave_queries", 0),
+                             places_calls=metrics.get("places_calls", 0), verified_at=today)
+            receipt = await run_import(db, leads=[data], auto_classify=False,
+                idempotency_key=f"hybrid416-{pack}-{today}-{url.rsplit('/', 1)[-1][:40]}",
+                actor_identity="service:hybrid416", auto_classify_pack=lambda _: pack,
+                calculate_score=lambda *_: {"score": scored["score"], "breakdown": breakdown})
+            if receipt["duplicates"]:
+                continue
+            item = dict(data, id=UUID(receipt["imported_ids"][0]), pack=pack)
+            await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}",
+                                provenance=f"Hybrid · {row['source']} · {row.get('corporate_url') or 'web pública'}")
+            return {"pack": pack, "state": "DISCOVERED", "lead_id": str(item["id"]), "variant": variant,
+                    "source": row["source"], "metrics": metrics, "reserve": reserve + 1, "target_reserve": target_reserve,
+                    "needs_replenishment": (reserve + 1) < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}
+        return {"pack": pack, "state": "NO_MATCH", "candidates_evaluated": len(found), "metrics": metrics,
+                "reserve": reserve, "target_reserve": target_reserve,
+                "needs_replenishment": reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}
 
 
 app.include_router(router)

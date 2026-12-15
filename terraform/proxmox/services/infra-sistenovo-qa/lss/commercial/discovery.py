@@ -28,10 +28,10 @@ def normalize(text):
 
 def matches(pack, query, row):
     parts = normalize(query).split(" and ")
-    if len(parts) != 3 or parts[-1] != "barcelona":
+    if len(parts) != 3 or parts[-1] not in ("barcelona", "girona", "tarragona", "lleida"):
         return False
     roles, sectors = [group.replace('"', '').strip('()').split(' or ') for group in parts[:2]]
-    role = normalize(row["title"])
+    role = normalize(row["title"]).replace("direccion de ", "director de ").replace("direccion general", "director general")
     sector = normalize(row["industry"])
     if not any(re.search(r'\b' + re.escape(r) + r'\b', role) for r in roles if r):
         return False

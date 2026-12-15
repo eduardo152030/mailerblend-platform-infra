@@ -29,11 +29,15 @@ INSERT INTO linkedin_knowledge_base(target_pack,category,subcategory,title,conte
 SELECT pack,category,'SISTENOVO_416',title,content,true,95 FROM strategy s WHERE NOT EXISTS
 (SELECT FROM linkedin_knowledge_base k WHERE k.target_pack=s.pack AND k.category=s.category AND k.subcategory='SISTENOVO_416');
 UPDATE linkedin_queries_kb SET is_active=false WHERE meta->>'source'='lss-synthetic-v1' AND is_active;
+UPDATE linkedin_queries_kb SET is_active=false WHERE meta->>'source'='sistenovo-416' AND is_active
+AND query IN ('(gerente OR fundador OR directora) AND (clínica OR despacho OR pyme) AND Barcelona',
+'(CEO OR COO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona',
+'(CEO OR gerente OR "director IT") AND (logística OR industria OR ecommerce) AND Barcelona');
 INSERT INTO linkedin_queries_kb(pack,query,query_hash,meta,priority,is_active)
 SELECT pack,q,md5(lower(q)),'{"source":"sistenovo-416"}'::jsonb,95,true
-FROM (VALUES ('GUARDIAN','(gerente OR fundador OR directora) AND (clínica OR despacho OR pyme) AND Barcelona'),
-('MOTOR','(CEO OR COO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona'),
-('FORTALEZA','(CEO OR gerente OR "director IT") AND (logística OR industria OR ecommerce) AND Barcelona')) x(pack,q)
+FROM (VALUES ('GUARDIAN','(gerente OR fundador OR fundadora OR socio OR socia OR directora) AND (clínica OR despacho OR abogados OR pyme) AND Barcelona'),
+('MOTOR','(CEO OR COO OR fundador OR fundadora OR "director de operaciones") AND (agencia OR servicios OR marketing) AND Barcelona'),
+('FORTALEZA','(CEO OR gerente OR director OR "director IT" OR "director de operaciones") AND (logística OR industria OR ecommerce) AND Barcelona')) x(pack,q)
 WHERE NOT EXISTS (SELECT FROM linkedin_queries_kb k WHERE k.pack=x.pack AND k.query=x.q);
 UPDATE linkedin_invite_templates SET is_active=false WHERE template_name ~ '^QA416_(GUARDIAN|MOTOR|FORTALEZA)[AB]$' AND is_active;
 INSERT INTO linkedin_invite_templates(template_name,display_name,template_type,template_text,target_pack,is_active,weight,required_variables)
