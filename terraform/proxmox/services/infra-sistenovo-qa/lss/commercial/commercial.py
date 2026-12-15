@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from discovery import matches, normalize
 import hybrid_discovery
+import conversation_rules
 from app.linkedin_import import run_import
 from pydantic import BaseModel, StrictBool
 from app.linkedin_identity import canonical_linkedin_url
@@ -659,6 +660,78 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         return {"pack": pack, "state": "NO_MATCH", "candidates_evaluated": len(found), "metrics": metrics,
                 "reserve": reserve, "target_reserve": target_reserve,
                 "needs_replenishment": reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}
+
+
+class ConversationCheck(BaseModel):
+    lead_id: UUID
+    inbound_text: str = ""
+
+
+_ACCEPTED_SQL = """
+    l.accepted_at IS NOT NULL AND s.relationship_status IN ('ACCEPTED','REPLIED')
+    AND EXISTS (
+      SELECT FROM linkedin_action_events sent
+      JOIN linkedin_action_events acc ON acc.linkedin_lead_id=sent.linkedin_lead_id
+      WHERE sent.linkedin_lead_id=l.id AND sent.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+        AND sent.source IN ('USER_REPORTED','HUMAN','AUTHORIZED_PROVIDER')
+        AND acc.event_type='ACCEPTED' AND acc.source IN ('HUMAN','AUTHORIZED_PROVIDER')
+        AND acc.recorded_at >= sent.recorded_at
+        AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id IN (sent.id, acc.id))
+    )
+"""
+
+
+@router.get("/enrichment-queue")
+async def enrichment_queue(db=Depends(get_db)):
+    """Only verified post-acceptance leads without research; never synthetic or pre-acceptance."""
+    ctx = await context("GUARDIAN", db)
+    if not ctx["pilot"]:
+        raise HTTPException(409, "Synthetic QA mode does not use enrichment")
+    rows = await db.fetch(f"""
+        SELECT l.id AS lead_id, l.pack_candidate AS pack, l.company, l.accepted_at,
+               v.content->>'ejemplo' AS example_message, v.content->>'instruccion' AS instructions,
+               s.content->'what_includes' AS services_included
+        FROM linkedin_leads l
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        JOIN linkedin_knowledge_base v ON v.target_pack=l.pack_candidate AND v.category='VALUE_PROPS'
+          AND v.subcategory='SISTENOVO_416' AND v.is_active
+        JOIN linkedin_knowledge_base s ON s.target_pack=l.pack_candidate AND s.category='SERVICES'
+          AND s.subcategory='SISTENOVO_416' AND s.is_active
+        WHERE {_ACCEPTED_SQL}
+          AND l.research_depth IS NULL
+          AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
+          AND l.canonical_url NOT LIKE '%/lss-%'
+        ORDER BY l.accepted_at ASC LIMIT 3""")
+    return {"items": [dict(r, accepted_at=r["accepted_at"].isoformat()) for r in rows],
+            "count": len(rows), "in_window": conversation_rules.in_commercial_window()}
+
+
+@router.post("/conversation-check")
+async def conversation_check(payload: ConversationCheck, db=Depends(get_db)):
+    """Guard post-acceptance replies: opt-out, 5-min cooldown, Madrid windows and buying intent."""
+    row = await db.fetchrow(f"""
+        SELECT l.id, s.relationship_status,
+               (SELECT max(c.sent_at) FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id) AS last_sent_at
+        FROM linkedin_leads l JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE l.id=$1 AND {_ACCEPTED_SQL}""", payload.lead_id)
+    if not row:
+        raise HTTPException(409, "Conversation requires a verified acceptance")
+    if conversation_rules.is_disinterest(payload.inbound_text):
+        await db.execute("""
+            INSERT INTO linkedin_conversations(linkedin_lead_id,message_text,direction,sent_by,intent,requires_response)
+            VALUES($1,$2,'INBOUND','PROSPECT','DISINTEREST',false)""", payload.lead_id, payload.inbound_text[:2000])
+        await db.execute("""
+            UPDATE linkedin_lead_lifecycle SET qualification_status='DISQUALIFIED',
+                   manual_action_status='STOPPED', updated_at=now() WHERE linkedin_lead_id=$1""", payload.lead_id)
+        return {"lead_id": str(payload.lead_id), "action": "STOPPED", "notify_owner": False}
+    wait = conversation_rules.cooldown_remaining(row["last_sent_at"])
+    if wait > 0:
+        return {"lead_id": str(payload.lead_id), "action": "WAIT_COOLDOWN", "wait_seconds": wait}
+    if not conversation_rules.in_commercial_window():
+        return {"lead_id": str(payload.lead_id), "action": "OUTSIDE_WINDOW"}
+    intent = conversation_rules.has_buying_intent(payload.inbound_text)
+    return {"lead_id": str(payload.lead_id), "action": "PREPARE_REPLY",
+            "intent": "BUYING_INTENT" if intent else "GENERAL", "notify_owner": intent}
 
 
 app.include_router(router)

@@ -12,5 +12,6 @@ services:
       - /opt/lss-qa/commercial/linkedin_actions.py:/app/app/routers/v1/linkedin_actions.py:ro
       - /opt/lss-qa/commercial/commercial.py:/app/commercial.py:ro
       - /opt/lss-qa/commercial/hybrid_discovery.py:/app/hybrid_discovery.py:ro
+      - /opt/lss-qa/commercial/conversation_rules.py:/app/conversation_rules.py:ro
       - /opt/lss-qa/commercial/discovery-cache:/run/discovery-cache:ro
     command: ["python", "-m", "uvicorn", "commercial:app", "--host=0.0.0.0", "--port=8080"]
