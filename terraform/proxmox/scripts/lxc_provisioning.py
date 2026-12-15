@@ -97,6 +97,11 @@ WantedBy=multi-user.target
  targets={'node-exporter.json':[{'targets':[ip+':9100'],'labels':{'job':'node_exporter','service':name,'vmid':str(ct),'source':'inventory'}}],
           'cadvisor.json':([{'targets':[ip+':8085'],'labels':{'job':'cadvisor','service':name,'vmid':str(ct),'source':'inventory'}}] if m['docker'] else []),
           'blackbox.json':[{'targets':[p['url']],'labels':{'service':name,'vmid':str(ct),'module':p['module'],'probe_id':name+'-'+str(i),'probe_type':'internal','source':'inventory'}} for i,p in enumerate(m.get('blackbox',[]))]}
+ for probe,target in zip(m.get('blackbox',[]),targets['blackbox.json']):
+  if 'expected_active' in probe:
+   if not isinstance(probe['expected_active'],bool):
+    raise ValueError('expected_active must be boolean')
+   target['labels']['expected_active']=str(probe['expected_active']).lower()
  modules={}
  for probe in m.get('blackbox',[]):
   if probe.get('body_regex'):

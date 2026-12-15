@@ -1,3 +1,7 @@
+## Fase 7 · CT631 · 15/12/2026 · Decisión aprobada
+
+[WebUI bajo demanda](planes/CT631-WEBUI-PLAN.md). El propietario aprueba conservar la sonda, avisar solo durante uso previsto y mantener CT630 crítico.
+
 ## D-090 · Runtime de referencia de Codex: CLI 0.177.4 y `gpt-6.3-astra`
 
 13 de diciembre de 2026 (Europe/Madrid). El Product Owner indicó: «asegúrate que

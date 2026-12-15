@@ -29,6 +29,7 @@ monitoring:
   blackbox:
   - url: http://192.168.1.66:3000/health
     module: infra_webui_health
+    expected_active: false
     contract: HTTP 200 y JSON de salud; sin inferencia ni carga de modelo
     body_regex: '"status"\s*:\s*true'
   cadvisor_memory_mib: 256

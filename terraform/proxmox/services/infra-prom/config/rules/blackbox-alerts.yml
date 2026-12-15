@@ -57,9 +57,14 @@ groups:
         end }}'
       dashboard_url: http://192.168.1.110:9090/alerts
   - alert: InternalEndpointDown
-    expr: "min by (job, service, probe_type, instance) (\n  label_replace(probe_success{job=\"\
-      blackbox\",probe_type=~\"internal|edge\"}, \"instance\", \"$1\", \"alert_target\"\
-      , \"(.+)\")\n) == 0"
+    expr: |
+      min by (job, service, probe_type, instance) (
+        label_replace(
+          probe_success{job="blackbox",probe_type=~"internal|edge"}
+          unless probe_success{job="blackbox",service="infra-webui",probe_id="infra-webui-0",expected_active=~"true|false"},
+          "instance", "$1", "alert_target", "(.+)"
+        )
+      ) == 0
     for: 2m
     labels:
       severity: critical
@@ -68,6 +73,19 @@ groups:
       description: Endpoint {{ $labels.instance }} has failed for over 2 minutes.
       ct_id: '{{ if $labels.ct_id }}{{ $labels.ct_id }}{{ else }}{{ $labels.vmid }}{{
         end }}'
+      dashboard_url: http://192.168.1.110:9090/alerts
+  - alert: WebUIExpectedDown
+    expr: |
+      probe_success{job="blackbox",service="infra-webui",probe_id="infra-webui-0",expected_active="true"} == 0
+    for: 2m
+    labels:
+      severity: warning
+      category: availability
+      resource: endpoint
+    annotations:
+      summary: Open WebUI no disponible durante la ventana de uso
+      description: Fallo de {{ $labels.instance }} durante más de dos minutos.
+      ct_id: '{{ $labels.vmid }}'
       dashboard_url: http://192.168.1.110:9090/alerts
   - alert: SSLCertExpiringSoon
     expr: "(min by (job, service, instance) (\n  label_replace(probe_ssl_earliest_cert_expiry{job=\"\
