@@ -149,10 +149,11 @@ def places_search(criteria: dict, api_key: str, expand_locations: bool = False) 
     loc = criteria["location"]
     sector = (criteria["sectors"] or ["empresa"])[0]
     term = f"{sector} {loc}"
-    cached = _cached("places", term)
+    safe_term = hashlib.sha256(term.encode()).hexdigest()[:20]
+    cached = _cached("places", safe_term)
     if cached is not None:
         return cached, False, term
-    if not _reserve("places", term):
+    if not _reserve("places", safe_term):
         return [], None, term
     data = _http_json(PLACES_URL, {
         "X-Goog-Api-Key": api_key, "Content-Type": "application/json",
@@ -160,7 +161,7 @@ def places_search(criteria: dict, api_key: str, expand_locations: bool = False) 
     }, body={"textQuery": term, "pageSize": 5, "languageCode": "es", "regionCode": "ES"})
     places = (data or {}).get("places", [])[:5]
     if data is not None:
-        _finish("places", term, places)
+        _finish("places", safe_term, places)
     return places, True, term
 
 
@@ -233,8 +234,10 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not role and len(parts) >= 2:
             continue
         if not role:
-            parts_desc = re.split(r"\s+-\s+", _norm(desc).split("|")[0].strip())
-            role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", parts_desc[0])), None)
+            desc_norm = _norm(desc).split("|")[0].strip()
+            if re.match(r"^(?:executive\s+)?(analista|asociad[oa]|tecnic[oa]|especialista|asistente|assistant|secretari[oa]|adjunt[oa]|ayudante|asesor[oa]|responsable)\b", desc_norm):
+                continue
+            role = next((r for r in ordered_roles if re.match(r"^(?:socia?|fundador(?:a)?)?\s*" + re.escape(_norm(r)) + r"\b", desc_norm)), None)
         if not role:
             continue
         synonyms = {
@@ -254,9 +257,9 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables", "traduccion", "traducción", "comercio electronico", "comercio electrónico"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables", "traduccion", "traducción", "comercio electronico", "comercio electrónico", "sector"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
-                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad", "servicios", "servicio", "comercio")
+                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad", "servicios", "servicio", "comercio", "sector")
         for sec in criteria["sectors"]:
             for w in _norm(sec).split():
                 sector_vocab.update({w, w + "s", re.sub(r"s$", "", w)})
@@ -283,10 +286,10 @@ def _query_rotation(criteria: dict, expand_locations: bool, limit: int = 6) -> l
     history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
     last_used = {h["query"]: h["executed_at"] for h in history[-500:]}
     plan = []
-    for sector in sectors:
+    for role in short_roles:
         for loc in locations:
-            plan.append(f"places:{sector} {loc}")
-            for role in short_roles:
+            for sector in sectors:
+                plan.append(f"places:{sector} {loc}")
                 plan.append(f'site:linkedin.com/in {role} "{sector}" "{loc}"')
     plan.sort(key=lambda q: last_used.get(q, ""))
     return plan
@@ -309,7 +312,8 @@ def _company_matches(candidate_company: str, place_name: str, place_url: str) ->
     domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
     generic = {"digital", "marketing", "logistica", "logistics", "consulting", "group", "grupo", "abogados", "legal", "media", "consultoria"}
     shared = {"wordpress", "wixsite", "weebly", "webnode", "blogspot", "github", "netlify", "vercel"}
-    if domain in shared and cc != pn:
+    host_parts = (urlsplit(place_url or "").hostname or "").lower().split(".")
+    if any(p in shared for p in host_parts[:-1]) and cc != pn:
         return False
     return cc == pn or (len(domain) >= 4 and domain == cc.replace(" ", ""))
 

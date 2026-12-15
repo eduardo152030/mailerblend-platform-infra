@@ -199,3 +199,12 @@ class RegressionRound18Test(unittest.TestCase):
     def test_comercio_electronico_rejected(self):
         rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Comercio electrónico", "description": "CEO en Barcelona"}]
         self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO OR COO) AND (agencia OR servicios OR marketing) AND Barcelona", rows), [])
+
+
+class RegressionRound19Test(unittest.TestCase):
+    def test_desc_assistant_sector_servicios_and_subdomain_shared(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Acme | LinkedIn", "description": "Asistente del CEO de Acme | Agencia en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (agencia OR servicios) AND Barcelona", rows), [])
+        rows2 = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Sector servicios", "description": "Agencia en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows2), [])
+        self.assertFalse(hybrid_discovery._company_matches("Acme", "Beta", "https://acme.wordpress.com"))
