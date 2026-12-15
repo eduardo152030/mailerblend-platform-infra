@@ -38,6 +38,19 @@ class StrictValidationTest(unittest.TestCase):
              unittest.mock.patch.object(hybrid_discovery, "_record_queries"), \
              unittest.mock.patch.object(hybrid_discovery, "brave_search", return_value=([
                  {"url": "https://www.linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO | LinkedIn", "description": "CEO en Barcelona"},
-             ], False)), unittest.mock.patch.object(hybrid_discovery, "places_search", return_value=([], False)):
+             ], False)), unittest.mock.patch.object(hybrid_discovery, "places_search", return_value=([], False, "")):
             found, _ = hybrid_discovery.discover_pack("MOTOR", "q", "k", None)
         self.assertEqual(found, [])
+
+
+class KbParsingTest(unittest.TestCase):
+    def test_parses_uppercase_and_from_kb_query(self):
+        c = hybrid_discovery.parse_kb_criteria(
+            "GUARDIAN", "(gerente OR fundador OR fundadora OR socio OR socia OR directora) AND (clínica OR despacho OR abogados OR pyme) AND Barcelona")
+        self.assertEqual(c["roles"][:2], ["gerente", "fundador"])
+        self.assertEqual(c["sectors"][:2], ["clínica", "despacho"])
+        self.assertEqual(c["location"], "Barcelona")
+
+    def test_rejects_sector_names_as_company(self):
+        for bad in ("Clínica", "Despacho", "Abogados", "Logística", "Agencia", "CEO"):
+            self.assertIsNone(hybrid_discovery._valid_company(bad), bad)

@@ -35,6 +35,8 @@ COMPANY_STOPWORDS = {
     "agencia", "logistica", "logística", "industria", "abogados", "despacho", "servicios",
     "socio fundador", "socia fundadora", "logistics director", "director de logistica",
     "director", "directora", "ceo", "coo", "gerente", "fundador", "fundadora", "autónomo",
+    "clínica", "clinica", "consultoría", "consultoria", "asesoría", "asesoria", "ecommerce",
+    "marketing", "publicidad", "software", "bufete", "empresa",
 }
 LINKEDIN_RE = re.compile(r"^/in/([a-zA-Z0-9._%~-]{2,100})/?$")
 
@@ -46,9 +48,9 @@ def _norm(text: str) -> str:
 
 def parse_kb_criteria(pack: str, query: str, icp_roles: str = "") -> dict:
     """Parse '(roles) AND (sectors) AND Location' from the active Knowledge Base query."""
-    parts = [p.strip() for p in query.split(" and ")]
+    parts = [p.strip() for p in re.split(r"\s+and\s+", query, flags=re.I)]
     def _words(group: str) -> list[str]:
-        return [w.strip().strip('"') for w in group.strip("() ").split(" or ") if w.strip().strip('"')]
+        return [w.strip().strip('"') for w in re.split(r"\s+or\s+", group.strip("() "), flags=re.I) if w.strip().strip('"')]
     roles = _words(parts[0]) if parts else []
     sectors = _words(parts[1]) if len(parts) > 1 else []
     location = parts[2].strip('"') if len(parts) > 2 else "Barcelona"
@@ -141,13 +143,15 @@ def brave_search(query: str, api_key: str, count: int = 5) -> tuple[list[dict], 
     return rows, True
 
 
-def places_search(criteria: dict, api_key: str) -> tuple[list[dict], bool]:
-    term = f"{(criteria['sectors'] or ['empresa'])[0]} {criteria['location']}"
+def places_search(criteria: dict, api_key: str, expand_locations: bool = False) -> tuple[list[dict], bool, str]:
+    loc = criteria["location"]
+    sector = (criteria["sectors"] or ["empresa"])[0]
+    term = f"{sector} {loc}"
     cached = _cached("places", term)
     if cached is not None:
-        return cached, False
+        return cached, False, term
     if not _reserve("places", term):
-        return [], False
+        return [], False, term
     data = _http_json(PLACES_URL, {
         "X-Goog-Api-Key": api_key, "Content-Type": "application/json",
         "X-Goog-FieldMask": "places.id,places.displayName,places.websiteUri,places.businessStatus,places.formattedAddress",
@@ -155,7 +159,7 @@ def places_search(criteria: dict, api_key: str) -> tuple[list[dict], bool]:
     places = (data or {}).get("places", [])[:5]
     if data is not None:
         _finish("places", term, places)
-    return places, True
+    return places, True, term
 
 
 def _clean_person(text: str) -> str | None:
@@ -199,7 +203,7 @@ def extract_leader(pack: str, company: str, text: str) -> tuple[str, str] | None
 
 
 def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_domains: set[str] | None = None,
-                       require_location: bool = True) -> list[dict]:
+                       require_location: bool = True, effective_query: str = "") -> list[dict]:
     """Parse public LinkedIn /in/ results; reject candidates without a validated company."""
     criteria = parse_kb_criteria(pack, query)
     q_norm = _norm(query)
@@ -229,7 +233,8 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             (label for label, words in synonyms.get(pack, []) if any(_norm(w) in combined for w in words)), None)
         if not sector:
             continue
-        location_norm = _norm(criteria["location"])
+        q_locs = re.findall(r'"([^"]+)"$', effective_query) if effective_query else []
+        location_norm = _norm(q_locs[0] if q_locs else criteria["location"])
         if require_location and location_norm not in combined and "cataluna" not in combined and "catalunya" not in combined:
             continue
         company = _valid_company(parts[-1]) if len(parts) >= 3 else None
@@ -242,7 +247,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             "full_name": name, "title": role.capitalize(), "company": company,
             "industry": sector, "size": None,
             "linkedin_url": "https://www.linkedin.com/in/" + slug,
-            "source": "BRAVE_SEARCH", "corporate_url": "", "query": query,
+            "source": "BRAVE_SEARCH", "corporate_url": "", "query": query, "effective_query": effective_query,
         })
     return results
 
@@ -251,7 +256,7 @@ def _query_rotation(criteria: dict, expand_locations: bool) -> list[str]:
     """Build dynamic role x sector x location queries from KB, least-recently-used first."""
     short_roles = [r for r in criteria["roles"] if len(r.split()) <= 2] or ["CEO"]
     sectors = criteria["sectors"][:3] or ["servicios"]
-    locations = list(CATALONIA_LOCATIONS) if expand_locations else [criteria["location"]]
+    locations = [criteria["location"]] if not expand_locations else ["Barcelona", "Girona", "Tarragona", "Lleida"]
     history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
     last_used = {h["query"]: h["executed_at"] for h in history[-500:]}
     plan = []
@@ -274,12 +279,17 @@ def _record_queries(queries: list[str]) -> None:
     os.replace(tmp, QUERY_HISTORY)
 
 
+def _company_matches(candidate_company: str, place_name: str, place_url: str) -> bool:
+    cc = _norm(candidate_company)
+    pn = _norm(place_name)
+    domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
+    return (len(cc) >= 4 and (cc in pn or pn in cc)) or (len(domain) >= 4 and domain in cc.replace(" ", ""))
+
+
 def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                   icp_roles: str = "", expand_locations: bool = False) -> tuple[list[dict], dict]:
     """KB-driven rotation of Brave queries complemented with Google Places company lookups."""
     criteria = parse_kb_criteria(pack, query, icp_roles)
-    if expand_locations:
-        criteria["location"] = "Barcelona"
     metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0}
     plan = _query_rotation(criteria, expand_locations)
     executed = []
@@ -291,24 +301,30 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
         if ext:
             executed.append(bq)
         metrics["brave_queries" if ext else "cache_hits"] += 1
-        candidates = extract_candidates(pack, query, rows)
+        candidates = extract_candidates(pack, query, rows, effective_query=bq)
     if not candidates:
-        places, ext = places_search(criteria, google_key) if google_key else ([], False)
+        places, ext, pterm = places_search(criteria, google_key, expand_locations) if google_key else ([], False, "")
+        if ext and pterm:
+            executed.append("places:" + pterm)
         metrics["places_calls" if ext else "cache_hits"] += 1 if google_key else 0
         for place in places[:3]:
             cname = place.get("displayName", {}).get("text", "").split("|")[0].strip()
-            site = urlsplit(place.get("websiteUri", ""))
+            pweb = place.get("websiteUri", "")
+            site = urlsplit(pweb)
             if not cname or not site.hostname or any(b in site.hostname for b in ("facebook", "instagram", "google")):
                 continue
-            extra, ext = brave_search(f'site:linkedin.com/in "{cname}" "{criteria["location"]}"', brave_key, count=3)
+            bq = f'site:linkedin.com/in "{cname}" "{criteria["location"]}"'
+            extra, ext = brave_search(bq, brave_key, count=3)
             if ext:
-                executed.append(f'site:linkedin.com/in "{cname}" "{criteria["location"]}"')
+                executed.append(bq)
             metrics["brave_queries" if ext else "cache_hits"] += 1
-            candidates.extend(extract_candidates(pack, query, extra))
+            for item in extract_candidates(pack, query, extra, effective_query=bq):
+                # Only link the Place evidence when the company identity genuinely matches.
+                if _company_matches(item["company"], cname, pweb):
+                    item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
+                                corporate_url=pweb if pweb.startswith("https://") else "")
+                    candidates.append(item)
             if candidates:
-                candidates[-1]["source"] = "GOOGLE_PLACES+BRAVE_SEARCH"
-                candidates[-1]["place_id"] = place.get("id")
-                candidates[-1]["corporate_url"] = place.get("websiteUri", "")
                 break
     _record_queries(executed)
     return candidates[:3], metrics

@@ -565,6 +565,8 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                   AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
                   AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""")
         target_reserve = int(os.getenv("LSS_RESERVE_TARGET", "100"))
+        if reserve >= target_reserve:
+            return {"pack": pack, "state": "RESERVE_TARGET_REACHED", "reserve": reserve, "target_reserve": target_reserve}
         if created_today >= daily_cap:
             return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today,
                     "daily_cap": daily_cap, "reserve": reserve, "target_reserve": target_reserve,
@@ -578,9 +580,11 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             refreshed = datetime.datetime.fromisoformat(cached["refreshed_at"])
         except (ValueError, KeyError, TypeError):
             raise HTTPException(503, "Invalid hybrid discovery cache") from None
+        now_utc = datetime.datetime.now(datetime.timezone.utc)
         if (cached.get("pack") != pack or cached.get("query") != ctx["query"]
+                or not isinstance(cached.get("candidates"), list) or not isinstance(cached.get("metrics"), dict)
                 or refreshed.tzinfo is None
-                or datetime.datetime.now(datetime.timezone.utc) - refreshed.astimezone(datetime.timezone.utc) > datetime.timedelta(hours=48)):
+                or not datetime.timedelta(0) <= now_utc - refreshed.astimezone(datetime.timezone.utc) <= datetime.timedelta(hours=48)):
             raise HTTPException(503, "Stale or mismatched hybrid discovery cache")
         found, metrics = cached.get("candidates", [])[:5], cached.get("metrics", {})
         blocked = await exclusions(db)
@@ -598,14 +602,15 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             if not all(isinstance(row.get(k), str) and 1 < len(row[k].strip()) <= 100 and not set("{}<>").intersection(row[k])
                        for k in ("full_name", "title", "company", "industry")):
                 continue
-            if not str(row.get("corporate_url", "")).startswith("https://") and row.get("corporate_url"):
+            if row.get("corporate_url") and not str(row["corporate_url"]).startswith("https://"):
                 continue
             variant = "C" if normalize(row["title"]) in ("fundador", "fundadora", "socio", "socia") else "B"
             data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
                         linkedin_url=url, pack_candidate=pack, segment="S416_" + variant)
             scored = _calculate_lead_score(data, pack)
             breakdown = dict(scored.get("breakdown") or {}, discovery="hybrid", source=row["source"],
-                             query=ctx["query"], corporate_url=row["corporate_url"],
+                             query=ctx["query"], effective_query=row.get("effective_query", ""),
+                             place_id=row.get("place_id"), corporate_url=row["corporate_url"],
                              brave_queries=metrics.get("brave_queries", 0),
                              places_calls=metrics.get("places_calls", 0), verified_at=today)
             receipt = await run_import(db, leads=[data], auto_classify=False,

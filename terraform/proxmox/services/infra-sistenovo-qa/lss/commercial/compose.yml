@@ -1,5 +1,8 @@
 services:
   crm-api:
+    environment:
+      LSS_HYBRID_DAILY_DISCOVERY_CAP: ${LSS_HYBRID_DAILY_DISCOVERY_CAP:-3}
+      LSS_RESERVE_TARGET: ${LSS_RESERVE_TARGET:-100}
     labels:
       lss.commercial: ${COMMERCIAL_REVISION:?}
     volumes:
