@@ -1,4 +1,4 @@
-"""Hybrid discovery for QA: Google Places -> corporate web -> Brave public /in/ lookup.
+"""Hybrid discovery for QA driven by Knowledge Base criteria (Brave Search + Google Places).
 
 Runs on the CT637 host (--refresh) because Docker networks are egress-isolated.
 No LinkedIn requests, no scraping of restricted pages, conservative daily caps.
@@ -23,20 +23,40 @@ LEDGER_ROOT = Path("/opt/lss-qa/backups/hybrid-discovery")
 CACHE_DIR = Path("/opt/lss-qa/commercial/discovery-cache")
 MAX_BRAVE_PER_DAY = 12
 MAX_PLACES_PER_DAY = 3
-PLACE_TERMS = {
-    "GUARDIAN": "despacho abogados",
-    "MOTOR": "agencia marketing digital",
-    "FORTALEZA": "empresa logística",
-}
-ROLES = ("CEO", "fundador", "fundadora", "socio fundador", "socia fundadora",
-         "socio", "socia", "gerente", "director general", "director", "directora")
-SECTORS = {
-    "GUARDIAN": ("despacho", "abogados", "clínica", "clinica", "consultoría", "asesoría"),
-    "MOTOR": ("agencia", "marketing", "publicidad", "servicios", "software"),
-    "FORTALEZA": ("logística", "logistica", "industria", "industrial", "ecommerce"),
+MADRID = ZoneInfo("Europe/Madrid")
+CATALONIA_LOCATIONS = ("Barcelona", "L'Hospitalet de Llobregat", "Badalona", "Sant Cugat del Vallès",
+                       "Terrassa", "Sabadell", "Girona", "Tarragona", "Lleida")
+QUERY_HISTORY = LEDGER_ROOT / "query-history.json"
+
+ROLE_WORDS = ("CEO", "COO", "fundador", "fundadora", "socio fundador", "socia fundadora",
+              "socio", "socia", "gerente", "director general", "director", "directora",
+              "abogada", "logistics director", "director de logistica")
+COMPANY_STOPWORDS = {
+    "agencia", "logistica", "logística", "industria", "abogados", "despacho", "servicios",
+    "socio fundador", "socia fundadora", "logistics director", "director de logistica",
+    "director", "directora", "ceo", "coo", "gerente", "fundador", "fundadora", "autónomo",
 }
 LINKEDIN_RE = re.compile(r"^/in/([a-zA-Z0-9._%~-]{2,100})/?$")
-MADRID = ZoneInfo("Europe/Madrid")
+
+
+def _norm(text: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (text or "").casefold()) if not unicodedata.combining(c))
+
+
+def parse_kb_criteria(pack: str, query: str, icp_roles: str = "") -> dict:
+    """Parse '(roles) AND (sectors) AND Location' from the active Knowledge Base query."""
+    parts = [p.strip() for p in query.split(" and ")]
+    def _words(group: str) -> list[str]:
+        return [w.strip().strip('"') for w in group.strip("() ").split(" or ") if w.strip().strip('"')]
+    roles = _words(parts[0]) if parts else []
+    sectors = _words(parts[1]) if len(parts) > 1 else []
+    location = parts[2].strip('"') if len(parts) > 2 else "Barcelona"
+    for role in re.split(r"[,/]|\s+o\s+", icp_roles or ""):
+        role = role.strip()
+        if len(role) > 2 and role not in roles:
+            roles.append(role)
+    return {"pack": pack, "roles": roles, "sectors": sectors, "location": location}
 
 
 def _parse_linkedin(url: str) -> str | None:
@@ -121,29 +141,25 @@ def brave_search(query: str, api_key: str, count: int = 5) -> tuple[list[dict], 
     return rows, True
 
 
-def places_search(pack: str, api_key: str) -> tuple[list[dict], bool]:
-    cached = _cached("places", pack)
+def places_search(criteria: dict, api_key: str) -> tuple[list[dict], bool]:
+    term = f"{(criteria['sectors'] or ['empresa'])[0]} {criteria['location']}"
+    cached = _cached("places", term)
     if cached is not None:
         return cached, False
-    if not _reserve("places", pack):
+    if not _reserve("places", term):
         return [], False
     data = _http_json(PLACES_URL, {
         "X-Goog-Api-Key": api_key, "Content-Type": "application/json",
         "X-Goog-FieldMask": "places.id,places.displayName,places.websiteUri,places.businessStatus,places.formattedAddress",
-    }, body={"textQuery": PLACE_TERMS[pack] + " Barcelona", "pageSize": 5, "languageCode": "es", "regionCode": "ES"})
+    }, body={"textQuery": term, "pageSize": 5, "languageCode": "es", "regionCode": "ES"})
     places = (data or {}).get("places", [])[:5]
     if data is not None:
-        _finish("places", pack, places)
+        _finish("places", term, places)
     return places, True
 
 
-def _norm(text: str) -> str:
-    import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFD", (text or "").casefold()) if not unicodedata.combining(c))
-
-
 def _clean_person(text: str) -> str | None:
-    text = html.unescape(re.sub(r"\s+", " ", text or "")).strip(" -|·•:,.\n")
+    text = html.unescape(re.sub(r"\s+", " ", text or "")).strip(" -|·•:,\n")
     text = re.sub(r"^(?:el sr\.|la sra\.|sr\.|sra\.|don|doña)\s+", "", text, flags=re.I)
     if not (6 <= len(text) <= 70) or not (2 <= len(text.split()) <= 4):
         return None
@@ -152,6 +168,16 @@ def _clean_person(text: str) -> str | None:
     if _norm(text.split()[0]) in {"equipo", "contacto", "inicio", "quienes", "nosotros", "about", "socio", "socia", "fundador", "director", "agencia"}:
         return None
     return text
+
+
+def _valid_company(text: str) -> str | None:
+    company = re.sub(r"\s*\|.*$", "", html.unescape(text or "")).strip(" -·•")
+    norm = _norm(company)
+    if not (2 <= len(company) <= 90) or norm in COMPANY_STOPWORDS or norm in {_norm(r) for r in ROLE_WORDS}:
+        return None
+    if any(w in norm for w in ("metropolitan", "spain", "españa", "catalonia", "profile", "greater ")):
+        return None
+    return company
 
 
 def extract_leader(pack: str, company: str, text: str) -> tuple[str, str] | None:
@@ -172,17 +198,17 @@ def extract_leader(pack: str, company: str, text: str) -> tuple[str, str] | None
     return None
 
 
-def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_domains: set[str] | None = None, require_location: bool = True) -> list[dict]:
-    """Parse public LinkedIn /in/ results from Brave and match role/sector/location."""
+def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_domains: set[str] | None = None,
+                       require_location: bool = True) -> list[dict]:
+    """Parse public LinkedIn /in/ results; reject candidates without a validated company."""
+    criteria = parse_kb_criteria(pack, query)
     q_norm = _norm(query)
-    roles = [r for r in ROLES + ("abogada", "logistics director", "director de logistica") if _norm(r) in q_norm] or list(ROLES) + ["abogada", "logistics director", "director de logistica"]
-    sectors = [s for s in SECTORS[pack] if _norm(s) in q_norm] or list(SECTORS[pack])
+    roles = [r for r in ROLE_WORDS if _norm(r) in q_norm] or [r for r in criteria["roles"] if _norm(r) in {_norm(x) for x in ROLE_WORDS}] or list(ROLE_WORDS)
+    sectors = [s for s in criteria["sectors"] if _norm(s) in {_norm(x) for vals in (("agencia","marketing","comunicacio","digital","servicios","despacho","abogados","clínica","clinica","consultoría","asesoría","logística","logistica","industria","industrial","ecommerce"),) for x in vals}] or ["agencia", "marketing", "despacho", "logística"]
     results = []
     for row in brave_rows:
         slug = _parse_linkedin(row.get("url", ""))
-        if not slug:
-            continue
-        if slug.startswith(("lss-", "eo-barcelona", "founder-ceo", "siccomunicacio")):
+        if not slug or slug.startswith(("lss-", "eo-barcelona", "founder-ceo", "siccomunicacio")):
             continue
         title = html.unescape(row.get("title", ""))
         desc = html.unescape(row.get("description", ""))
@@ -200,21 +226,18 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             "FORTALEZA": [("logística", ("logistica", "logística", "logistics", "fulfillment")), ("industria", ("industria", "industrial"))],
         }
         sector = next((s for s in sectors if _norm(s) in combined), None) or next(
-            (label for label, words in synonyms[pack] if any(_norm(w) in combined for w in words)), None)
+            (label for label, words in synonyms.get(pack, []) if any(_norm(w) in combined for w in words)), None)
         if not sector:
             continue
-        if require_location and "barcelona" not in combined and "cataluna" not in combined and "catalunya" not in combined:
+        location_norm = _norm(criteria["location"])
+        if require_location and location_norm not in combined and "cataluna" not in combined and "catalunya" not in combined:
             continue
-        company = ""
-        if len(parts) >= 3:
-            cand = parts[-1].strip()
-            if not any(w in _norm(cand) for w in ("metropolitan", "spain", "españa", "catalonia", "profile")):
-                company = cand
+        company = _valid_company(parts[-1]) if len(parts) >= 3 else None
         if not company:
-            m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc)
-            if m:
-                company = m.group(1).strip(" -·")
-        company = re.sub(r"\s*\|.*$", "", company or SECTORS[pack][0])[:90]
+            m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
+            company = _valid_company(m.group(1)) if m else None
+        if not company:
+            continue
         results.append({
             "full_name": name, "title": role.capitalize(), "company": company,
             "industry": sector, "size": None,
@@ -224,46 +247,70 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
     return results
 
 
-def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None) -> tuple[list[dict], dict]:
+def _query_rotation(criteria: dict, expand_locations: bool) -> list[str]:
+    """Build dynamic role x sector x location queries from KB, least-recently-used first."""
+    short_roles = [r for r in criteria["roles"] if len(r.split()) <= 2] or ["CEO"]
+    sectors = criteria["sectors"][:3] or ["servicios"]
+    locations = list(CATALONIA_LOCATIONS) if expand_locations else [criteria["location"]]
+    history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
+    last_used = {h["query"]: h["executed_at"] for h in history[-500:]}
+    plan = []
+    for loc in locations:
+        for role in short_roles[:4]:
+            for sector in sectors:
+                q = f'site:linkedin.com/in "{role}" "{sector}" "{loc}"'
+                plan.append((last_used.get(q, ""), q))
+    plan.sort(key=lambda x: x[0])
+    return [q for _, q in plan[:6]]
+
+
+def _record_queries(queries: list[str]) -> None:
+    QUERY_HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    history.extend({"query": q, "executed_at": now} for q in queries)
+    tmp = QUERY_HISTORY.with_suffix(".tmp")
+    tmp.write_text(json.dumps(history[-500:], ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, QUERY_HISTORY)
+
+
+def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
+                  icp_roles: str = "", expand_locations: bool = False) -> tuple[list[dict], dict]:
+    """KB-driven rotation of Brave queries complemented with Google Places company lookups."""
+    criteria = parse_kb_criteria(pack, query, icp_roles)
+    if expand_locations:
+        criteria["location"] = "Barcelona"
     metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0}
-    queries = {
-        "GUARDIAN": 'site:linkedin.com/in "socia fundadora" abogados Barcelona',
-        "MOTOR": 'site:linkedin.com/in "fundador" "agencia de marketing" Barcelona',
-        "FORTALEZA": 'site:linkedin.com/in "director" "logística" Barcelona',
-    }
-    rows, external = brave_search(queries[pack], brave_key, count=10)
-    metrics["brave_queries" if external else "cache_hits"] += 1
-    candidates = extract_candidates(pack, query, rows)
-    if not candidates:
-        # Sector/location match may lack the role in the LinkedIn snippet; verify identity + role on the web.
-        relaxed = extract_candidates(pack, "", rows, require_location=False)
-        for cand in relaxed[:2]:
-            ver, ext = brave_search(f'"{cand["full_name"]}" "{cand["company"]}" Barcelona (CEO OR fundador OR gerente)', brave_key, count=3)
-            metrics["brave_queries" if ext else "cache_hits"] += 1
-            tokens = [t for t in _norm(cand["full_name"]).split() if len(t) > 2][:2]
-            matched = [r for r in ver if all(t in _norm(r.get("title", "") + " " + r.get("description", "")) for t in tokens)]
-            for r in matched:
-                leader = extract_leader(pack, cand["company"], r.get("title", "") + " " + r.get("description", ""))
-                if not leader:
-                    continue
-                verified = extract_candidates(pack, query, [dict(r, url=cand["linkedin_url"], title=leader[0] + " - " + leader[1] + " - " + cand["company"])])
-                for item in verified:
-                    item["corporate_url"] = r["url"]
-                candidates.extend(verified)
-    if candidates:
-        return candidates[:3], metrics
-    places, ext = places_search(pack, google_key) if google_key else ([], False)
-    metrics["places_calls" if ext else "cache_hits"] += 1 if google_key else 0
-    for place in places[:3]:
-        cname = place.get("displayName", {}).get("text", "")
-        site = urlsplit(place.get("websiteUri", ""))
-        if not cname or not site.hostname or "facebook" in site.hostname:
-            continue
-        extra, ext = brave_search(f'site:linkedin.com/in "{cname.split("|")[0].strip()}" Barcelona', brave_key, count=3)
-        metrics["brave_queries" if ext else "cache_hits"] += 1
-        candidates.extend(extract_candidates(pack, query, extra))
+    plan = _query_rotation(criteria, expand_locations)
+    executed = []
+    candidates = []
+    for bq in plan:
         if candidates:
             break
+        rows, ext = brave_search(bq, brave_key, count=10)
+        if ext:
+            executed.append(bq)
+        metrics["brave_queries" if ext else "cache_hits"] += 1
+        candidates = extract_candidates(pack, query, rows)
+    if not candidates:
+        places, ext = places_search(criteria, google_key) if google_key else ([], False)
+        metrics["places_calls" if ext else "cache_hits"] += 1 if google_key else 0
+        for place in places[:3]:
+            cname = place.get("displayName", {}).get("text", "").split("|")[0].strip()
+            site = urlsplit(place.get("websiteUri", ""))
+            if not cname or not site.hostname or any(b in site.hostname for b in ("facebook", "instagram", "google")):
+                continue
+            extra, ext = brave_search(f'site:linkedin.com/in "{cname}" "{criteria["location"]}"', brave_key, count=3)
+            if ext:
+                executed.append(f'site:linkedin.com/in "{cname}" "{criteria["location"]}"')
+            metrics["brave_queries" if ext else "cache_hits"] += 1
+            candidates.extend(extract_candidates(pack, query, extra))
+            if candidates:
+                candidates[-1]["source"] = "GOOGLE_PLACES+BRAVE_SEARCH"
+                candidates[-1]["place_id"] = place.get("id")
+                candidates[-1]["corporate_url"] = place.get("websiteUri", "")
+                break
+    _record_queries(executed)
     return candidates[:3], metrics
 
 
@@ -282,14 +329,30 @@ def refresh_host() -> None:
     rows = subprocess.check_output([
         "docker", "exec", "-i", "lss-integrated-qa-crm-postgres-1", "psql", "-XqAt",
         "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lss_crm_qa",
-    ], input="SELECT json_build_object('pack',pack,'query',query) FROM linkedin_queries_kb "
-             "WHERE is_active AND meta->>'source'='sistenovo-416' ORDER BY priority DESC,id", text=True)
+    ], input="""SELECT json_build_object('pack',q.pack,'query',q.query,
+                 'icp_roles',(SELECT k.content->'decision_maker'->>'title' FROM linkedin_knowledge_base k
+                              WHERE k.target_pack=q.pack AND k.category='ICP_DEFINITION'
+                              AND k.subcategory='SISTENOVO_416' AND k.is_active LIMIT 1))
+               FROM linkedin_queries_kb q WHERE q.is_active AND q.meta->>'source'='sistenovo-416'
+               ORDER BY q.priority DESC,q.id""", text=True)
+    reserve_row = subprocess.check_output([
+        "docker", "exec", "-i", "lss-integrated-qa-crm-postgres-1", "psql", "-XqAt",
+        "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lss_crm_qa",
+    ], input="""SELECT count(*) FROM linkedin_leads l
+               JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+               WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
+                 AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
+                 AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
+                     AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
+                     AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""",
+        text=True).strip()
+    expand = int(reserve_row or "0") < int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20"))
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     summary = []
     for line in rows.splitlines():
         item = json.loads(line)
         pack, query = item["pack"], item["query"]
-        candidates, metrics = discover_pack(pack, query, brave_key, google_key)
+        candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand)
         payload = {"pack": pack, "query": query, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"
