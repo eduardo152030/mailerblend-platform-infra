@@ -224,8 +224,9 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         head_role = _norm(parts[1]) if len(parts) >= 2 else ""
         if head_role and re.match(r"^(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa])\b", head_role):
             continue
-        role = next((r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None) or next(
-            (r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
+        ordered_roles = sorted(roles, key=lambda r: len(_norm(r)), reverse=True)
+        role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None) or next(
+            (r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
         if not role:
             continue
         synonyms = {

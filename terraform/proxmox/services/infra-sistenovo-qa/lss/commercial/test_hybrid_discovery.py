@@ -77,3 +77,11 @@ class RegressionRound4Test(unittest.TestCase):
     def test_generic_domain_word_does_not_match(self):
         self.assertFalse(hybrid_discovery._company_matches("Acme Digital", "Otra Digital", "https://digital.es"))
         self.assertTrue(hybrid_discovery._company_matches("Rumbo180", "Rumbo180", "https://rumbo180.es"))
+
+
+class MultiwordRoleTest(unittest.TestCase):
+    def test_director_de_operaciones_preferred_over_director(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Director de Operaciones - Acme | LinkedIn",
+                 "description": "Agencia de servicios en Barcelona"}]
+        found = hybrid_discovery.extract_candidates("MOTOR", '(CEO OR "director de operaciones") AND (agencia OR servicios) AND Barcelona', rows)
+        self.assertEqual(found[0]["title"], "Director de operaciones")
