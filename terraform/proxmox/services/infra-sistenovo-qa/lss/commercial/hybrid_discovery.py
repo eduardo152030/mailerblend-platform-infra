@@ -203,11 +203,11 @@ def extract_leader(pack: str, company: str, text: str) -> tuple[str, str] | None
 
 
 def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_domains: set[str] | None = None,
-                       require_location: bool = True, effective_query: str = "", icp_roles: str = "") -> list[dict]:
+                       require_location: bool = True, effective_query: str = "", icp_roles: str = "", expand_locations: bool = False) -> list[dict]:
     """Parse public LinkedIn /in/ results; reject candidates without a validated company."""
     criteria = parse_kb_criteria(pack, query, icp_roles)
     q_norm = _norm(query)
-    roles = [r for r in ROLE_WORDS if _norm(r) in q_norm] or [r for r in criteria["roles"] if _norm(r) in {_norm(x) for x in ROLE_WORDS}] or list(ROLE_WORDS)
+    roles = list(dict.fromkeys([r for r in ROLE_WORDS if _norm(r) in q_norm] + [r for r in criteria["roles"] if _norm(r) != q_norm])) or list(ROLE_WORDS)
     sectors = [s for s in criteria["sectors"] if _norm(s) in {_norm(x) for vals in (("agencia","marketing","comunicacio","digital","servicios","despacho","abogados","clínica","clinica","consultoría","asesoría","logística","logistica","industria","industrial","ecommerce"),) for x in vals}] or ["agencia", "marketing", "despacho", "logística"]
     results = []
     for row in brave_rows:
@@ -222,8 +222,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             continue
         combined = _norm(title + " " + desc)
         head_role = _norm(parts[1]) if len(parts) >= 2 else ""
-        if head_role and re.search(r"\b(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa])\b", head_role) \
-                and not any(re.search(r"\b" + re.escape(_norm(r)) + r"\b", head_role) for r in roles):
+        if head_role and re.match(r"^(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa])\b", head_role):
             continue
         role = next((r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None) or next(
             (r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
@@ -240,7 +239,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             continue
         q_locs = re.findall(r'"([^"]+)"$', effective_query) if effective_query else []
         location_norm = _norm(q_locs[0] if q_locs else criteria["location"])
-        if require_location and location_norm not in combined and "cataluna" not in combined and "catalunya" not in combined:
+        if require_location and location_norm not in combined and not (expand_locations and ("cataluna" in combined or "catalunya" in combined)):
             continue
         company = _valid_company(parts[-1]) if len(parts) >= 3 else None
         if not company:
@@ -289,7 +288,8 @@ def _company_matches(candidate_company: str, place_name: str, place_url: str) ->
         return re.sub(r"\s+(sl|sa|slp|sccl|sociedad limitada|s\.l\.?|s\.a\.?)$", "", _norm(v)).strip()
     cc, pn = _clean(candidate_company), _clean(place_name)
     domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
-    return cc == pn or (len(domain) >= 4 and domain in {_clean(w) for w in candidate_company.split()})
+    generic = {"digital", "marketing", "logistica", "logistics", "consulting", "group", "grupo", "abogados", "legal", "media", "consultoria"}
+    return cc == pn or (len(domain) >= 4 and domain not in generic and domain in {_clean(w) for w in candidate_company.split()})
 
 
 def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
@@ -336,7 +336,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
         if ext:
             executed.append(bq)
         metrics["brave_queries" if ext else "cache_hits"] += 1
-        candidates = extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles)
+        candidates = extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations)
     _record_queries(executed)
     return candidates[:3], metrics
 
@@ -370,6 +370,9 @@ def refresh_host() -> None:
                WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
                  AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
                  AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
+              AND NOT EXISTS (SELECT FROM contactos ct WHERE ct.linkedin_url IS NOT NULL
+                  AND lower(rtrim(regexp_replace(ct.linkedin_url, '^https?://(www\.)?([a-z]{2,3}\.)?linkedin\.com', 'https://linkedin.com'), '/')) = l.canonical_url
+                  AND (ct.estado IS DISTINCT FROM 'ACTIVO' OR ct.marketing_consent IS NOT TRUE OR ct.gdpr_consent IS NOT TRUE))
                  AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
                      AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
                      AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""",

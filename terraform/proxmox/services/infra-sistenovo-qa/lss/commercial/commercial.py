@@ -552,7 +552,6 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         if not ctx["pilot"]:
             raise HTTPException(409, "Synthetic QA mode does not use hybrid discovery")
         daily_cap = min(50, max(1, int(os.getenv("LSS_HYBRID_DAILY_DISCOVERY_CAP", "3"))))
-        replenish_cap = min(50, max(daily_cap, int(os.getenv("LSS_HYBRID_REPLENISH_DAILY_CAP", "10"))))
         today = datetime.datetime.now(ZoneInfo("Europe/Madrid")).date().isoformat()
         day_start = datetime.datetime.fromisoformat(today).replace(tzinfo=ZoneInfo("Europe/Madrid")).astimezone(datetime.timezone.utc)
         created_today = await db.fetchval("""
@@ -564,13 +563,16 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
               AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
               AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
+              AND NOT EXISTS (SELECT FROM contactos ct WHERE ct.linkedin_url IS NOT NULL
+                  AND lower(rtrim(regexp_replace(ct.linkedin_url, '^https?://(www\.)?([a-z]{2,3}\.)?linkedin\.com', 'https://linkedin.com'), '/')) = l.canonical_url
+                  AND (ct.estado IS DISTINCT FROM 'ACTIVO' OR ct.marketing_consent IS NOT TRUE OR ct.gdpr_consent IS NOT TRUE))
               AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
                   AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
                   AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""")
         target_reserve = int(os.getenv("LSS_RESERVE_TARGET", "100"))
         if reserve >= target_reserve:
             return {"pack": pack, "state": "RESERVE_TARGET_REACHED", "reserve": reserve, "target_reserve": target_reserve}
-        effective_cap = replenish_cap if reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")) else daily_cap
+        effective_cap = daily_cap
         if created_today >= effective_cap:
             return {"pack": pack, "state": "DAILY_DISCOVERY_CAP", "created_today": created_today,
                     "daily_cap": effective_cap, "reserve": reserve, "target_reserve": target_reserve,
@@ -597,7 +599,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                                                     for k in ("full_name", "title", "company", "industry", "linkedin_url", "source")):
                 continue
             eff_loc = (re.findall(r'"([^"]+)"$', row.get("effective_query", "")) or [None])[0]
-            match_query = ctx["query"].rsplit(" AND ", 1)[0] + " AND " + eff_loc if eff_loc else ctx["query"]
+            match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
             if not matches(pack, match_query, row):
                 continue
             try:

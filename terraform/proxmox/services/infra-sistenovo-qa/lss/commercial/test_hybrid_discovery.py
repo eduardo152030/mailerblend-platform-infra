@@ -66,3 +66,14 @@ class RegressionCodexTest(unittest.TestCase):
         from discovery import matches
         row = {"title": "Gerente", "industry": "logística", "size": None}
         self.assertTrue(matches("FORTALEZA", "(CEO OR gerente) AND (logística) AND Girona", row))
+
+
+class RegressionRound4Test(unittest.TestCase):
+    def test_assistant_to_ceo_with_real_company_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Asistente del CEO - Acme | LinkedIn",
+                 "description": "Asistente del CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
+
+    def test_generic_domain_word_does_not_match(self):
+        self.assertFalse(hybrid_discovery._company_matches("Acme Digital", "Otra Digital", "https://digital.es"))
+        self.assertTrue(hybrid_discovery._company_matches("Rumbo180", "Rumbo180", "https://rumbo180.es"))
