@@ -91,13 +91,15 @@ def _http_json(url: str, headers: dict, body: dict | None = None, params: dict |
         return None
 
 
-def _reserve(provider: str, key: str, subcap: int | None = None) -> bool:
+def _reserve(provider: str, key: str, subcap: int | None = None, pack: str = "") -> bool:
     folder = LEDGER_ROOT / datetime.datetime.now(MADRID).date().isoformat()
     folder.mkdir(parents=True, exist_ok=True)
     cap = min(subcap or MAX_BRAVE_PER_DAY, MAX_BRAVE_PER_DAY) if provider == "brave" else MAX_PLACES_PER_DAY
     with (folder / ".lock").open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if len(list(folder.glob(f"{provider}-*.json"))) >= cap:
+        if len(list(folder.glob(f"{provider}-*.json"))) >= MAX_BRAVE_PER_DAY:
+            return False
+        if subcap and pack and len(list(folder.glob(f"{provider}-{pack}-*.json"))) >= subcap:
             return False
         try:
             with (folder / f"{provider}-{key}.json").open("x", encoding="utf-8") as handle:
@@ -123,16 +125,16 @@ def _finish(provider: str, key: str, payload) -> None:
     os.replace(tmp, path)
 
 
-def brave_search(query: str, api_key: str, count: int = 5, subcap: int | None = None) -> tuple[list[dict], bool | None]:
+def brave_search(query: str, api_key: str, count: int = 5, subcap: int | None = None, pack: str = "") -> tuple[list[dict], bool | None]:
     import hashlib
     query = query.strip()[:200]
     if not query:
         return [], False
-    safe = re.sub(r'[^a-zA-Z0-9áéíóúñüç .,()":-]', "_", query)[:70] + "-" + hashlib.sha256(query.encode()).hexdigest()[:10]
+    safe = ((pack + "-") if pack else "") + re.sub(r'[^a-zA-Z0-9áéíóúñüç .,()":-]', "_", query)[:65] + "-" + hashlib.sha256(query.encode()).hexdigest()[:10]
     cached = _cached("brave", safe)
     if cached is not None:
         return cached, False
-    if not _reserve("brave", safe, subcap=subcap):
+    if not _reserve("brave", safe, subcap=subcap, pack=pack):
         return [], None
     data = _http_json(BRAVE_URL, {"X-Subscription-Token": api_key, "Accept": "application/json"},
                       params={"q": query, "count": count, "country": "es", "search_lang": "es"})
@@ -253,6 +255,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
                             "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
+        sector_vocab |= {w for sec in criteria["sectors"] for w in _norm(sec).split()}
         if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in _norm(company).split()):
             continue
         slug_tokens = set(re.split(r"[._%-]+", _norm(slug)))
@@ -311,12 +314,11 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
     metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0, "quota_rejected": 0}
     plan = [q for q in _query_rotation(criteria, expand_locations) if google_key or not q.startswith("places:")]
     plan = plan[:(max(6, 18 // max(1, pack_count)) if replenish else 3)]
-    seen = set()
     executed = []
-    candidates = []
+    by_url = {}
     places_done = False
     for bq in plan:
-        if len(candidates) >= 10:
+        if len(by_url) >= 10:
             break
         if bq.startswith("places:"):
             if places_done or not google_key:
@@ -328,7 +330,7 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
             places, ext, _ = places_search({"sectors": [sector_part], "location": loc_part}, google_key)
             if ext:
                 executed.append(bq)
-            metrics["places_calls" if ext else "cache_hits"] += 1
+            metrics["places_calls" if ext is True else ("quota_rejected" if ext is None else "cache_hits")] += 1
             for place in places[:3]:
                 cname = place.get("displayName", {}).get("text", "").split("|")[0].strip()
                 pweb = place.get("websiteUri", "")
@@ -336,27 +338,32 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                 if not cname or not site.hostname or any(b in site.hostname for b in ("facebook", "instagram", "google")):
                     continue
                 lq = f'site:linkedin.com/in "{cname}" "{loc_part}"'
-                extra, ext = brave_search(lq, brave_key, count=3, subcap=max(4, MAX_BRAVE_PER_DAY // max(1, pack_count)))
+                extra, ext = brave_search(lq, brave_key, count=3, subcap=max(4, MAX_BRAVE_PER_DAY // max(1, pack_count)), pack=pack)
                 if ext:
                     executed.append(lq)
-                metrics["brave_queries" if ext else "cache_hits"] += 1
-                for item in extract_candidates(pack, query, extra, effective_query=lq, icp_roles=icp_roles):
-                    if _company_matches(item["company"], cname, pweb) and item["linkedin_url"] not in seen:
-                        seen.add(item["linkedin_url"])
+                metrics["brave_queries" if ext is True else ("quota_rejected" if ext is None else "cache_hits")] += 1
+                for item in extract_candidates(pack, query, extra, effective_query=lq, icp_roles=icp_roles, expand_locations=expand_locations):
+                    u = item["linkedin_url"]
+                    if _company_matches(item["company"], cname, pweb):
                         item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
                                     corporate_url=pweb if pweb.startswith("https://") else "")
-                        candidates.append(item)
-                if candidates:
-                    break
+                        if u in by_url:
+                            by_url[u].update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
+                                             corporate_url=item["corporate_url"], corroborations=by_url[u].get("corroborations", 1) + 1)
+                        else:
+                            by_url[u] = item
             continue
-        rows, ext = brave_search(bq, brave_key, count=10, subcap=max(4, MAX_BRAVE_PER_DAY // max(1, pack_count)))
+        rows, ext = brave_search(bq, brave_key, count=10, subcap=max(4, MAX_BRAVE_PER_DAY // max(1, pack_count)), pack=pack)
         if ext:
             executed.append(bq)
         metrics["brave_queries" if ext is True else ("quota_rejected" if ext is None else "cache_hits")] += 1
         for item in extract_candidates(pack, query, rows, effective_query=bq, icp_roles=icp_roles, expand_locations=expand_locations):
-            if item["linkedin_url"] not in seen:
-                seen.add(item["linkedin_url"])
-                candidates.append(item)
+            u = item["linkedin_url"]
+            if u in by_url:
+                by_url[u]["corroborations"] = by_url[u].get("corroborations", 1) + 1
+            else:
+                by_url[u] = item
+    candidates = list(by_url.values())
     _record_queries(executed)
     return candidates[:10], metrics
 

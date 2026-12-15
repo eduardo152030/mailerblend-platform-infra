@@ -625,7 +625,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 continue
             if row.get("corporate_url") and not str(row["corporate_url"]).startswith("https://"):
                 continue
-            if not row.get("corporate_url") and not row.get("place_id"):
+            if not row.get("corporate_url") and not row.get("place_id") and row.get("corroborations", 0) < 2:
                 continue
             variant = "C" if normalize(row["title"]) in ("fundador", "fundadora", "socio", "socia") else "B"
             data = dict(full_name=row["full_name"].strip(), title=row["title"], company=row["company"].strip(),
@@ -633,7 +633,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             scored = _calculate_lead_score(data, pack)
             if scored.get("score", 0) < 50:
                 continue
-            breakdown = dict(scored.get("breakdown") or {}, discovery="hybrid", source=row["source"],
+            breakdown = dict(scored.get("breakdown") or {}, discovery="hybrid", source=row["source"], corroborations=row.get("corroborations", 1),
                              query=ctx["query"], effective_query=row.get("effective_query", ""),
                              place_id=row.get("place_id"), corporate_url=row.get("corporate_url", ""),
                              replenishment_mode=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")),
