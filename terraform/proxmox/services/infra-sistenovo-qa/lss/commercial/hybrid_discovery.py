@@ -233,7 +233,8 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not role and len(parts) >= 2:
             continue
         if not role:
-            role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(desc))), None)
+            parts_desc = re.split(r"\s+-\s+", _norm(desc).split("|")[0].strip())
+            role = next((r for r in ordered_roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", parts_desc[0])), None)
         if not role:
             continue
         synonyms = {
@@ -253,9 +254,9 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables", "traduccion", "traducción"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables", "traduccion", "traducción", "comercio electronico", "comercio electrónico"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
-                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad", "servicios", "servicio")
+                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad", "servicios", "servicio", "comercio")
         for sec in criteria["sectors"]:
             for w in _norm(sec).split():
                 sector_vocab.update({w, w + "s", re.sub(r"s$", "", w)})
@@ -355,7 +356,8 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
                         item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
                                     corporate_url=pweb if pweb.startswith("https://") else "")
                         if u in by_url:
-                            if _company_matches(by_url[u]["company"], cname, pweb):
+                            if _company_matches(by_url[u]["company"], cname, pweb) and lq not in url_queries.get(u, set()):
+                                url_queries.setdefault(u, set()).add(lq)
                                 by_url[u].update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
                                                  corporate_url=item["corporate_url"], corroborations=by_url[u].get("corroborations", 1) + 1)
                         else:
