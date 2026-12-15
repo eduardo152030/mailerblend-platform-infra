@@ -690,13 +690,13 @@ async def enrichment_queue(db=Depends(get_db)):
     rows = await db.fetch(f"""
         SELECT l.id AS lead_id, l.pack_candidate AS pack, l.company, l.accepted_at,
                v.content->>'ejemplo' AS example_message, v.content->>'instruccion' AS instructions,
-               s.content->'what_includes' AS services_included
+               svc.content->'what_includes' AS services_included
         FROM linkedin_leads l
-        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        JOIN linkedin_lead_lifecycle lc ON lc.linkedin_lead_id=l.id
         JOIN linkedin_knowledge_base v ON v.target_pack=l.pack_candidate AND v.category='VALUE_PROPS'
           AND v.subcategory='SISTENOVO_416' AND v.is_active
-        JOIN linkedin_knowledge_base s ON s.target_pack=l.pack_candidate AND s.category='SERVICES'
-          AND s.subcategory='SISTENOVO_416' AND s.is_active
+        JOIN linkedin_knowledge_base svc ON svc.target_pack=l.pack_candidate AND svc.category='SERVICES'
+          AND svc.subcategory='SISTENOVO_416' AND svc.is_active
         WHERE {_ACCEPTED_SQL}
           AND l.research_depth IS NULL
           AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%'
