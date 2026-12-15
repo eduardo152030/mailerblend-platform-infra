@@ -9,6 +9,7 @@
       "module": "infra_webui_health",
       "probe_id": "infra-webui-0",
       "probe_type": "internal",
+      "expected_active": "false",
       "source": "inventory"
     }
   }

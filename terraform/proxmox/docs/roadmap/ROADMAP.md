@@ -1,3 +1,8 @@
+## Fase 7 · CT631 · 15/12/2026 · BLOCKED
+
+[WebUI bajo demanda](planes/CT631-WEBUI-PLAN.md). El propietario aprueba conservar la sonda, avisar solo durante uso previsto y mantener CT630 crítico.
+Validación local con promtool 3.12.0 correcta. A las 10:27 CET CT630 respondía HTTP 200 y CT631 seguía en FIRING. Pendientes acceso SSH verificado, inspección de Docker, despliegue acotado y comprobación en CT610.
+
 ## Fase 7 · #416 · 14/12/2026 · Preaprobación A/B y runner Playwright · IN PROGRESS
 
 [PR #430](https://github.com/eduardo152030/mailerblend-platform-infra/pull/430) · Las invitaciones iniciales A/B/C quedan preaprobadas automáticamente por política del PO. `attended_send.py --queue --watch --confirm-send` procesa la cola del CRM en un navegador visible (`Abrir perfil → More → Connect → Add a note → Send → verificar Pendiente → actualizar CRM`), respetando 10/día y 50/semana L–V sin flags anti-detección. La sesión `acc1` de CT620 fue invalidada por LinkedIn (eliminación de `li_at` a las 20:45 UTC); el login personal se realiza una vez en la ventana del runner (`--login-first`). Producción sin cambios.

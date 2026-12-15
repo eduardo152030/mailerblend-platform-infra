@@ -1,0 +1,51 @@
+rule_files:
+  - ../config/rules/blackbox-alerts.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox",service="infra-webui",probe_type="internal",probe_id="infra-webui-0",instance="idle",expected_active="false"}'
+        values: '0x6'
+      - series: 'probe_success{job="blackbox",service="infra-webui",probe_type="internal",probe_id="infra-webui-0",instance="active",expected_active="true",vmid="631"}'
+        values: '0x4 1x1'
+      - series: 'probe_success{job="blackbox",service="infra-llm",probe_type="internal",instance="llm"}'
+        values: '0x6'
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: WebUIExpectedDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: WebUIExpectedDown
+        exp_alerts:
+          - exp_labels: {job: blackbox, service: infra-webui, probe_type: internal, probe_id: infra-webui-0, instance: active, expected_active: 'true', vmid: '631', severity: warning, category: availability, resource: endpoint}
+            exp_annotations:
+              summary: Open WebUI no disponible durante la ventana de uso
+              description: Fallo de active durante más de dos minutos.
+              ct_id: '631'
+              dashboard_url: http://192.168.1.110:9090/alerts
+      - eval_time: 3m
+        alertname: WebUIExpectedDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: InternalEndpointDown
+        exp_alerts:
+          - exp_labels: {job: blackbox, service: infra-llm, instance: llm, probe_type: internal, severity: critical}
+            exp_annotations:
+              summary: Internal endpoint unavailable
+              description: Endpoint llm has failed for over 2 minutes.
+              ct_id: ''
+              dashboard_url: http://192.168.1.110:9090/alerts
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox",service="infra-webui",probe_type="internal",probe_id="infra-webui-0",instance="legacy"}'
+        values: '0x4'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InternalEndpointDown
+        exp_alerts:
+          - exp_labels: {job: blackbox, service: infra-webui, instance: legacy, probe_type: internal, severity: critical}
+            exp_annotations:
+              summary: Internal endpoint unavailable
+              description: Endpoint legacy has failed for over 2 minutes.
+              ct_id: ''
+              dashboard_url: http://192.168.1.110:9090/alerts
