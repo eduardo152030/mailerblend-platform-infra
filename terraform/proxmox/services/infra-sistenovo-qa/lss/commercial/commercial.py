@@ -692,7 +692,7 @@ async def enrichment_queue(db=Depends(get_db)):
                v.content->>'ejemplo' AS example_message, v.content->>'instruccion' AS instructions,
                svc.content->'what_includes' AS services_included
         FROM linkedin_leads l
-        JOIN linkedin_lead_lifecycle lc ON lc.linkedin_lead_id=l.id
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
         JOIN linkedin_knowledge_base v ON v.target_pack=l.pack_candidate AND v.category='VALUE_PROPS'
           AND v.subcategory='SISTENOVO_416' AND v.is_active
         JOIN linkedin_knowledge_base svc ON svc.target_pack=l.pack_candidate AND svc.category='SERVICES'
