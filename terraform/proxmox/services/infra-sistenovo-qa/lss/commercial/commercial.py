@@ -690,7 +690,7 @@ async def enrichment_queue(db=Depends(get_db)):
     if not ctx["pilot"]:
         raise HTTPException(409, "Synthetic QA mode does not use enrichment")
     rows = await db.fetch(f"""
-        SELECT l.id AS lead_id, l.pack_candidate AS pack, l.company, l.accepted_at,
+        SELECT l.id AS lead_id, l.pack_candidate AS pack, l.full_name, l.company, l.company, l.accepted_at,
                v.content->>'ejemplo' AS example_message, v.content->>'instruccion' AS instructions,
                svc.content->'what_includes' AS services_included
         FROM linkedin_leads l
@@ -740,7 +740,7 @@ async def conversation_check(payload: ConversationCheck, db=Depends(get_db)):
 async def conversation_queue(db=Depends(get_db)):
     """Accepted leads awaiting reply/follow-up, independent of research_depth."""
     rows = await db.fetch(f"""
-        SELECT l.id AS lead_id, l.pack_candidate AS pack,
+        SELECT l.id AS lead_id, l.pack_candidate AS pack, l.full_name, l.company,
                (SELECT c.message_text FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id
                 AND c.direction='INBOUND' ORDER BY c.sent_at DESC LIMIT 1) AS last_inbound,
                (SELECT max(c.sent_at) FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id) AS last_sent_at
@@ -756,7 +756,7 @@ async def conversation_queue(db=Depends(get_db)):
     items = []
     for r in rows:
         wait = conversation_rules.cooldown_remaining(r["last_sent_at"])
-        items.append({"lead_id": str(r["lead_id"]), "pack": r["pack"],
+        items.append({"lead_id": str(r["lead_id"]), "pack": r["pack"], "full_name": r["full_name"], "company": r["company"],
                       "inbound_text": r["last_inbound"] or "", "wait_seconds": wait})
     return {"items": items, "count": len(items), "in_window": conversation_rules.in_commercial_window()}
 
@@ -793,31 +793,39 @@ class ConversationDraft(BaseModel):
 
 @router.post("/save-conversation-draft")
 async def save_conversation_draft(payload: ConversationDraft, db=Depends(get_db)):
-    """Persist a post-acceptance message draft for human review (never auto-sent)."""
+    """Persist a post-acceptance message draft for human review; revalidates guards atomically."""
     text = payload.draft_message.strip()
     if not (10 <= len(text) <= 2000) or "{" in text:
         raise HTTPException(422, "Invalid draft message")
-    row = await db.fetchrow(f"""
-        SELECT l.id, l.pack_candidate AS pack FROM linkedin_leads l
-        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
-        WHERE l.id=$1 AND {_ACCEPTED_SQL}""", payload.lead_id)
-    if not row:
-        raise HTTPException(409, "Draft requires a verified acceptance")
-    last_in = await db.fetchval("SELECT max(sent_at) FROM linkedin_conversations WHERE linkedin_lead_id=$1 AND direction='INBOUND'", payload.lead_id)
-    idem = f"reply:{payload.lead_id}:{last_in.isoformat() if last_in else 'none'}"
-    existing = await db.fetchval("SELECT id FROM linkedin_activity_log WHERE activity_type='CONVERSATION_DRAFT_PREPARED' AND metadata->>'idempotency_key'=$1", idem)
-    if existing:
-        return {"approval_id": None, "action_state": "AWAITING_MANUAL_ACTION", "sent": False, "replay": True}
-    rec = await db.fetchrow("""
-        INSERT INTO linkedin_approvals(linkedin_lead_id,action_type,draft_message,draft_digest,
-                                       approved,action_state,ai_rationale)
-        VALUES($1,'MESSAGE',$2,$3,NULL,'AWAITING_MANUAL_ACTION',$4) RETURNING id""",
-        payload.lead_id, text, content_digest(text), f"QA · Gemma CT630 + KB · intent={payload.intent}")
-    await db.execute("""
-        INSERT INTO linkedin_activity_log(activity_type,metadata,risk_level,cooldown_triggered)
-        VALUES('CONVERSATION_DRAFT_PREPARED',$1::text::jsonb,'LOW',false)""",
-        json.dumps({"lead_id": str(payload.lead_id), "approval_id": str(rec["id"]), "intent": payload.intent, "idempotency_key": idem}))
-    return {"approval_id": str(rec["id"]), "action_state": "AWAITING_MANUAL_ACTION", "sent": False}
+    async with db.transaction():
+        row = await db.fetchrow(f"""
+            SELECT l.id, l.pack_candidate AS pack,
+                   (SELECT max(c.sent_at) FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id) AS last_sent_at,
+                   (SELECT c.message_text FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id
+                    AND c.direction='INBOUND' ORDER BY c.sent_at DESC LIMIT 1) AS last_inbound
+            FROM linkedin_leads l JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+            WHERE l.id=$1 AND {_ACCEPTED_SQL}""", payload.lead_id)
+        if not row:
+            raise HTTPException(409, "Draft requires a verified acceptance")
+        if (row["last_sent_at"] and conversation_rules.cooldown_remaining(row["last_sent_at"]) > 0) \
+                or not conversation_rules.in_commercial_window() or conversation_rules.is_disinterest(row["last_inbound"] or ""):
+            raise HTTPException(409, "Conversation guards block draft preparation")
+        last_in = await db.fetchval("SELECT max(sent_at) FROM linkedin_conversations WHERE linkedin_lead_id=$1 AND direction='INBOUND'", payload.lead_id)
+        idem = f"reply:{payload.lead_id}:{last_in.isoformat() if last_in else 'none'}"
+        await db.execute("SELECT pg_advisory_xact_lock(hashtext($1))", idem)
+        existing = await db.fetchval("SELECT id FROM linkedin_activity_log WHERE activity_type='CONVERSATION_DRAFT_PREPARED' AND metadata->>'idempotency_key'=$1", idem)
+        if existing:
+            return {"approval_id": None, "action_state": "AWAITING_MANUAL_ACTION", "sent": False, "replay": True}
+        rec = await db.fetchrow("""
+            INSERT INTO linkedin_approvals(linkedin_lead_id,action_type,draft_message,draft_digest,
+                                           approved,action_state,ai_rationale)
+            VALUES($1,'MESSAGE',$2,$3,NULL,'AWAITING_MANUAL_ACTION',$4) RETURNING id""",
+            payload.lead_id, text, content_digest(text), f"QA · Gemma CT630 + KB · intent={payload.intent}")
+        await db.execute("""
+            INSERT INTO linkedin_activity_log(activity_type,metadata,risk_level,cooldown_triggered)
+            VALUES('CONVERSATION_DRAFT_PREPARED',$1::text::jsonb,'LOW',false)""",
+            json.dumps({"lead_id": str(payload.lead_id), "approval_id": str(rec["id"]), "intent": payload.intent, "idempotency_key": idem}))
+        return {"approval_id": str(rec["id"]), "action_state": "AWAITING_MANUAL_ACTION", "sent": False}
 
 
 app.include_router(router)

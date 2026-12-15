@@ -173,6 +173,7 @@ class RefreshHostTest(unittest.TestCase):
                  json.dumps({"pack": "MOTOR", "query": "(CEO) AND (agencia) AND Barcelona", "icp_roles": "Gerencia"}) + "\n",
                  "1\n"]), \
              unittest.mock.patch.object(hybrid_discovery, "discover_pack", return_value=([], {})), \
+             unittest.mock.patch.object(hybrid_discovery, "dispatch_owner_notifications", return_value=0), \
              unittest.mock.patch.object(hybrid_discovery.Path, "exists", return_value=False), \
              unittest.mock.patch.object(hybrid_discovery.Path, "mkdir"), \
              unittest.mock.patch.object(hybrid_discovery.Path, "write_text"), \
@@ -211,3 +212,21 @@ class RegressionRound19Test(unittest.TestCase):
         rows2 = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Sector servicios", "description": "Agencia en Barcelona"}]
         self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows2), [])
         self.assertFalse(hybrid_discovery._company_matches("Acme", "Beta", "https://acme.wordpress.com"))
+
+
+class EvaDispatchTest(unittest.TestCase):
+    def test_dispatch_marks_delivered_without_exposing_key(self):
+        calls = []
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self): return json.dumps({"notification": {"notification_id": "n-1"}}).encode()
+        with unittest.mock.patch.object(hybrid_discovery.subprocess, "check_output", side_effect=[
+                'AGENT_NOTIFICATIONS_AGENT_KEYS={"mac-ai": "secret-qa"}
+',
+                json.dumps({"id": "11111111-1111-1111-1111-111111111111", "lead_id": "l-1", "intent": "BUYING_INTENT"}) + "\n"]), \
+             unittest.mock.patch.object(hybrid_discovery._OPENER, "open", return_value=Resp()), \
+             unittest.mock.patch.object(hybrid_discovery.subprocess, "run", side_effect=lambda *a, **k: calls.append((a, k))):
+            n = hybrid_discovery.dispatch_owner_notifications()
+        self.assertEqual(n, 1)
+        self.assertEqual(len(calls), 1)

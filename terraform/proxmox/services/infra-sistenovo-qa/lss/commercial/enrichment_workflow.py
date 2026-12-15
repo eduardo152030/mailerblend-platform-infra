@@ -59,10 +59,10 @@ def build(profile: dict | None = None) -> dict:
     http("Enrich with PageSpeed", "../leads/pagespeed-research", "POST", "={{ JSON.stringify({company:$json.company,pack:$json.pack}) }}")
     code("Combine Research Evidence", r"""const lead=$('Split New Acceptances').item.json;
 const places=$('Enrich with Places').item.json||{};
-const psi=$input.first().json||{};
-return [{json:{lead_id:lead.lead_id,lead,evidence:{places,pagespeed:psi,company:lead.company,pack:lead.pack,
+const psi=$input.item.json||{};
+return {json:{lead_id:lead.lead_id,lead,evidence:{places,pagespeed:psi,company:lead.company,pack:lead.pack,
  kb_example:lead.example_message,kb_instructions:lead.instructions,kb_services:lead.services_included,
- signal_hash:places.signal_hash||lead.lead_id}}}];""")
+ signal_hash:places.signal_hash||lead.lead_id}}};""")
     http("Analyze Evidence with CT630", "../inference/analyze", "POST",
          "={{ JSON.stringify({lead_id:$json.lead_id,evidence:$json.evidence}) }}", timeout=435000)
     code("Build Research & Draft Request", r"""const lead=$('Split New Acceptances').item.json;
@@ -71,16 +71,18 @@ if (!draft || draft.length < 20 || /\{nombre\}/.test(draft)) throw Error('Person
 const req={evidence_type:'COMMERCIAL_RESEARCH',evidence_id:$json.place_id||lead.lead_id,signal_hash:$json.signal_hash||lead.lead_id,
  provider:$json.provider||'QA_PLACES_MOCK',model:$json.model||'gemma-4-e4b',qualification_hypothesis:$json.analysis?.hypothesis||'pending_verification',
  draft:$json.analysis?.draft||lead.example_message,evidence_payload:{analysis:$json.analysis||null,kb_instructions:lead.instructions||null}};
-return [{json:{lead_id:lead.lead_id,request:req}}];""")
+return {json:{lead_id:lead.lead_id,request:req}};""")
     http("Save Research & Draft", "../leads/{{ $json.lead_id }}/research-evidence/service", "POST", "={{ JSON.stringify($json.request) }}")
     http("Reply Gate", "conversation-check", "POST", "={{ JSON.stringify({lead_id:$json.lead_id,inbound_text:$json.inbound_text||''}) }}")
     branch("Opportunity Detected?", "={{ $json.notify_owner === true }}")
     http("Request EVA Owner Alert", "owner-notification", "POST", "={{ JSON.stringify({lead_id:$json.lead_id,intent:$json.intent}) }}")
-    code("Prepare Reply Draft", r"""if ($json.action !== 'PREPARE_REPLY') return [];
+    branch("Is Prepared Reply?", "={{ $json.action === 'PREPARE_REPLY' }}")
+    code("Prepare Reply Draft", r"""const gate=$input.item.json;
 const ctx=$('Split Active Conversations').item.json;
-const first=(ctx.inbound_text||'').split(/\s+/)[0]||'';
-const draft='Hola '+first+', gracias por tu respuesta. ¿Qué prioridad tiene hoy la gestión tecnológica en '+(ctx.pack||'vuestra empresa')+'?';
-return [{json:{lead_id:ctx.lead_id,intent:$json.intent||'GENERAL',draft_message:draft}}];""")
+const first=(ctx.full_name||'').split(/\s+/)[0]||'equipo';
+const company=ctx.company||'vuestra empresa';
+const draft='Hola '+first+', gracias por tu respuesta. ¿Qué prioridad tiene hoy la gestión tecnológica en '+company+'?';
+return {json:{lead_id:ctx.lead_id,intent:gate.intent||'GENERAL',draft_message:draft}};""")
     http("Save Reply Draft", "save-conversation-draft", "POST",
          "={{ JSON.stringify({lead_id:$json.lead_id,draft_message:$json.draft_message,intent:$json.intent}) }}")
 
@@ -99,7 +101,9 @@ return [{json:{lead_id:ctx.lead_id,intent:$json.intent||'GENERAL',draft_message:
     chain("Enrich with Places", "Enrich with PageSpeed", "Combine Research Evidence", "Analyze Evidence with CT630", "Build Research & Draft Request", "Save Research & Draft")
     links["Reply Gate"] = {"main": [[{"node": "Opportunity Detected?", "type": "main", "index": 0}]]}
     links["Opportunity Detected?"] = {"main": [[{"node": "Request EVA Owner Alert", "type": "main", "index": 0}],
-                                               [{"node": "Prepare Reply Draft", "type": "main", "index": 0}]]}
+                                               [{"node": "Is Prepared Reply?", "type": "main", "index": 0}]]}
+    links["Request EVA Owner Alert"] = {"main": [[{"node": "Is Prepared Reply?", "type": "main", "index": 0}]]}
+    links["Is Prepared Reply?"] = {"main": [[{"node": "Prepare Reply Draft", "type": "main", "index": 0}]]}
     chain("Prepare Reply Draft", "Save Reply Draft")
     return {"name": "2. Lead Enrichment & Conversation (QA)", "nodes": nodes, "connections": links,
             "settings": {"timezone": "Europe/Madrid"}, "active": False}
