@@ -5,6 +5,7 @@ No LinkedIn requests, no scraping of restricted pages, conservative daily caps.
 """
 import datetime
 import fcntl
+import hashlib
 import html
 import json
 import os
@@ -223,7 +224,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
             continue
         combined = _norm(title + " " + desc)
         head_role = _norm(parts[1]).replace("direccion de ", "director de ").replace("direccion general", "director general") if len(parts) >= 2 else ""
-        if head_role and re.match(r"^(?:executive\s+)?(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa]|adjunt[oa]|ayudante)\b", head_role):
+        if head_role and re.match(r"^(?:executive\s+)?(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior|asistente|assistant|secretari[oa]|adjunt[oa]|ayudante|asesor[oa]|consejer[oa]|colaborador[oa])\b", head_role):
             continue
         if head_role.startswith(("ex ", "former ", "antiguo ", "ex-")):
             continue
@@ -252,9 +253,9 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "en", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell", "informaticos", "informáticos", "informatica", "informática", "tecnologia", "tecnología", "limpieza", "seguridad", "transporte", "construccion", "construcción", "hosteleria", "hostelería", "turismo", "salud", "dental", "medica", "médica", "fisioterapia", "gestoria", "gestoría", "inmobiliaria", "formacion", "formación", "recursos", "humanos", "rrhh", "contabilidad", "laboral", "penal", "civil", "mercantil", "viajes", "turismo", "events", "eventos", "studio", "estudio", "global", "partner", "partners", "ingenieria", "ingeniería", "arquitectura", "arquitecto", "arquitectos", "diseno", "diseño", "auditoria", "auditoría", "energia", "energía", "renovable", "renovables", "traduccion", "traducción"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
-                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
+                            "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad", "servicios", "servicio")
         sector_vocab |= {w for sec in criteria["sectors"] for w in _norm(sec).split()}
         if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in _norm(company).split()):
             continue
@@ -279,8 +280,8 @@ def _query_rotation(criteria: dict, expand_locations: bool, limit: int = 6) -> l
     history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
     last_used = {h["query"]: h["executed_at"] for h in history[-500:]}
     plan = []
-    for loc in locations:
-        for sector in sectors:
+    for sector in sectors:
+        for loc in locations:
             plan.append(f"places:{sector} {loc}")
             for role in short_roles:
                 plan.append(f'site:linkedin.com/in {role} "{sector}" "{loc}"')
@@ -429,7 +430,6 @@ def refresh_host() -> None:
             if prev.get("query") == query and prev.get("criteria_hash") == criteria_hash and bool(prev.get("expand_locations")) == expand:
                 summary.append({"pack": pack, "candidates": 0, "preserved_previous_cache": True, **metrics})
                 continue
-        import hashlib
         payload = {"pack": pack, "query": query, "criteria_hash": criteria_hash, "expand_locations": expand, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"

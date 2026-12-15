@@ -608,7 +608,8 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             if eff_loc and (eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida")
                             or (eff_loc.casefold() != "barcelona" and not cached.get("expand_locations"))):
                 continue
-            if normalize(row["title"]) in ("propietario", "propietaria", "direccion general", "gerencia"):
+            icp_words = [w.strip() for w in re.split(r"[,/]|\s+o\s+", icp_row or "")]
+            if any(normalize(w) == normalize(row["title"]) or normalize(w) in normalize(row["title"]) for w in icp_words if len(w) > 2):
                 role_grp, rest = re.split(r"\s+and\s+", match_query, maxsplit=1, flags=re.I)
                 match_query = f"({row['title']}) AND {rest}"
             if not matches(pack, match_query, row):

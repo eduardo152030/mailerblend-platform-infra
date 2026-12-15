@@ -1,3 +1,6 @@
+import json
+import tempfile
+from pathlib import Path
 import unittest
 from unittest import mock
 import hybrid_discovery
@@ -159,3 +162,21 @@ class RegressionRound15Test(unittest.TestCase):
         rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Solaria | LinkedIn", "description": "CEO de energía renovable en Barcelona"}]
         found = hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (energías renovables) AND Barcelona", rows)
         self.assertEqual(len(found), 1)
+
+
+class RefreshHostTest(unittest.TestCase):
+    def test_refresh_host_end_to_end_with_mocks(self):
+        import io
+        with unittest.mock.patch.object(hybrid_discovery.socket, "gethostname", return_value="infra-sistenovo-qa"), \
+             unittest.mock.patch.object(hybrid_discovery, "_read_env", return_value={"BRAVE_SEARCH_API_KEY": "k"}), \
+             unittest.mock.patch.object(hybrid_discovery.subprocess, "check_output", side_effect=[
+                 json.dumps({"pack": "MOTOR", "query": "(CEO) AND (agencia) AND Barcelona", "icp_roles": "Gerencia"}) + "\n",
+                 "1\n"]), \
+             unittest.mock.patch.object(hybrid_discovery, "discover_pack", return_value=([], {})), \
+             unittest.mock.patch.object(hybrid_discovery, "CACHE_DIR", Path(tempfile.mkdtemp())):
+            with unittest.mock.patch("sys.stdout", new=io.StringIO()):
+                hybrid_discovery.refresh_host()
+
+    def test_traduccion_and_asesora_rejected(self):
+        rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - Asesora del CEO - Servicios de traducción | LinkedIn", "description": "CEO en Barcelona"}]
+        self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [])
