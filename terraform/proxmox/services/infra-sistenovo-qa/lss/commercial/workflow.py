@@ -6,6 +6,9 @@ from pathlib import Path
 import socket
 import sys
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import apply_research_workflow as qa
 
 ROOT = Path(__file__).resolve().parents[1] / "workflows"
@@ -115,20 +118,35 @@ return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
     gate["parameters"]["conditions"]["conditions"][0].update(
         leftValue="={{ $json.pilot === false }}", id="e6306aa2-fef4-4487-ac8f-b0115b38f26a")
     status = deepcopy(nodes[10])
-    status.update(name="CRM pilot status", position=[880, -400], id="7beb2ebd-7a82-48bc-809c-08f739ff6fbe")
+    status.update(name="CRM pilot status", position=[880, -400], id="7beb2ebd-7a82-48bc-809c-08f739ff6fbe", onError="continueRegularOutput")
     nodes.extend([gate, status])
     request(53, "=" + BASE + "people/{{ $json.pack }}")
     nodes[53]["parameters"].update(method="POST", sendQuery=True,
         queryParameters=deepcopy(nodes[42]["parameters"]["queryParameters"]))
     chain(14, 52, 42)
     links[gate["name"]]["main"].append([{"node": status["name"], "type": "main", "index": 0}])
-    chain(53, 15)
+    hybrid = deepcopy(nodes[10])
+    hybrid.update(name="Hybrid Discovery", position=[1120, -400], id="b1c3d5e7-9f21-4a6b-8c3d-2e4f6a8b0c1d")
+    occupied = deepcopy(gate)
+    occupied.update(name="Pilot Slot Occupied?", position=[1040, -400], id="c2d4e6f8-0a32-4b7c-9d4e-3f5a7b9c1d2e")
+    cond = deepcopy(occupied["parameters"]["conditions"]["conditions"][0])
+    cond.update(leftValue="={{ $json.state !== 'WAITING_FOR_PROFILE' }}", id="f730b3b4-2c94-4e6a-9b8c-5d7e9f1a3b5c")
+    occupied["parameters"]["conditions"]["conditions"] = [cond]
+    nodes.append(occupied)
+    nodes.append(hybrid)
+    request(len(nodes) - 1, "=" + BASE + "hybrid-discover/{{ $('Loop Packs').first(1, $runIndex).json.pack }}")
+    nodes[-1]["parameters"]["method"] = "POST"
+    chain(53, len(nodes) - 2)
+    links[occupied["name"]] = {"main": []}
+    hybrid["onError"] = "continueRegularOutput"
+    links[occupied["name"]]["main"] = [[{"node": hybrid["name"], "type": "main", "index": 0}], [{"node": hybrid["name"], "type": "main", "index": 0}]]
+    chain(len(nodes) - 1, 15)
     for i, text in {
         0:"## QA · Tres packs\nFuentes autorizadas → selección y borrador → envío asistido → aceptación → investigación. Piloto CRM o prueba sintética.",
         6:"## Límites CRM\nMáx. 10 solicitudes/día en total entre GUARDIAN, MOTOR y FORTALEZA. Sin investigación antes de aceptar.",
         11:"## Knowledge Base\nCriterios y consulta del pack activo.",
         16:"## Iteración\nContinúa tras guardar la propuesta.",
-        17:"## Descubrimiento\nSelección automática CRM con consentimiento e importación manual. Wikidata desactivado. Sin scraping.",
+        17:"## Descubrimiento híbrido\nGoogle Places + Brave Search + web corporativa pública; CRM con consentimiento e importación manual. Wikidata opt-in. Sin scraping de LinkedIn.",
         25:"## Invitación A/B preaprobada\nPolítica PO 14/12/2026: plantilla A/B/C de invitación queda aprobada automáticamente y lista para Playwright.",
         27:"## Cola Playwright\nRunner visible: Abrir perfil → More → Connect → Add a note → Send → verificar Pendiente → actualizar CRM. Máx. 10/día y 50/semana L–V.",
         31:"## Resultado\nBorrador CRM y revisión humana. Sin actividad de contacto."

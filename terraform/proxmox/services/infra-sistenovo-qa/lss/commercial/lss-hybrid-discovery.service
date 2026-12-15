@@ -1,0 +1,10 @@
+[Unit]
+Description=LSS #433 hybrid discovery refresh (Brave + Google Places)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Nice=10
+TimeoutStartSec=180
+ExecStart=/usr/bin/python3 /opt/lss-qa/commercial/hybrid_discovery.py --refresh

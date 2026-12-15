@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh LSS hybrid discovery cache every 6 hours (conservative caps)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=6h
+Unit=lss-hybrid-discovery.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

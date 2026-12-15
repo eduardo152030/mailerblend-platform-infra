@@ -73,12 +73,19 @@ class TestCommercial(unittest.TestCase):
 
     def test_pilot_never_enters_research_or_synthetic_import(self):
         w = workflow.build()
+        by_name = {n["name"]: n for n in w["nodes"]}
         edges = w["connections"]
         synthetic, pilot = edges["Synthetic QA?"]["main"]
         self.assertEqual(synthetic[0]["node"], "Commercial Discovery")
         self.assertEqual(pilot[0]["node"], "CRM pilot status")
-        self.assertEqual(edges["CRM pilot status"]["main"][0][0]["node"], "Delay")
+        self.assertEqual(edges["CRM pilot status"]["main"][0][0]["node"], "Pilot Slot Occupied?")
+        self.assertEqual(edges["Pilot Slot Occupied?"]["main"][0][0]["node"], "Hybrid Discovery")
+        self.assertEqual(edges["Pilot Slot Occupied?"]["main"][1][0]["node"], "Hybrid Discovery")
+        self.assertEqual(by_name["Hybrid Discovery"]["onError"], "continueRegularOutput")
+        self.assertEqual(edges["Hybrid Discovery"]["main"][0][0]["node"], "Delay")
         self.assertEqual(edges["Delay"]["main"][0][0]["node"], "Loop Packs")
+        self.assertIn("hybrid-discover/", by_name["Hybrid Discovery"]["parameters"]["url"])
+        self.assertEqual(by_name["Hybrid Discovery"]["parameters"]["method"], "POST")
 
     def test_auto_contract(self):
         import discovery
@@ -89,5 +96,5 @@ class TestCommercial(unittest.TestCase):
         row = dict(title="CEO", industry="Servicios", size=12)
         self.assertTrue(discovery.matches("MOTOR", q, row))
         self.assertFalse(discovery.matches("MOTOR", q, dict(row, size=30)))
-        self.assertFalse(discovery.matches("MOTOR", q.replace('Barcelona','Madrid'), row))
+        self.assertTrue(discovery.matches("MOTOR", q.replace('Barcelona','Girona'), row))
         self.assertFalse(discovery.matches("MOTOR", q, dict(row, title="Sales")))

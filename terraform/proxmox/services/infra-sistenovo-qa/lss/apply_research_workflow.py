@@ -15,6 +15,7 @@ N8N = "lss-integrated-qa-n8n-1"
 DATABASE = "lss-integrated-qa-n8n-postgres-1"
 RESEARCH = "LSS — Commercial Discovery and Research"
 REMINDERS = "EVA - Telegram Human Reminders"
+ENRICHMENT = "2. Lead Enrichment & Conversation (QA)"
 NAME = RESEARCH
 FIELDS = ("name", "nodes", "connections", "settings", "active")
 
@@ -198,6 +199,7 @@ def main():
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--rollback", action="store_true", help="Read a pinned private snapshot from stdin")
     parser.add_argument("--qa-e4b", action="store_true")
+    parser.add_argument("--lead-enrichment", action="store_true")
     parser.add_argument("--packs", default="GUARDIAN,MOTOR,FORTALEZA")
     parser.add_argument("--production-profile", type=Path)
     parser.add_argument("--approve-production-sha256")
@@ -209,6 +211,11 @@ def main():
     if workflow.get("name") == REMINDERS:
         NAME = REMINDERS
         TARGET = "LssReminder416v1"
+    elif workflow.get("name") == ENRICHMENT:
+        if not args.lead_enrichment:
+            raise SystemExit("--lead-enrichment required")
+        NAME = ENRICHMENT
+        TARGET = "LssLeadEnrich416v1"
     if (workflow["name"] != NAME or workflow["active"] is not False
             or set(workflow) != set(FIELDS)):
         raise SystemExit("Unexpected Research release")
