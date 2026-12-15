@@ -21,7 +21,7 @@ def build(profile: dict | None = None) -> dict:
     nodes, links = [], {}
 
     def http(name: str, path: str, method: str = "GET", body: str | None = None, timeout: int = 15000) -> dict:
-        params = {"method": method, "url": "=" + BASE + path, "options": {"timeout": timeout,
+        params = {"method": method, "authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth", "url": "=" + BASE + path, "options": {"timeout": timeout,
                   "redirect": {"redirect": {"followRedirects": False}}}}
         if body is not None:
             params.update(sendBody=True, specifyBody="json", jsonBody=body)
@@ -42,24 +42,32 @@ def build(profile: dict | None = None) -> dict:
              "parameters": {"rule": {"interval": [{"field": "cronExpression", "expression": SCHEDULE_CRON}]}}}
     nodes.append(sched)
     http("Get Enrichment Queue", "enrichment-queue")
-    code("Has Accepted Leads?", "const items=$input.first().json.items||[];\nif (!Array.isArray(items)) throw Error('Invalid enrichment queue');\nreturn items.length ? [{json:{count:items.length}}] : [];")
+    code("Has Accepted Leads?", "const items=$input.first().json.items||[];\nif (!Array.isArray(items)) throw Error(\'Invalid enrichment queue\');\nreturn items.length ? [{json:{items}}] : [];")
+    split = {"name": "Split Leads", "type": "n8n-nodes-base.splitOut", "typeVersion": 1,
+             "position": [0, 0], "id": "split-enrich-416", "parameters": {"fieldToSplitOut": "items"}}
+    nodes.append(split)
     http("Conversation Check", "conversation-check", "POST", "={{ JSON.stringify({lead_id:$json.lead_id,inbound_text:$json.inbound_text||''}) }}")
-    code("Prepare Research Evidence", """const q=$('Get Enrichment Queue').first().json;
-const lead=q.items[$runIndex];
+    code("Prepare Research Evidence", """const lead=$input.first().json;
 if (!lead || !lead.accepted_at) throw Error('Acceptance required before research');
 return [{json:{lead, places_body:{company:lead.company,pack:lead.pack}}}];""")
     http("Enrich with Places", "../leads/places-research", "POST", "={{ JSON.stringify($json.places_body) }}")
     http("Analyze Evidence with CT630", "../inference/analyze", "POST", "={{ JSON.stringify({lead_id:$json.lead.lead_id,evidence:$json}) }}", timeout=435000)
     http("Save Research & Draft", "../leads/" + "{{ $json.lead.lead_id }}/research-evidence/service", "POST",
          "={{ JSON.stringify($json.request) }}")
-    code("Notify Owner if Opportunity", "const r=$input.first().json;\nif (r.notify_owner !== true) return [];\nreturn [{json:{action:'NOTIFY_OWNER',lead_id:r.lead_id,intent:r.intent}}];")
+    http("Get Active Conversations", "conversation-queue")
+    code("Split Conversations", "const items=$input.first().json.items||[];\nreturn items.map(x=>({json:x}));")
+    http("Reply Gate", "conversation-check", "POST", "={{ JSON.stringify({lead_id:$json.lead_id,inbound_text:$json.inbound_text||''}) }}")
+    http("Request EVA Owner Alert", "owner-notification", "POST", "={{ JSON.stringify({lead_id:$json.lead_id,intent:$json.intent}) }}")
 
     def chain(*names):
         for left, right in zip(names, names[1:]):
             links[left] = {"main": [[{"node": right, "type": "main", "index": 0}]]}
 
-    chain("Schedule 09-11 & 15-18 Madrid", "Get Enrichment Queue", "Has Accepted Leads?", "Prepare Research Evidence",
-          "Enrich with Places", "Analyze Evidence with CT630", "Save Research & Draft", "Conversation Check", "Notify Owner if Opportunity")
+    chain("Schedule 09-11 & 15-18 Madrid", "Get Enrichment Queue", "Has Accepted Leads?", "Split Leads", "Prepare Research Evidence",
+          "Enrich with Places", "Analyze Evidence with CT630", "Save Research & Draft")
+    links["Schedule 09-11 & 15-18 Madrid"]["main"].append([{"node": "Get Active Conversations", "type": "main", "index": 0}])
+    chain("Get Active Conversations", "Split Conversations", "Reply Gate")
+    links["Reply Gate"] = {"main": [[{"node": "Request EVA Owner Alert", "type": "main", "index": 0}]]}
     return {
         "name": "2. Lead Enrichment & Conversation (QA)",
         "nodes": nodes,

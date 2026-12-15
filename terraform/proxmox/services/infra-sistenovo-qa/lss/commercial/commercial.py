@@ -669,6 +669,8 @@ class ConversationCheck(BaseModel):
 
 _ACCEPTED_SQL = """
     l.accepted_at IS NOT NULL AND s.relationship_status IN ('ACCEPTED','REPLIED')
+    AND s.manual_action_status <> 'STOPPED' AND s.qualification_status <> 'DISQUALIFIED'
+    AND l.canonical_url NOT LIKE '%/lss-%' AND l.canonical_url NOT LIKE '%/lss-research-synthetic-%' 
     AND EXISTS (
       SELECT FROM linkedin_action_events sent
       JOIN linkedin_action_events acc ON acc.linkedin_lead_id=sent.linkedin_lead_id
@@ -732,6 +734,51 @@ async def conversation_check(payload: ConversationCheck, db=Depends(get_db)):
     intent = conversation_rules.has_buying_intent(payload.inbound_text)
     return {"lead_id": str(payload.lead_id), "action": "PREPARE_REPLY",
             "intent": "BUYING_INTENT" if intent else "GENERAL", "notify_owner": intent}
+
+
+@router.get("/conversation-queue")
+async def conversation_queue(db=Depends(get_db)):
+    """Accepted leads awaiting reply/follow-up, independent of research_depth."""
+    rows = await db.fetch(f"""
+        SELECT DISTINCT l.id AS lead_id, l.pack_candidate AS pack,
+               (SELECT c.message_text FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id
+                AND c.direction='INBOUND' ORDER BY c.sent_at DESC LIMIT 1) AS last_inbound,
+               (SELECT max(c.sent_at) FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id) AS last_sent_at
+        FROM linkedin_leads l JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE {_ACCEPTED_SQL}
+          AND (s.relationship_status='REPLIED' OR EXISTS (
+              SELECT FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id AND c.requires_response IS TRUE))
+        ORDER BY l.id LIMIT 5""")
+    items = []
+    for r in rows:
+        wait = conversation_rules.cooldown_remaining(r["last_sent_at"])
+        items.append({"lead_id": str(r["lead_id"]), "pack": r["pack"],
+                      "inbound_text": r["last_inbound"] or "", "wait_seconds": wait})
+    return {"items": items, "count": len(items), "in_window": conversation_rules.in_commercial_window()}
+
+
+class OwnerNotification(BaseModel):
+    lead_id: UUID
+    intent: str = "BUYING_INTENT"
+
+
+@router.post("/owner-notification")
+async def owner_notification(payload: OwnerNotification, db=Depends(get_db)):
+    """Record a durable, idempotent owner-alert request for EVA dispatch from the QA host."""
+    row = await db.fetchrow(f"""
+        SELECT l.id FROM linkedin_leads l JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE l.id=$1 AND {_ACCEPTED_SQL}""", payload.lead_id)
+    if not row:
+        raise HTTPException(409, "Owner notification requires a verified acceptance")
+    key = f"owner-alert:{payload.lead_id}:{payload.intent}"
+    existing = await db.fetchval("SELECT id FROM linkedin_activity_log WHERE metadata->>'idempotency_key'=$1", key)
+    if existing:
+        return {"id": str(existing), "replay": True}
+    rec = await db.fetchrow("""
+        INSERT INTO linkedin_activity_log(activity_type,metadata,risk_level,cooldown_triggered)
+        VALUES('OWNER_NOTIFICATION_REQUESTED',$1::text::jsonb,'MEDIUM',false) RETURNING id""",
+        json.dumps({"idempotency_key": key, "lead_id": str(payload.lead_id), "intent": payload.intent, "state": "PENDING_EVA"}))
+    return {"id": str(rec["id"]), "replay": False}
 
 
 app.include_router(router)

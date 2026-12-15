@@ -1,5 +1,6 @@
 """Deterministic conversation guards for Lead Enrichment & Conversation (QA)."""
 import datetime
+import math
 import re
 import unicodedata
 from zoneinfo import ZoneInfo
@@ -37,7 +38,7 @@ def cooldown_remaining(last_message_at: datetime.datetime | None, now: datetime.
     current = (now or datetime.datetime.now(datetime.timezone.utc)).astimezone(datetime.timezone.utc)
     elapsed = current - last_message_at.astimezone(datetime.timezone.utc)
     remaining = MIN_REPLY_GAP - elapsed
-    return max(0, int(remaining.total_seconds()))
+    return max(0, math.ceil(remaining.total_seconds()))
 
 
 def is_disinterest(text: str) -> bool:

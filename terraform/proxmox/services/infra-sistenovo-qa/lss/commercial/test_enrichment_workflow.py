@@ -19,7 +19,12 @@ class EnrichmentWorkflowTest(unittest.TestCase):
         urls = [n["parameters"]["url"] for n in w["nodes"] if n["type"].endswith("httpRequest")]
         self.assertIn("enrichment-queue", urls[0])
         self.assertTrue(any("conversation-check" in u for u in urls))
-        self.assertEqual(len(w["nodes"]), 9)
+        self.assertTrue(any("conversation-queue" in u for u in urls))
+        self.assertTrue(any("owner-notification" in u for u in urls))
+        for n in w["nodes"]:
+            if n["type"].endswith("httpRequest"):
+                self.assertEqual(n["parameters"]["genericAuthType"], "httpHeaderAuth")
+        self.assertTrue(any(n["type"].endswith("splitOut") for n in w["nodes"]))
 
 
 if __name__ == "__main__":

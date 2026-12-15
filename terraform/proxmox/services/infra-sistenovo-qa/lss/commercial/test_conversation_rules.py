@@ -18,6 +18,7 @@ class ConversationRulesTest(unittest.TestCase):
         now = datetime.datetime(2026, 12, 15, 9, 0, tzinfo=datetime.timezone.utc)
         self.assertEqual(cr.cooldown_remaining(None, now), 0)
         self.assertEqual(cr.cooldown_remaining(now - datetime.timedelta(minutes=4, seconds=50), now), 10)
+        self.assertEqual(cr.cooldown_remaining(now - datetime.timedelta(minutes=4, seconds=59, milliseconds=900), now), 1)
         self.assertEqual(cr.cooldown_remaining(now - datetime.timedelta(minutes=5), now), 0)
 
     def test_disinterest_and_intent(self):
