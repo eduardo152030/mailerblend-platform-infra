@@ -1,6 +1,7 @@
 """QA-only service contract. Human decisions stay on the authenticated CRM UI."""
 import datetime
 import os
+import re
 import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -487,7 +488,7 @@ async def attended_queue(limit: int = 3, db=Depends(get_db)):
         JOIN linkedin_leads l ON l.id=p.linkedin_lead_id
         JOIN linkedin_import_batches b ON b.id=l.created_import_batch_id
         JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
-        WHERE b.idempotency_key LIKE 'pilot416-%'
+        WHERE (b.idempotency_key LIKE 'pilot416-%' OR b.idempotency_key LIKE 'hybrid416-%')
           AND l.canonical_url LIKE 'https://www.linkedin.com/in/%' AND l.canonical_url NOT LIKE '%/lss-%'
           AND p.approved AND p.action_type='INVITE' AND p.action_state='AWAITING_MANUAL_ACTION'
           AND s.relationship_status='NONE' AND s.manual_action_status='AWAITING_MANUAL_ACTION'
@@ -561,6 +562,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
             WHERE l.pack_candidate IN ('GUARDIAN','MOTOR','FORTALEZA')
               AND s.relationship_status='NONE' AND s.qualification_status<>'DISQUALIFIED'
+              AND l.lead_score >= 50 AND l.company IS NOT NULL AND l.title IS NOT NULL
               AND NOT EXISTS (SELECT FROM linkedin_action_events e WHERE e.linkedin_lead_id=l.id
                   AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
                   AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""")
@@ -589,7 +591,12 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         found, metrics = cached.get("candidates", [])[:5], cached.get("metrics", {})
         blocked = await exclusions(db)
         for row in found:
-            if not matches(pack, ctx["query"], row):
+            if not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k].strip()
+                                                    for k in ("full_name", "title", "company", "industry", "linkedin_url", "source")):
+                continue
+            eff_loc = (re.findall(r'"([^"]+)"$', row.get("effective_query", "")) or [None])[0]
+            match_query = ctx["query"].rsplit(" AND ", 1)[0] + " AND " + eff_loc if eff_loc else ctx["query"]
+            if not matches(pack, match_query, row):
                 continue
             try:
                 url = canonical_linkedin_url(row["linkedin_url"])
@@ -623,9 +630,11 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}",
                                 provenance=f"Hybrid · Brave Search + Google Places · {row['corporate_url'] or 'web pública'}")
             return {"pack": pack, "state": "DISCOVERED", "lead_id": str(item["id"]), "variant": variant,
-                    "source": row["source"], "metrics": metrics, "reserve": reserve + 1, "target_reserve": target_reserve}
+                    "source": row["source"], "metrics": metrics, "reserve": reserve + 1, "target_reserve": target_reserve,
+                    "needs_replenishment": (reserve + 1) < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}
         return {"pack": pack, "state": "NO_MATCH", "candidates_evaluated": len(found), "metrics": metrics,
-                "reserve": reserve, "target_reserve": target_reserve}
+                "reserve": reserve, "target_reserve": target_reserve,
+                "needs_replenishment": reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}
 
 
 app.include_router(router)

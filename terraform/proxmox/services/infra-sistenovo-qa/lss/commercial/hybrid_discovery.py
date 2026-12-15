@@ -36,7 +36,7 @@ COMPANY_STOPWORDS = {
     "socio fundador", "socia fundadora", "logistics director", "director de logistica",
     "director", "directora", "ceo", "coo", "gerente", "fundador", "fundadora", "autónomo",
     "clínica", "clinica", "consultoría", "consultoria", "asesoría", "asesoria", "ecommerce",
-    "marketing", "publicidad", "software", "bufete", "empresa",
+    "marketing", "publicidad", "software", "bufete", "empresa", "pyme", "pymes", "sme", "smes",
 }
 LINKEDIN_RE = re.compile(r"^/in/([a-zA-Z0-9._%~-]{2,100})/?$")
 
@@ -221,7 +221,12 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not name or _norm(name.split()[0]) in {"el", "la", "los", "las", "nuestro", "nuestra", "equipo", "abogada", "ceo", "founder"}:
             continue
         combined = _norm(title + " " + desc)
-        role = next((r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
+        head_role = _norm(parts[1]) if len(parts) >= 2 else ""
+        if head_role and re.search(r"\b(analista|asociad[oa]|tecnic[oa]|especialista|becari[oa]|junior)\b", head_role) \
+                and not any(re.search(r"\b" + re.escape(_norm(r)) + r"\b", head_role) for r in roles):
+            continue
+        role = next((r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", _norm(title))), None) or next(
+            (r for r in roles if re.search(r"\b" + re.escape(_norm(r)) + r"\b", combined)), None)
         if not role:
             continue
         synonyms = {
@@ -241,7 +246,7 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        if not company:
+        if not company or _norm(company) in {_norm(x) for x in criteria["sectors"]}:
             continue
         results.append({
             "full_name": name, "title": role.capitalize(), "company": company,
@@ -253,20 +258,20 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
 
 
 def _query_rotation(criteria: dict, expand_locations: bool) -> list[str]:
-    """Build dynamic role x sector x location queries from KB, least-recently-used first."""
-    short_roles = [r for r in criteria["roles"] if len(r.split()) <= 2] or ["CEO"]
-    sectors = criteria["sectors"][:3] or ["servicios"]
+    """Build dynamic Brave + Places queries from KB, least-recently-used first."""
+    short_roles = [f'"{r}"' if len(r.split()) > 1 else r for r in criteria["roles"]] or ["CEO"]
+    sectors = criteria["sectors"] or ["servicios"]
     locations = [criteria["location"]] if not expand_locations else ["Barcelona", "Girona", "Tarragona", "Lleida"]
     history = json.loads(QUERY_HISTORY.read_text(encoding="utf-8")) if QUERY_HISTORY.exists() else []
     last_used = {h["query"]: h["executed_at"] for h in history[-500:]}
     plan = []
     for loc in locations:
-        for role in short_roles[:4]:
-            for sector in sectors:
-                q = f'site:linkedin.com/in "{role}" "{sector}" "{loc}"'
-                plan.append((last_used.get(q, ""), q))
-    plan.sort(key=lambda x: x[0])
-    return [q for _, q in plan[:6]]
+        for sector in sectors:
+            plan.append(f"places:{sector} {loc}")
+            for role in short_roles:
+                plan.append(f'site:linkedin.com/in {role} "{sector}" "{loc}"')
+    plan.sort(key=lambda q: last_used.get(q, ""))
+    return plan[:6]
 
 
 def _record_queries(queries: list[str]) -> None:
@@ -280,10 +285,11 @@ def _record_queries(queries: list[str]) -> None:
 
 
 def _company_matches(candidate_company: str, place_name: str, place_url: str) -> bool:
-    cc = _norm(candidate_company)
-    pn = _norm(place_name)
+    def _clean(v: str) -> str:
+        return re.sub(r"\s+(sl|sa|slp|sccl|sociedad limitada|s\.l\.?|s\.a\.?)$", "", _norm(v)).strip()
+    cc, pn = _clean(candidate_company), _clean(place_name)
     domain = _norm(urlsplit(place_url or "").hostname or "").replace("www.", "").split(".")[0]
-    return (len(cc) >= 4 and (cc in pn or pn in cc)) or (len(domain) >= 4 and domain in cc.replace(" ", ""))
+    return cc == pn or (len(domain) >= 4 and domain in cc.replace(" ", ""))
 
 
 def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
@@ -294,38 +300,43 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
     plan = _query_rotation(criteria, expand_locations)
     executed = []
     candidates = []
+    places_done = False
     for bq in plan:
         if candidates:
             break
+        if bq.startswith("places:"):
+            if places_done or not google_key:
+                continue
+            places_done = True
+            sector_part, _, loc_part = bq[len("places:"):].partition(" ")
+            places, ext, _ = places_search({"sectors": [sector_part], "location": loc_part}, google_key)
+            if ext:
+                executed.append(bq)
+            metrics["places_calls" if ext else "cache_hits"] += 1
+            for place in places[:3]:
+                cname = place.get("displayName", {}).get("text", "").split("|")[0].strip()
+                pweb = place.get("websiteUri", "")
+                site = urlsplit(pweb)
+                if not cname or not site.hostname or any(b in site.hostname for b in ("facebook", "instagram", "google")):
+                    continue
+                lq = f'site:linkedin.com/in "{cname}" "{loc_part}"'
+                extra, ext = brave_search(lq, brave_key, count=3)
+                if ext:
+                    executed.append(lq)
+                metrics["brave_queries" if ext else "cache_hits"] += 1
+                for item in extract_candidates(pack, query, extra, effective_query=lq):
+                    if _company_matches(item["company"], cname, pweb):
+                        item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
+                                    corporate_url=pweb if pweb.startswith("https://") else "")
+                        candidates.append(item)
+                if candidates:
+                    break
+            continue
         rows, ext = brave_search(bq, brave_key, count=10)
         if ext:
             executed.append(bq)
         metrics["brave_queries" if ext else "cache_hits"] += 1
         candidates = extract_candidates(pack, query, rows, effective_query=bq)
-    if not candidates:
-        places, ext, pterm = places_search(criteria, google_key, expand_locations) if google_key else ([], False, "")
-        if ext and pterm:
-            executed.append("places:" + pterm)
-        metrics["places_calls" if ext else "cache_hits"] += 1 if google_key else 0
-        for place in places[:3]:
-            cname = place.get("displayName", {}).get("text", "").split("|")[0].strip()
-            pweb = place.get("websiteUri", "")
-            site = urlsplit(pweb)
-            if not cname or not site.hostname or any(b in site.hostname for b in ("facebook", "instagram", "google")):
-                continue
-            bq = f'site:linkedin.com/in "{cname}" "{criteria["location"]}"'
-            extra, ext = brave_search(bq, brave_key, count=3)
-            if ext:
-                executed.append(bq)
-            metrics["brave_queries" if ext else "cache_hits"] += 1
-            for item in extract_candidates(pack, query, extra, effective_query=bq):
-                # Only link the Place evidence when the company identity genuinely matches.
-                if _company_matches(item["company"], cname, pweb):
-                    item.update(source="GOOGLE_PLACES+BRAVE_SEARCH", place_id=place.get("id"),
-                                corporate_url=pweb if pweb.startswith("https://") else "")
-                    candidates.append(item)
-            if candidates:
-                break
     _record_queries(executed)
     return candidates[:3], metrics
 
@@ -362,7 +373,11 @@ def refresh_host() -> None:
                      AND e.event_type IN ('USER_REPORTED_SENT','EXTERNALLY_VERIFIED_SENT')
                      AND NOT EXISTS (SELECT FROM linkedin_action_events c WHERE c.supersedes_event_id=e.id))""",
         text=True).strip()
-    expand = int(reserve_row or "0") < int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20"))
+    reserve = int(reserve_row or "0")
+    if reserve >= int(os.getenv("LSS_RESERVE_TARGET", "100")):
+        print(json.dumps({"state": "RESERVE_TARGET_REACHED", "reserve": reserve}))
+        return
+    expand = reserve < int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20"))
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     summary = []
     for line in rows.splitlines():
