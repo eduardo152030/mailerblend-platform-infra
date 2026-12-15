@@ -419,11 +419,12 @@ def dispatch_owner_notifications() -> int:
                                                "X-Agent-Name": "mac-ai"}), timeout=15) as resp:
                 body = json.loads(resp.read())
             nid = (body.get("notification") or body).get("notification_id", "")
+            patch = json.dumps({"state": "DELIVERED_EVA", "notification_id": nid})
             subprocess.run([
                 "docker", "exec", "-i", "lss-integrated-qa-crm-postgres-1", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
-                "-U", "postgres", "-d", "lss_crm_qa", "-c",
-                f"UPDATE linkedin_activity_log SET metadata=metadata||'{{"state":"DELIVERED_EVA","notification_id":"{nid}"}}'::jsonb WHERE id='{item["id"]}'",
-            ], check=True, stdout=subprocess.DEVNULL)
+                "-U", "postgres", "-d", "lss_crm_qa", "-v", "aid=" + item["id"], "-v", "patch=" + patch,
+            ], input="UPDATE linkedin_activity_log SET metadata=metadata||:'patch'::jsonb WHERE id=:'aid'::uuid;",
+                text=True, check=True, stdout=subprocess.DEVNULL)
             delivered += 1
         except Exception:
             continue
