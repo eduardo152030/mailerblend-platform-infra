@@ -124,3 +124,11 @@ class RegressionRound8Test(unittest.TestCase):
     def test_matches_rejects_unapproved_city(self):
         from discovery import matches
         self.assertFalse(matches("MOTOR", "(CEO) AND (servicios) AND Madrid", {"title": "CEO", "industry": "servicios", "size": 12}))
+
+
+class RegressionRound10Test(unittest.TestCase):
+    def test_adjunta_ceo_and_servicios_limpieza_rejected(self):
+        q = "(CEO) AND (agencia OR servicios) AND Barcelona"
+        for title in ("Ana Pérez - Adjunta al CEO - Acme | LinkedIn", "Ana Pérez - CEO - Servicios de limpieza | LinkedIn"):
+            rows = [{"url": "https://linkedin.com/in/ana-perez", "title": title, "description": "Agencia en Barcelona"}]
+            self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", q, rows), [], title)

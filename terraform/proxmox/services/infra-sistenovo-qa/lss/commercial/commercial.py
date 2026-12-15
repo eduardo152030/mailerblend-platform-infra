@@ -588,7 +588,10 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
         except (ValueError, KeyError, TypeError):
             raise HTTPException(503, "Invalid hybrid discovery cache") from None
         now_utc = datetime.datetime.now(datetime.timezone.utc)
-        if (cached.get("pack") != pack or cached.get("query") != ctx["query"]
+        icp_row = await db.fetchval("SELECT content->'decision_maker'->>'title' FROM linkedin_knowledge_base WHERE target_pack=$1 AND category='ICP_DEFINITION' AND subcategory='SISTENOVO_416' AND is_active LIMIT 1", pack)
+        import hashlib
+        expected_hash = hashlib.sha256((ctx["query"] + "|" + (icp_row or "")).encode()).hexdigest()[:16]
+        if (cached.get("pack") != pack or cached.get("query") != ctx["query"] or cached.get("criteria_hash") != expected_hash
                 or (cached.get("expand_locations") and reserve >= int(os.getenv("LSS_RESERVE_EXPAND_BELOW", "20")))
                 or not isinstance(cached.get("candidates"), list) or not isinstance(cached.get("metrics"), dict)
                 or refreshed.tzinfo is None
@@ -604,7 +607,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
             if eff_loc and eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida"):
                 continue
-            if normalize(row["title"]) in ("propietario", "propietaria", "direccion general"):
+            if normalize(row["title"]) in ("propietario", "propietaria", "direccion general", "gerencia"):
                 role_grp, rest = re.split(r"\s+and\s+", match_query, maxsplit=1, flags=re.I)
                 match_query = f"({row['title']}) AND {rest}"
             if not matches(pack, match_query, row):
@@ -642,7 +645,7 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
                 continue
             item = dict(data, id=UUID(receipt["imported_ids"][0]), pack=pack)
             await save_proposal(db, item, "INVITE", f"S416_{pack}_{variant}",
-                                provenance=f"Hybrid · Brave Search + Google Places · {row.get('corporate_url') or 'web pública'}")
+                                provenance=f"Hybrid · {row['source']} · {row.get('corporate_url') or 'web pública'}")
             return {"pack": pack, "state": "DISCOVERED", "lead_id": str(item["id"]), "variant": variant,
                     "source": row["source"], "metrics": metrics, "reserve": reserve + 1, "target_reserve": target_reserve,
                     "needs_replenishment": (reserve + 1) < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50"))}

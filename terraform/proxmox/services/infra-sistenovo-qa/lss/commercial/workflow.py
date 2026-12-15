@@ -134,7 +134,7 @@ return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
     occupied["parameters"]["conditions"]["conditions"] = [cond]
     nodes.append(occupied)
     nodes.append(hybrid)
-    request(len(nodes) - 1, "=" + BASE + "hybrid-discover/{{ $json.pack }}")
+    request(len(nodes) - 1, "=" + BASE + "hybrid-discover/{{ $('Loop Packs').first(1, $runIndex).json.pack }}")
     nodes[-1]["parameters"]["method"] = "POST"
     chain(53, len(nodes) - 2)
     links[occupied["name"]] = {"main": []}
