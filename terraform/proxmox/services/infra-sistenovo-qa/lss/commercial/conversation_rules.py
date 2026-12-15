@@ -21,7 +21,8 @@ BUYING_INTENT_PATTERNS = (
 
 
 def _norm(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", (text or "").casefold()) if not unicodedata.combining(c))
+    norm = "".join(c for c in unicodedata.normalize("NFD", (text or "").casefold()) if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", norm))
 
 
 def in_commercial_window(now: datetime.datetime | None = None) -> bool:
@@ -48,4 +49,6 @@ def is_disinterest(text: str) -> bool:
 
 def has_buying_intent(text: str) -> bool:
     norm = _norm(text)
+    if is_disinterest(text) or re.search(r"\b(no quiero|no necesitamos|no nos hace falta|pasamos de|sin reunion)", norm):
+        return False
     return any(re.search(p, norm) for p in BUYING_INTENT_PATTERNS)

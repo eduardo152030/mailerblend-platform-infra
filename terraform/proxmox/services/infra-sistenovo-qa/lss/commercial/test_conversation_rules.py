@@ -31,3 +31,10 @@ class ConversationRulesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NegationTest(unittest.TestCase):
+    def test_no_gracias_no_reunion_is_disinterest_not_intent(self):
+        text = "No, gracias. No quiero una reunión"
+        self.assertTrue(cr.is_disinterest(text))
+        self.assertFalse(cr.has_buying_intent(text))

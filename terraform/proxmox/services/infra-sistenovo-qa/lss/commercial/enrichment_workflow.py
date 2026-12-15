@@ -57,12 +57,18 @@ def build(profile: dict | None = None) -> dict:
     branch("Is New Acceptance?", "={{ $json.accepted_at !== undefined }}")
     http("Enrich with Places", "../leads/places-research", "POST", "={{ JSON.stringify({company:$json.company,pack:$json.pack}) }}")
     http("Enrich with PageSpeed", "../leads/pagespeed-research", "POST", "={{ JSON.stringify({company:$json.company,pack:$json.pack}) }}")
+    code("Combine Research Evidence", r"""const lead=$('Split New Acceptances').item.json;
+const places=$('Enrich with Places').item.json||{};
+const psi=$input.first().json||{};
+return [{json:{lead_id:lead.lead_id,lead,evidence:{places,pagespeed:psi,company:lead.company,pack:lead.pack,
+ kb_example:lead.example_message,kb_instructions:lead.instructions,kb_services:lead.services_included,
+ signal_hash:places.signal_hash||lead.lead_id}}}];""")
     http("Analyze Evidence with CT630", "../inference/analyze", "POST",
-         "={{ JSON.stringify({lead_id:$(\"Split New Acceptances\").item.json.lead_id,evidence:$json}) }}", timeout=435000)
+         "={{ JSON.stringify({lead_id:$json.lead_id,evidence:$json.evidence}) }}", timeout=435000)
     code("Build Research & Draft Request", r"""const lead=$('Split New Acceptances').item.json;
 if (!lead.accepted_at) throw Error('Acceptance required');
 const req={evidence_type:'COMMERCIAL_RESEARCH',evidence_id:$json.place_id||lead.lead_id,signal_hash:$json.signal_hash||lead.lead_id,
- provider:'QA_PLACES_MOCK',model:$json.model||'gemma-4-e4b',qualification_hypothesis:$json.analysis?.hypothesis||'pending_verification',
+ provider:$json.provider||'QA_PLACES_MOCK',model:$json.model||'gemma-4-e4b',qualification_hypothesis:$json.analysis?.hypothesis||'pending_verification',
  draft:$json.analysis?.draft||lead.example_message,evidence_payload:{analysis:$json.analysis||null,kb_instructions:lead.instructions||null}};
 return [{json:{lead_id:lead.lead_id,request:req}}];""")
     http("Save Research & Draft", "../leads/{{ $json.lead_id }}/research-evidence/service", "POST", "={{ JSON.stringify($json.request) }}")
@@ -70,23 +76,29 @@ return [{json:{lead_id:lead.lead_id,request:req}}];""")
     branch("Opportunity Detected?", "={{ $json.notify_owner === true }}")
     http("Request EVA Owner Alert", "owner-notification", "POST", "={{ JSON.stringify({lead_id:$json.lead_id,intent:$json.intent}) }}")
     code("Prepare Reply Draft", r"""if ($json.action !== 'PREPARE_REPLY') return [];
-return [{json:{lead_id:$json.lead_id,action:'DRAFT_REPLY_FOR_HUMAN_REVIEW',sent:false}}];""")
+const ctx=$('Split Active Conversations').item.json;
+const first=(ctx.inbound_text||'').split(/\s+/)[0]||'';
+const draft='Hola '+first+', gracias por tu respuesta. ¿Qué prioridad tiene hoy la gestión tecnológica en '+(ctx.pack||'vuestra empresa')+'?';
+return [{json:{lead_id:ctx.lead_id,intent:$json.intent||'GENERAL',draft_message:draft}}];""")
+    http("Save Reply Draft", "save-conversation-draft", "POST",
+         "={{ JSON.stringify({lead_id:$json.lead_id,draft_message:$json.draft_message,intent:$json.intent}) }}")
 
     def chain(*names):
         for left, right in zip(names, names[1:]):
             links[left] = {"main": [[{"node": right, "type": "main", "index": 0}]]}
 
-    links["Schedule 09-11 & 15-18 Madrid"] = {"main": [[{"node": "Get Enrichment Queue", "type": "main", "index": 0}],
-                                                      [{"node": "Get Active Conversations", "type": "main", "index": 0}]]}
+    links["Schedule 09-11 & 15-18 Madrid"] = {"main": [[{"node": "Get Enrichment Queue", "type": "main", "index": 0},
+                                                      {"node": "Get Active Conversations", "type": "main", "index": 0}]]}
     chain("Get Enrichment Queue", "Split New Acceptances", "Merge Queues")
-    chain("Get Active Conversations", "Split Active Conversations", "Merge Queues")
+    links["Split Active Conversations"] = {"main": [[{"node": "Merge Queues", "type": "main", "index": 1}]]}
     links["Merge Queues"] = {"main": [[{"node": "Is New Acceptance?", "type": "main", "index": 0}]]}
     links["Is New Acceptance?"] = {"main": [[{"node": "Enrich with Places", "type": "main", "index": 0}],
                                             [{"node": "Reply Gate", "type": "main", "index": 0}]]}
-    chain("Enrich with Places", "Enrich with PageSpeed", "Analyze Evidence with CT630", "Build Research & Draft Request", "Save Research & Draft")
+    chain("Enrich with Places", "Enrich with PageSpeed", "Combine Research Evidence", "Analyze Evidence with CT630", "Build Research & Draft Request", "Save Research & Draft")
     links["Reply Gate"] = {"main": [[{"node": "Opportunity Detected?", "type": "main", "index": 0}]]}
     links["Opportunity Detected?"] = {"main": [[{"node": "Request EVA Owner Alert", "type": "main", "index": 0}],
                                                [{"node": "Prepare Reply Draft", "type": "main", "index": 0}]]}
+    chain("Prepare Reply Draft", "Save Reply Draft")
     return {"name": "2. Lead Enrichment & Conversation (QA)", "nodes": nodes, "connections": links,
             "settings": {"timezone": "Europe/Madrid"}, "active": False}
 

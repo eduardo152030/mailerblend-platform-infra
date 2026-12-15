@@ -750,7 +750,9 @@ async def conversation_queue(db=Depends(get_db)):
               SELECT FROM linkedin_conversations c WHERE c.linkedin_lead_id=l.id AND c.direction='INBOUND'
                 AND c.sent_at > COALESCE((SELECT max(c2.sent_at) FROM linkedin_conversations c2
                     WHERE c2.linkedin_lead_id=l.id AND c2.direction='OUTBOUND'), '-infinity'::timestamptz))
-        ORDER BY l.id LIMIT 5""")
+        ORDER BY COALESCE((SELECT max(a.executed_at) FROM linkedin_activity_log a
+              WHERE a.activity_type='CONVERSATION_DRAFT_PREPARED' AND a.metadata->>'lead_id'=l.id::text),
+              '-infinity'::timestamptz) ASC LIMIT 5""")
     items = []
     for r in rows:
         wait = conversation_rules.cooldown_remaining(r["last_sent_at"])
@@ -781,6 +783,36 @@ async def owner_notification(payload: OwnerNotification, db=Depends(get_db)):
         VALUES('OWNER_NOTIFICATION_REQUESTED',$1::text::jsonb,'MEDIUM',false) RETURNING id""",
         json.dumps({"idempotency_key": key, "lead_id": str(payload.lead_id), "intent": payload.intent, "state": "PENDING_EVA"}))
     return {"id": str(rec["id"]), "replay": False}
+
+
+class ConversationDraft(BaseModel):
+    lead_id: UUID
+    draft_message: str
+    intent: str = "GENERAL"
+
+
+@router.post("/save-conversation-draft")
+async def save_conversation_draft(payload: ConversationDraft, db=Depends(get_db)):
+    """Persist a post-acceptance message draft for human review (never auto-sent)."""
+    text = payload.draft_message.strip()
+    if not (10 <= len(text) <= 2000) or "{" in text:
+        raise HTTPException(422, "Invalid draft message")
+    row = await db.fetchrow(f"""
+        SELECT l.id, l.pack_candidate AS pack FROM linkedin_leads l
+        JOIN linkedin_lead_lifecycle s ON s.linkedin_lead_id=l.id
+        WHERE l.id=$1 AND {_ACCEPTED_SQL}""", payload.lead_id)
+    if not row:
+        raise HTTPException(409, "Draft requires a verified acceptance")
+    rec = await db.fetchrow("""
+        INSERT INTO linkedin_approvals(linkedin_lead_id,action_type,draft_message,draft_digest,
+                                       approved,action_state,ai_rationale)
+        VALUES($1,'MESSAGE',$2,$3,NULL,'AWAITING_MANUAL_ACTION',$4) RETURNING id""",
+        payload.lead_id, text, content_digest(text), f"QA · Gemma CT630 + KB · intent={payload.intent}")
+    await db.execute("""
+        INSERT INTO linkedin_activity_log(activity_type,metadata,risk_level,cooldown_triggered)
+        VALUES('CONVERSATION_DRAFT_PREPARED',$1::text::jsonb,'LOW',false)""",
+        json.dumps({"lead_id": str(payload.lead_id), "approval_id": str(rec["id"]), "intent": payload.intent}))
+    return {"approval_id": str(rec["id"]), "action_state": "AWAITING_MANUAL_ACTION", "sent": False}
 
 
 app.include_router(router)
