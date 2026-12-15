@@ -105,3 +105,10 @@ class GenericPrefixCompanyTest(unittest.TestCase):
         rows = [{"url": "https://linkedin.com/in/ana-perez", "title": "Ana Pérez - CEO - Agencia de viajes | LinkedIn",
                  "description": "CEO en Barcelona"}]
         self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (agencia OR servicios) AND Barcelona", rows), [])
+
+
+class GenericLocationCompanyTest(unittest.TestCase):
+    def test_servicios_financieros_and_barcelona_rejected(self):
+        for company in ("Servicios financieros", "Barcelona"):
+            rows = [{"url": "https://linkedin.com/in/ana-perez", "title": f"Ana Pérez - CEO - {company} | LinkedIn", "description": "CEO en Barcelona"}]
+            self.assertEqual(hybrid_discovery.extract_candidates("MOTOR", "(CEO) AND (servicios) AND Barcelona", rows), [], company)

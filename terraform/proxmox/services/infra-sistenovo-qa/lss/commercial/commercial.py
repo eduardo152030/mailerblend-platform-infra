@@ -603,8 +603,10 @@ async def hybrid_discover(pack: Pack, db=Depends(get_db)):
             match_query = re.split(r"\s+and\s+", ctx["query"], flags=re.I)[0] + " AND " + re.split(r"\s+and\s+", ctx["query"], flags=re.I)[1] + " AND " + eff_loc if eff_loc and len(re.split(r"\s+and\s+", ctx["query"], flags=re.I)) == 3 else ctx["query"]
             if eff_loc and eff_loc.casefold() not in ("barcelona", "girona", "tarragona", "lleida"):
                 continue
-            icp_ok = normalize(row["title"]) in ("propietario", "propietaria", "director de operaciones", "direccion general", "it")
-            if not matches(pack, match_query, row) and not icp_ok:
+            if normalize(row["title"]) in ("propietario", "propietaria", "direccion general"):
+                role_grp, rest = re.split(r"\s+and\s+", match_query, maxsplit=1, flags=re.I)
+                match_query = f"({row['title']}) AND {rest}"
+            if not matches(pack, match_query, row):
                 continue
             try:
                 url = canonical_linkedin_url(row["linkedin_url"])

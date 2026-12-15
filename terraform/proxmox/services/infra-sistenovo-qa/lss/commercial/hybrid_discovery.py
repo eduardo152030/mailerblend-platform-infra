@@ -250,10 +250,10 @@ def extract_candidates(pack: str, query: str, brave_rows: list[dict], company_do
         if not company:
             m = re.search(r"(?:socia? fundador(?:a)?(?: de)?|socia? directora? en|ceo (?:de|at)|director(?:a)? de \w+ en) ([A-ZÁÉÍÓÚÑ][\w&.-]+(?: [A-ZÁÉÍÓÚÑ][\w&.-]+){0,2})", title + " " + desc, re.I)
             company = _valid_company(m.group(1)) if m else None
-        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "consulting", "group", "grupo"}
+        sector_vocab = {"marketing", "digital", "comunicacion", "comunicación", "agencia", "servicios", "logistica", "logística", "logistics", "industria", "abogados", "despacho", "clinica", "clínica", "consultoria", "consultoría", "asesoria", "asesoría", "pyme", "ecommerce", "software", "publicidad", "legal", "de", "del", "la", "el", "y", "consulting", "group", "grupo", "financieros", "financiera", "financiero", "barcelona", "girona", "tarragona", "lleida", "hospitalet", "badalona", "terrassa", "sabadell"}
         generic_prefixes = ("agencia", "despacho", "bufete", "clinica", "clínica", "consultoria", "consultoría",
                             "asesoria", "asesoría", "empresa", "logistica", "logística", "industria", "marketing", "publicidad")
-        if not company or _norm(company).startswith(generic_prefixes) or all(w in sector_vocab for w in _norm(company).split()):
+        if not company or _norm(company).startswith(generic_prefixes) or _norm(company) in AUTHORIZED_LOCATIONS or all(w in sector_vocab for w in _norm(company).split()):
             continue
         slug_tokens = set(re.split(r"[._%-]+", _norm(slug)))
         name_tokens = [t for t in _norm(name).split() if len(t) > 2]
@@ -282,7 +282,7 @@ def _query_rotation(criteria: dict, expand_locations: bool, limit: int = 6) -> l
             for role in short_roles:
                 plan.append(f'site:linkedin.com/in {role} "{sector}" "{loc}"')
     plan.sort(key=lambda q: last_used.get(q, ""))
-    return plan[:limit]
+    return plan
 
 
 def _record_queries(queries: list[str]) -> None:
@@ -309,7 +309,8 @@ def discover_pack(pack: str, query: str, brave_key: str, google_key: str | None,
     """KB-driven rotation of Brave queries complemented with Google Places company lookups."""
     criteria = parse_kb_criteria(pack, query, icp_roles)
     metrics = {"brave_queries": 0, "places_calls": 0, "cache_hits": 0}
-    plan = _query_rotation(criteria, expand_locations, limit=max(4, 12 // max(1, pack_count)) if replenish else 4)
+    plan = [q for q in _query_rotation(criteria, expand_locations) if google_key or not q.startswith("places:")]
+    plan = plan[:(max(6, 18 // max(1, pack_count)) if replenish else 3)]
     seen = set()
     executed = []
     candidates = []
@@ -379,8 +380,9 @@ def refresh_host() -> None:
                  'icp_roles',(SELECT k.content->'decision_maker'->>'title' FROM linkedin_knowledge_base k
                               WHERE k.target_pack=q.pack AND k.category='ICP_DEFINITION'
                               AND k.subcategory='SISTENOVO_416' AND k.is_active LIMIT 1))
-               FROM linkedin_queries_kb q WHERE q.is_active AND q.meta->>'source'='sistenovo-416'
-               ORDER BY q.priority DESC,q.id""", text=True)
+               FROM (SELECT DISTINCT ON (pack) pack,query,priority,id FROM linkedin_queries_kb
+                     WHERE is_active AND meta->>'source'='sistenovo-416'
+                     ORDER BY pack,priority DESC,id) q""", text=True)
     reserve_row = subprocess.check_output([
         "docker", "exec", "-i", "lss-integrated-qa-crm-postgres-1", "psql", "-XqAt",
         "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "lss_crm_qa",
@@ -407,9 +409,12 @@ def refresh_host() -> None:
         item = json.loads(line)
         pack, query = item["pack"], item["query"]
         candidates, metrics = discover_pack(pack, query, brave_key, google_key, item.get("icp_roles") or "", expand_locations=expand, replenish=reserve < int(os.getenv("LSS_RESERVE_REPLENISH_BELOW", "50")), pack_count=len(rows.splitlines()))
-        if not candidates and (CACHE_DIR / f"{pack}.json").exists():
-            summary.append({"pack": pack, "candidates": 0, "preserved_previous_cache": True, **metrics})
-            continue
+        prev_file = CACHE_DIR / f"{pack}.json"
+        if not candidates and prev_file.exists():
+            prev = json.loads(prev_file.read_text(encoding="utf-8"))
+            if prev.get("query") == query and bool(prev.get("expand_locations")) == expand:
+                summary.append({"pack": pack, "candidates": 0, "preserved_previous_cache": True, **metrics})
+                continue
         payload = {"pack": pack, "query": query, "expand_locations": expand, "refreshed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                    "metrics": metrics, "candidates": candidates}
         tmp = CACHE_DIR / f"{pack}.json.tmp"

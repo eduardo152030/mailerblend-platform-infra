@@ -138,7 +138,8 @@ return [{json:{...result,queued_for_playwright:result.approved===true}}];""")
     nodes[-1]["parameters"]["method"] = "POST"
     chain(53, len(nodes) - 2)
     links[occupied["name"]] = {"main": []}
-    links[occupied["name"]]["main"] = [[{"node": hybrid["name"], "type": "main", "index": 0}], [{"node": nodes[15]["name"], "type": "main", "index": 0}]]
+    hybrid["onError"] = "continueRegularOutput"
+    links[occupied["name"]]["main"] = [[{"node": hybrid["name"], "type": "main", "index": 0}], [{"node": hybrid["name"], "type": "main", "index": 0}]]
     chain(len(nodes) - 1, 15)
     for i, text in {
         0:"## QA · Tres packs\nFuentes autorizadas → selección y borrador → envío asistido → aceptación → investigación. Piloto CRM o prueba sintética.",
